@@ -93,6 +93,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-04 — Enemy paths and route manipulation (APPROVED):** Custom A+B. Early-tier battlefields have one predetermined enemy path toward the base. Higher tiers introduce multiple predetermined paths and entrances, potentially branching or converging, increasing strategic demands progressively. Players place defenses around these routes but do not construct enemy mazes or manipulate routes as a core mechanic. Path count, geometry, entrance distribution and tier thresholds remain open for map design.
 
+**C-05 — Enemy spawning and wave composition (APPROVED):** Option A for initial development. Use predetermined wave compositions, enemy counts, spawn sequences/timing and assigned entrances where applicable. Replaying the same expedition produces the same enemy waves, supporting learnable strategies, predictable difficulty and reliable balance testing. Keep wave definitions data-driven so future alternatives can be explored without rewriting the core combat simulation. Option D (controlled procedural randomness within difficulty budgets, combined with deliberately designed milestone/special waves) is explicitly DEFERRED for future exploration, not a current implementation requirement. Exact wave definitions, timing, milestone frequency and enemy balance remain open.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -152,6 +154,8 @@ Pending.
 | C-02 | 2026-11-29 | APPROVED | D: progressively larger battlefields, zoom/pan, overview control and minimap on larger maps. |
 | C-03 | 2026-11-29 | APPROVED | D: free tower placement with strategic terrain, tower footprints and optional snapping. |
 | C-04 | 2026-11-29 | APPROVED | Custom A+B: single predetermined path in early tiers, multiple predetermined paths in higher tiers. |
+| C-05 | 2026-11-29 | APPROVED | A initially: predetermined enemy waves and spawn sequences; explore D (controlled randomness and special waves) in the future. |
+| C-05-FUTURE | 2026-11-29 | DEFERRED | Evaluate budget-constrained procedural wave generation with designed special waves after the fixed-wave baseline is established. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -159,4 +163,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-05 — decide enemy wave composition and spawn timing.
+**Next action:** C-06 — decide how waves start and how much preparation time players have between waves.
