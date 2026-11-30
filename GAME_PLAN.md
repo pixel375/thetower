@@ -103,6 +103,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-09 — Tower selling and relocation (APPROVED):** Option D, researchable refund and relocation improvements. Initially, selling towers returns a partial refund of actual run coins invested in purchase and upgrades, and direct relocation is unavailable. Permanent research can increase the refund percentage, unlock relocation and reduce relocation costs. Direct relocation is restricted to between completed waves, retains tower upgrades and requires a valid destination footprint; selling remains available during combat and while paused under C-08. Prevent profit from repeated buying, upgrading, selling or relocating. Suggested refund percentages (70% initially, potentially 85–95% with research) and relocation fees (e.g. 10%) are illustrative rather than approved balance values. Exact research prerequisites, caps, rounding, special tower exceptions and relocation fees remain open.
 
+**C-10 — Starting battle conditions (APPROVED):** Option D, difficulty-based starting coins with permanent bonuses. Each expedition defines a starting run-coin allowance appropriate to its difficulty and initial enemies. Permanent economic research, applicable commander bonuses and potentially rare technologies may increase this allowance. Starting coins are separate from persistent settlement resources; do not charge mined materials merely to attempt a standard expedition. This allows higher-tier expeditions to begin with meaningful challenges rather than unnecessarily repeating weak opening waves. Exact starting allowances, bonus formulas, stacking rules, applicable commander/technology effects and initial deployment details remain open for economy and tower design.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -168,6 +170,7 @@ Pending.
 | C-07 | 2026-11-29 | APPROVED | B: 1×, 2× and 4× battle speeds available immediately, with pause/resume and no level-based speed unlocks. |
 | C-08 | 2026-11-29 | APPROVED | D: instant tower placement, upgrades and selling between waves, during combat and while paused. |
 | C-09 | 2026-11-29 | APPROVED | D: partial selling refunds initially; research improves refunds and unlocks/reduces the cost of between-wave relocation. |
+| C-10 | 2026-11-29 | APPROVED | D: expedition-specific starting coins with permanent research and applicable commander/technology bonuses. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -175,4 +178,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-10 — decide battlefield starting conditions and initial tower deployment resources.
+**Next action:** C-11 — decide how much information players see about upcoming waves.
