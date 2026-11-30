@@ -111,7 +111,10 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 Section C battlefield fundamentals complete for this planning pass. Detailed enemy, tower, defensive base, terrain and combat economy specifications remain for their dedicated sections.
 ### D. Permanent world
-Pending.
+
+**D-01 — Settlement visual perspective (APPROVED):** Option B, angled top-down (2.5D), consistent with the battlefield perspective in C-01. Buildings, natural features and machinery should have visible height and depth, with a coherent visual identity and reusable environmental assets where practical. Make the settlement feel alive through appropriate animations such as rotating drills, swaying trees, factory smoke, operating machinery, visible resource extraction/transport and visual building changes as upgrades progress. These are visual presentation goals, not approval of a mandatory logistics simulation. Exact camera controls, rendering implementation and art pipeline remain open.
+
+Other permanent world decisions pending.
 ### E. Economy
 Pending.
 ### F. Extraction and construction
@@ -177,6 +180,7 @@ Pending.
 | C-10 | 2026-11-29 | APPROVED | D: expedition-specific starting coins with permanent research and applicable commander/technology bonuses. |
 | C-11 | 2026-11-29 | APPROVED | B: basic next-wave preview showing enemy types and quantities; no research-gated intelligence. |
 | C-12 | 2026-11-29 | APPROVED | E: enemy-specific breach damage scaled by remaining health; enemy removed after damage. |
+| D-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) settlement consistent with battlefield, with lively industrial and environmental animations. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -184,4 +188,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-01 — decide the permanent settlement's spatial perspective.
+**Next action:** D-02 — decide the permanent settlement map structure and expansion geometry.
