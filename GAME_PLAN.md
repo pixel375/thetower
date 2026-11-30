@@ -159,6 +159,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-10 — Resource storage capacity (APPROVED):** Option E, hybrid storage system. Maintain a shared settlement inventory with individual capacity limits for industrial resource types, rather than a single pooled capacity. General warehouses increase capacity across multiple eligible resources; specialized storage facilities add capacity for particular resource categories. Full capacity pauses production of the affected resource, while unrelated production continues subject to inputs and other operational requirements. Existing inventory is never automatically destroyed when capacity decreases; preserve over-capacity holdings and prevent further ordinary production until sufficient space returns. Expedition-exclusive materials, gems, keys, XP and collectibles are not subject to ordinary warehouse limits. Preserve earned expedition rewards even if an eligible industrial material is already at capacity; exact overflow handling for secondary acquisitions and trades remains open. Exact base capacities, warehouse categories, upgrade values and production/reservation rules remain open; numerical examples are illustrative only.
 
+**E-11 — Industrial contracts and objectives (APPROVED):** Option E, comprehensive industrial contract board. Offer generated repeatable industrial contracts with selectable industrial categories, progressive difficulty tiers and occasional rare contracts with exceptional rewards. Completing a contract consumes its required materials and can award gems, universal commander keys, XP and eligible special rewards (E-04, E-07, E-09). New contracts become available after completion or dismissal without mandatory daily resets or real-world waiting periods. Requests must use reasonably obtainable materials for the player's progression; higher-tier contracts should offer greater rewards commensurate with requirements. Contract generation, dismissal and replacement must resist free reroll farming, duplicate redemption and reward exploits. Exact category roster, tier unlocks, reputation implementation if any, contract slots, rarity probabilities, rewards, replacement safeguards and interface remain open. Interview examples are illustrative only.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -245,6 +247,7 @@ Pending.
 | E-08 | 2026-11-30 | APPROVED | Custom: one key type purchases rarity-tiered randomized commander chests; rarity governs upgrade ceiling and special attribute count; numerical examples provisional. |
 | E-09 | 2026-11-30 | APPROVED | E: guaranteed victory keys, random eligible combat drops, industrial objectives, achievements and discoveries. |
 | E-10 | 2026-11-30 | APPROVED | E: individual industrial resource caps with general and specialized warehouses; unrestricted expedition-exclusive materials and special currencies. |
+| E-11 | 2026-11-30 | APPROVED | E: generated industrial contract board with selectable categories, progressive tiers, rare opportunities and material-consuming fulfillment. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -252,4 +255,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-11 — decide how repeatable industrial resource contracts and objectives are offered.
+**Next action:** E-12 — decide the starting inventory and initial industrial economy.
