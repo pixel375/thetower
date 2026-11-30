@@ -149,6 +149,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-05 — Gem spending (APPROVED):** Option E, strategic permanent purchases and special opportunities. Gems are used for territory expansion, selected permanent upgrades, special unlocks, collectible opportunities and occasional rare merchant offers. Candidate purchases include supplementary commander unlock costs, rare blueprints and special settlement customization; exact catalog and prices remain open. Gems must not become a universal substitute for ordinary resources or replace mining, manufacturing and combat progression. Do not use gems to revive after defeat, purchase temporary battle coins or skip artificial waiting timers. Preserve the earned-only currency rules in E-04 and distinct unlock requirements for collectibles and commanders. Example prices are illustrative only.
 
+**E-06 — Temporary battle coin generation (APPROVED):** Option E, comprehensive researchable battle economy. During expeditions, temporary run coins are earned through enemy kills, completed-wave bonuses and eligible economic towers/structures, with additional applicable commander bonuses and permanent economic research. Economic structures enable investment strategies that trade immediate combat power for future income. Coin generation occurs only during active combat simulation or on wave completion; no generation while paused, between waves or while the game is closed. Coins remain run-local, cannot be purchased with gems (E-05), and reset when the expedition ends; the optional endless continuation is part of the same expedition and retains its run-local economy, while permanent reward restrictions remain governed by B-03. Exact kill rewards, wave bonuses, tower income, modifier stacking, continuation balancing and safeguards against stalling enemies for unlimited income remain open. Illustrative income amounts and tower concepts are not finalized balance values.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -230,6 +232,7 @@ Pending.
 | E-03 | 2026-11-30 | APPROVED | E: permanent offline material exchange with researchable efficiency and optional special merchant offers. |
 | E-04 | 2026-11-30 | APPROVED | E: gems primarily from expedition victories, also milestones, discoveries and repeatable industrial objectives; no passive gem extraction or purchases. |
 | E-05 | 2026-11-30 | APPROVED | E: gems for territory, selected permanent upgrades, special unlocks, collectibles and rare offers; no universal resource substitution. |
+| E-06 | 2026-11-30 | APPROVED | E: run-local coins from kills, completed waves, economic towers and applicable commander/research bonuses. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -237,4 +240,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-06 — decide how temporary expedition coins are earned during combat.
+**Next action:** E-07 — decide how player XP is earned across combat and industrial activities.
