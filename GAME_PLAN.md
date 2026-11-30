@@ -76,6 +76,8 @@ Section A vision decisions complete for this planning pass; detailed art, onboar
 
 **B-03 — Defeat, withdrawal and reward retention (APPROVED):** Custom wave-by-wave banking and completion rewards. During the normal expedition, each successfully completed wave banks its earned combat resources (e.g. gold, silver, platinum) and XP permanently. Defeat or voluntary withdrawal mid-wave forfeits everything earned in that unfinished wave only; all earlier banked rewards remain protected. Completing the expedition's defined victory objective grants gems, bonus XP, bonus resources, and rare-item rewards/discovery opportunities; exact quantities and rarity probabilities remain open. Award the completion reward once per completed expedition, not again during its continuation. After victory, the player may enter an optional endless continuation which earns only additional resources at a reduced earning rate; enemy difficulty increases substantially faster. No XP, gems or items (including rare items) are earned during endless continuation. Completed continuation waves bank their eligible resources; defeat or withdrawal during an unfinished continuation wave forfeits that wave's earnings only. Previously secured completion rewards remain protected. Run-local coins are governed by the existing temporary battle economy; their generation/handling in continuation remains to be finalized separately, as do key eligibility in completion rewards, the resource reduction formula, difficulty curves and exact extraction controls. Reward UI must clearly distinguish banked, at-risk, completion and continuation earnings.
 
+**B-04 — Expedition selection and unlocks (APPROVED):** Custom, partly D, with player-level-based access as the primary progression mechanism. Use the regional expedition concept with replayable difficulty tiers and potential special expeditions, but make player XP and resulting player levels meaningful by tying expedition availability primarily to level requirements rather than relying on consecutive tier victories alone. Regions and tiers may provide different enemies, layouts, resources and discovery opportunities. Exact regional structure, level thresholds, secondary victory or territory prerequisites, special expedition availability and selection interface remain open; do not treat the illustrative regions, tier ranges or reward tables as approved. Earlier expeditions remain candidates for replay under this structure.
+
 Other gameplay loop decisions pending.
 ### C. Battlefield fundamentals
 Pending.
@@ -130,6 +132,7 @@ Pending.
 | B-01 | 2026-11-29 | APPROVED | A: persistent mining settlement as main world; player-initiated separate TD resource expeditions; passive settlement production continues. |
 | B-02 | 2026-11-29 | APPROVED | D: defined victory objective followed by a choice to return or continue; reward scope refined by B-03. |
 | B-03 | 2026-11-29 | APPROVED | Custom: completed waves bank resources and XP; unfinished waves forfeit earnings on loss/withdrawal; victory grants gems, bonus XP/resources and rare-item rewards; endless continuation is reduced-rate resources only with faster difficulty growth. |
+| B-04 | 2026-11-29 | APPROVED | Custom, partly D: regional/tiered expedition concept with player level as the primary unlock mechanism, increasing the value of XP. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -137,4 +140,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** B-04 — decide how players select and unlock expeditions from the settlement hub.
+**Next action:** B-05 — decide the intended duration of a standard expedition.
