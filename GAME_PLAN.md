@@ -1,6 +1,6 @@
 # The Tower — Game Plan / Development Blueprint
 
-Status: **Pre-production — awaiting design decisions.**
+Status: **Pre-production — design interview in progress.**
 Working title: The Tower (temporary, not commercially cleared).
 Repository: pixel375/thetower; main branch.
 Reference: [MASTER_CONCEPT.md](MASTER_CONCEPT.md) contains the original variation 2 and proposed additions, not final requirements.
@@ -54,7 +54,10 @@ The sequence is a proposed agenda; split each topic into individual decisions. P
 Populate only after the relevant owner decisions. Until then, consult the master concept for options, not instructions to implement them.
 
 ### A. Vision and identity
-Pending.
+
+**A-01 — Primary gameplay focus (APPROVED):** Hybrid of B (equal focus) and D (player-driven focus). Tower defense and the persistent industrial settlement are equally important design pillars, with meaningful gameplay and progression on both sides. Players are free to favor either activity and choose how to allocate their playtime; do not enforce a fixed 50/50 time split. Both systems remain connected and relevant to overall progression. Exact reward balance, resource dependencies and activity pacing remain open for later decisions.
+
+Other vision decisions pending.
 ### B. Overall gameplay loop
 Pending.
 ### C. Battlefield fundamentals
@@ -100,7 +103,8 @@ Pending.
 | BASE-002 | 2026-11-29 | APPROVED | Use owner's variation 2 as the foundation; evaluate proposed additions in planning. |
 | BASE-003 | 2026-11-29 | APPROVED | Separate concept reference from decision-led development blueprint; one question at a time; record responses. |
 | BASE-004 | 2026-11-29 | DEFERRED | Marketable collectibles and online PvP are optional possibilities, not promised features. |
-| BASE-005 | 2026-11-29 | OPEN | Begin individual decisions only when owner requests it. |
+| BASE-005 | 2026-11-29 | APPROVED | Owner instructed us to begin the design interview. |
+| A-01 | 2026-11-29 | APPROVED | Hybrid B+D: equal importance for combat and settlement, with freedom for players to focus more on either side. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -108,4 +112,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** await owner's instruction to start the design interview.
+**Next action:** A-02 — decide the game's intended audience and accessibility/depth philosophy.
