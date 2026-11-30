@@ -57,6 +57,8 @@ Populate only after the relevant owner decisions. Until then, consult the master
 
 **A-01 — Primary gameplay focus (APPROVED):** Hybrid of B (equal focus) and D (player-driven focus). Tower defense and the persistent industrial settlement are equally important design pillars, with meaningful gameplay and progression on both sides. Players are free to favor either activity and choose how to allocate their playtime; do not enforce a fixed 50/50 time split. Both systems remain connected and relevant to overall progression. Exact reward balance, resource dependencies and activity pacing remain open for later decisions.
 
+**A-02 — Accessibility and gameplay depth (APPROVED):** Easy to learn, difficult to master (option D). Begin with intuitive tower placement, simple extraction and a readily understandable gameplay loop. Gradually introduce meaningful resource management, manufacturing, research, tower specializations and synergies. Provide deeper late-game optimization opportunities for experienced players without requiring casual players to master them in order to make meaningful progress. Teach mechanics progressively through play, maintain a readable interface, and make strategic mastery rather than interface complexity the source of challenge. Exact onboarding, difficulty settings and advanced mechanics remain open.
+
 Other vision decisions pending.
 ### B. Overall gameplay loop
 Pending.
@@ -105,6 +107,7 @@ Pending.
 | BASE-004 | 2026-11-29 | DEFERRED | Marketable collectibles and online PvP are optional possibilities, not promised features. |
 | BASE-005 | 2026-11-29 | APPROVED | Owner instructed us to begin the design interview. |
 | A-01 | 2026-11-29 | APPROVED | Hybrid B+D: equal importance for combat and settlement, with freedom for players to focus more on either side. |
+| A-02 | 2026-11-29 | APPROVED | D: easy to learn, difficult to master; progressively introduced depth and optional advanced optimization. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -112,4 +115,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** A-02 — decide the game's intended audience and accessibility/depth philosophy.
+**Next action:** A-03 — decide the fictional setting and technological identity.
