@@ -130,6 +130,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-09 — Roads and transportation infrastructure (APPROVED):** Option E, optional technologically evolving transportation networks. Resources enter the shared inventory automatically without mandatory road, rail, conveyor or vehicle connections. Players can construct and upgrade transportation infrastructure to earn optional industrial efficiency bonuses, with visual activity evolving alongside technological advancement (e.g. carts, railways, trucks and autonomous vehicles). Buildings remain functional without connections; visual transportation is not a prerequisite for resource delivery. Avoid mandatory routing, congestion management and logistics bottlenecks. Exact network eligibility, bonus formulas, stacking, technology unlocks, infrastructure costs and visual simulation details remain open. Example technologies and percentages are illustrative only.
 
+**D-10 — Terrain modification and land preparation (APPROVED):** Option E, researchable terrain modification with protected deposits. Early settlement development supports basic clearing of ordinary vegetation and small obstacles; technological advancement unlocks more capable terrain preparation and ways to construct on previously unsuitable land. Permanent resource deposits, unique discoveries and designated major geographical features must be protected from irreversible destruction. Distinguish ordinary decorative vegetation from protected renewable resource deposits (D-05). Terrain modifications must respect owned land, existing structures and placement rules (D-06). Specific tools such as bridges, tunnels, advanced foundations and artificial platforms are illustrative proposals, not individually finalized features. Exact costs, unlocks, terrain restrictions and restoration rules remain open.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -205,6 +207,7 @@ Pending.
 | D-07 | 2026-11-30 | APPROVED | D: fixed upgradeable headquarters with optional regional command centers and localized industrial benefits. |
 | D-08 | 2026-11-30 | APPROVED | E: free settlement relocation preserving upgrades, multi-building layout editor, partial demolition refunds. |
 | D-09 | 2026-11-30 | APPROVED | E: optional evolving transport infrastructure provides efficiency bonuses; shared inventory requires no physical logistics. |
+| D-10 | 2026-11-30 | APPROVED | E: researchable terrain modification with protected resource deposits, unique discoveries and major features. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -212,4 +215,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-10 — decide how terrain obstacles and land preparation affect settlement construction.
+**Next action:** D-11 — decide whether the permanent settlement faces destructive threats or remains a safe industrial environment.
