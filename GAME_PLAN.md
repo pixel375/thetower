@@ -1,0 +1,111 @@
+# The Tower — Game Plan / Development Blueprint
+
+Status: **Pre-production — awaiting design decisions.**
+Working title: The Tower (temporary, not commercially cleared).
+Repository: pixel375/thetower; main branch.
+Reference: [MASTER_CONCEPT.md](MASTER_CONCEPT.md) contains the original variation 2 and proposed additions, not final requirements.
+
+## 1. Confirmed foundation
+
+- The project is a standalone commercially oriented tower defense game, not Evolvium.
+- The owner's variation 2 is the selected foundation: persistent mining/industrial settlement linked to repeatable tower defense battles, with permanent development and research between runs.
+- The design will evaluate and incorporate the proposed improvements through individual owner decisions.
+- Steam Community Market and online PvP are MAYBE features, conditional on feasibility and a sustained audience; not launch promises.
+- No gameplay implementation is authorized at this stage. This file will become the authoritative development blueprint after decisions are made.
+
+## 2. Decision process
+
+1. Read MASTER_CONCEPT.md and this file at the start of each planning session.
+2. Ask exactly one focused design question at a time, offering multiple viable options, short tradeoffs and a recommendation. A custom or hybrid answer is valid.
+3. After the owner answers, record the actual choice, rationale if supplied, gameplay implications, constraints, dependent decisions and any numerical parameters that remain open. Commit to main before moving to the next question.
+4. Distinguish APPROVED, PROPOSED, OPEN, DEFERRED and SUPERSEDED. Recommendations do not count as owner approval. Illustrative balance values remain placeholders unless approved.
+5. Preserve earlier decisions when revising them: mark superseded entries and identify the replacement. Resolve conflicts explicitly.
+6. Maintain a coherent blueprint organized by system, with decision IDs and a decision log. Do not silently invent requirements. Review cross-system consistency and scope before development.
+7. Do not start the interview until the owner instructs us to begin; do not start implementation until authorized.
+
+## 3. Decision queue (all OPEN unless noted)
+
+The sequence is a proposed agenda; split each topic into individual decisions. Progress in dependency order and adapt to owner answers. No choices have been made within these topics yet.
+
+| ID | Topic | Matters to decide |
+|---|---|---|
+| A | Vision and identity | Audience, core hook, genre emphasis, setting, tone, simplicity versus depth, commercial working identity |
+| B | Overall gameplay loop | Relationship between settlement and combat, screen switching, battle-to-settlement flow, session length, loss and retreat |
+| C | Battlefield fundamentals | Map layout, camera, placement grid/free placement, paths, spawning, wave timing, warning system, speed/pause, victory/failure conditions |
+| D | Permanent world | Settlement layout, expansion method, territory unlocking, resource deposits, regional variety, capture rewards |
+| E | Economy | Initial inventory, XP, gems, coins, keys, combat salvage, acquisition/spending, trading, sinks, resource caps, progression pacing |
+| F | Extraction and construction | Building costs, placement, mine rates, limits, storage, offline/active production, upgrades, construction timing |
+| G | Manufacturing | Raw versus refined materials, recipes, power, shared inventory, logistics, crafting, optional automation |
+| H | Defensive base | HP, shield, regeneration, upgrades, limits, damage rules |
+| I | Towers | Starting roster, unlocks, placement costs, stats, targeting, roles, permanent research versus in-run upgrades, branch/cross-path rules |
+| J | Commanders | Theme, one-per-run rule, availability, unlock keys, selection, upgrade paths, abilities, XP, collection |
+| K | Synergies and discoveries | Interactions, chain reactions, breakthrough cadence, choice count, rarity, temporary vs permanent bonuses, balance |
+| L | Enemies and bosses | Archetypes, factions, abilities, escalation, composition, bosses and loot |
+| M | Battle modes | Expedition, endless, elite, boss hunt, resource raids, challenges, mode-specific rewards |
+| N | Research and long-term progression | Tech tree, ages, level progression, milestones, endgame, replayability and grind prevention |
+| O | Player experience | First hour, onboarding, menus, HUD, accessibility, visual feedback, audio, art direction, controls and Steam Deck |
+| P | Collectibles and optional online | Offline rare discoveries, market eligibility/security, cosmetic vs gameplay items, trusted issuance, leaderboards, asynchronous competition, co-op/PvP gates |
+| Q | Technical design | Engine/language, platforms, simulation architecture, save schemas, stable IDs, test strategy, balance tools, performance, content data, localization |
+| R | Commercial strategy | Premium pricing, demo scope, store name clearance, localization, Steam features, creator outreach, marketing and launch readiness |
+| S | Prototype and development roadmap | Minimum playable slice, acceptance criteria, playtesting, iterative milestone plan, launch scope and deferred work |
+
+## 4. Approved system specifications
+
+Populate only after the relevant owner decisions. Until then, consult the master concept for options, not instructions to implement them.
+
+### A. Vision and identity
+Pending.
+### B. Overall gameplay loop
+Pending.
+### C. Battlefield fundamentals
+Pending.
+### D. Permanent world
+Pending.
+### E. Economy
+Pending.
+### F. Extraction and construction
+Pending.
+### G. Manufacturing
+Pending.
+### H. Defensive base
+Pending.
+### I. Towers
+Pending.
+### J. Commanders
+Pending.
+### K. Synergies and discoveries
+Pending.
+### L. Enemies and bosses
+Pending.
+### M. Battle modes
+Pending.
+### N. Research and long-term progression
+Pending.
+### O. Player experience
+Pending.
+### P. Collectibles and optional online
+Pending; Steam Market and PvP remain conditional possibilities.
+### Q. Technical design
+Pending.
+### R. Commercial strategy
+Pending.
+### S. Prototype and development roadmap
+Pending.
+
+## 5. Decision log
+
+| Decision | Date | Status | Choice |
+|---|---|---|---|
+| BASE-001 | 2026-11-29 | APPROVED | Temporary name The Tower; repository pixel375/thetower. |
+| BASE-002 | 2026-11-29 | APPROVED | Use owner's variation 2 as the foundation; evaluate proposed additions in planning. |
+| BASE-003 | 2026-11-29 | APPROVED | Separate concept reference from decision-led development blueprint; one question at a time; record responses. |
+| BASE-004 | 2026-11-29 | DEFERRED | Marketable collectibles and online PvP are optional possibilities, not promised features. |
+| BASE-005 | 2026-11-29 | OPEN | Begin individual decisions only when owner requests it. |
+
+For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
+
+## 6. Pre-development review gate
+
+Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
+
+**Next action:** await owner's instruction to start the design interview.
