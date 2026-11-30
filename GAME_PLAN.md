@@ -120,6 +120,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-04 — Land visibility and exploration (APPROVED):** Option C, visible terrain with hidden discoveries. Before purchasing an unowned plot, players can identify general terrain, forests, mountains and ordinary resource types/deposits, allowing informed expansion decisions. Exact deposit richness/quality, hidden treasures and rare discoveries are revealed after unlocking the plot. Essential resource access must not depend on luck (D-02). Special-territory purchase requirements must remain visible before commitment (D-03). No research-gated surveying system is approved. Preserve generated plot contents consistently to prevent rerolling via save/reload. Exact discovery tables, rarity, presentation and reveal timing remain open; example probabilities are not approved balance values.
 
+**D-05 — Natural resource depletion (APPROVED):** Option D, unlimited natural resource deposits with varying permanent richness. Deposits do not deplete or lose productivity through extraction, and established mining operations remain useful indefinitely. Each deposit has a stable richness/production modifier revealed when its plot is unlocked (D-04); exceptional deposits can provide enduring production advantages and encourage exploration and specialized industrial districts. Production remains subject to storage capacity and applicable building/operational rules. Ensure ordinary deposits support normal progression without requiring rare finds. Exact richness categories, multipliers, distribution and interaction with mining upgrades remain open; example values such as 0.5×–15× and rarity names are illustrative, not approved balance values.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -190,6 +192,7 @@ Pending.
 | D-02 | 2026-11-29 | APPROVED | E+A: handcrafted starting area with guaranteed essential resources, procedural outward expansion in square plots, designed landmarks and rare discoveries. |
 | D-03 | 2026-11-29 | APPROVED | E: ordinary plots require gems and player levels; special territories may additionally require expedition victories. |
 | D-04 | 2026-11-29 | APPROVED | C: visible general terrain and ordinary deposits before purchase; richness and rare discoveries revealed on unlock. |
+| D-05 | 2026-11-29 | APPROVED | D: non-depleting natural deposits with stable, varying production richness. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -197,4 +200,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-05 — decide whether natural resource deposits are renewable, finite, or hybrid.
+**Next action:** D-06 — decide settlement building placement and construction layout.
