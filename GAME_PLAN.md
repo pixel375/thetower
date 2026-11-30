@@ -105,6 +105,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-10 — Starting battle conditions (APPROVED):** Option D, difficulty-based starting coins with permanent bonuses. Each expedition defines a starting run-coin allowance appropriate to its difficulty and initial enemies. Permanent economic research, applicable commander bonuses and potentially rare technologies may increase this allowance. Starting coins are separate from persistent settlement resources; do not charge mined materials merely to attempt a standard expedition. This allows higher-tier expeditions to begin with meaningful challenges rather than unnecessarily repeating weak opening waves. Exact starting allowances, bonus formulas, stacking rules, applicable commander/technology effects and initial deployment details remain open for economy and tower design.
 
+**C-11 — Upcoming wave information (APPROVED):** Option B, basic wave preview. Show the next wave's enemy types and quantities in a clear, concise preview, available to all players without research prerequisites. Do not clutter the wave preview with detailed HP, armor, movement speed, resistances, abilities or spawn entrance statistics. Detailed enemy reference information elsewhere, if desired, remains a separate design decision. Research-gated wave intelligence and extended future-wave previews are not part of the approved scope. Keep the preview compatible with manual and automatic wave progression under C-06.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -171,6 +173,7 @@ Pending.
 | C-08 | 2026-11-29 | APPROVED | D: instant tower placement, upgrades and selling between waves, during combat and while paused. |
 | C-09 | 2026-11-29 | APPROVED | D: partial selling refunds initially; research improves refunds and unlocks/reduces the cost of between-wave relocation. |
 | C-10 | 2026-11-29 | APPROVED | D: expedition-specific starting coins with permanent research and applicable commander/technology bonuses. |
+| C-11 | 2026-11-29 | APPROVED | B: basic next-wave preview showing enemy types and quantities; no research-gated intelligence. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -178,4 +181,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-11 — decide how much information players see about upcoming waves.
+**Next action:** C-12 — decide how enemies damage the defensive base upon reaching the end of a path.
