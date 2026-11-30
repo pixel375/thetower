@@ -122,6 +122,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-05 — Natural resource depletion (APPROVED):** Option D, unlimited natural resource deposits with varying permanent richness. Deposits do not deplete or lose productivity through extraction, and established mining operations remain useful indefinitely. Each deposit has a stable richness/production modifier revealed when its plot is unlocked (D-04); exceptional deposits can provide enduring production advantages and encourage exploration and specialized industrial districts. Production remains subject to storage capacity and applicable building/operational rules. Ensure ordinary deposits support normal progression without requiring rare finds. Exact richness categories, multipliers, distribution and interaction with mining upgrades remain open; example values such as 0.5×–15× and rarity names are illustrative, not approved balance values.
 
+**D-06 — Settlement building placement (APPROVED):** Option D, grid-based construction with natural resource placement. Settlement buildings snap to a construction grid within suitable owned land, with building-specific footprints; advanced facilities may require larger areas. Extraction facilities must be adjacent to or within an appropriate range of their corresponding natural resource deposits. Ordinary buildings such as factories, warehouses and laboratories can be placed on any suitable owned construction tiles. Support building rotation where applicable and clear previews of occupied tiles, placement validity and eligible deposits. This settlement grid is distinct from the free-placement battlefield system (C-03) and the larger square land plots (D-02). Exact tile sizes, footprints, extraction ranges, overlapping deposit access and neighboring-building bonuses remain open.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -193,6 +195,7 @@ Pending.
 | D-03 | 2026-11-29 | APPROVED | E: ordinary plots require gems and player levels; special territories may additionally require expedition victories. |
 | D-04 | 2026-11-29 | APPROVED | C: visible general terrain and ordinary deposits before purchase; richness and rare discoveries revealed on unlock. |
 | D-05 | 2026-11-29 | APPROVED | D: non-depleting natural deposits with stable, varying production richness. |
+| D-06 | 2026-11-30 | APPROVED | D: grid-based settlement construction with resource proximity requirements for extraction facilities. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -200,4 +203,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-06 — decide settlement building placement and construction layout.
+**Next action:** D-07 — decide whether the central settlement headquarters is a permanent anchor or a relocatable building.
