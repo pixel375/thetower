@@ -80,7 +80,9 @@ Section A vision decisions complete for this planning pass; detailed art, onboar
 
 **B-05 — Expedition duration (APPROVED):** Hybrid D+E, progressively longer expeditions with player choice. Early expeditions should be short and approachable; longer, more demanding expeditions become available as players progress. Retain short, medium and long expedition choices across appropriate unlocked difficulty levels, including meaningful short-session opportunities in the endgame. Different durations may offer distinct reward opportunities, but balance rewards so one duration does not invalidate the others. Illustrative normal-speed targets (beginner 5 min, early 15 min, mid-game 30 min, late 45 min, endgame 60 min) are not fixed requirements. Optional endless continuation is excluded from standard duration and follows B-03. Exact durations, wave counts, reward rates, speed controls and save/resume behavior remain open.
 
-Other gameplay loop decisions pending.
+**B-06 — Expedition saving and resuming (APPROVED):** Option E, automatic saving with crash recovery. Automatically checkpoint completed waves and safely save on intentional game exit, enabling the player to resume their unfinished expedition on reopening. Unexpected crashes recover from the most recent valid checkpoint. Permit only one active expedition; do not offer manual checkpoint reloads to reroll rewards. Preserve banked rewards and completion rewards exactly once, consistent with B-03, using atomic/versioned save handling, corruption recovery and backup saves. Autosave the settlement as well. Suspending an expedition is not voluntary withdrawal and must not grant unfinished-wave rewards or permit settlement management during the suspended run (B-01). Steam Cloud compatibility is a design objective, with synchronization details to be decided in technical planning. Local save integrity is not sufficient verification for future marketable items. Exact mid-wave safe-exit snapshot granularity, recovery behavior and save schema remain open technical details.
+
+Section B core gameplay loop decisions complete for this planning pass. Detailed wave controls, economy, special modes and technical save design remain for their dedicated sections.
 ### C. Battlefield fundamentals
 Pending.
 ### D. Permanent world
@@ -136,6 +138,7 @@ Pending.
 | B-03 | 2026-11-29 | APPROVED | Custom: completed waves bank resources and XP; unfinished waves forfeit earnings on loss/withdrawal; victory grants gems, bonus XP/resources and rare-item rewards; endless continuation is reduced-rate resources only with faster difficulty growth. |
 | B-04 | 2026-11-29 | APPROVED | Custom, partly D: regional/tiered expedition concept with player level as the primary unlock mechanism, increasing the value of XP. |
 | B-05 | 2026-11-29 | APPROVED | D+E: progressively longer expeditions with short, medium and long choices as progression permits. |
+| B-06 | 2026-11-29 | APPROVED | E: automatic wave checkpoints and safe exit, crash recovery, one active expedition, no manual rerolls or duplicate rewards. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -143,4 +146,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** B-06 — decide expedition interruption and save/resume behavior.
+**Next action:** C-01 — decide the battlefield camera and spatial perspective.
