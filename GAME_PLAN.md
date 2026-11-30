@@ -63,6 +63,8 @@ Populate only after the relevant owner decisions. Until then, consult the master
 
 **A-04 — Atmosphere and personality (APPROVED):** Hybrid D+E, stylized but mature with a relaxing settlement and exciting battlefield. Use a coherent, attractive, colorful visual identity across technological eras, with recognizable industrial machinery; avoid excessively childish, gritty or realistic military presentation. Settlement play should feel peaceful and satisfying, with animated machinery and a relaxing soundscape. Combat should deliver escalating spectacle, impactful weapons, dramatic moments and readable effects. The contrasting experiences should complement each other without becoming visually disconnected. Exact art direction, audio and effect intensity remain open.
 
+**A-05 — Signature gameplay hook (APPROVED):** Custom F, emphasizing C and D. Combine all five pillars: technological evolution, extraordinary tower synergies, permanent empire expansion, rare discoveries/collecting and increasing combat power. The distinctive player fantasy and primary selling points are building an increasingly expansive permanent industrial empire and discovering/collecting rare towers, commanders, blueprints, experimental technologies and special upgrades. Technology progression and exciting tower combinations support these core attractions; combat power and records sustain replayability. Keep collection meaningful and empire growth tangible. Do not interpret this as approval of paid loot boxes, tradable power or any specific rarity/drop system; those rules and market feasibility remain open.
+
 Other vision decisions pending.
 ### B. Overall gameplay loop
 Pending.
@@ -114,6 +116,7 @@ Pending.
 | A-02 | 2026-11-29 | APPROVED | D: easy to learn, difficult to master; progressively introduced depth and optional advanced optimization. |
 | A-03 | 2026-11-29 | APPROVED | E: evolving technological civilization, from primitive tools to futuristic experimental technology. |
 | A-04 | 2026-11-29 | APPROVED | D+E: stylized but mature; relaxing settlement and exciting, spectacular battlefield. |
+| A-05 | 2026-11-29 | APPROVED | F with C+D emphasis: combined identity, primarily permanent empire expansion and rare discoveries/collecting. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -121,4 +124,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** A-05 — decide the distinctive gameplay hook and primary player fantasy.
+**Next action:** A-06 — decide the narrative framing and role of story.
