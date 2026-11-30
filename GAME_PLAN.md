@@ -87,6 +87,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-01 — Battlefield perspective (APPROVED):** Option B, angled top-down (2.5D). Use a clear, slightly angled overhead view with visible tower/building height and depth, inspired by the readability of Bloons TD 6 rather than a freely rotating full-3D camera. Prioritize recognizable silhouettes, clear paths, accurate tower placement and readable combat effects; tower appearance should evolve substantially with upgrades and technological progression. Maintain performance during large battles. Rendering implementation (2D sprites, 3D assets with fixed camera, or hybrid), camera controls and settlement perspective remain open; this is a visual perspective decision, not an engine or asset-pipeline decision.
 
+**C-02 — Camera navigation and battlefield size (APPROVED):** Option D, progressively expanding battlefield sizes. Early expeditions use compact battlefields that fit on screen; advanced expeditions introduce larger maps, longer paths and potentially multiple enemy entrances. All maps support zoom, panning and a convenient fit-to-map overview control; larger maps provide a minimap. Maintain readable tower silhouettes, enemy visibility and placement accuracy across supported zoom levels. Larger maps should add strategic opportunities without needlessly burdening the player. Exact map dimensions, camera limits, minimap behavior and route topology remain open.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -143,6 +145,7 @@ Pending.
 | B-05 | 2026-11-29 | APPROVED | D+E: progressively longer expeditions with short, medium and long choices as progression permits. |
 | B-06 | 2026-11-29 | APPROVED | E: automatic wave checkpoints and safe exit, crash recovery, one active expedition, no manual rerolls or duplicate rewards. |
 | C-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) battlefield with readable depth and placement. |
+| C-02 | 2026-11-29 | APPROVED | D: progressively larger battlefields, zoom/pan, overview control and minimap on larger maps. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -150,4 +153,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-02 — decide the battlefield camera framing and navigation controls.
+**Next action:** C-03 — decide tower placement rules and battlefield construction layout.
