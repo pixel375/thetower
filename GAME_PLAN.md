@@ -153,6 +153,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-07 — Player XP acquisition (APPROVED):** Option D, combat and meaningful industrial accomplishments. Maintain a single overall player level. Award XP through completed normal expedition waves and victories (B-03), research completion, construction milestones, territory expansion, industrial objectives and discoveries. Ordinary passive resource production does not generate XP. Reward meaningful accomplishments rather than repetitive demolition/rebuilding, relocation, trading loops or idle time. Preserve the no-XP rule for endless continuation (B-03). Player levels support expedition and territory unlocks (B-04, D-03). Exact XP rewards, repeatability, level curves, milestone definitions and anti-exploit rules remain open; interview examples are illustrative only.
 
+**E-08 — Commander unlock keys and chests (APPROVED):** Owner's custom approach. Use one universal gameplay-earned key type, spent to purchase randomized commander chests of different rarity tiers rather than directly selecting a commander. Higher-tier chests cost more keys and offer a higher chance of obtaining higher-rarity commanders, while retaining chances of lower rarities. Commander rarity determines maximum commander upgrade tier and number of special attributes; higher rarities support higher upgrade ceilings and more attributes. Special attributes may affect the persistent industrial economy or combat rewards, such as extra mine production, extra wave drops or extra gems per victory; activation/assignment, stacking, values and eligibility remain open, and must respect B-03 (no gems/XP/items from endless continuation). Owner's illustrative examples: common chest costs 25 keys and guarantees common, common commander max Tier 1 with zero attributes; uncommon chest costs 50 keys with 50% common/50% uncommon, uncommon commander max Tier 2 with one attribute; rare chest has 50% rare/30% uncommon/20% common, rare commander max Tier 3 with three attributes. These numerical costs, probabilities, tier ceilings and attribute counts are proposals, not finalized balance values. Keys are not purchasable with real money. Exact key sources, chest catalog, duplicate handling, attribute generation, probability disclosure, save integrity and commander progression remain open. Ordinary offline chests do not imply approval for tradable randomized rewards or Steam Market integration (P remains conditional).
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -236,6 +238,7 @@ Pending.
 | E-05 | 2026-11-30 | APPROVED | E: gems for territory, selected permanent upgrades, special unlocks, collectibles and rare offers; no universal resource substitution. |
 | E-06 | 2026-11-30 | APPROVED | E: run-local coins from kills, completed waves, economic towers and applicable commander/research bonuses. |
 | E-07 | 2026-11-30 | APPROVED | D: single player XP progression from combat and meaningful industrial accomplishments; no passive production XP. |
+| E-08 | 2026-11-30 | APPROVED | Custom: one key type purchases rarity-tiered randomized commander chests; rarity governs upgrade ceiling and special attribute count; numerical examples provisional. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -243,4 +246,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-08 — decide how commander unlock keys are acquired and categorized.
+**Next action:** E-09 — decide acquisition sources for universal commander chest keys.
