@@ -132,6 +132,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-10 — Terrain modification and land preparation (APPROVED):** Option E, researchable terrain modification with protected deposits. Early settlement development supports basic clearing of ordinary vegetation and small obstacles; technological advancement unlocks more capable terrain preparation and ways to construct on previously unsuitable land. Permanent resource deposits, unique discoveries and designated major geographical features must be protected from irreversible destruction. Distinguish ordinary decorative vegetation from protected renewable resource deposits (D-05). Terrain modifications must respect owned land, existing structures and placement rules (D-06). Specific tools such as bridges, tunnels, advanced foundations and artificial platforms are illustrative proposals, not individually finalized features. Exact costs, unlocks, terrain restrictions and restoration rules remain open.
 
+**D-11 — Settlement safety and environmental threats (APPROVED):** Option E, safe settlement with beneficial environmental events. The permanent settlement is protected from hostile attacks, destructive disasters, machinery breakdowns, deterioration and mandatory repair/maintenance. Occasional beneficial environmental or industrial events may grant temporary production bonuses, bonus resources or other opportunities without jeopardizing accumulated progress. Missing an event must not incur a penalty; do not require constant monitoring. Ordinary resource, storage and operational constraints remain applicable. Example rainfall, geological discoveries, industrial breakthroughs and travelling merchants are candidate events rather than individually approved features. Exact event frequency, duration, rewards, offline behavior and notification rules remain open.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -208,6 +210,7 @@ Pending.
 | D-08 | 2026-11-30 | APPROVED | E: free settlement relocation preserving upgrades, multi-building layout editor, partial demolition refunds. |
 | D-09 | 2026-11-30 | APPROVED | E: optional evolving transport infrastructure provides efficiency bonuses; shared inventory requires no physical logistics. |
 | D-10 | 2026-11-30 | APPROVED | E: researchable terrain modification with protected resource deposits, unique discoveries and major features. |
+| D-11 | 2026-11-30 | APPROVED | E: safe permanent settlement without destructive threats or mandatory maintenance; optional beneficial events. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -215,4 +218,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-11 — decide whether the permanent settlement faces destructive threats or remains a safe industrial environment.
+**Next action:** D-12 — decide the permanent settlement's environmental variety and biome progression.
