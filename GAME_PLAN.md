@@ -116,6 +116,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-02 — Settlement map and expansion structure (APPROVED):** Hybrid E+A. Use square land plots for permanent settlement expansion, beginning with a deliberately designed central starting region with guaranteed essential resource access sufficient for early progression. Beyond the starting region, reveal procedurally generated plots as players expand outward, with deliberately designed landmarks and opportunities for rare discoveries (e.g. rich deposits, abandoned facilities and rare resource fields). Keep plot boundaries and expansion interactions intuitive while terrain within plots retains a natural appearance. Support extensive long-term expansion rather than a small fixed world; do not promise literally unlimited simulation size. Generation must preserve a stable world and avoid progression-blocking resource scarcity. Exact plot sizes, starting ownership, seed rules, resource distribution, expansion limits, landmark frequency, unlock requirements and construction grid rules remain open.
 
+**D-03 — Land expansion requirements (APPROVED):** Option E, standard expansion with special territories. Ordinary neighboring land plots are unlocked using gems and appropriate player-level requirements; routine expansion does not require a separate battle for every plot. Special territories containing particularly valuable deposits, abandoned facilities or rare discoveries may additionally require a specific expedition victory. This reinforces the value of XP and combat rewards while keeping everyday settlement expansion accessible. Exact gem costs, level thresholds, special territory eligibility, victory prerequisites and expansion cost curves remain open. Illustrative plot prices and levels are not approved balance values.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -184,6 +186,7 @@ Pending.
 | C-12 | 2026-11-29 | APPROVED | E: enemy-specific breach damage scaled by remaining health; enemy removed after damage. |
 | D-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) settlement consistent with battlefield, with lively industrial and environmental animations. |
 | D-02 | 2026-11-29 | APPROVED | E+A: handcrafted starting area with guaranteed essential resources, procedural outward expansion in square plots, designed landmarks and rare discoveries. |
+| D-03 | 2026-11-29 | APPROVED | E: ordinary plots require gems and player levels; special territories may additionally require expedition victories. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -191,4 +194,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-03 — decide the requirements for unlocking additional settlement land plots.
+**Next action:** D-04 — decide how much information about unowned land plots is visible before purchase.
