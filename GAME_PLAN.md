@@ -89,6 +89,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-02 — Camera navigation and battlefield size (APPROVED):** Option D, progressively expanding battlefield sizes. Early expeditions use compact battlefields that fit on screen; advanced expeditions introduce larger maps, longer paths and potentially multiple enemy entrances. All maps support zoom, panning and a convenient fit-to-map overview control; larger maps provide a minimap. Maintain readable tower silhouettes, enemy visibility and placement accuracy across supported zoom levels. Larger maps should add strategic opportunities without needlessly burdening the player. Exact map dimensions, camera limits, minimap behavior and route topology remain open.
 
+**C-03 — Tower placement system (APPROVED):** Option D, free placement with strategic terrain. Players may place towers freely on suitable terrain, respecting enemy paths, obstacles, tower overlap and individual tower footprints. Larger towers may require more space. Terrain should provide strategic opportunities and construction restrictions, introduced gradually from straightforward early maps to more specialized later maps. Candidate mechanics include elevation-based range bonuses, aquatic tower placement, forest construction restrictions and terrain-specific bonuses; exact terrain types, modifiers, footprints and obstacle behavior remain open. Provide optional placement snapping for players who prefer organized defenses while retaining free placement as the default. Placement previews should clearly communicate validity and relevant terrain effects.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -146,6 +148,7 @@ Pending.
 | B-06 | 2026-11-29 | APPROVED | E: automatic wave checkpoints and safe exit, crash recovery, one active expedition, no manual rerolls or duplicate rewards. |
 | C-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) battlefield with readable depth and placement. |
 | C-02 | 2026-11-29 | APPROVED | D: progressively larger battlefields, zoom/pan, overview control and minimap on larger maps. |
+| C-03 | 2026-11-29 | APPROVED | D: free tower placement with strategic terrain, tower footprints and optional snapping. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -153,4 +156,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-03 — decide tower placement rules and battlefield construction layout.
+**Next action:** C-04 — decide enemy route topology and whether players can alter paths.
