@@ -143,6 +143,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-02 — Resource acquisition and exclusivity (APPROVED):** Option E, primary and secondary acquisition sources with trading. Maintain distinct primary acquisition methods for industrial materials (settlement extraction and manufacturing) and combat materials (expeditions). Eligible materials may also be obtained in smaller quantities through secondary sources, such as combat loot, settlement discoveries or trading. Enable exchanges of eligible materials at balanced rates so players can specialize without making either gameplay pillar irrelevant (A-01). Special currencies, collectibles and progression rewards should retain their intended acquisition restrictions; trading supplements rather than replaces gameplay. Exact material eligibility, secondary drop rates, trade rates, limits, market mechanics and special currency rules remain open. Example acquisition tables are illustrative only.
 
+**E-03 — Material trading system (APPROVED):** Option E, permanent exchange market with special offers and research. Provide a settlement trading post/exchange facility through which eligible industrial and expedition materials can be exchanged at standard rates on demand once available. Permanent research improves exchange efficiency and may unlock additional eligible materials. Occasional merchant offers provide optional favorable exchanges; never require a time-limited offer for normal progression. Ordinary material trading operates entirely within the game without real money, online connectivity or player-to-player markets. Prevent profitable circular exchanges, rounding exploits and duplication; research and special offers must respect these safeguards. Preserve acquisition restrictions on special currencies, progression and collectibles (E-02). Exact unlock requirements, standard rates, research caps, offer frequency/limits and exchange interface remain open. Example rates and bonuses are illustrative only.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -221,6 +223,7 @@ Pending.
 | D-12 | 2026-11-30 | APPROVED | E: specialized resource biomes with increasingly unusual environments unlocked through progression. |
 | E-01 | 2026-11-30 | APPROVED | D: gradually expanding resource economy across technological ages, retaining usefulness of older resources. |
 | E-02 | 2026-11-30 | APPROVED | E: distinct primary sources, occasional secondary sources and trading of eligible materials. |
+| E-03 | 2026-11-30 | APPROVED | E: permanent offline material exchange with researchable efficiency and optional special merchant offers. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -228,4 +231,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-03 — decide how the material trading system operates.
+**Next action:** E-04 — decide how permanent gems are earned and which activities may award them.
