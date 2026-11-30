@@ -128,6 +128,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-08 — Building relocation and demolition (APPROVED):** Option E, free relocation with layout editing mode. Players can freely move eligible settlement buildings while retaining all upgrades, and a dedicated layout editor allows multiple building moves to be staged before validating and confirming the arrangement. Original headquarters remains fixed (D-07); extraction facilities must maintain eligible deposit access (D-06); all final footprints must fit suitable owned land without overlap. Demolition returns a partial refund of invested resources, with exact refund rates and handling of stored inventory, active manufacturing jobs and special structures to be finalized separately. Layout changes must not duplicate buildings/resources or grant production from invalid intermediate states. Ordinary relocation does not consume resources. Exact editor controls and implementation details remain open.
 
+**D-09 — Roads and transportation infrastructure (APPROVED):** Option E, optional technologically evolving transportation networks. Resources enter the shared inventory automatically without mandatory road, rail, conveyor or vehicle connections. Players can construct and upgrade transportation infrastructure to earn optional industrial efficiency bonuses, with visual activity evolving alongside technological advancement (e.g. carts, railways, trucks and autonomous vehicles). Buildings remain functional without connections; visual transportation is not a prerequisite for resource delivery. Avoid mandatory routing, congestion management and logistics bottlenecks. Exact network eligibility, bonus formulas, stacking, technology unlocks, infrastructure costs and visual simulation details remain open. Example technologies and percentages are illustrative only.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -202,6 +204,7 @@ Pending.
 | D-06 | 2026-11-30 | APPROVED | D: grid-based settlement construction with resource proximity requirements for extraction facilities. |
 | D-07 | 2026-11-30 | APPROVED | D: fixed upgradeable headquarters with optional regional command centers and localized industrial benefits. |
 | D-08 | 2026-11-30 | APPROVED | E: free settlement relocation preserving upgrades, multi-building layout editor, partial demolition refunds. |
+| D-09 | 2026-11-30 | APPROVED | E: optional evolving transport infrastructure provides efficiency bonuses; shared inventory requires no physical logistics. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -209,4 +212,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-09 — decide whether settlement roads and transport infrastructure are cosmetic, optional bonuses, or required logistics.
+**Next action:** D-10 — decide how terrain obstacles and land preparation affect settlement construction.
