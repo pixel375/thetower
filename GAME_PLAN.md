@@ -84,7 +84,10 @@ Section A vision decisions complete for this planning pass; detailed art, onboar
 
 Section B core gameplay loop decisions complete for this planning pass. Detailed wave controls, economy, special modes and technical save design remain for their dedicated sections.
 ### C. Battlefield fundamentals
-Pending.
+
+**C-01 — Battlefield perspective (APPROVED):** Option B, angled top-down (2.5D). Use a clear, slightly angled overhead view with visible tower/building height and depth, inspired by the readability of Bloons TD 6 rather than a freely rotating full-3D camera. Prioritize recognizable silhouettes, clear paths, accurate tower placement and readable combat effects; tower appearance should evolve substantially with upgrades and technological progression. Maintain performance during large battles. Rendering implementation (2D sprites, 3D assets with fixed camera, or hybrid), camera controls and settlement perspective remain open; this is a visual perspective decision, not an engine or asset-pipeline decision.
+
+Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
 ### E. Economy
@@ -139,6 +142,7 @@ Pending.
 | B-04 | 2026-11-29 | APPROVED | Custom, partly D: regional/tiered expedition concept with player level as the primary unlock mechanism, increasing the value of XP. |
 | B-05 | 2026-11-29 | APPROVED | D+E: progressively longer expeditions with short, medium and long choices as progression permits. |
 | B-06 | 2026-11-29 | APPROVED | E: automatic wave checkpoints and safe exit, crash recovery, one active expedition, no manual rerolls or duplicate rewards. |
+| C-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) battlefield with readable depth and placement. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -146,4 +150,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-01 — decide the battlefield camera and spatial perspective.
+**Next action:** C-02 — decide the battlefield camera framing and navigation controls.
