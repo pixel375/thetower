@@ -78,6 +78,8 @@ Section A vision decisions complete for this planning pass; detailed art, onboar
 
 **B-04 — Expedition selection and unlocks (APPROVED):** Custom, partly D, with player-level-based access as the primary progression mechanism. Use the regional expedition concept with replayable difficulty tiers and potential special expeditions, but make player XP and resulting player levels meaningful by tying expedition availability primarily to level requirements rather than relying on consecutive tier victories alone. Regions and tiers may provide different enemies, layouts, resources and discovery opportunities. Exact regional structure, level thresholds, secondary victory or territory prerequisites, special expedition availability and selection interface remain open; do not treat the illustrative regions, tier ranges or reward tables as approved. Earlier expeditions remain candidates for replay under this structure.
 
+**B-05 — Expedition duration (APPROVED):** Hybrid D+E, progressively longer expeditions with player choice. Early expeditions should be short and approachable; longer, more demanding expeditions become available as players progress. Retain short, medium and long expedition choices across appropriate unlocked difficulty levels, including meaningful short-session opportunities in the endgame. Different durations may offer distinct reward opportunities, but balance rewards so one duration does not invalidate the others. Illustrative normal-speed targets (beginner 5 min, early 15 min, mid-game 30 min, late 45 min, endgame 60 min) are not fixed requirements. Optional endless continuation is excluded from standard duration and follows B-03. Exact durations, wave counts, reward rates, speed controls and save/resume behavior remain open.
+
 Other gameplay loop decisions pending.
 ### C. Battlefield fundamentals
 Pending.
@@ -133,6 +135,7 @@ Pending.
 | B-02 | 2026-11-29 | APPROVED | D: defined victory objective followed by a choice to return or continue; reward scope refined by B-03. |
 | B-03 | 2026-11-29 | APPROVED | Custom: completed waves bank resources and XP; unfinished waves forfeit earnings on loss/withdrawal; victory grants gems, bonus XP/resources and rare-item rewards; endless continuation is reduced-rate resources only with faster difficulty growth. |
 | B-04 | 2026-11-29 | APPROVED | Custom, partly D: regional/tiered expedition concept with player level as the primary unlock mechanism, increasing the value of XP. |
+| B-05 | 2026-11-29 | APPROVED | D+E: progressively longer expeditions with short, medium and long choices as progression permits. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -140,4 +143,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** B-05 — decide the intended duration of a standard expedition.
+**Next action:** B-06 — decide expedition interruption and save/resume behavior.
