@@ -69,7 +69,10 @@ Populate only after the relevant owner decisions. Until then, consult the master
 
 Section A vision decisions complete for this planning pass; detailed art, onboarding, naming and commercial decisions will be addressed in their dedicated sections.
 ### B. Overall gameplay loop
-Pending.
+
+**B-01 — Simultaneous gameplay / main world (APPROVED):** Option A, completely separate activities. The persistent mining settlement is the main world and home hub. Players choose when to initiate tower defense runs, framed as resource-gathering expeditions. Settlement production continues automatically during expeditions, but players cannot manage settlement buildings or research until the run ends and they return to the main world. Do not require simultaneous battlefield/settlement management or screen-switching during combat; this supersedes the simultaneous screen-switching proposal in the master concept. Both gameplay pillars remain equally important under A-01; the settlement being the main hub does not imply a required time allocation. Exact expedition selection, duration, return conditions, production timing and reward settlement remain open.
+
+Other gameplay loop decisions pending.
 ### C. Battlefield fundamentals
 Pending.
 ### D. Permanent world
@@ -120,6 +123,7 @@ Pending.
 | A-04 | 2026-11-29 | APPROVED | D+E: stylized but mature; relaxing settlement and exciting, spectacular battlefield. |
 | A-05 | 2026-11-29 | APPROVED | F with C+D emphasis: combined identity, primarily permanent empire expansion and rare discoveries/collecting. |
 | A-06 | 2026-11-29 | APPROVED | A+B: gameplay-first, minimal optional background lore, no mandatory storytelling. |
+| B-01 | 2026-11-29 | APPROVED | A: persistent mining settlement as main world; player-initiated separate TD resource expeditions; passive settlement production continues. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -127,4 +131,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** B-01 — decide how settlement activity and TD runs interact in time.
+**Next action:** B-02 — decide the basic expedition structure (fixed objective, endless survival, or both).
