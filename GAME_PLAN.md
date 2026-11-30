@@ -157,6 +157,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-09 — Universal key acquisition (APPROVED):** Option E, comprehensive key acquisition. Award guaranteed universal commander-chest keys for successful expedition victories, with random bonus drops during eligible normal combat and additional acquisition opportunities through industrial objectives, achievements and rare settlement discoveries. Higher-difficulty activities should generally provide better key acquisition opportunities. Normal-wave key drops follow B-03 wave completion banking; no keys are awarded in post-victory endless continuation. Preserve E-08's single gameplay-earned key currency and no real-money purchases. Exact reward quantities, probabilities, objective eligibility, difficulty scaling, repeatability and balance against chest costs remain open; all interview examples are illustrative.
 
+**E-10 — Resource storage capacity (APPROVED):** Option E, hybrid storage system. Maintain a shared settlement inventory with individual capacity limits for industrial resource types, rather than a single pooled capacity. General warehouses increase capacity across multiple eligible resources; specialized storage facilities add capacity for particular resource categories. Full capacity pauses production of the affected resource, while unrelated production continues subject to inputs and other operational requirements. Existing inventory is never automatically destroyed when capacity decreases; preserve over-capacity holdings and prevent further ordinary production until sufficient space returns. Expedition-exclusive materials, gems, keys, XP and collectibles are not subject to ordinary warehouse limits. Preserve earned expedition rewards even if an eligible industrial material is already at capacity; exact overflow handling for secondary acquisitions and trades remains open. Exact base capacities, warehouse categories, upgrade values and production/reservation rules remain open; numerical examples are illustrative only.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -242,6 +244,7 @@ Pending.
 | E-07 | 2026-11-30 | APPROVED | D: single player XP progression from combat and meaningful industrial accomplishments; no passive production XP. |
 | E-08 | 2026-11-30 | APPROVED | Custom: one key type purchases rarity-tiered randomized commander chests; rarity governs upgrade ceiling and special attribute count; numerical examples provisional. |
 | E-09 | 2026-11-30 | APPROVED | E: guaranteed victory keys, random eligible combat drops, industrial objectives, achievements and discoveries. |
+| E-10 | 2026-11-30 | APPROVED | E: individual industrial resource caps with general and specialized warehouses; unrestricted expedition-exclusive materials and special currencies. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -249,4 +252,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-10 — decide storage capacity rules for permanent resources.
+**Next action:** E-11 — decide how repeatable industrial resource contracts and objectives are offered.
