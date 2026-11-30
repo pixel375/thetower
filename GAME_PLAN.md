@@ -126,6 +126,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-07 — Settlement headquarters (APPROVED):** Option D, permanent central headquarters and regional command centers. The original headquarters remains fixed at its starting location, is upgradeable, and visibly evolves with technological advancement. Headquarters upgrades can unlock settlement capabilities and infrastructure; exact progression dependencies remain open. As the empire grows, players can construct additional regional command centers offering optional localized industrial benefits, potentially specializing in mining, forestry, manufacturing or storage. Ordinary buildings must not require command-center coverage to operate. Exact bonuses, specialization rules, coverage areas, stacking, unlock conditions and headquarters upgrade costs remain open. Example age-specific appearances are illustrative.
 
+**D-08 — Building relocation and demolition (APPROVED):** Option E, free relocation with layout editing mode. Players can freely move eligible settlement buildings while retaining all upgrades, and a dedicated layout editor allows multiple building moves to be staged before validating and confirming the arrangement. Original headquarters remains fixed (D-07); extraction facilities must maintain eligible deposit access (D-06); all final footprints must fit suitable owned land without overlap. Demolition returns a partial refund of invested resources, with exact refund rates and handling of stored inventory, active manufacturing jobs and special structures to be finalized separately. Layout changes must not duplicate buildings/resources or grant production from invalid intermediate states. Ordinary relocation does not consume resources. Exact editor controls and implementation details remain open.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -199,6 +201,7 @@ Pending.
 | D-05 | 2026-11-29 | APPROVED | D: non-depleting natural deposits with stable, varying production richness. |
 | D-06 | 2026-11-30 | APPROVED | D: grid-based settlement construction with resource proximity requirements for extraction facilities. |
 | D-07 | 2026-11-30 | APPROVED | D: fixed upgradeable headquarters with optional regional command centers and localized industrial benefits. |
+| D-08 | 2026-11-30 | APPROVED | E: free settlement relocation preserving upgrades, multi-building layout editor, partial demolition refunds. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -206,4 +209,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-08 — decide settlement building relocation and demolition rules.
+**Next action:** D-09 — decide whether settlement roads and transport infrastructure are cosmetic, optional bonuses, or required logistics.
