@@ -101,6 +101,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-08 — Construction during combat (APPROVED):** Option D, anytime including while paused. Players can instantly place, upgrade and sell towers during active waves, between waves and while battle simulation is paused, subject to available run coins, unlocks, valid placement and tower-specific restrictions. No tower construction or upgrade timers. While paused, construction decisions take effect without advancing enemies, attacks or resource generation; resume continues from the resulting battlefield state. This supports strategy rather than reaction-speed requirements and is compatible with manual/automatic waves and standard speed controls. Refund percentages, relocation rules and any special tower restrictions remain open.
 
+**C-09 — Tower selling and relocation (APPROVED):** Option D, researchable refund and relocation improvements. Initially, selling towers returns a partial refund of actual run coins invested in purchase and upgrades, and direct relocation is unavailable. Permanent research can increase the refund percentage, unlock relocation and reduce relocation costs. Direct relocation is restricted to between completed waves, retains tower upgrades and requires a valid destination footprint; selling remains available during combat and while paused under C-08. Prevent profit from repeated buying, upgrading, selling or relocating. Suggested refund percentages (70% initially, potentially 85–95% with research) and relocation fees (e.g. 10%) are illustrative rather than approved balance values. Exact research prerequisites, caps, rounding, special tower exceptions and relocation fees remain open.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -165,6 +167,7 @@ Pending.
 | C-06 | 2026-11-29 | APPROVED | Modified D: manual by default, simple persistent Auto toggle, Start Wave button when disabled, no adjustable start delay. |
 | C-07 | 2026-11-29 | APPROVED | B: 1×, 2× and 4× battle speeds available immediately, with pause/resume and no level-based speed unlocks. |
 | C-08 | 2026-11-29 | APPROVED | D: instant tower placement, upgrades and selling between waves, during combat and while paused. |
+| C-09 | 2026-11-29 | APPROVED | D: partial selling refunds initially; research improves refunds and unlocks/reduces the cost of between-wave relocation. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -172,4 +175,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-09 — decide tower selling refunds and relocation rules.
+**Next action:** C-10 — decide battlefield starting conditions and initial tower deployment resources.
