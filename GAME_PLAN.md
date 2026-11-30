@@ -72,6 +72,8 @@ Section A vision decisions complete for this planning pass; detailed art, onboar
 
 **B-01 — Simultaneous gameplay / main world (APPROVED):** Option A, completely separate activities. The persistent mining settlement is the main world and home hub. Players choose when to initiate tower defense runs, framed as resource-gathering expeditions. Settlement production continues automatically during expeditions, but players cannot manage settlement buildings or research until the run ends and they return to the main world. Do not require simultaneous battlefield/settlement management or screen-switching during combat; this supersedes the simultaneous screen-switching proposal in the master concept. Both gameplay pillars remain equally important under A-01; the settlement being the main hub does not imply a required time allocation. Exact expedition selection, duration, return conditions, production timing and reward settlement remain open.
 
+**B-02 — Expedition structure (APPROVED):** Option D, victory objective with optional continuation. A standard TD expedition has a defined minimum victory objective. Upon completing it, the player can return to the settlement with earned rewards or choose to continue fighting increasingly difficult enemies for additional and potentially rarer rewards, including endless survival where applicable. Victory should provide a clear milestone, not force the run to end. Exact wave counts, reward scaling, availability of specialized modes, withdrawal timing, and whether defeat forfeits any rewards remain open. Illustrative wave/reward numbers from the discussion are not approved balance values.
+
 Other gameplay loop decisions pending.
 ### C. Battlefield fundamentals
 Pending.
@@ -124,6 +126,7 @@ Pending.
 | A-05 | 2026-11-29 | APPROVED | F with C+D emphasis: combined identity, primarily permanent empire expansion and rare discoveries/collecting. |
 | A-06 | 2026-11-29 | APPROVED | A+B: gameplay-first, minimal optional background lore, no mandatory storytelling. |
 | B-01 | 2026-11-29 | APPROVED | A: persistent mining settlement as main world; player-initiated separate TD resource expeditions; passive settlement production continues. |
+| B-02 | 2026-11-29 | APPROVED | D: defined victory objective followed by a choice to return or continue for greater rewards. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -131,4 +134,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** B-02 — decide the basic expedition structure (fixed objective, endless survival, or both).
+**Next action:** B-03 — decide how expedition rewards are retained or lost on defeat or voluntary withdrawal.
