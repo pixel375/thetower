@@ -138,7 +138,10 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 Section D permanent world fundamentals complete for this planning pass. Detailed economy, extraction, manufacturing, construction, research and presentation rules remain for their dedicated sections.
 ### E. Economy
-Pending.
+
+**E-01 — Resource categories and economy complexity (APPROVED):** Option D, gradually expanding economy. Begin with a small, approachable set of resources, introducing additional natural materials, refined products, manufactured components and specialized materials as technological ages progress. Distinguish settlement extraction/manufacturing resources, expedition-earned materials, temporary run coins, permanent gems, unlock keys and player XP. Maintain long-term uses for older resources rather than making them obsolete. Do not impose an arbitrary final resource count; content scope should be governed by meaningful gameplay and accessibility. Wood, stone, copper and iron are starting-resource candidates from the original concept; other examples and age-by-age resource counts shown during the interview are illustrative rather than a finalized catalog. Exact resource roster, source exclusivity, storage and exchange rules remain open.
+
+Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
 ### G. Manufacturing
@@ -214,6 +217,7 @@ Pending.
 | D-10 | 2026-11-30 | APPROVED | E: researchable terrain modification with protected resource deposits, unique discoveries and major features. |
 | D-11 | 2026-11-30 | APPROVED | E: safe permanent settlement without destructive threats or mandatory maintenance; optional beneficial events. |
 | D-12 | 2026-11-30 | APPROVED | E: specialized resource biomes with increasingly unusual environments unlocked through progression. |
+| E-01 | 2026-11-30 | APPROVED | D: gradually expanding resource economy across technological ages, retaining usefulness of older resources. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -221,4 +225,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-01 — decide the economy's resource categories and separation between settlement and expedition rewards.
+**Next action:** E-02 — decide how settlement materials and expedition-earned materials are obtained and whether their sources overlap.
