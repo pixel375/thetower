@@ -151,6 +151,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-06 — Temporary battle coin generation (APPROVED):** Option E, comprehensive researchable battle economy. During expeditions, temporary run coins are earned through enemy kills, completed-wave bonuses and eligible economic towers/structures, with additional applicable commander bonuses and permanent economic research. Economic structures enable investment strategies that trade immediate combat power for future income. Coin generation occurs only during active combat simulation or on wave completion; no generation while paused, between waves or while the game is closed. Coins remain run-local, cannot be purchased with gems (E-05), and reset when the expedition ends; the optional endless continuation is part of the same expedition and retains its run-local economy, while permanent reward restrictions remain governed by B-03. Exact kill rewards, wave bonuses, tower income, modifier stacking, continuation balancing and safeguards against stalling enemies for unlimited income remain open. Illustrative income amounts and tower concepts are not finalized balance values.
 
+**E-07 — Player XP acquisition (APPROVED):** Option D, combat and meaningful industrial accomplishments. Maintain a single overall player level. Award XP through completed normal expedition waves and victories (B-03), research completion, construction milestones, territory expansion, industrial objectives and discoveries. Ordinary passive resource production does not generate XP. Reward meaningful accomplishments rather than repetitive demolition/rebuilding, relocation, trading loops or idle time. Preserve the no-XP rule for endless continuation (B-03). Player levels support expedition and territory unlocks (B-04, D-03). Exact XP rewards, repeatability, level curves, milestone definitions and anti-exploit rules remain open; interview examples are illustrative only.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -233,6 +235,7 @@ Pending.
 | E-04 | 2026-11-30 | APPROVED | E: gems primarily from expedition victories, also milestones, discoveries and repeatable industrial objectives; no passive gem extraction or purchases. |
 | E-05 | 2026-11-30 | APPROVED | E: gems for territory, selected permanent upgrades, special unlocks, collectibles and rare offers; no universal resource substitution. |
 | E-06 | 2026-11-30 | APPROVED | E: run-local coins from kills, completed waves, economic towers and applicable commander/research bonuses. |
+| E-07 | 2026-11-30 | APPROVED | D: single player XP progression from combat and meaningful industrial accomplishments; no passive production XP. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -240,4 +243,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-07 — decide how player XP is earned across combat and industrial activities.
+**Next action:** E-08 — decide how commander unlock keys are acquired and categorized.
