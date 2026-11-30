@@ -155,6 +155,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-08 — Commander unlock keys and chests (APPROVED):** Owner's custom approach. Use one universal gameplay-earned key type, spent to purchase randomized commander chests of different rarity tiers rather than directly selecting a commander. Higher-tier chests cost more keys and offer a higher chance of obtaining higher-rarity commanders, while retaining chances of lower rarities. Commander rarity determines maximum commander upgrade tier and number of special attributes; higher rarities support higher upgrade ceilings and more attributes. Special attributes may affect the persistent industrial economy or combat rewards, such as extra mine production, extra wave drops or extra gems per victory; activation/assignment, stacking, values and eligibility remain open, and must respect B-03 (no gems/XP/items from endless continuation). Owner's illustrative examples: common chest costs 25 keys and guarantees common, common commander max Tier 1 with zero attributes; uncommon chest costs 50 keys with 50% common/50% uncommon, uncommon commander max Tier 2 with one attribute; rare chest has 50% rare/30% uncommon/20% common, rare commander max Tier 3 with three attributes. These numerical costs, probabilities, tier ceilings and attribute counts are proposals, not finalized balance values. Keys are not purchasable with real money. Exact key sources, chest catalog, duplicate handling, attribute generation, probability disclosure, save integrity and commander progression remain open. Ordinary offline chests do not imply approval for tradable randomized rewards or Steam Market integration (P remains conditional).
 
+**E-09 — Universal key acquisition (APPROVED):** Option E, comprehensive key acquisition. Award guaranteed universal commander-chest keys for successful expedition victories, with random bonus drops during eligible normal combat and additional acquisition opportunities through industrial objectives, achievements and rare settlement discoveries. Higher-difficulty activities should generally provide better key acquisition opportunities. Normal-wave key drops follow B-03 wave completion banking; no keys are awarded in post-victory endless continuation. Preserve E-08's single gameplay-earned key currency and no real-money purchases. Exact reward quantities, probabilities, objective eligibility, difficulty scaling, repeatability and balance against chest costs remain open; all interview examples are illustrative.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -239,6 +241,7 @@ Pending.
 | E-06 | 2026-11-30 | APPROVED | E: run-local coins from kills, completed waves, economic towers and applicable commander/research bonuses. |
 | E-07 | 2026-11-30 | APPROVED | D: single player XP progression from combat and meaningful industrial accomplishments; no passive production XP. |
 | E-08 | 2026-11-30 | APPROVED | Custom: one key type purchases rarity-tiered randomized commander chests; rarity governs upgrade ceiling and special attribute count; numerical examples provisional. |
+| E-09 | 2026-11-30 | APPROVED | E: guaranteed victory keys, random eligible combat drops, industrial objectives, achievements and discoveries. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -246,4 +249,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-09 — decide acquisition sources for universal commander chest keys.
+**Next action:** E-10 — decide storage capacity rules for permanent resources.
