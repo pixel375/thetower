@@ -91,6 +91,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-03 — Tower placement system (APPROVED):** Option D, free placement with strategic terrain. Players may place towers freely on suitable terrain, respecting enemy paths, obstacles, tower overlap and individual tower footprints. Larger towers may require more space. Terrain should provide strategic opportunities and construction restrictions, introduced gradually from straightforward early maps to more specialized later maps. Candidate mechanics include elevation-based range bonuses, aquatic tower placement, forest construction restrictions and terrain-specific bonuses; exact terrain types, modifiers, footprints and obstacle behavior remain open. Provide optional placement snapping for players who prefer organized defenses while retaining free placement as the default. Placement previews should clearly communicate validity and relevant terrain effects.
 
+**C-04 — Enemy paths and route manipulation (APPROVED):** Custom A+B. Early-tier battlefields have one predetermined enemy path toward the base. Higher tiers introduce multiple predetermined paths and entrances, potentially branching or converging, increasing strategic demands progressively. Players place defenses around these routes but do not construct enemy mazes or manipulate routes as a core mechanic. Path count, geometry, entrance distribution and tier thresholds remain open for map design.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -149,6 +151,7 @@ Pending.
 | C-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) battlefield with readable depth and placement. |
 | C-02 | 2026-11-29 | APPROVED | D: progressively larger battlefields, zoom/pan, overview control and minimap on larger maps. |
 | C-03 | 2026-11-29 | APPROVED | D: free tower placement with strategic terrain, tower footprints and optional snapping. |
+| C-04 | 2026-11-29 | APPROVED | Custom A+B: single predetermined path in early tiers, multiple predetermined paths in higher tiers. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -156,4 +159,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-04 — decide enemy route topology and whether players can alter paths.
+**Next action:** C-05 — decide enemy wave composition and spawn timing.
