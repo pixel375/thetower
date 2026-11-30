@@ -99,6 +99,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-07 — Battle speed and pause controls (APPROVED):** Option B, standard speed controls. Provide 1×, 2× and 4× battle speed settings immediately to all players, with a pause/resume control; no level-based speed unlocks or higher-speed progression requirements. Speed changes should accelerate combat simulation consistently without changing per-wave difficulty or rewards. Settlement production must not be multiplied by combat speed; its time basis and offline production rules will be finalized separately. Exact control layout, speed preference persistence, and permitted actions while paused remain open.
 
+**C-08 — Construction during combat (APPROVED):** Option D, anytime including while paused. Players can instantly place, upgrade and sell towers during active waves, between waves and while battle simulation is paused, subject to available run coins, unlocks, valid placement and tower-specific restrictions. No tower construction or upgrade timers. While paused, construction decisions take effect without advancing enemies, attacks or resource generation; resume continues from the resulting battlefield state. This supports strategy rather than reaction-speed requirements and is compatible with manual/automatic waves and standard speed controls. Refund percentages, relocation rules and any special tower restrictions remain open.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -162,6 +164,7 @@ Pending.
 | C-05-FUTURE | 2026-11-29 | DEFERRED | Evaluate budget-constrained procedural wave generation with designed special waves after the fixed-wave baseline is established. |
 | C-06 | 2026-11-29 | APPROVED | Modified D: manual by default, simple persistent Auto toggle, Start Wave button when disabled, no adjustable start delay. |
 | C-07 | 2026-11-29 | APPROVED | B: 1×, 2× and 4× battle speeds available immediately, with pause/resume and no level-based speed unlocks. |
+| C-08 | 2026-11-29 | APPROVED | D: instant tower placement, upgrades and selling between waves, during combat and while paused. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -169,4 +172,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-08 — decide when players may place, upgrade and sell towers during expeditions.
+**Next action:** C-09 — decide tower selling refunds and relocation rules.
