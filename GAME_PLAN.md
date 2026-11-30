@@ -114,6 +114,8 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-01 — Settlement visual perspective (APPROVED):** Option B, angled top-down (2.5D), consistent with the battlefield perspective in C-01. Buildings, natural features and machinery should have visible height and depth, with a coherent visual identity and reusable environmental assets where practical. Make the settlement feel alive through appropriate animations such as rotating drills, swaying trees, factory smoke, operating machinery, visible resource extraction/transport and visual building changes as upgrades progress. These are visual presentation goals, not approval of a mandatory logistics simulation. Exact camera controls, rendering implementation and art pipeline remain open.
 
+**D-02 — Settlement map and expansion structure (APPROVED):** Hybrid E+A. Use square land plots for permanent settlement expansion, beginning with a deliberately designed central starting region with guaranteed essential resource access sufficient for early progression. Beyond the starting region, reveal procedurally generated plots as players expand outward, with deliberately designed landmarks and opportunities for rare discoveries (e.g. rich deposits, abandoned facilities and rare resource fields). Keep plot boundaries and expansion interactions intuitive while terrain within plots retains a natural appearance. Support extensive long-term expansion rather than a small fixed world; do not promise literally unlimited simulation size. Generation must preserve a stable world and avoid progression-blocking resource scarcity. Exact plot sizes, starting ownership, seed rules, resource distribution, expansion limits, landmark frequency, unlock requirements and construction grid rules remain open.
+
 Other permanent world decisions pending.
 ### E. Economy
 Pending.
@@ -181,6 +183,7 @@ Pending.
 | C-11 | 2026-11-29 | APPROVED | B: basic next-wave preview showing enemy types and quantities; no research-gated intelligence. |
 | C-12 | 2026-11-29 | APPROVED | E: enemy-specific breach damage scaled by remaining health; enemy removed after damage. |
 | D-01 | 2026-11-29 | APPROVED | B: angled top-down (2.5D) settlement consistent with battlefield, with lively industrial and environmental animations. |
+| D-02 | 2026-11-29 | APPROVED | E+A: handcrafted starting area with guaranteed essential resources, procedural outward expansion in square plots, designed landmarks and rare discoveries. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -188,4 +191,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-02 — decide the permanent settlement map structure and expansion geometry.
+**Next action:** D-03 — decide the requirements for unlocking additional settlement land plots.
