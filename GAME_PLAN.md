@@ -161,7 +161,9 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-11 — Industrial contracts and objectives (APPROVED):** Option E, comprehensive industrial contract board. Offer generated repeatable industrial contracts with selectable industrial categories, progressive difficulty tiers and occasional rare contracts with exceptional rewards. Completing a contract consumes its required materials and can award gems, universal commander keys, XP and eligible special rewards (E-04, E-07, E-09). New contracts become available after completion or dismissal without mandatory daily resets or real-world waiting periods. Requests must use reasonably obtainable materials for the player's progression; higher-tier contracts should offer greater rewards commensurate with requirements. Contract generation, dismissal and replacement must resist free reroll farming, duplicate redemption and reward exploits. Exact category roster, tier unlocks, reputation implementation if any, contract slots, rarity probabilities, rewards, replacement safeguards and interface remain open. Interview examples are illustrative only.
 
-Other economy decisions pending.
+**E-12 — Starting inventory and economy (APPROVED):** Option E, starting resource package and first commander chest. New civilizations begin with a Level 1 headquarters, initial owned territory with guaranteed essential resource access (D-02), basic inventory capacity, sufficient initial construction materials to establish their first extraction facilities, basic tower access, an unlocked beginner expedition and one free common commander chest. Players construct their initial production facilities themselves rather than receiving a prebuilt industrial settlement. The starter chest guarantees a common commander under E-08; every eligible starter commander must be viable for beginner expeditions without a significant starting disadvantage. Provide early access to both gameplay pillars and introduce the collection system promptly. The free chest is a one-time entitlement per new civilization, not a repeatable reward within the same save. Exact starting quantities, eligible commander pool, initial unlocks and onboarding sequence remain open; the illustrated wood, stone, copper, iron and gem quantities are not finalized.
+
+Section E economy fundamentals complete for this planning pass. Detailed production, storage infrastructure, commander mechanics, rewards, research pacing and numerical balancing remain for their dedicated sections.
 ### F. Extraction and construction
 Pending.
 ### G. Manufacturing
@@ -248,6 +250,7 @@ Pending.
 | E-09 | 2026-11-30 | APPROVED | E: guaranteed victory keys, random eligible combat drops, industrial objectives, achievements and discoveries. |
 | E-10 | 2026-11-30 | APPROVED | E: individual industrial resource caps with general and specialized warehouses; unrestricted expedition-exclusive materials and special currencies. |
 | E-11 | 2026-11-30 | APPROVED | E: generated industrial contract board with selectable categories, progressive tiers, rare opportunities and material-consuming fulfillment. |
+| E-12 | 2026-11-30 | APPROVED | E: initial resource package, basic headquarters and expedition access, one free common commander chest; player builds first extraction facilities. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -255,4 +258,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-12 — decide the starting inventory and initial industrial economy.
+**Next action:** F-01 — decide the extraction building and resource assignment model.
