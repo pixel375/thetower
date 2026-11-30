@@ -134,7 +134,9 @@ Section C battlefield fundamentals complete for this planning pass. Detailed ene
 
 **D-11 — Settlement safety and environmental threats (APPROVED):** Option E, safe settlement with beneficial environmental events. The permanent settlement is protected from hostile attacks, destructive disasters, machinery breakdowns, deterioration and mandatory repair/maintenance. Occasional beneficial environmental or industrial events may grant temporary production bonuses, bonus resources or other opportunities without jeopardizing accumulated progress. Missing an event must not incur a penalty; do not require constant monitoring. Ordinary resource, storage and operational constraints remain applicable. Example rainfall, geological discoveries, industrial breakthroughs and travelling merchants are candidate events rather than individually approved features. Exact event frequency, duration, rewards, offline behavior and notification rules remain open.
 
-Other permanent world decisions pending.
+**D-12 — Environmental variety and biomes (APPROVED):** Option E, specialized resource biomes with progression-based environments. Different biomes provide distinct resource concentrations and opportunities for specialized industrial districts; higher player levels and technological advancement unlock access to increasingly unusual environments and discoveries. Procedural generation should create natural transitions between neighboring biomes and maintain guaranteed essential resources in the starting region (D-02). Biomes must not introduce destructive environmental threats or mandatory survival mechanics (D-11). Temperate grasslands, forests, mountains, arid regions, frozen regions and anomalous regions are candidate environments, not individually finalized content. Exact biome roster, generation rules, resource distribution and progression requirements remain open.
+
+Section D permanent world fundamentals complete for this planning pass. Detailed economy, extraction, manufacturing, construction, research and presentation rules remain for their dedicated sections.
 ### E. Economy
 Pending.
 ### F. Extraction and construction
@@ -211,6 +213,7 @@ Pending.
 | D-09 | 2026-11-30 | APPROVED | E: optional evolving transport infrastructure provides efficiency bonuses; shared inventory requires no physical logistics. |
 | D-10 | 2026-11-30 | APPROVED | E: researchable terrain modification with protected resource deposits, unique discoveries and major features. |
 | D-11 | 2026-11-30 | APPROVED | E: safe permanent settlement without destructive threats or mandatory maintenance; optional beneficial events. |
+| D-12 | 2026-11-30 | APPROVED | E: specialized resource biomes with increasingly unusual environments unlocked through progression. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -218,4 +221,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** D-12 — decide the permanent settlement's environmental variety and biome progression.
+**Next action:** E-01 — decide the economy's resource categories and separation between settlement and expedition rewards.
