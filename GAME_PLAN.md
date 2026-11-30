@@ -147,6 +147,8 @@ Section D permanent world fundamentals complete for this planning pass. Detailed
 
 **E-04 — Gem acquisition (APPROVED):** Option E, multiple sources with repeatable industrial objectives. Expedition victories remain the primary gem source; achievements, progression milestones, rare discoveries and repeatable industrial objectives/contracts can additionally award gems. No ordinary passive gem extraction or purchasable gems. Avoid daily login requirements and real-world time restrictions on ordinary gem acquisition. Industrial objectives should reward meaningful production accomplishments rather than automatic unlimited gem generation; preserve combat's relevance and the resource-only endless continuation restriction (B-03). Exact rewards, objective requirements, repeatability rules and balance between industrial and combat acquisition remain open. Example rewards and objectives are illustrative only.
 
+**E-05 — Gem spending (APPROVED):** Option E, strategic permanent purchases and special opportunities. Gems are used for territory expansion, selected permanent upgrades, special unlocks, collectible opportunities and occasional rare merchant offers. Candidate purchases include supplementary commander unlock costs, rare blueprints and special settlement customization; exact catalog and prices remain open. Gems must not become a universal substitute for ordinary resources or replace mining, manufacturing and combat progression. Do not use gems to revive after defeat, purchase temporary battle coins or skip artificial waiting timers. Preserve the earned-only currency rules in E-04 and distinct unlock requirements for collectibles and commanders. Example prices are illustrative only.
+
 Other economy decisions pending.
 ### F. Extraction and construction
 Pending.
@@ -227,6 +229,7 @@ Pending.
 | E-02 | 2026-11-30 | APPROVED | E: distinct primary sources, occasional secondary sources and trading of eligible materials. |
 | E-03 | 2026-11-30 | APPROVED | E: permanent offline material exchange with researchable efficiency and optional special merchant offers. |
 | E-04 | 2026-11-30 | APPROVED | E: gems primarily from expedition victories, also milestones, discoveries and repeatable industrial objectives; no passive gem extraction or purchases. |
+| E-05 | 2026-11-30 | APPROVED | E: gems for territory, selected permanent upgrades, special unlocks, collectibles and rare offers; no universal resource substitution. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -234,4 +237,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** E-05 — decide permanent gem spending categories.
+**Next action:** E-06 — decide how temporary expedition coins are earned during combat.
