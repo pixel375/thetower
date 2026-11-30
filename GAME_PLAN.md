@@ -65,7 +65,9 @@ Populate only after the relevant owner decisions. Until then, consult the master
 
 **A-05 — Signature gameplay hook (APPROVED):** Custom F, emphasizing C and D. Combine all five pillars: technological evolution, extraordinary tower synergies, permanent empire expansion, rare discoveries/collecting and increasing combat power. The distinctive player fantasy and primary selling points are building an increasingly expansive permanent industrial empire and discovering/collecting rare towers, commanders, blueprints, experimental technologies and special upgrades. Technology progression and exciting tower combinations support these core attractions; combat power and records sustain replayability. Keep collection meaningful and empire growth tangible. Do not interpret this as approval of paid loot boxes, tradable power or any specific rarity/drop system; those rules and market feasibility remain open.
 
-Other vision decisions pending.
+**A-06 — Story and world lore (APPROVED):** Hybrid A+B, strongly gameplay-first. Owner dislikes story-heavy games and wants to jump directly into gameplay. Use minimal background context only where it naturally explains the world, enemies, equipment or terminology. Short optional descriptions are acceptable; no mandatory narrative, cutscenes, lengthy dialogue, story-driven campaign, lore collection requirements or story gates. Onboarding should be practical and playable rather than narrative exposition.
+
+Section A vision decisions complete for this planning pass; detailed art, onboarding, naming and commercial decisions will be addressed in their dedicated sections.
 ### B. Overall gameplay loop
 Pending.
 ### C. Battlefield fundamentals
@@ -117,6 +119,7 @@ Pending.
 | A-03 | 2026-11-29 | APPROVED | E: evolving technological civilization, from primitive tools to futuristic experimental technology. |
 | A-04 | 2026-11-29 | APPROVED | D+E: stylized but mature; relaxing settlement and exciting, spectacular battlefield. |
 | A-05 | 2026-11-29 | APPROVED | F with C+D emphasis: combined identity, primarily permanent empire expansion and rare discoveries/collecting. |
+| A-06 | 2026-11-29 | APPROVED | A+B: gameplay-first, minimal optional background lore, no mandatory storytelling. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -124,4 +127,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** A-06 — decide the narrative framing and role of story.
+**Next action:** B-01 — decide how settlement activity and TD runs interact in time.
