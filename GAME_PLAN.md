@@ -97,6 +97,8 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-06 — Wave initiation and preparation (APPROVED):** Option D with modifications. Default to manual wave initiation for new players: between waves, display a Start Wave button and wait for the player's input. Provide a simple Auto toggle; when enabled, subsequent waves start automatically after the preceding wave is cleared, without a user-configurable countdown or preparation-time selector. Disabling Auto restores the manual Start Wave button for the next wave; it does not interrupt a wave already underway. Persist the player's Auto/manual preference across future rounds and expeditions, including game restarts, until the player changes it. Preparation time does not itself award combat rewards. Upcoming-wave previews and exceptional transitions (such as the expedition victory/continuation choice under B-02) must remain compatible with this system; exact preview and transition details remain open.
 
+**C-07 — Battle speed and pause controls (APPROVED):** Option B, standard speed controls. Provide 1×, 2× and 4× battle speed settings immediately to all players, with a pause/resume control; no level-based speed unlocks or higher-speed progression requirements. Speed changes should accelerate combat simulation consistently without changing per-wave difficulty or rewards. Settlement production must not be multiplied by combat speed; its time basis and offline production rules will be finalized separately. Exact control layout, speed preference persistence, and permitted actions while paused remain open.
+
 Other battlefield decisions pending.
 ### D. Permanent world
 Pending.
@@ -159,6 +161,7 @@ Pending.
 | C-05 | 2026-11-29 | APPROVED | A initially: predetermined enemy waves and spawn sequences; explore D (controlled randomness and special waves) in the future. |
 | C-05-FUTURE | 2026-11-29 | DEFERRED | Evaluate budget-constrained procedural wave generation with designed special waves after the fixed-wave baseline is established. |
 | C-06 | 2026-11-29 | APPROVED | Modified D: manual by default, simple persistent Auto toggle, Start Wave button when disabled, no adjustable start delay. |
+| C-07 | 2026-11-29 | APPROVED | B: 1×, 2× and 4× battle speeds available immediately, with pause/resume and no level-based speed unlocks. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -166,4 +169,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-07 — decide battle speed and pause controls.
+**Next action:** C-08 — decide when players may place, upgrade and sell towers during expeditions.
