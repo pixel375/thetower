@@ -107,7 +107,9 @@ Section B core gameplay loop decisions complete for this planning pass. Detailed
 
 **C-11 — Upcoming wave information (APPROVED):** Option B, basic wave preview. Show the next wave's enemy types and quantities in a clear, concise preview, available to all players without research prerequisites. Do not clutter the wave preview with detailed HP, armor, movement speed, resistances, abilities or spawn entrance statistics. Detailed enemy reference information elsewhere, if desired, remains a separate design decision. Research-gated wave intelligence and extended future-wave previews are not part of the approved scope. Keep the preview compatible with manual and automatic wave progression under C-06.
 
-Other battlefield decisions pending.
+**C-12 — Enemy damage to the base (APPROVED):** Option E, enemy-specific damage scaled by remaining health. Each enemy archetype has a defined maximum breach damage. When an enemy reaches the base, apply a single damage event scaled by its remaining health fraction (maximum breach damage × current HP / maximum HP), then remove the enemy from the battlefield; enemies do not remain to continuously attack the base. Partial damage inflicted by towers therefore reduces the threat of a surviving enemy. Exact breach damage values, rounding/minimum damage, shield absorption and regeneration interactions remain open for balance and defensive-base design. The example juggernaut values shown during the interview are illustrative only.
+
+Section C battlefield fundamentals complete for this planning pass. Detailed enemy, tower, defensive base, terrain and combat economy specifications remain for their dedicated sections.
 ### D. Permanent world
 Pending.
 ### E. Economy
@@ -174,6 +176,7 @@ Pending.
 | C-09 | 2026-11-29 | APPROVED | D: partial selling refunds initially; research improves refunds and unlocks/reduces the cost of between-wave relocation. |
 | C-10 | 2026-11-29 | APPROVED | D: expedition-specific starting coins with permanent research and applicable commander/technology bonuses. |
 | C-11 | 2026-11-29 | APPROVED | B: basic next-wave preview showing enemy types and quantities; no research-gated intelligence. |
+| C-12 | 2026-11-29 | APPROVED | E: enemy-specific breach damage scaled by remaining health; enemy removed after damage. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -181,4 +184,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** C-12 — decide how enemies damage the defensive base upon reaching the end of a path.
+**Next action:** D-01 — decide the permanent settlement's spatial perspective.
