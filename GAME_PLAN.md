@@ -293,7 +293,9 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-11 — Passive bonus activation and commander assignments (APPROVED):** Option A, strict role-based activation. The selected combat commander provides only applicable combat-related attributes and fused mod effects; commanders assigned to mining HQ provide only applicable industrial/settlement-related attributes and fused mod effects. Mixed-role attributes and mods may be inactive in a particular assignment, deliberately increasing the value of commanders whose original attributes and permanent mods synergize with a chosen role. The user illustrates a commander with +10 attack, +1 mining and +5 health as better suited to combat than one with +5 storage, +1 health and +7 gathering speed; values are illustrative, not stat definitions. Up to three unlocked HQ assignments remain available (J-01), distinct from the one combat commander, with no double assignment. Unassigned commanders do not provide active bonuses under this assignment model. Applicable industrial percentage bonuses combine additively as established in F-12; applicable combat percentage bonuses follow H-09. HQ-assigned industrial bonuses participate in ordinary offline production (F-05) when assigned. Temporary expedition upgrades do not improve mining production. Distinguish original immutable attributes from fused mods and display inactive effects in commander inspection (J-06, J-10). Exact attribute taxonomy, stat units, caps, when combat bonuses activate relative to selection/placement, assignment change timing and storage-capacity handling remain open; no cross-role bonus exceptions are approved. No implementation is authorized.
 
-Other commander decisions pending.
+**J-12 — Unwanted and duplicate commanders (APPROVED):** Option E, with explicit unlimited commander collection, storage, favorites, sorting and optional recycling for keys. Players can retain unlimited individual commanders, move unwanted commanders to storage (reversible archiving, not deletion), mark favorites, and sort/filter the collection. Storage is for organization and does not impose a separate ownership cap. Players may voluntarily and permanently recycle unwanted commanders for a small predictable rarity-dependent key return; no forced recycling or automatic duplicate conversion. Recycling permanently destroys the individual commander, its attached mods and its instance-specific player-owned upgrade unlocks; fused mods cannot be recovered (J-06, J-09). Protect favorited and assigned commanders from accidental recycling and require clear confirmation of irreversible loss. Key returns must be balanced against chest prices and outcome probabilities to prevent profitable recycling loops (E-08, J-04). Exact key amounts, filters, storage presentation and safeguards for the last usable combat commander remain open. Future sale on the Steam Market is a desired post-launch feature, conditional on technical and platform feasibility; preserve J-06/J-07 transfer semantics (original rolls, rarity and fused mods transfer; player-owned upgrade paths reset). No actual trading integration or implementation is authorized by this decision.
+
+**Section J complete — J-01 through J-12 approved.**
 ### K. Synergies and discoveries
 Pending.
 ### L. Enemies and bosses
@@ -431,6 +433,7 @@ Pending.
 | J-09 | 2026-12-01 | APPROVED | E: universal mod slots with item-specific compatibility and stacking restrictions; working rarity capacities 2–3–4–5–6–8. |
 | J-10 | 2026-12-01 | APPROVED | A: original rolled base stats, attribute types and strengths are immutable; improvements only through separate fused mods and expedition upgrades. |
 | J-11 | 2026-12-01 | APPROVED | A: strict role-specific activation; mixed attributes/mods may be inactive, rewarding synergistic combat or industrial builds. |
+| J-12 | 2026-12-01 | APPROVED | E: unlimited collection, reversible storage, favorites, sorting, voluntary key recycling; future Steam Market sales conditional on feasibility. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -438,4 +441,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-12 — decide how unwanted and duplicate commanders are managed.
+**Next action:** K-01 — decide the primary discovery sources for commander mods and other rare collectible items.
