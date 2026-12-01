@@ -327,6 +327,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **L-02 — Enemy archetypes and combat roles (APPROVED):** Option B, expanded combat archetypes. Include standard, fast, heavy and boss-class enemies, and expand the roster with armored enemies, swarms, shielded enemies, regenerative enemies and enemies with specific damage resistances. These roles may be expressed through different regional and technological enemy families (L-01). Introduce mechanics progressively, preserving accessible early combat and the previously approved damage types, armor, resistance and status effects (I-11, I-12). Provide relevant enemy defensive information before expedition loadout selection. Interactive support units that heal, strengthen or accelerate other enemies, enemy spawning, tower disruption, coordinated formations and adaptive defenses from options C–E are not approved as foundational mechanics; reconsider only through an explicit later decision. Boss-specific mechanics remain open. Exact enemy roster, introduction schedule, values, visual designs, shield and regeneration rules are not finalized. No implementation authorized.
 
+**L-03 — Enemy difficulty scaling (APPROVED):** Option E, hybrid scaling. Combine controlled statistical scaling, increasing enemy quantities, stronger enemy variants and increasingly challenging wave compositions across waves, expedition tiers and difficulty levels. Use data-driven base enemy statistics, configurable scaling curves and individually configured wave compositions, allowing expedition-specific overrides. Prefer conservative health growth and modest bounded movement-speed growth rather than relying solely on inflated health or excessive enemy counts; maintain readable combat and performance budgets. Armor, shields, regeneration, HQ breach damage, quantities and spawn frequency may scale through independently configured rules appropriate to each enemy archetype (L-02); do not introduce unapproved interactive or disruptive enemy mechanics. Preserve predetermined waves for initial development (C-05), fixed victory followed by optional endless continuation with accelerated difficulty growth and reduced resource-only rewards (B-02, B-03), and enemy-specific breach damage scaled by remaining health fraction (C-12). Exact curves, limits, wave templates, tier/difficulty multipliers, speed caps, and enemy values remain provisional; simulator examples are not approved numerical formulas. No implementation authorized.
+
 Other enemy decisions pending.
 ### M. Battle modes
 Pending.
@@ -476,6 +478,7 @@ Pending.
 | K-12 | 2026-12-01 | APPROVED | E: independent randomized probabilities without pity systems; separate one-time milestone collectible rewards. |
 | L-01 | 2026-12-01 | APPROVED | E: evolving mixed enemy ecosystem across technological ages, regional enemy families and continued relevance of earlier enemy variants. |
 | L-02 | 2026-12-01 | APPROVED | B: expanded combat archetypes including armor, swarms, shields, regeneration and damage resistances; advanced interactive/disruptive behavior not approved. |
+| L-03 | 2026-12-01 | APPROVED | E: hybrid statistical, quantity, variant and composition scaling; data-driven curves and expedition-specific overrides. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -483,4 +486,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-03 — decide enemy health, speed, armor and difficulty scaling across expedition tiers and waves.
+**Next action:** L-04 — decide ground and flying enemy movement and tower targeting eligibility.
