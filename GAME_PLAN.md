@@ -329,6 +329,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **L-03 — Enemy difficulty scaling (APPROVED):** Option E, hybrid scaling. Combine controlled statistical scaling, increasing enemy quantities, stronger enemy variants and increasingly challenging wave compositions across waves, expedition tiers and difficulty levels. Use data-driven base enemy statistics, configurable scaling curves and individually configured wave compositions, allowing expedition-specific overrides. Prefer conservative health growth and modest bounded movement-speed growth rather than relying solely on inflated health or excessive enemy counts; maintain readable combat and performance budgets. Armor, shields, regeneration, HQ breach damage, quantities and spawn frequency may scale through independently configured rules appropriate to each enemy archetype (L-02); do not introduce unapproved interactive or disruptive enemy mechanics. Preserve predetermined waves for initial development (C-05), fixed victory followed by optional endless continuation with accelerated difficulty growth and reduced resource-only rewards (B-02, B-03), and enemy-specific breach damage scaled by remaining health fraction (C-12). Exact curves, limits, wave templates, tier/difficulty multipliers, speed caps, and enemy values remain provisional; simulator examples are not approved numerical formulas. No implementation authorized.
 
+**L-04 — Ground, flying and specialized enemy movement (APPROVED):** Modified option E, exactly three movement categories for the planned design. Ground enemies follow the predetermined ground path(s) (C-04). Normal flying enemies also follow the predetermined path(s), but only towers with aerial targeting capability may target them. Advanced flying enemies are slower than normal flying enemies but may travel directly toward the defended HQ, ignoring the ordinary path and ground terrain obstacles. Both flying categories share the same aerial targeting eligibility; no separate advanced-air-only counter is required. Introduce flying categories progressively when suitable defensive towers are available, with clear expedition previews of aerial threats and tower descriptions of ground-only, air-only or dual-purpose targeting. Preserve existing range, line-of-sight and eligible-target rules (I-09, I-10); ignoring ground paths for movement does not automatically waive tower attack restrictions. No underground, burrowing, teleporting or additional movement categories are approved. Exact introduction tiers, speeds, direct-flight spawn points, aerial line-of-sight treatment and targeting progress calculation for different routes remain open. No implementation authorized.
+
 Other enemy decisions pending.
 ### M. Battle modes
 Pending.
@@ -479,6 +481,7 @@ Pending.
 | L-01 | 2026-12-01 | APPROVED | E: evolving mixed enemy ecosystem across technological ages, regional enemy families and continued relevance of earlier enemy variants. |
 | L-02 | 2026-12-01 | APPROVED | B: expanded combat archetypes including armor, swarms, shields, regeneration and damage resistances; advanced interactive/disruptive behavior not approved. |
 | L-03 | 2026-12-01 | APPROVED | E: hybrid statistical, quantity, variant and composition scaling; data-driven curves and expedition-specific overrides. |
+| L-04 | 2026-12-01 | APPROVED | Modified E: ground and normal flying follow paths; slower advanced flying takes direct routes; both flying types share aerial targeting eligibility; no other movement categories. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -486,4 +489,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-04 — decide ground and flying enemy movement and tower targeting eligibility.
+**Next action:** L-05 — decide enemy shield and regeneration mechanics.
