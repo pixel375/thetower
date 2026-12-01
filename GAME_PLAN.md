@@ -335,6 +335,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **L-06 — Boss encounter frequency (APPROVED):** Modified option D, mini-bosses and final bosses. Standard expeditions are organized into sets of ordinary waves, with a mini-boss encounter at the end of each intermediate set and a main final boss encounter after the last ordinary wave of the run. The final boss is part of the normal expedition's completion requirement, before the victory reward and optional endless continuation (B-02, B-03). No mini-bosses or main bosses spawn in post-victory endless continuation; difficulty still increases at the previously approved accelerated rate using ordinary enemy archetypes and scaling (L-02, L-03). Boss encounters are predefined and communicated through the upcoming wave preview (C-11). Boss defeats may yield ordinary eligible combat rewards, but mod chest discovery remains victory-only (K-08); no additional rare rewards in endless continuation. Exact wave-set lengths, boss encounter numbering, whether a boss encounter includes ordinary enemies, and boss health/abilities/breach behavior remain open. The final boss takes the place of an intermediate mini-boss at the final set boundary; do not assume a separate final-set mini-boss immediately before the final boss without further approval. No implementation authorized.
 
+**L-07 — Boss combat mechanics and abilities (APPROVED):** Option B, specialized defenses. Mini-bosses and main bosses use the approved ordinary enemy mechanics, with substantially stronger statistics and individually configured damage resistances, weaknesses, armor, non-recharging shields and continuous health regeneration where appropriate (L-02, L-03, L-05; I-11). Bosses may use any of the three approved movement categories (L-04), with identical aerial targeting requirements for normal and advanced flying bosses. Distinguish encounters through combinations of existing statistics and defensive properties rather than introducing multi-stage health-triggered behavior, tower disabling, summoned enemies or other active disruptive mechanics. These more complex mechanics are deferred unless explicitly approved in a later revision. Maintain the predefined intermediate mini-boss and final boss schedule and boss-free endless continuation (L-06). Example boss identities (Armored Titan, Shield Guardian, Regenerative Behemoth, Aerial Fortress, Juggernaut) are illustrative, not finalized content. Exact boss statistics, resistance values, movement speeds, visual designs, ordinary enemy accompaniment and breach consequences remain open. No implementation authorized.
+
 Other enemy decisions pending.
 ### M. Battle modes
 Pending.
@@ -488,6 +490,7 @@ Pending.
 | L-04 | 2026-12-01 | APPROVED | Modified E: ground and normal flying follow paths; slower advanced flying takes direct routes; both flying types share aerial targeting eligibility; no other movement categories. |
 | L-05 | 2026-12-01 | APPROVED | A: non-recharging shields absorb damage first; regenerative enemies continuously recover health during active combat. |
 | L-06 | 2026-12-01 | APPROVED | Modified D: mini-bosses at intermediate wave-set boundaries, final boss after last ordinary wave; no bosses in endless continuation. |
+| L-07 | 2026-12-01 | APPROVED | B: bosses use stronger statistics and specialized existing defenses; no multi-stage or active disruptive abilities. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -495,4 +498,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-07 — decide boss combat mechanics and special abilities.
+**Next action:** L-08 — decide boss breach consequences and expedition victory requirements.
