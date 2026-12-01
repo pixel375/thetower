@@ -331,6 +331,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **L-04 — Ground, flying and specialized enemy movement (APPROVED):** Modified option E, exactly three movement categories for the planned design. Ground enemies follow the predetermined ground path(s) (C-04). Normal flying enemies also follow the predetermined path(s), but only towers with aerial targeting capability may target them. Advanced flying enemies are slower than normal flying enemies but may travel directly toward the defended HQ, ignoring the ordinary path and ground terrain obstacles. Both flying categories share the same aerial targeting eligibility; no separate advanced-air-only counter is required. Introduce flying categories progressively when suitable defensive towers are available, with clear expedition previews of aerial threats and tower descriptions of ground-only, air-only or dual-purpose targeting. Preserve existing range, line-of-sight and eligible-target rules (I-09, I-10); ignoring ground paths for movement does not automatically waive tower attack restrictions. No underground, burrowing, teleporting or additional movement categories are approved. Exact introduction tiers, speeds, direct-flight spawn points, aerial line-of-sight treatment and targeting progress calculation for different routes remain open. No implementation authorized.
 
+**L-05 — Enemy shields and regeneration (APPROVED):** Option A, simple shields and continuous health regeneration. Shields absorb incoming damage before underlying health, with excess damage passing through to health; shields do not recharge during an expedition. Regenerative enemies continuously restore health at their configured rate during active combat simulation, including while receiving damage, bounded by maximum health and ceasing upon defeat. No recovery while paused. Shield recharge, damage-interrupted regeneration and separate shield-specific resistance/weakness systems are not approved for the foundational design. Preserve enemy archetype definitions (L-02), controlled scaling (L-03), damage and resistance rules (I-11), and HQ breach damage based on remaining health fraction (C-12); shield capacity is a separate defensive layer, not additional underlying health. Exact shield capacity, regeneration rates, damage mitigation calculation order, visual indicators and explicit confirmation of shield interaction with breach damage remain open. No implementation authorized.
+
 Other enemy decisions pending.
 ### M. Battle modes
 Pending.
@@ -482,6 +484,7 @@ Pending.
 | L-02 | 2026-12-01 | APPROVED | B: expanded combat archetypes including armor, swarms, shields, regeneration and damage resistances; advanced interactive/disruptive behavior not approved. |
 | L-03 | 2026-12-01 | APPROVED | E: hybrid statistical, quantity, variant and composition scaling; data-driven curves and expedition-specific overrides. |
 | L-04 | 2026-12-01 | APPROVED | Modified E: ground and normal flying follow paths; slower advanced flying takes direct routes; both flying types share aerial targeting eligibility; no other movement categories. |
+| L-05 | 2026-12-01 | APPROVED | A: non-recharging shields absorb damage first; regenerative enemies continuously recover health during active combat. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -489,4 +492,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-05 — decide enemy shield and regeneration mechanics.
+**Next action:** L-06 — decide boss encounter frequency and placement within expeditions.
