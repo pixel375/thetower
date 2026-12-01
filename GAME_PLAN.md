@@ -235,6 +235,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-08 — Temporary headquarters upgrades during expeditions (APPROVED):** Option A initially, permanent upgrades only. Establish the expedition HQ's permanent attributes before the run begins from the settlement's HQ level and purchased attribute tiers (H-01 through H-05). Players cannot directly purchase temporary HQ attribute upgrades or emergency repairs with battle coins during expeditions. Battle coins remain focused on deployed tower construction and upgrades and other explicitly approved run-local tower mechanics. Normal health regeneration (H-06) remains available; this decision does not preclude separately approved temporary effects from towers or commanders. Preserve separation of settlement progression and run-local progression, including suspended runs (B-06). Temporary HQ purchases and emergency repair purchases may be reconsidered after gameplay testing, but are not initial requirements. Exact stat snapshot serialization and interaction with future approved combat modifiers remain open.
 
+**H-09 — Combat bonus stacking (APPROVED):** Option A, additive stacking. Applicable percentage bonuses to the same combat attribute from permanent HQ upgrades, commander attributes, individual tower upgrades and any subsequently approved support or temporary combat effects are summed and applied once to the relevant base statistic (base × (1 + sum of applicable fractional percentage bonuses)). Do not compound these bonuses by source or create separate permanent/temporary multiplier categories initially. Apply bonuses only to their eligible attributes; flat stat changes, tower branch base-stat definitions, attack interval conversion, caps, rounding and special effects require explicit balancing definitions. The same general additive principle applies to compatible ordinary enemy resource and battle-coin percentage bonuses. Preserve commander-exclusive improvements to gems and rare-drop chances (H-02), and the permanent-only HQ upgrade rules (H-08). This decision does not itself approve support towers or temporary effects. Exact stat calculation order for flat modifiers and numerical limits remains open; example figures are illustrative.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -350,6 +352,7 @@ Pending.
 | H-06 | 2026-11-30 | APPROVED | B: HQ regenerates after a damage-free delay; further damage resets the delay; no healing during pause or preparation. |
 | H-07 | 2026-11-30 | APPROVED | A initially: passive HQ with no direct attacks; potential HQ weapons deferred until testing. |
 | H-08 | 2026-11-30 | APPROVED | A initially: permanent HQ upgrades only; no direct temporary HQ upgrades or purchased emergency repairs during expeditions. |
+| H-09 | 2026-11-30 | APPROVED | A: additive applicable percentage combat bonuses across sources; preserve commander-exclusive gem and rare-drop improvements. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -357,4 +360,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-09 — decide how permanent global HQ tower bonuses combine with other combat modifiers.
+**Next action:** H-10 — decide how headquarters and permanent combat statistics are presented to players.
