@@ -366,6 +366,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **M-08 — Endless continuation scaling (APPROVED):** Option B, exponential difficulty growth with a fixed reduced resource reward rate. After normal expedition victory and the player's voluntary decision to continue, enemy strength grows multiplicatively with successive additional waves, faster than standard expedition progression. Use configurable exponential scaling for appropriate enemy strength statistics relative to the expedition's endless starting baseline; do not assume every statistic, particularly movement speed or simultaneous enemy count, must grow exponentially without bounds (L-03). Maintain a fixed reduced resource earning rate relative to the configured ordinary reward baseline, rather than progressively increasing or decreasing that rate. Preserve the expedition's eligible resource pool (M-07), wave-completion banking, unfinished-wave forfeiture, previously secured victory rewards and run-local battle coin economy (B-03, E-06, L-11). No mini-bosses or final bosses, XP, gems, keys, mod chests, commander chests or direct collectibles are awarded in endless continuation (L-06, L-12). Working interpretation: no designed final wave or artificial victory limit; escalating difficulty eventually ends the run unless the player withdraws, subject to safe technical limits. Exact exponential multipliers, affected statistics, starting baseline, fixed reward reduction, wave generation patterns and numerical/performance safeguards remain open for balancing. The simulator's 20% growth and 50% reward rate are illustrative, not approved numerical values. No implementation authorized.
 
+**M-09 — Specialized expedition modes (APPROVED):** Option E, standard expeditions first with expandable architecture. Initial development includes the standard level-plus-five-tier expeditions (M-01–M-07) and optional post-victory endless continuation (M-08) only. Design the expedition engine and data definitions to accommodate future configurable objectives, encounter structures, restrictions and reward tables without requiring a core combat-engine rewrite. Do not implement resource rushes, boss gauntlets, restricted defense challenges, experimental defense or a separate territory conquest mode in the initial scope; these are deferred concepts requiring explicit later approval, not launch commitments. Preserve previously approved territory-specific victory prerequisites (D-03, H-11), which may reference normal expeditions without a separate mode. No speculative implementation of specialized mechanics or content is authorized. Exact architecture and future mode selection remain open. No implementation authorized.
+
 Other battle mode decisions pending.
 ### N. Research and long-term progression
 Pending.
@@ -531,6 +533,7 @@ Pending.
 | M-06 | 2026-12-01 | APPROVED | E: independent level/tier reward curves with expedition-specific overrides; preserve resource niches and controlled collectible scarcity. |
 | M-07 | 2026-12-01 | APPROVED | E: expedition-specific primary and secondary combat material pools, progressive advanced materials, visible reward previews and viable earlier farming niches. |
 | M-08 | 2026-12-01 | APPROVED | B: exponential endless enemy strength growth and fixed reduced resource reward rate; preserve boss-free, resource-only permanent rewards. |
+| M-09 | 2026-12-01 | APPROVED | E: standard expeditions and endless continuation first; extensible expedition architecture, specialized modes deferred. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -538,4 +541,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** M-09 — decide what specialized expedition modes beyond standard expeditions and endless continuation should be supported.
+**Next action:** M-10 — decide how expedition selection displays rewards, enemy threats and progression information.
