@@ -192,7 +192,10 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 Section F extraction and construction fundamentals complete for this planning pass. Detailed manufacturing, research, numerical balancing and technical implementation remain for their dedicated sections.
 ### G. Manufacturing
-Pending.
+
+**G-01 — Manufacturing and processing model (APPROVED):** Option E, automatic manufacturing with configurable production modes. Manufacturing facilities process an assigned recipe over time, automatically consuming eligible inputs from shared inventory and depositing outputs into shared storage. Default to continuous production; also support specified-quantity production orders and target-inventory mode that pauses at the desired stock level and resumes as inventory is consumed. Production respects available inputs, output storage capacity and applicable operational constraints, and continues offline under F-05. No mandatory physical logistics (D-09). Initial development may implement continuous production first, followed by the other approved modes. Prevent input loss on blocked output, duplicate fulfillment and competing facilities exceeding shared inventory targets. Exact recipe definitions, cycle times, order cancellation, resource allocation and target coordination remain open. Illustrated recipes and rates are provisional.
+
+Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
 ### I. Towers
@@ -289,6 +292,7 @@ Pending.
 | F-10 | 2026-11-30 | APPROVED | Modified B: general warehouses for basic raw resources, specialized warehouses for crafted resources and other eligible industrial items; simple HQ-capped levels. |
 | F-11 | 2026-11-30 | APPROVED | E: headquarters-based non-extraction building quantity limits, fixed unique-building limits, land-limited roads/decorations; extraction limits unchanged. |
 | F-12 | 2026-11-30 | APPROVED | A initially: additive applicable production bonuses; deposit richness remains a separate multiplier. |
+| G-01 | 2026-11-30 | APPROVED | E: automatic manufacturing with continuous, specified-quantity and target-inventory modes; shared inventory and offline production. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -296,4 +300,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-01 — decide the basic manufacturing and recipe processing model.
+**Next action:** G-02 — decide manufacturing facility types and recipe specialization.
