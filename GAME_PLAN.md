@@ -211,6 +211,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-09 — Shared resource allocation (APPROVED):** Option B, proportional distribution. When eligible manufacturing facilities compete for insufficient shared input materials, allocate available resources proportionally to their requested consumption rather than fixed processing order. Account for existing inventory, available production, required recipe ingredient ratios, electricity efficiency, production modes and output capacity; avoid consuming or reserving ingredients unnecessarily for operations blocked by other inputs or full storage. Allocation should be deterministic, fair, resource-conserving and consistent online and offline. Manual and automatic production priority controls are not initial requirements. Exact multi-input allocation algorithm, treatment of competition with power generation, rounding and batch scheduling remain open. Illustrated resource quantities are provisional.
 
+**G-10 — Manufacturing upgrade benefits (APPROVED):** Option E, production speed through building upgrades and efficiency through permanent research. Ordinary numbered manufacturing facility levels linearly increase base processing speed; recipe ingredient quantities per unit and energy requirements per unit do not automatically decrease with building levels. Separate research may improve material and electricity efficiency. Preserve technology-dependent recipe availability (G-02), HQ level and quantity restrictions (F-09, F-11), power requirements and shortage behavior (G-04, G-05), and proportional material allocation (G-09). Initial development may establish fixed recipe requirements before introducing efficiency research. Prevent zero-cost recipes and profitable circular crafting exploits. Exact speed increments, recipe coefficients, research eligibility, efficiency caps, rounding and power-demand formulas remain open. Illustrated figures are provisional.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -317,6 +319,7 @@ Pending.
 | G-07 | 2026-11-30 | APPROVED | C initially: renewable generation first, fuel-dependent generation covers remaining demand with proportional fuel consumption. |
 | G-08 | 2026-11-30 | APPROVED | A initially: no grid energy storage; unused generation capacity is not accumulated; storage facilities deferred until testing. |
 | G-09 | 2026-11-30 | APPROVED | B: proportional shared material distribution among eligible manufacturing facilities; no priority controls initially. |
+| G-10 | 2026-11-30 | APPROVED | E: linear manufacturing speed increases through upgrades; material and electricity efficiency through research. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -324,4 +327,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-10 — decide how manufacturing facility upgrades affect production and resource efficiency.
+**Next action:** G-11 — decide manufacturing production chain depth and complexity.
