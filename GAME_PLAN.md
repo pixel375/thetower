@@ -319,7 +319,9 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **K-11 — Modification application and protection (APPROVED):** Option E, comprehensive application and planning integrated into the commander modification panel rather than a separate complex menu. Show current and projected statistics, remaining permanent mod slots, compatibility and stacking restrictions, and role-specific active/inactive effects (J-09, J-11). Permit hypothetical multi-mod build planning without consuming items or changing persistent state; allow players to preview both industrial and combat roles. Warn about poor role synergy or wasted effects, but do not block intentional mixed-role builds solely on that basis. Block actual incompatibility, insufficient capacity, unavailable items and defined stacking violations. Protect favorited mods from accidental consumption until explicitly unlocked. Require explicit confirmation that applying mods consumes them and permanently occupies slots; preserve irreversible attachment, fixed mod definitions, and separate randomized commander fusion (J-06, J-09, K-04–K-06). Revalidate ownership, capacity and compatibility at commit, and apply inventory consumption and commander updates atomically without duplication or partial loss. Exact interface layout, batch application handling and mod-specific caps remain open. No implementation authorized.
 
-Other discovery decisions pending.
+**K-12 — Randomness and bad-luck protection (APPROVED):** Option E, independent randomized outcomes with separate milestone rewards. Eligible discovery rolls and chest opening outcomes use their designated probabilities, conditional on their approved source, rarity, difficulty, first-victory and applicable commander bonuses (K-01–K-03, K-08–K-10; E-08, J-04 for commander chests). Previous successes or failures do not trigger pity counters, escalating probabilities, guaranteed outcomes after unlucky streaks or diminishing returns. Significant one-time gameplay achievements and milestones may instead award explicitly defined guaranteed collectible rewards, separate from normal random rolls and regardless of prior luck. Preserve the eligible industrial objective rewards of K-07, ordinary key opening costs for awarded mod chests (K-02), fixed mod item definitions (K-04), and no additional rare rewards during post-victory endless continuation (B-03). Milestones must be persistent and claimable only once per applicable achievement; prevent duplicate claims through reloads or interruptions. Example proposals only: 100 expedition victories -> Rare mod chest; 100 acquired land plots -> Rare territory mod chest; 100 Expert expedition victories -> Legendary mod chest; major HQ milestone -> commander chest. Exact thresholds, reward rarity, commander chest award/opening mechanics and economic balancing remain open. No implementation authorized.
+
+**Section K complete — K-01 through K-12 approved.**
 ### L. Enemies and bosses
 Pending.
 ### M. Battle modes
@@ -467,6 +469,7 @@ Pending.
 | K-09 | 2026-12-01 | APPROVED | E: physical persistent land treasure, free collection into storage or direct opening with keys; one stable discovery opportunity per plot. |
 | K-10 | 2026-12-01 | APPROVED | E: separate specialized reward attributes, relative discovery bonuses, role-specific activation, fixed chest opening odds. |
 | K-11 | 2026-12-01 | APPROVED | E: integrated mod planning and statistical previews, compatibility and role warnings, favorite protection, explicit irreversible confirmation. |
+| K-12 | 2026-12-01 | APPROVED | E: independent randomized probabilities without pity systems; separate one-time milestone collectible rewards. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -474,4 +477,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** K-12 — decide whether rare collectible rewards use bad-luck protection or independent probability rolls.
+**Next action:** L-01 — decide the enemy identity, visual theme and progression model.
