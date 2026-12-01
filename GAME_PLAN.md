@@ -184,6 +184,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-09 — Maximum building levels (APPROVED):** Owner's custom B+C, two-layer level restriction. The central headquarters (HQ) upgrade level cannot exceed the current player level; all other level-based settlement construction/building upgrades are capped by the current HQ level. Thus the progression relationship is building level ≤ HQ level ≤ player level. Increasing player level raises the permitted HQ ceiling but does not automatically upgrade the HQ or other buildings. HQ upgrades must be purchased under ordinary construction rules, and subsequently permit higher upgrades of other buildings. This makes both player XP and headquarters investment meaningful while retaining simple numbered building levels (F-04) and instant upgrades (F-03). No separate research-based level ceiling is introduced by this decision; specific building availability and technology prerequisites remain separate. Exact HQ upgrade costs, individual building content limits and UI presentation remain open.
 
+**F-10 — Warehouse buildings and upgrades (APPROVED):** Modified option B. General warehouses increase individual storage capacities for basic raw industrial resources; specialized warehouses store crafted/refined/manufactured resources and other eligible industrial items rather than merely adding capacity to a subset of resources already covered by general warehouses. This refines E-10's earlier description of general and specialized warehouse coverage; retain individual resource caps, shared inventory, automatic collection, safe over-capacity handling and unrestricted expedition-exclusive materials, gems, keys, XP and collectibles. Both warehouse types use simple numbered upgrade levels with linear capacity increases and the HQ-level ceiling (F-09); upgrades are instant (F-03). Exact resource-category assignments (including what qualifies as other items), warehouse variants, starting capacities, capacity increments, unlocks and construction limits remain open. No per-resource warehouse requirement or advanced storage mechanics is approved initially.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -280,6 +282,7 @@ Pending.
 | F-07 | 2026-11-30 | APPROVED | E: fixed base construction costs, progressively increasing upgrade costs and more advanced material requirements. |
 | F-08 | 2026-11-30 | APPROVED | A initially: linear base extraction production growth per building level; reconsider curves after testing. |
 | F-09 | 2026-11-30 | APPROVED | Custom B+C: HQ level capped by player level; other settlement building levels capped by HQ level. |
+| F-10 | 2026-11-30 | APPROVED | Modified B: general warehouses for basic raw resources, specialized warehouses for crafted resources and other eligible industrial items; simple HQ-capped levels. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -287,4 +290,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-10 — decide warehouse building types and upgrade progression.
+**Next action:** F-11 — decide quantity limits for non-extraction settlement buildings.
