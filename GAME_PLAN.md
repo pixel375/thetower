@@ -170,6 +170,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-02 — Extraction building limits (APPROVED):** Option E, hybrid progression and deposit limits. Player levels determine the overall permitted number of extraction facilities, with generous limits that guide progression without unnecessarily restricting empire growth. Each natural resource deposit also has an individual supported extraction facility capacity, which can increase through permanent research. Deposit size/capacity and stable production richness (D-05) make exploration and specialized extraction districts meaningful; facilities must meet placement/proximity requirements (D-06). Deposits do not deplete. Exact overall limit formulas, capacity distribution, research tiers, allocation rules and balancing remain open; all numerical examples are illustrative only.
 
+**F-03 — Construction and upgrade timing (APPROVED):** Option A initially. All permanent settlement construction and building upgrades complete instantly upon payment of required resources and satisfaction of prerequisites. No functional construction timers, worker requirements or construction queues in the initial implementation. **Future alternatives (DEFERRED):** Owner may later consider progressively longer construction/upgrade times with optional gem expenditure for instant completion, or a worker-based construction system requiring an additional Workers Outpost building, with workers transporting resources from storage to construction/upgrade sites. Neither alternative is approved for initial implementation. Any later gem acceleration would require explicit reconsideration of E-05's restriction on skipping artificial waiting timers; any worker logistics must be reconciled with D-09's optional transportation/shared inventory rules before approval. Research timing remains a separate decision. Visual feedback is not required to impose a functional delay.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -258,6 +260,8 @@ Pending.
 | E-12 | 2026-11-30 | APPROVED | E: initial resource package, basic headquarters and expedition access, one free common commander chest; player builds first extraction facilities. |
 | F-01 | 2026-11-30 | APPROVED | E: dedicated foundational extraction buildings and category-based advanced facilities with visible technological evolution. |
 | F-02 | 2026-11-30 | APPROVED | E: generous player-level extraction building limits and deposit-specific capacities expandable through research. |
+| F-03 | 2026-11-30 | APPROVED | A initially: instant construction and upgrades; potential future timers/gem acceleration or Workers Outpost construction logistics deferred. |
+| F-03-FUTURE | 2026-11-30 | DEFERRED | Evaluate optional gem-accelerated construction timers or workers transporting resources from storage to build/upgrade sites via a Workers Outpost; reconcile E-05 and D-09 before approval. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -265,4 +269,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-03 — decide construction and building upgrade timing.
+**Next action:** F-04 — decide extraction building upgrade structure and progression.
