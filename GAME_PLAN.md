@@ -275,6 +275,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-02 — Commander identities and random generation (APPROVED):** Option E, predefined commander identities with extensive individual variation. Each commander identity has a recognizable name, appearance and core combat style. Individually acquired copies may differ in rarity, base statistic rolls, rarity-dependent special attribute types and attribute strengths; retain them as individually identifiable collectibles rather than automatically converting repeated identities into compensation. Further individual customization through discovered perks, equipment and mods is permitted in principle (I-02, J-01), with exact systems subject to later decisions. Preserve the E-08 key-funded rarity chest model, rarity-dependent maximum upgrade tiers and special attribute counts, and the J-01 single placeable combat commander plus up to three unlocked mining HQ assignment slots. Distinct copies of the same identity can be useful for different roles. Do not infer that common commanders have special attributes contrary to E-08. Exact identity catalog, rarity availability per identity, stat roll ranges, unique identifiers, duplicate disposal or fusion, rerolling, trading eligibility and acquisition probabilities remain open. Example identities, statistics and chest simulation values are illustrative, not finalized. No implementation is authorized.
 
+**J-03 — Commander rarity hierarchy (APPROVED):** Option E, six standard rarity tiers with future expansion potential: Common, Uncommon, Rare, Epic, Legendary and Mythic, in ascending order. The data model should support adding rarities through future content expansions without requiring a redesign; no additional rarities are presently approved. Preserve the E-08 relationship between rarity, maximum commander upgrade tiers and inherent special attribute capacity. The working progression proposal is Common T1/0 attributes, Uncommon T2/1, Rare T3/3, Epic T4/5, Legendary T5/7 and Mythic T6/9. These numerical capacities and tier ceilings are provisional balancing targets, consistent with earlier illustrative examples, rather than finalized values; confirm them in detailed design. Mythic should represent an exceptionally rare collection objective, not a prerequisite for completing ordinary content. Higher rarity represents greater potential, not guaranteed superiority in every assignment; individually rolled statistics and relevant attributes matter (J-02). Rarity colors, chest prices, exact acquisition probabilities, attribute ranges and whether rarity itself can be upgraded remain open. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -404,6 +406,7 @@ Pending.
 | I-12 | 2026-11-30 | APPROVED | E: progressive status effects and predictable interactions; effect-specific stacking rules, caps and anti-permanent-immobilization safeguards. |
 | J-01 | 2026-12-01 | APPROVED | B + partial E: one freely placed combat commander per expedition with paid upgrades, own perks/mods; up to three unlockable passive HQ commander assignments for unused commanders. |
 | J-02 | 2026-12-01 | APPROVED | E: recognizable predefined commander identities with individually rolled rarity, base stats, special attributes and strengths; collectible individual copies. |
+| J-03 | 2026-12-01 | APPROVED | E: six standard rarities from Common through Mythic, extensible for future content; rarity governs upgrade potential and attribute capacity, exact values provisional. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -411,4 +414,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-03 — decide commander rarity tiers, maximum upgrade tiers and special attribute counts.
+**Next action:** J-04 — decide commander chest availability, rarity probabilities and acquisition progression.
