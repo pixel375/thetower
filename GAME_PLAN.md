@@ -233,6 +233,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-07 — Headquarters offensive capabilities (APPROVED):** Option A initially, entirely passive headquarters. The expedition HQ does not directly target, attack or damage enemies; offensive capabilities come from deployed towers and any subsequently approved commander mechanics. Preserve the HQ's role as the defended objective, its health and regeneration mechanics, and its permanent global tower and ordinary enemy reward modifiers (H-01 through H-06). Built-in weapons, weapon slots and researchable HQ attacks are deferred for possible reconsideration after core tower defense testing, not initial requirements.
 
+**H-08 — Temporary headquarters upgrades during expeditions (APPROVED):** Option A initially, permanent upgrades only. Establish the expedition HQ's permanent attributes before the run begins from the settlement's HQ level and purchased attribute tiers (H-01 through H-05). Players cannot directly purchase temporary HQ attribute upgrades or emergency repairs with battle coins during expeditions. Battle coins remain focused on deployed tower construction and upgrades and other explicitly approved run-local tower mechanics. Normal health regeneration (H-06) remains available; this decision does not preclude separately approved temporary effects from towers or commanders. Preserve separation of settlement progression and run-local progression, including suspended runs (B-06). Temporary HQ purchases and emergency repair purchases may be reconsidered after gameplay testing, but are not initial requirements. Exact stat snapshot serialization and interaction with future approved combat modifiers remain open.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -347,6 +349,7 @@ Pending.
 | H-05 | 2026-11-30 | APPROVED | B: ordinary HQ levels improve maximum health and regeneration; other HQ combat/economic bonuses require independent attribute tiers. |
 | H-06 | 2026-11-30 | APPROVED | B: HQ regenerates after a damage-free delay; further damage resets the delay; no healing during pause or preparation. |
 | H-07 | 2026-11-30 | APPROVED | A initially: passive HQ with no direct attacks; potential HQ weapons deferred until testing. |
+| H-08 | 2026-11-30 | APPROVED | A initially: permanent HQ upgrades only; no direct temporary HQ upgrades or purchased emergency repairs during expeditions. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -354,4 +357,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-08 — decide whether headquarters attributes can be temporarily upgraded during an expedition.
+**Next action:** H-09 — decide how permanent global HQ tower bonuses combine with other combat modifiers.
