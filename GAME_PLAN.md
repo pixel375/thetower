@@ -249,6 +249,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-02 — Permanent tower acquisition (APPROVED):** Modified option B, deterministic tower crafting and unlock recipes. Every tower type has a specific, predictable permanent unlock recipe and resource cost, and every upgrade tier of each tower likewise has its own deterministic permanent crafting/unlock recipe and cost. The starting tower access already approved in E-12 remains available through the starting progression; exact starting recipes or pre-unlocked starter treatment remain to be reconciled during content design. Tower types and tower upgrade tiers are never randomly acquired through chests, rare blueprint drops or other chance-based unlocks. Random discoverable special items and perks are reserved for improving commanders, alongside the previously approved commander chest system (E-08); do not introduce random tower acquisition, randomized tower attributes or tower perk discoveries as part of the tower progression system. This supersedes earlier speculative rare tower/blueprint collection concepts, while preserving deterministic collection of distinct towers (I-01). Distinguish permanent recipe unlocks from run-local tower placement and upgrade purchases using battle coins (C-08, E-06); exact relationship between unlocked tiers and run-local upgrade paths, recipe prerequisites, resource quantities and interface remain open. No implementation is authorized by this decision.
 
+**I-03 — Permanent tower tiers and expedition upgrades (APPROVED):** Option E, permanent branching tier unlocks with temporary path selection. In the mining settlement, players permanently craft individual tower types and their upgrade tiers through deterministic recipes (I-02), including tiers along different specialization branches. Permanent unlocks are reusable eligibility, not consumable tower copies. Each newly deployed tower begins at its base tier (T1) during an expedition and spends run-local battle coins to purchase eligible, permanently unlocked upgrade tiers along its specialization path. Permanent crafting does not grant free in-run upgrades or automatically deploy upgraded towers. Multiple branches can be permanently unlocked for the same tower; individual deployments make their own run-local specialization choices. All deployed towers, purchased combat upgrades and unspent battle coins reset when the expedition ends; permanent unlocks persist. Preserve free placement and instantaneous run-local upgrades (C-03, C-08), global additive modifiers (H-09) and deterministic acquisition (I-02). Exact branch counts, branching points, cross-path combinations, maximum tiers, prerequisites and costs remain open. The demonstrated single-branch lock, tier counts and numerical prices are illustrative, not separately approved restrictions.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -368,6 +370,7 @@ Pending.
 | H-12 | 2026-11-30 | APPROVED | A: basic current/max HQ health display in combat; detailed statistics remain on the mining side. |
 | I-01 | 2026-11-30 | APPROVED | E: recognizable tower families with an expanding unique tower collection; keep older towers viable through specialization and upgrades. |
 | I-02 | 2026-11-30 | APPROVED | Modified B: deterministic permanent crafting recipes and costs for every tower and its upgrade tiers; random special items/perks reserved for commanders. |
+| I-03 | 2026-11-30 | APPROVED | E: deterministic permanent branching tier unlocks; deployed towers start at T1 and purchase available branch upgrades with run-local battle coins. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -375,4 +378,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-03 — decide how permanent tower tier unlocks interact with run-local tower upgrades and branching paths.
+**Next action:** I-04 — decide the structure and combination rules of tower specialization branches.
