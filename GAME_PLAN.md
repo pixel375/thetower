@@ -354,6 +354,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **M-02 — Expedition unlock requirements (APPROVED):** Option C, HQ level plus sequential victories within each expedition level. Once the HQ meets the configured requirement for a given expedition level L, its T1 becomes available. The player must achieve a successful victory in T1 before unlocking T2, then T2 before T3, T3 before T4, and T4 before T5 within that level. Victory means successful normal expedition completion including final boss defeat and HQ survival (L-08); endless continuation is not required. Previously unlocked expeditions remain replayable. HQ level is still the sole ordinary level-based requirement, with no redundant player-level gate (H-11); this decision adds sequential victory prerequisites within each level. Working interpretation: each level's tier sequence is independent, so an HQ-eligible higher expedition level's T1 may be attempted without finishing all tiers of the preceding level. Direct HQ-to-expedition level matching shown in the simulator was illustrative; exact HQ requirements per expedition level remain open. Persist unlocks and first-victory flags consistently with B-06 and K-08; no automatic completion credit for a failed or withdrawn expedition. Preserve the five-tier structure and multidimensional difficulty (M-01). No implementation authorized.
 
+**M-03 — Expedition maps and environments (APPROVED):** Option E, hybrid regional maps. Give each expedition level a recognizable environmental identity, with its five tiers using an individually configured mix of shared battlefield layouts, modified variants and unique maps. Variations may include different terrain, vegetation, obstacles, available construction areas, predetermined paths and entry points, subject to approved movement, placement and line-of-sight mechanics (C-02–C-04, I-10, L-04). Reusing a layout is permissible when enemy compositions, statistics and wave schedules create meaningful differences (M-01). Use predetermined, reproducible battlefield maps for initial development rather than procedurally randomized combat layouts or player-selected map pools for a given expedition. This does not change procedural settlement territory generation (D-02). Preserve independent level-tier progression (M-02) and replayable expeditions. Suggested grassland, desert, mountain, industrial, frozen and futuristic environments and the illustrated tier layouts are examples only, not finalized level assignments. Exact biome roster, map sizes, terrain assets, route designs, reuse ratios and map catalog remain open. No implementation authorized.
+
 Other battle mode decisions pending.
 ### N. Research and long-term progression
 Pending.
@@ -513,6 +515,7 @@ Pending.
 | L-12 | 2026-12-01 | APPROVED | B: final boss collectible rewards are mod or commander chests only, opened with keys; no direct collectible drops. |
 | M-01 | 2026-12-01 | APPROVED | Custom: expandable L1T1–L1T5, L2T1–L2T5 and onward; generally increasing multidimensional difficulty with differing wave lengths, speeds and enemy strengths. |
 | M-02 | 2026-12-01 | APPROVED | C: HQ unlocks expedition levels; successful consecutive tier victories unlock T2–T5 within each level. |
+| M-03 | 2026-12-01 | APPROVED | E: recognizable level environments with shared, modified and unique predetermined maps across tiers. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -520,4 +523,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** M-03 — decide how maps and regional environments are assigned to expedition levels and tiers.
+**Next action:** M-04 — decide ordinary wave counts and mini-boss wave-set lengths across expeditions.
