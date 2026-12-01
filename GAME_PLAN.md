@@ -221,6 +221,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 ### H. Defensive base
 **H-01 — Defensive base identity (APPROVED):** Owner's custom approach: the central headquarters in the permanent mining settlement is also the identity of the base defended during tower defense expeditions. Do not require a separate permanent expedition command center. Upgrading the settlement HQ's main building level improves its expedition defensive statistics; additional permanent, independently purchasable defensive stat upgrades are accessed through the HQ in the mining world (for example, +1 maximum HP or +1 HP/sec health regeneration; exact increments are illustrative). The expedition base visually corresponds to the current design and technological appearance of the settlement HQ. Expeditions remain separate activities (B-01); combat damage and defeat affect the run-local representation only, never damaging, degrading or requiring repair of the permanent settlement HQ (D-11). Preserve the HQ's existing industrial roles, fixed location and player-level upgrade ceiling (D-07, F-09, F-11). Exact level-to-stat scaling, defensive upgrade costs and limits, initial stats, shield mechanics, and when run statistics are captured remain open.
 
+**H-02 — Headquarters permanent expedition attributes (APPROVED):** Owner's custom approach. Independently purchasable permanent HQ upgrades include maximum base health, base health regeneration, global tower attack speed, global tower damage, ordinary resource yield per enemy and enemy coin value (run-local battle coins earned per enemy). Resource yield and enemy coin value can increase through repeated upgrade tiers, for example +5 percentage points of ordinary resource yield per tier and +10% enemy coin value; exact increments, stacking formulas and caps remain open. HQ upgrades do not improve gem rewards or rare-drop chances; increases to those rewards/chances are reserved exclusively for commander rarity and commander attributes/statistics. Preserve ordinary baseline expedition rewards and previously approved wave banking and reward eligibility rules (B-03, E-04, E-06, E-09), subject to this explicit restriction on reward modifiers. Clarify exact eligible ordinary enemy resources, rounding, commander interactions and limits during balancing. Shields, resistance and other defensive attributes proposed in H-02 are not approved by this selection. The specific numerical examples are illustrative, not finalized.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -329,6 +331,7 @@ Pending.
 | G-11 | 2026-11-30 | APPROVED | E: gradually deeper and interconnected production chains across technological ages, with inspectable dependencies and bottlenecks. |
 | G-12 | 2026-11-30 | APPROVED | E: comprehensive industrial dashboard with statistics, storage, production chains, automatic bottleneck detection and optional recommendations. |
 | H-01 | 2026-11-30 | APPROVED | Custom: settlement HQ is represented as the defended expedition base; HQ levels improve combat stats, separate permanent HQ stat upgrades, matching visual design, no persistent combat damage. |
+| H-02 | 2026-11-30 | APPROVED | Custom: max HP, HP regeneration, global tower attack speed/damage, ordinary enemy resource yield and battle coin value; gem and rare-drop improvements exclusive to commander rarity/stats. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -336,4 +339,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-02 — decide the permanent HQ defensive statistics and their functions.
+**Next action:** H-03 — decide permanent HQ stat upgrade costs and progression structure.
