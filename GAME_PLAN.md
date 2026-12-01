@@ -263,6 +263,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-09 — Tower targeting controls (APPROVED):** Option E, tower-specific targeting capabilities. Ordinary offensive towers support independently selectable automatic targeting priorities: First (closest to reaching the HQ along its route), Last (furthest from reaching the HQ), Strongest (highest remaining health), Weakest (lowest remaining health), and Closest (nearest to the tower). First is the default for ordinary offensive towers. Players can change supported priorities instantly during combat without paying battle coins. Specialized towers may offer additional targeting options appropriate to their mechanics; candidate examples include armored enemies for armor-piercing towers, fast enemies for slowing towers, and enemy groups for artillery. These examples are not finalized tower capabilities. Target selection considers only eligible targets within effective range or the tower's applicable targeting area. Use deterministic tie-breaking and consistent route-progress comparisons on multiple-path maps; exact selection algorithms, targeting exceptions and UI remain open. Non-offensive towers need not expose irrelevant targeting settings. Manual targeting of individual enemies or locations is not a general requirement.
 
+**I-10 — Tower range and terrain interaction (APPROVED):** Option C, physical line of sight. Terrain and structures such as mountains, cliffs and buildings can obstruct eligible tower attacks, even when an enemy is within nominal attack range. Certain attack/projectile types may bypass appropriate obstacles, creating meaningful distinctions between direct-fire and indirect-fire towers. Preserve free placement subject to valid terrain and footprints (C-03) and eligible automatic targeting priorities (I-09). Attack visibility should be communicated clearly during placement and tower inspection so obstructed coverage is understandable. Exact obstruction categories (including whether deployed towers obstruct one another), height rules, attack-specific bypass behavior, targeting versus projectile collision, range shapes, performance and placement-preview presentation remain open. Terrain-based range bonuses are not approved by this choice. No implementation is authorized.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -389,6 +391,7 @@ Pending.
 | I-07 | 2026-11-30 | APPROVED | C: select a limited pre-expedition tower loadout; HQ progression unlocks additional tower-type slots. |
 | I-08 | 2026-11-30 | APPROVED | A: unlimited individual deployments including T5 towers, subject to available terrain, battle coins, loadout and upgrade eligibility. |
 | I-09 | 2026-11-30 | APPROVED | E: five standard selectable targeting priorities, with additional tower-specific modes where appropriate. |
+| I-10 | 2026-11-30 | APPROVED | C: physical line of sight; terrain and structures can obstruct attacks; appropriate attack types may bypass obstacles. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -396,4 +399,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-10 — decide how tower attack ranges and terrain interactions work.
+**Next action:** I-11 — decide tower damage types, enemy defenses and combat effectiveness.
