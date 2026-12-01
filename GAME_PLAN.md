@@ -188,7 +188,9 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-11 — General building quantity limits (APPROVED):** Option E, headquarters-based limits with building-specific rules. Quantity allowances for ordinary non-extraction industrial buildings (including warehouses, factories, laboratories, trading posts and regional command centers) increase with headquarters level, using building-type-specific progression rules and generous allowances. Unique buildings such as the original central headquarters retain fixed limits. Ordinary roads, paths and decorative structures are restricted primarily by available suitable owned land rather than arbitrary quantity allowances. Preserve F-02's separate player-level extraction facility limits and researchable deposit capacities; this decision does not consolidate extraction limits under the headquarters. All construction remains subject to applicable resource costs, placement rules and unlock prerequisites. Building upgrade levels remain subject to F-09's player-level/HQ-level hierarchy. Exact quantity curves, unlock thresholds and special building exceptions remain open; illustrated formulas are provisional.
 
-Other extraction and construction decisions pending.
+**F-12 — Production bonus stacking (APPROVED):** Option A initially, additive percentage bonuses with natural deposit richness as a separate multiplier. For extraction, calculate effective production as base building-level production (F-08) × deposit richness (D-05) × (1 + sum of applicable percentage bonuses expressed as fractions). Applicable research, commander attributes, transportation, regional command centers and beneficial events contribute additively; each modifier applies only where eligible. Keep the system understandable and configurable for balancing after gameplay testing. Hybrid categorized stacking is a possible future alternative, not an initial requirement. Ordinary capacity and operational constraints still apply. Exact bonus magnitudes, overlap eligibility, caps, rounding and modifier data structure remain open. Illustrative calculator values are not finalized.
+
+Section F extraction and construction fundamentals complete for this planning pass. Detailed manufacturing, research, numerical balancing and technical implementation remain for their dedicated sections.
 ### G. Manufacturing
 Pending.
 ### H. Defensive base
@@ -286,6 +288,7 @@ Pending.
 | F-09 | 2026-11-30 | APPROVED | Custom B+C: HQ level capped by player level; other settlement building levels capped by HQ level. |
 | F-10 | 2026-11-30 | APPROVED | Modified B: general warehouses for basic raw resources, specialized warehouses for crafted resources and other eligible industrial items; simple HQ-capped levels. |
 | F-11 | 2026-11-30 | APPROVED | E: headquarters-based non-extraction building quantity limits, fixed unique-building limits, land-limited roads/decorations; extraction limits unchanged. |
+| F-12 | 2026-11-30 | APPROVED | A initially: additive applicable production bonuses; deposit richness remains a separate multiplier. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -293,4 +296,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-12 — decide how settlement production bonuses from different systems combine.
+**Next action:** G-01 — decide the basic manufacturing and recipe processing model.
