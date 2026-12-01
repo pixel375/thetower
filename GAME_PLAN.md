@@ -261,6 +261,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-08 — Tower deployment quantity limits (APPROVED):** Option A, unlimited individual tower deployments. Players may construct as many instances of a selected tower type as they can afford and physically fit on valid battlefield terrain. No ordinary per-type, HQ-based, total battlefield or ultimate-tier quantity cap is imposed, including on multiple towers sharing the same T5 specialization. Preserve the HQ-based pre-expedition limit on distinct tower types (I-07), valid placement and footprints (C-03), run-local battle coin costs (E-06), permanent tier eligibility and sequential upgrades (I-02 through I-06), and the 5–2–0 cross-path restriction per tower. Performance optimization and practical map dimensions remain technical and balancing considerations rather than additional gameplay quantity restrictions. Special challenge rules are not established by this decision.
 
+**I-09 — Tower targeting controls (APPROVED):** Option E, tower-specific targeting capabilities. Ordinary offensive towers support independently selectable automatic targeting priorities: First (closest to reaching the HQ along its route), Last (furthest from reaching the HQ), Strongest (highest remaining health), Weakest (lowest remaining health), and Closest (nearest to the tower). First is the default for ordinary offensive towers. Players can change supported priorities instantly during combat without paying battle coins. Specialized towers may offer additional targeting options appropriate to their mechanics; candidate examples include armored enemies for armor-piercing towers, fast enemies for slowing towers, and enemy groups for artillery. These examples are not finalized tower capabilities. Target selection considers only eligible targets within effective range or the tower's applicable targeting area. Use deterministic tie-breaking and consistent route-progress comparisons on multiple-path maps; exact selection algorithms, targeting exceptions and UI remain open. Non-offensive towers need not expose irrelevant targeting settings. Manual targeting of individual enemies or locations is not a general requirement.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -386,6 +388,7 @@ Pending.
 | I-06 | 2026-11-30 | APPROVED | B: minimum HQ levels and deterministic material recipes for tower and branch-tier unlocks; sequential prerequisites, no extra mandatory research gate. |
 | I-07 | 2026-11-30 | APPROVED | C: select a limited pre-expedition tower loadout; HQ progression unlocks additional tower-type slots. |
 | I-08 | 2026-11-30 | APPROVED | A: unlimited individual deployments including T5 towers, subject to available terrain, battle coins, loadout and upgrade eligibility. |
+| I-09 | 2026-11-30 | APPROVED | E: five standard selectable targeting priorities, with additional tower-specific modes where appropriate. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -393,4 +396,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-09 — decide tower targeting controls and target selection priorities.
+**Next action:** I-10 — decide how tower attack ranges and terrain interactions work.
