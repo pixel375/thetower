@@ -176,6 +176,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-05 — Offline resource production (APPROVED):** Option B, unlimited offline production limited by storage and ordinary production constraints. Settlement production continues at normal rates while the game is closed, during active settlement play and during expeditions (B-01), without a separate offline-duration cap or efficiency penalty. Individual industrial resource capacities (E-10), available inputs and applicable operational requirements limit accumulation; do not generate resources beyond available capacity through ordinary production. Combat speed changes do not accelerate settlement time (C-07), and offline settlement production does not advance suspended combat or award passive XP (E-07). Reopening the game should account for elapsed time without duplicate accrual or requiring the computer to remain running. Exact elapsed-time accounting, clock-change safeguards, manufacturing dependency handling and offline summary presentation remain open for technical and manufacturing planning. No online connection is required for ordinary offline production.
 
+**F-06 — Resource collection and production feedback (APPROVED):** Option E, automatic collection with optional visual feedback and reports. Produced resources enter shared storage automatically, subject to individual resource capacity and ordinary production constraints (D-09, E-10, F-05), without manual collection or claiming. Provide optional floating production indicators above operating facilities, inspectable individual building production statistics, aggregate resource production rates and offline accumulation summaries. Players can disable floating indicators to maintain readability in large settlements. Reports should reflect actual credited production and relevant capacity/input constraints, rather than implying that blocked output was collected. Offline summaries are informational, not a separate reward claim. Exact display frequency, aggregation, default settings, report layout and performance optimizations remain open. Illustrative UI and quantities are not finalized.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -268,6 +270,7 @@ Pending.
 | F-03-FUTURE | 2026-11-30 | DEFERRED | Evaluate optional gem-accelerated construction timers or workers transporting resources from storage to build/upgrade sites via a Workers Outpost; reconcile E-05 and D-09 before approval. |
 | F-04 | 2026-11-30 | APPROVED | A initially: simple linear extraction building levels increasing production; reconsider tier/branch complexity after testing. |
 | F-05 | 2026-11-30 | APPROVED | B: normal-rate offline settlement production without duration cap, limited by storage, inputs and ordinary production constraints. |
+| F-06 | 2026-11-30 | APPROVED | E: automatic collection, toggleable visual feedback, per-building and aggregate production statistics, offline summaries. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -275,4 +278,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-06 — decide how players collect produced resources from extraction facilities.
+**Next action:** F-07 — decide extraction building construction and upgrade cost scaling.
