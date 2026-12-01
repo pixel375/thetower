@@ -376,7 +376,10 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section M complete — M-01 through M-12 approved.**
 ### N. Research and long-term progression
-Pending.
+
+**N-01 — Research system structure (APPROVED, qualified by owner):** Option B as the preferred structure for any separate research system: simple categorized, independently available technologies or capability unlocks, gated by appropriate HQ levels rather than a large global interconnected upgrade tree. Distinguish research/capability unlocks from building-specific permanent upgrades and tower-specific crafting. Each tower retains three linear permanent unlock branches, five tiers per branch, deterministic recipes and HQ-level eligibility; permanent crafting unlocks the ability to buy the corresponding upgrade with battle coins during expeditions, not permanent individual tower stat increases (I-02–I-06). Preserve the 5–2–0 run-local cross-path restriction and separately approved HQ/commander combat bonuses (H-02, H-09, J-01–J-12). Mining/building upgrades belong to their respective buildings, with HQ-based limits, not to a universal building upgrade tree. F-04/F-08's initially simple linear extraction levels remain the approved initial implementation; the owner's mention of individual building upgrade trees does not yet specify additional branches or replace that initial structure. More complex building-local branches remain open for confirmation after testing. Distinguish existing researchable capabilities and efficiency improvements (e.g. C-09 relocation/refunds, D-10 terrain preparation, E-03 exchange efficiency, F-02 deposit capacity, G-06 power and G-10 manufacturing efficiency) from the separate tower and building upgrade systems. The exact location, scope, and whether previously approved efficiency improvements should be building-local or centrally researched remain to be resolved in N-02 before committing to a specific research interface or research facility. Do not create a duplicate global tower stat upgrade system or an additional mandatory tower crafting gate. Specific research categories, technologies, costs, HQ thresholds and completion timing remain open. No implementation authorized.
+
+Other research and progression decisions pending.
 ### O. Player experience
 Pending.
 ### P. Collectibles and optional online
@@ -543,6 +546,7 @@ Pending.
 | M-10 | 2026-12-01 | APPROVED | E: clean expedition selection with essential information, lock requirements and expandable enemy, reward and map details. |
 | M-11 | 2026-12-01 | APPROVED | E: persistent comprehensive lifetime and per-expedition aggregate statistics, essential selection records and dedicated detailed records panel. |
 | M-12 | 2026-12-01 | APPROVED | E: clean results screen, secured rewards, unlocks and rare discoveries, skippable reveals, expandable performance details and voluntary endless continuation. |
+| N-01 | 2026-12-01 | APPROVED / QUALIFIED | B: simple categorized research if needed; tower unlock branches and building-local upgrades separate; exact general research scope pending N-02. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -550,4 +554,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** N-01 — decide the structure of permanent research and technological progression.
+**Next action:** N-02 — clarify the scope and location of researchable capabilities and efficiency improvements versus building-specific upgrades.
