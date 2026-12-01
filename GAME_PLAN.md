@@ -291,6 +291,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-10 — Inherent commander attribute modification (APPROVED):** Option A, permanently fixed original attributes and statistics. The original base statistic rolls, inherent special attribute types and their rolled strengths are immutable after acquisition; no rerolling, replacement, reconstruction or direct enhancement of those original values is permitted. Preserve the commander's original identity and rarity (J-02, J-05). Improvements are made through irreversible fused mods (J-06, J-09) and eligible paid expedition upgrades (J-06–J-08); fused mod effects augment effective statistics without overwriting the original rolls. Show original values and applied modifications distinctly in commander inspection. Original rolls, attributes, rarity and fused mods remain with the individual collectible if future trading is implemented, while player-owned path unlocks reset upon transfer and run-local purchases never transfer. Exact statistical generation ranges, modifier calculations and attribute activation by assignment remain open. No implementation is authorized.
 
+**J-11 — Passive bonus activation and commander assignments (APPROVED):** Option A, strict role-based activation. The selected combat commander provides only applicable combat-related attributes and fused mod effects; commanders assigned to mining HQ provide only applicable industrial/settlement-related attributes and fused mod effects. Mixed-role attributes and mods may be inactive in a particular assignment, deliberately increasing the value of commanders whose original attributes and permanent mods synergize with a chosen role. The user illustrates a commander with +10 attack, +1 mining and +5 health as better suited to combat than one with +5 storage, +1 health and +7 gathering speed; values are illustrative, not stat definitions. Up to three unlocked HQ assignments remain available (J-01), distinct from the one combat commander, with no double assignment. Unassigned commanders do not provide active bonuses under this assignment model. Applicable industrial percentage bonuses combine additively as established in F-12; applicable combat percentage bonuses follow H-09. HQ-assigned industrial bonuses participate in ordinary offline production (F-05) when assigned. Temporary expedition upgrades do not improve mining production. Distinguish original immutable attributes from fused mods and display inactive effects in commander inspection (J-06, J-10). Exact attribute taxonomy, stat units, caps, when combat bonuses activate relative to selection/placement, assignment change timing and storage-capacity handling remain open; no cross-role bonus exceptions are approved. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -428,6 +430,7 @@ Pending.
 | J-08 | 2026-12-01 | APPROVED | C: three unrestricted commander upgrade branches, each independently upgradable to the rarity ceiling, subject to permanent unlocks and battle coins. |
 | J-09 | 2026-12-01 | APPROVED | E: universal mod slots with item-specific compatibility and stacking restrictions; working rarity capacities 2–3–4–5–6–8. |
 | J-10 | 2026-12-01 | APPROVED | A: original rolled base stats, attribute types and strengths are immutable; improvements only through separate fused mods and expedition upgrades. |
+| J-11 | 2026-12-01 | APPROVED | A: strict role-specific activation; mixed attributes/mods may be inactive, rewarding synergistic combat or industrial builds. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -435,4 +438,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-11 — decide commander passive bonus activation and HQ assignment stacking.
+**Next action:** J-12 — decide how unwanted and duplicate commanders are managed.
