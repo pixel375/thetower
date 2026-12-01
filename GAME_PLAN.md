@@ -251,6 +251,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-03 — Permanent tower tiers and expedition upgrades (APPROVED):** Option E, permanent branching tier unlocks with temporary path selection. In the mining settlement, players permanently craft individual tower types and their upgrade tiers through deterministic recipes (I-02), including tiers along different specialization branches. Permanent unlocks are reusable eligibility, not consumable tower copies. Each newly deployed tower begins at its base tier (T1) during an expedition and spends run-local battle coins to purchase eligible, permanently unlocked upgrade tiers along its specialization path. Permanent crafting does not grant free in-run upgrades or automatically deploy upgraded towers. Multiple branches can be permanently unlocked for the same tower; individual deployments make their own run-local specialization choices. All deployed towers, purchased combat upgrades and unspent battle coins reset when the expedition ends; permanent unlocks persist. Preserve free placement and instantaneous run-local upgrades (C-03, C-08), global additive modifiers (H-09) and deterministic acquisition (I-02). Exact branch counts, branching points, cross-path combinations, maximum tiers, prerequisites and costs remain open. The demonstrated single-branch lock, tier counts and numerical prices are illustrative, not separately approved restrictions.
 
+**I-04 — Tower specialization branch structure (APPROVED):** Option B, limited cross-path upgrades. A deployed tower may advance one primary specialization branch to its eligible maximum tier and purchase a limited number of tiers in one secondary branch; unrestricted advancement of every branch on a single deployment is not permitted. Permanent crafting may unlock all branches independently (I-02, I-03); actual run-local purchases remain subject to permanent unlock eligibility, battle coin affordability, sequential tier prerequisites and cross-path restrictions. Preserve meaningful specialized tower configurations and encourage multiple deployments. The illustrative three-branch, five-tier model with a maximum of two secondary tiers (e.g. 5–2–0) is not yet a finalized numerical rule. Exact number of branches, branch lengths, secondary limits, primary-branch commitment point and special tower exceptions remain open. No implementation is authorized.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -371,6 +373,7 @@ Pending.
 | I-01 | 2026-11-30 | APPROVED | E: recognizable tower families with an expanding unique tower collection; keep older towers viable through specialization and upgrades. |
 | I-02 | 2026-11-30 | APPROVED | Modified B: deterministic permanent crafting recipes and costs for every tower and its upgrade tiers; random special items/perks reserved for commanders. |
 | I-03 | 2026-11-30 | APPROVED | E: deterministic permanent branching tier unlocks; deployed towers start at T1 and purchase available branch upgrades with run-local battle coins. |
+| I-04 | 2026-11-30 | APPROVED | B: limited cross-path upgrades; one primary specialization and limited secondary specialization per deployed tower. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -378,4 +381,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-04 — decide the structure and combination rules of tower specialization branches.
+**Next action:** I-05 — decide the standard number of tower branches, upgrade tiers and cross-path limits.
