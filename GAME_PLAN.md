@@ -289,6 +289,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-09 — Commander modification slots and compatibility (APPROVED):** Option E, universal mod slots with mod-specific restrictions. Most discoverable mods may be fused into any commander regardless of original rarity; each mod may define its own compatibility requirements, duplicate limits, stacking caps or other balancing restrictions where necessary. No blanket unique-mod-type rule, blanket mod-tier-to-commander-rarity gate or dedicated slot categories are imposed. Repeated mod types are permitted where their individual definitions allow them. Use the proposed rarity slot distribution as the working design: Common 2, Uncommon 3, Rare 4, Epic 5, Legendary 6, Mythic 8, within the approved 2–8 range (J-06); final balance may be revisited explicitly. Every fusion consumes the discovered mod item, occupies one slot permanently, is irreversible and remains attached to that individual commander on any future sale/trade. Show the mod and its effects, compatibility and remaining capacity before confirmation; prevent invalid fusion or double consumption. Preserve separate individual player-owned path unlocks (J-06–J-08) and additive applicable modifiers (H-09). Exact item definitions, stat ranges, duplicate restrictions and stacking caps are not finalized; illustrated Gem Amplifier restriction is an example only. No implementation is authorized.
 
+**J-10 — Inherent commander attribute modification (APPROVED):** Option A, permanently fixed original attributes and statistics. The original base statistic rolls, inherent special attribute types and their rolled strengths are immutable after acquisition; no rerolling, replacement, reconstruction or direct enhancement of those original values is permitted. Preserve the commander's original identity and rarity (J-02, J-05). Improvements are made through irreversible fused mods (J-06, J-09) and eligible paid expedition upgrades (J-06–J-08); fused mod effects augment effective statistics without overwriting the original rolls. Show original values and applied modifications distinctly in commander inspection. Original rolls, attributes, rarity and fused mods remain with the individual collectible if future trading is implemented, while player-owned path unlocks reset upon transfer and run-local purchases never transfer. Exact statistical generation ranges, modifier calculations and attribute activation by assignment remain open. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -425,6 +427,7 @@ Pending.
 | J-07 | 2026-12-01 | APPROVED | A: player-owned permanent path unlocks scoped to individual commander instances; no sharing between duplicate identities; reset on transfer. |
 | J-08 | 2026-12-01 | APPROVED | C: three unrestricted commander upgrade branches, each independently upgradable to the rarity ceiling, subject to permanent unlocks and battle coins. |
 | J-09 | 2026-12-01 | APPROVED | E: universal mod slots with item-specific compatibility and stacking restrictions; working rarity capacities 2–3–4–5–6–8. |
+| J-10 | 2026-12-01 | APPROVED | A: original rolled base stats, attribute types and strengths are immutable; improvements only through separate fused mods and expedition upgrades. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -432,4 +435,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-10 — decide whether inherent commander attributes can be changed after acquisition.
+**Next action:** J-11 — decide commander passive bonus activation and HQ assignment stacking.
