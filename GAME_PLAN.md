@@ -219,7 +219,9 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 Section G manufacturing fundamentals complete for this planning pass. Detailed recipe catalogs, balancing, research and technical implementation remain open.
 ### H. Defensive base
-Pending.
+**H-01 — Defensive base identity (APPROVED):** Owner's custom approach: the central headquarters in the permanent mining settlement is also the identity of the base defended during tower defense expeditions. Do not require a separate permanent expedition command center. Upgrading the settlement HQ's main building level improves its expedition defensive statistics; additional permanent, independently purchasable defensive stat upgrades are accessed through the HQ in the mining world (for example, +1 maximum HP or +1 HP/sec health regeneration; exact increments are illustrative). The expedition base visually corresponds to the current design and technological appearance of the settlement HQ. Expeditions remain separate activities (B-01); combat damage and defeat affect the run-local representation only, never damaging, degrading or requiring repair of the permanent settlement HQ (D-11). Preserve the HQ's existing industrial roles, fixed location and player-level upgrade ceiling (D-07, F-09, F-11). Exact level-to-stat scaling, defensive upgrade costs and limits, initial stats, shield mechanics, and when run statistics are captured remain open.
+
+Other defensive base decisions pending.
 ### I. Towers
 Pending.
 ### J. Commanders
@@ -326,6 +328,7 @@ Pending.
 | G-10 | 2026-11-30 | APPROVED | E: linear manufacturing speed increases through upgrades; material and electricity efficiency through research. |
 | G-11 | 2026-11-30 | APPROVED | E: gradually deeper and interconnected production chains across technological ages, with inspectable dependencies and bottlenecks. |
 | G-12 | 2026-11-30 | APPROVED | E: comprehensive industrial dashboard with statistics, storage, production chains, automatic bottleneck detection and optional recommendations. |
+| H-01 | 2026-11-30 | APPROVED | Custom: settlement HQ is represented as the defended expedition base; HQ levels improve combat stats, separate permanent HQ stat upgrades, matching visual design, no persistent combat damage. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -333,4 +336,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-01 — decide the defensive base's relationship to the permanent settlement headquarters and expedition battlefields.
+**Next action:** H-02 — decide the permanent HQ defensive statistics and their functions.
