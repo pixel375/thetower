@@ -368,6 +368,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **M-09 — Specialized expedition modes (APPROVED):** Option E, standard expeditions first with expandable architecture. Initial development includes the standard level-plus-five-tier expeditions (M-01–M-07) and optional post-victory endless continuation (M-08) only. Design the expedition engine and data definitions to accommodate future configurable objectives, encounter structures, restrictions and reward tables without requiring a core combat-engine rewrite. Do not implement resource rushes, boss gauntlets, restricted defense challenges, experimental defense or a separate territory conquest mode in the initial scope; these are deferred concepts requiring explicit later approval, not launch commitments. Preserve previously approved territory-specific victory prerequisites (D-03, H-11), which may reference normal expeditions without a separate mode. No speculative implementation of specialized mechanics or content is authorized. Exact architecture and future mode selection remain open. No implementation authorized.
 
+**M-10 — Expedition selection interface (APPROVED):** Option E, simple overview with expandable details. Present an accessible level-and-tier selection interface showing expedition identity, availability, completion status, relevant HQ and previous-tier victory prerequisites (M-01, M-02), battlefield preview, ordinary wave count, boss encounter counts (M-04), expected duration guidance, and primary material rewards (M-07). Make additional information available on demand through expandable sections for enemy types, relevant resistances and aerial targeting threats (I-11, L-04), secondary materials, detailed permanent reward quantities or ranges, applicable collectible discovery probabilities and battlefield/path details. Information should be available for preparation before committing to an expedition, not hidden behind previous attempts. Reflect actual configured requirements and rewards; distinguish estimates/probabilities from guaranteed quantities and account for applicable first-victory bonuses (K-08). Keep the default presentation clean and avoid duplicating the upcoming-wave preview (C-11). Selection precedes tower loadout and commander selection (I-07, J-01); exact navigation and confirmation flow remain open. Personal records, victory counts and endless records were proposed in the interface prototype but are not separately approved by this decision; address in M-11. All prototype maps, reward figures, HQ requirements and visual layouts are illustrative. No implementation authorized.
+
 Other battle mode decisions pending.
 ### N. Research and long-term progression
 Pending.
@@ -534,6 +536,7 @@ Pending.
 | M-07 | 2026-12-01 | APPROVED | E: expedition-specific primary and secondary combat material pools, progressive advanced materials, visible reward previews and viable earlier farming niches. |
 | M-08 | 2026-12-01 | APPROVED | B: exponential endless enemy strength growth and fixed reduced resource reward rate; preserve boss-free, resource-only permanent rewards. |
 | M-09 | 2026-12-01 | APPROVED | E: standard expeditions and endless continuation first; extensible expedition architecture, specialized modes deferred. |
+| M-10 | 2026-12-01 | APPROVED | E: clean expedition selection with essential information, lock requirements and expandable enemy, reward and map details. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -541,4 +544,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** M-10 — decide how expedition selection displays rewards, enemy threats and progression information.
+**Next action:** M-11 — decide persistent expedition completion statistics and personal records.
