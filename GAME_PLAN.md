@@ -277,6 +277,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-03 — Commander rarity hierarchy (APPROVED):** Option E, six standard rarity tiers with future expansion potential: Common, Uncommon, Rare, Epic, Legendary and Mythic, in ascending order. The data model should support adding rarities through future content expansions without requiring a redesign; no additional rarities are presently approved. Preserve the E-08 relationship between rarity, maximum commander upgrade tiers and inherent special attribute capacity. The working progression proposal is Common T1/0 attributes, Uncommon T2/1, Rare T3/3, Epic T4/5, Legendary T5/7 and Mythic T6/9. These numerical capacities and tier ceilings are provisional balancing targets, consistent with earlier illustrative examples, rather than finalized values; confirm them in detailed design. Mythic should represent an exceptionally rare collection objective, not a prerequisite for completing ordinary content. Higher rarity represents greater potential, not guaranteed superiority in every assignment; individually rolled statistics and relevant attributes matter (J-02). Rarity colors, chest prices, exact acquisition probabilities, attribute ranges and whether rarity itself can be upgraded remain open. No implementation is authorized.
 
+**J-04 — Commander chest availability and probabilities (APPROVED):** Option A, all six standard rarity chest types are available from the beginning of the game, provided the player has sufficient universal keys to purchase the chosen chest. No HQ level, player level, technological age, expedition victory or boss defeat gate is imposed on purchasing ordinary commander chests. Players may save keys for higher-rarity chests immediately rather than spending them on lower-rarity chests. Preserve the key-funded, randomized rarity outcomes from E-08, the six-rarity hierarchy (J-03), the free starting common chest (E-12), and no real-money chest purchases. Higher-rarity chest prices and their outcome distributions are balancing mechanisms, not availability gates. Exact chest prices, probability tables, lowest possible rarity per chest, probability disclosures and any guaranteed-drop system remain open; the previous HQ-level example table and simulator were illustrative and their HQ gates are expressly rejected. No additional rare direct chest discovery system is approved by this decision. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -407,6 +409,7 @@ Pending.
 | J-01 | 2026-12-01 | APPROVED | B + partial E: one freely placed combat commander per expedition with paid upgrades, own perks/mods; up to three unlockable passive HQ commander assignments for unused commanders. |
 | J-02 | 2026-12-01 | APPROVED | E: recognizable predefined commander identities with individually rolled rarity, base stats, special attributes and strengths; collectible individual copies. |
 | J-03 | 2026-12-01 | APPROVED | E: six standard rarities from Common through Mythic, extensible for future content; rarity governs upgrade potential and attribute capacity, exact values provisional. |
+| J-04 | 2026-12-01 | APPROVED | A: all commander chest rarities purchasable from game start with sufficient keys; no HQ or expedition gates. Exact prices and odds remain open. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -414,4 +417,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-04 — decide commander chest availability, rarity probabilities and acquisition progression.
+**Next action:** J-05 — decide whether commander rarity can be increased after acquisition.
