@@ -172,6 +172,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-03 — Construction and upgrade timing (APPROVED):** Option A initially. All permanent settlement construction and building upgrades complete instantly upon payment of required resources and satisfaction of prerequisites. No functional construction timers, worker requirements or construction queues in the initial implementation. **Future alternatives (DEFERRED):** Owner may later consider progressively longer construction/upgrade times with optional gem expenditure for instant completion, or a worker-based construction system requiring an additional Workers Outpost building, with workers transporting resources from storage to construction/upgrade sites. Neither alternative is approved for initial implementation. Any later gem acceleration would require explicit reconsideration of E-05's restriction on skipping artificial waiting timers; any worker logistics must be reconciled with D-09's optional transportation/shared inventory rules before approval. Research timing remains a separate decision. Visual feedback is not required to impose a functional delay.
 
+**F-04 — Extraction building upgrade structure (APPROVED):** Option A initially. Use straightforward numbered building levels, with each upgrade increasing production rate. Keep the initial extraction upgrade system simple; do not introduce separate technological upgrade tiers, specialization branches or multi-layered level/tier progression at this stage. Preserve F-01's visual evolution objective through appropriate level milestones, and D-05's deposit richness modifiers. Construction and upgrades are instant under F-03. Owner explicitly wishes to reconsider more complex upgrade mechanics after testing; these alternatives are DEFERRED rather than rejected permanently. Exact level ceilings, upgrade costs, production curves and visual milestones remain open.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -262,6 +264,7 @@ Pending.
 | F-02 | 2026-11-30 | APPROVED | E: generous player-level extraction building limits and deposit-specific capacities expandable through research. |
 | F-03 | 2026-11-30 | APPROVED | A initially: instant construction and upgrades; potential future timers/gem acceleration or Workers Outpost construction logistics deferred. |
 | F-03-FUTURE | 2026-11-30 | DEFERRED | Evaluate optional gem-accelerated construction timers or workers transporting resources from storage to build/upgrade sites via a Workers Outpost; reconcile E-05 and D-09 before approval. |
+| F-04 | 2026-11-30 | APPROVED | A initially: simple linear extraction building levels increasing production; reconsider tier/branch complexity after testing. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -269,4 +272,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-04 — decide extraction building upgrade structure and progression.
+**Next action:** F-05 — decide settlement production timing and offline accumulation.
