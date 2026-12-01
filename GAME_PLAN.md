@@ -259,6 +259,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-07 — Expedition tower loadouts (APPROVED):** Option C, headquarters-based loadout capacity. Before starting an expedition, the player selects a limited number of distinct permanently unlocked tower types. Initial loadout capacity is small and increases with headquarters level, indirectly gated by player level (F-09). Only selected tower types may be deployed during that expedition, subject to ordinary placement and battle-coin requirements. The slot limit concerns distinct tower types, not individual deployed tower instances or specialization branches. Preserve deterministic permanent tower/branch crafting and run-local upgrades (I-02 through I-06). Treat the selected loadout as part of the expedition's saved configuration for consistent suspended-run recovery (B-06); changing the selected loadout during a run is not an initial requirement. Exact starting slot count, HQ thresholds, maximum capacity, loadout interface, preset handling and special challenge restrictions remain open. Illustrated slot formulas and tower names are provisional.
 
+**I-08 — Tower deployment quantity limits (APPROVED):** Option A, unlimited individual tower deployments. Players may construct as many instances of a selected tower type as they can afford and physically fit on valid battlefield terrain. No ordinary per-type, HQ-based, total battlefield or ultimate-tier quantity cap is imposed, including on multiple towers sharing the same T5 specialization. Preserve the HQ-based pre-expedition limit on distinct tower types (I-07), valid placement and footprints (C-03), run-local battle coin costs (E-06), permanent tier eligibility and sequential upgrades (I-02 through I-06), and the 5–2–0 cross-path restriction per tower. Performance optimization and practical map dimensions remain technical and balancing considerations rather than additional gameplay quantity restrictions. Special challenge rules are not established by this decision.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -383,6 +385,7 @@ Pending.
 | I-05 | 2026-11-30 | APPROVED | B: three branches, five tiers each; primary T5, secondary T2, third unused; base unlock separate. |
 | I-06 | 2026-11-30 | APPROVED | B: minimum HQ levels and deterministic material recipes for tower and branch-tier unlocks; sequential prerequisites, no extra mandatory research gate. |
 | I-07 | 2026-11-30 | APPROVED | C: select a limited pre-expedition tower loadout; HQ progression unlocks additional tower-type slots. |
+| I-08 | 2026-11-30 | APPROVED | A: unlimited individual deployments including T5 towers, subject to available terrain, battle coins, loadout and upgrade eligibility. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -390,4 +393,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-08 — decide limits on individual tower deployments during expeditions.
+**Next action:** I-09 — decide tower targeting controls and target selection priorities.
