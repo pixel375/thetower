@@ -323,7 +323,9 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section K complete — K-01 through K-12 approved.**
 ### L. Enemies and bosses
-Pending.
+**L-01 — Enemy identity and technological progression (APPROVED):** Option E, evolving mixed enemy ecosystem. Progressively expand the enemy roster alongside the settlement's technological ages (A-03), from primitive creatures, insects and hostile units into armored units, mechanical walkers, powered machines, advanced vehicles/drones, autonomous robots, experimental organisms and futuristic entities. Different regions and biomes may feature distinct enemy families. Earlier enemies can remain relevant through stronger variants and combinations with later enemies; do not require a replacement of the entire roster each age. Preserve mature colorful stylized visuals (A-04), gameplay-first minimal lore (A-06), and gradual introduction of damage types, armor, resistance and status mechanics (I-11, I-12). Example enemy identities, age-specific rosters, abilities, visual designs and unlock thresholds are illustrative rather than final. Exact enemy scaling and behavior remain open. No implementation authorized.
+
+Other enemy decisions pending.
 ### M. Battle modes
 Pending.
 ### N. Research and long-term progression
@@ -470,6 +472,7 @@ Pending.
 | K-10 | 2026-12-01 | APPROVED | E: separate specialized reward attributes, relative discovery bonuses, role-specific activation, fixed chest opening odds. |
 | K-11 | 2026-12-01 | APPROVED | E: integrated mod planning and statistical previews, compatibility and role warnings, favorite protection, explicit irreversible confirmation. |
 | K-12 | 2026-12-01 | APPROVED | E: independent randomized probabilities without pity systems; separate one-time milestone collectible rewards. |
+| L-01 | 2026-12-01 | APPROVED | E: evolving mixed enemy ecosystem across technological ages, regional enemy families and continued relevance of earlier enemy variants. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -477,4 +480,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-01 — decide the enemy identity, visual theme and progression model.
+**Next action:** L-02 — decide the foundational enemy archetypes and their combat roles.
