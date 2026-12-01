@@ -241,7 +241,9 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-11 — Expedition access restrictions (APPROVED):** Option B, headquarters-level-based expedition progression. The HQ level is the sole ordinary level-based access requirement for unlocking higher expedition tiers; no redundant separate player-level requirement is necessary because HQ level is already capped by player level (F-09). This explicitly supersedes B-04's earlier player-level-first access rule while retaining its regional/tiered expedition structure and possible special expedition prerequisites unrelated to redundant level checks. Preserve any previously approved territory-specific victory requirements (D-03). Display the required HQ level and current HQ level for locked expeditions. Exact expedition unlock thresholds, regional progression and special non-level prerequisites remain open. Illustrative expedition names and level values are not finalized.
 
-Other defensive base decisions pending.
+**H-12 — In-combat headquarters information (APPROVED):** Option A, basic persistent health display. During tower defense expeditions, show the current and maximum headquarters health through a simple health bar and numeric health information. Keep the battlefield HUD uncluttered; detailed permanent HQ attributes, regeneration statistics and upgrade information are available on the mining settlement side through the Combat tab of the headquarters menu (H-10). No dedicated in-combat HQ statistics panel, persistent regeneration countdown or customizable HQ HUD is required initially. This changes presentation only; all approved regeneration, damage and defeat mechanics remain in effect (H-06 through H-08). Exact health-bar positioning, visual feedback and styling remain open.
+
+Section H defensive base fundamentals complete for this planning pass. Detailed combat balance, numerical statistics and technical implementation remain open.
 ### I. Towers
 Pending.
 ### J. Commanders
@@ -359,6 +361,7 @@ Pending.
 | H-09 | 2026-11-30 | APPROVED | A: additive applicable percentage combat bonuses across sources; preserve commander-exclusive gem and rare-drop improvements. |
 | H-10 | 2026-11-30 | APPROVED | Custom: HQ building or on-screen HQ button opens two tabs, Mining and Combat; upgrade cards with requirements above relevant statistics. |
 | H-11 | 2026-11-30 | APPROVED | B: HQ level is the sole ordinary level-based expedition access gate; player level indirectly limits access through the HQ ceiling; supersedes B-04's player-level-first rule. |
+| H-12 | 2026-11-30 | APPROVED | A: basic current/max HQ health display in combat; detailed statistics remain on the mining side. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -366,4 +369,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-12 — decide expedition HQ health and combat-stat display.
+**Next action:** I-01 — decide the foundational tower roster and tower role structure.
