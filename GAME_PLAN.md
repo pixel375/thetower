@@ -207,6 +207,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-07 — Power generation demand management (APPROVED):** Option C initially, renewable energy priority. Fuel-free renewable generation satisfies active settlement power demand first. Available fuel-dependent facilities automatically supply remaining demand up to their generation capacity, scaling fuel consumption with actual output rather than consuming fuel at full capacity unnecessarily. No fuel is consumed to supply electricity already covered by renewable generation or when there is no remaining demand. Apply the same rules during offline simulation, including fuel availability and proportional shortage efficiency (G-05, G-06). Initial generation allocation should be straightforward and deterministic; efficiency-ranked automatic dispatch and manual generation priorities are deferred for possible later consideration. Exact ordering among fuel-dependent plants, partial-load formulas, fuel accounting and any future storage integration remain open. Illustrative generation and consumption figures are not finalized.
 
+**G-08 — Electrical energy storage (APPROVED):** Option A initially, no electrical energy storage. Treat electricity as shared generation capacity versus active consumption; unused generation capacity is not accumulated for later use. Retain constant renewable generation capacity, renewable-first demand-based dispatch and proportional shortage behavior (G-04 through G-07). Batteries as manufactured items are not prohibited, but functional grid-scale energy reserves, battery facilities, charging/discharging rules and related research are deferred until the basic electricity system is implemented and balanced. Automatic shared storage with technological progression (option E) is a possible future design, not an initial requirement. Illustrative storage facilities and numerical values are not finalized.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -311,6 +313,7 @@ Pending.
 | G-05 | 2026-11-30 | APPROVED | A initially: proportional reduction of powered production and associated input consumption during shortages; no priority management initially. |
 | G-06 | 2026-11-30 | APPROVED | E: mixed fuel-dependent and fuel-free generation, researchable efficiency, constant renewable output initially and recoverable shortages. |
 | G-07 | 2026-11-30 | APPROVED | C initially: renewable generation first, fuel-dependent generation covers remaining demand with proportional fuel consumption. |
+| G-08 | 2026-11-30 | APPROVED | A initially: no grid energy storage; unused generation capacity is not accumulated; storage facilities deferred until testing. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -318,4 +321,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-08 — decide whether the settlement should support electrical energy storage.
+**Next action:** G-09 — decide allocation of shared input materials when manufacturing facilities compete for limited resources.
