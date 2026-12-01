@@ -178,6 +178,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-06 — Resource collection and production feedback (APPROVED):** Option E, automatic collection with optional visual feedback and reports. Produced resources enter shared storage automatically, subject to individual resource capacity and ordinary production constraints (D-09, E-10, F-05), without manual collection or claiming. Provide optional floating production indicators above operating facilities, inspectable individual building production statistics, aggregate resource production rates and offline accumulation summaries. Players can disable floating indicators to maintain readability in large settlements. Reports should reflect actual credited production and relevant capacity/input constraints, rather than implying that blocked output was collected. Offline summaries are informational, not a separate reward claim. Exact display frequency, aggregation, default settings, report layout and performance optimizations remain open. Illustrative UI and quantities are not finalized.
 
+**F-07 — Construction and upgrade cost scaling (APPROVED):** Option E, fixed base construction costs, progressively increasing upgrade costs and increasing material complexity. New extraction buildings of the same type have the same base construction cost regardless of how many are already owned; existing land, player-level and deposit capacity requirements regulate expansion (D-06, F-02). Higher numbered building levels progressively cost more and can introduce refined materials and manufactured components as appropriate to technological progression. Preserve the simple linear building-level structure approved in F-04 and instant construction/upgrades under F-03. Initial testing should use straightforward formulas and a small material set before expanding recipe complexity. Exact cost curves, material requirements, unlock thresholds and balance remain open; example exponential formulas and quantities are illustrative, not finalized.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -271,6 +273,7 @@ Pending.
 | F-04 | 2026-11-30 | APPROVED | A initially: simple linear extraction building levels increasing production; reconsider tier/branch complexity after testing. |
 | F-05 | 2026-11-30 | APPROVED | B: normal-rate offline settlement production without duration cap, limited by storage, inputs and ordinary production constraints. |
 | F-06 | 2026-11-30 | APPROVED | E: automatic collection, toggleable visual feedback, per-building and aggregate production statistics, offline summaries. |
+| F-07 | 2026-11-30 | APPROVED | E: fixed base construction costs, progressively increasing upgrade costs and more advanced material requirements. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -278,4 +281,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-07 — decide extraction building construction and upgrade cost scaling.
+**Next action:** F-08 — decide how extraction production rates scale with building levels.
