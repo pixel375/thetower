@@ -257,6 +257,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-06 — Permanent tower crafting requirements (APPROVED):** Option B, headquarters level and deterministic crafting resources. Each tower base unlock and each branch upgrade tier has a defined minimum HQ level and specific material recipe. The base tower must be unlocked before crafting its branch upgrades, and earlier tiers of the same branch must be permanently unlocked before later tiers. No additional mandatory research or dedicated military workshop level gate is required for tower crafting. Advanced manufactured ingredients may indirectly require technological progression through the ordinary industrial economy. Player level limits access indirectly through the HQ ceiling (F-09). Preserve starting tower availability (E-12), deterministic acquisition (I-02), reusable permanent unlocks (I-03) and the three-branch 5–2–0 deployment rules (I-04, I-05). Exact HQ thresholds and crafting recipes remain open; illustrated values are not finalized.
 
+**I-07 — Expedition tower loadouts (APPROVED):** Option C, headquarters-based loadout capacity. Before starting an expedition, the player selects a limited number of distinct permanently unlocked tower types. Initial loadout capacity is small and increases with headquarters level, indirectly gated by player level (F-09). Only selected tower types may be deployed during that expedition, subject to ordinary placement and battle-coin requirements. The slot limit concerns distinct tower types, not individual deployed tower instances or specialization branches. Preserve deterministic permanent tower/branch crafting and run-local upgrades (I-02 through I-06). Treat the selected loadout as part of the expedition's saved configuration for consistent suspended-run recovery (B-06); changing the selected loadout during a run is not an initial requirement. Exact starting slot count, HQ thresholds, maximum capacity, loadout interface, preset handling and special challenge restrictions remain open. Illustrated slot formulas and tower names are provisional.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -380,6 +382,7 @@ Pending.
 | I-04 | 2026-11-30 | APPROVED | B: limited cross-path upgrades; one primary specialization and limited secondary specialization per deployed tower. |
 | I-05 | 2026-11-30 | APPROVED | B: three branches, five tiers each; primary T5, secondary T2, third unused; base unlock separate. |
 | I-06 | 2026-11-30 | APPROVED | B: minimum HQ levels and deterministic material recipes for tower and branch-tier unlocks; sequential prerequisites, no extra mandatory research gate. |
+| I-07 | 2026-11-30 | APPROVED | C: select a limited pre-expedition tower loadout; HQ progression unlocks additional tower-type slots. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -387,4 +390,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-07 — decide tower selection and loadout restrictions for expeditions.
+**Next action:** I-08 — decide limits on individual tower deployments during expeditions.
