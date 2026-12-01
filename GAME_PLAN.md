@@ -271,7 +271,9 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section I complete — I-01 through I-12 approved.**
 ### J. Commanders
-Pending.
+**J-01 — Commander role and battlefield presence (APPROVED):** Custom combination of B and part of E. Commanders primarily function as unique placeable combat towers in tower defense expeditions. At the start of a run the player selects one owned commander, and may place only that single commander, free of battle-coin construction cost at the beginning. Each commander has its own upgrades, perks and mods; in-run upgrades cost battle coins and are often more expensive than ordinary tower upgrades. Permanent commander progression remains subject to rarity-dependent upgrade tiers and special attributes (E-08); exact relation between permanent and temporary upgrades, combat behavior, abilities, placement, selling/relocation and selection UI remain open. Other commanders not selected for combat may be assigned to work in the mining settlement HQ, providing applicable passive global boosts. HQ commander assignment slots are unlockable, with a maximum of three assigned mining HQ commanders simultaneously. Unlocking extra slots requires gems, rare resources, specific items and keys; exact recipes, initial available slot count, eligibility thresholds, boost scope, stacking and assignment-switching rules remain open. An assigned mining HQ commander cannot simultaneously be the selected expedition commander. Mining HQ commanders are assignments rather than independently placed industrial buildings. Preserve the distinction between commander-specific gem/rare-drop modifiers (H-02) and ordinary HQ combat upgrades; whether particular HQ-assigned commander boosts apply to combat as well as mining is not yet specified. The commander is separate from the ordinary tower roster in concept; whether it consumes a normal tower-type loadout slot (I-07) remains open. No implementation is authorized.
+
+Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
 ### L. Enemies and bosses
@@ -398,6 +400,7 @@ Pending.
 | I-10 | 2026-11-30 | APPROVED | C: physical line of sight; terrain and structures can obstruct attacks; appropriate attack types may bypass obstacles. |
 | I-11 | 2026-11-30 | APPROVED | E: progressively introduced damage types, armor, resistances, penetration and specialized defenses; relevant enemy resistance information before expeditions. |
 | I-12 | 2026-11-30 | APPROVED | E: progressive status effects and predictable interactions; effect-specific stacking rules, caps and anti-permanent-immobilization safeguards. |
+| J-01 | 2026-12-01 | APPROVED | B + partial E: one freely placed combat commander per expedition with paid upgrades, own perks/mods; up to three unlockable passive HQ commander assignments for unused commanders. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -405,4 +408,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-01 — decide the commander's role, assignment and participation in expeditions.
+**Next action:** J-02 — decide commander identities, randomized generation and duplicate handling.
