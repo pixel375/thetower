@@ -199,6 +199,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-03 — Simultaneous manufacturing recipes (APPROVED):** Option A initially, one active recipe per manufacturing facility. Each building may select one eligible recipe at a time and operate using any of the approved G-01 production modes. Players may freely change the assigned recipe; concurrent production of different recipes requires separate facilities. Preserve category-based recipe availability (G-02), shared inventory, offline production and building quantity/level restrictions. Additional recipe slots, shared production-capacity allocation and slot-unlocking research are deferred for potential reconsideration after gameplay testing. Exact handling of partially completed batches when switching recipes remains open; avoid resource loss or duplication.
 
+**G-04 — Electricity and industrial power (APPROVED):** Option E, progressively introduced power requirements. Early extraction and manufacturing facilities operate without electricity. Later technological progression introduces electricity generation and consumption for eligible advanced facilities, with increasingly capable power generation technologies and optional efficiency improvements. Use shared settlement-wide electrical capacity rather than mandatory physical wiring, consistent with D-09's optional transport infrastructure. Introduce power alongside the appropriate technological progression rather than requiring it for the primitive economy. Preserve offline production under F-05 subject to available power and inputs. Exact power plant catalog, unlocks, generation and consumption rates, fuel requirements, shortage allocation, batteries and energy storage remain open. Illustrative power plants, ages and capacity values are not finalized.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -299,6 +301,7 @@ Pending.
 | G-01 | 2026-11-30 | APPROVED | E: automatic manufacturing with continuous, specified-quantity and target-inventory modes; shared inventory and offline production. |
 | G-02 | 2026-11-30 | APPROVED | E: category-based manufacturing facilities with multiple related recipes and technology-based expansion. |
 | G-03 | 2026-11-30 | APPROVED | A initially: one active recipe per facility, freely changeable; additional slots deferred until testing. |
+| G-04 | 2026-11-30 | APPROVED | E: progressively introduced electricity requirements for advanced facilities, shared settlement-wide capacity, no mandatory wiring. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -306,4 +309,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-04 — decide whether industrial facilities require power to operate.
+**Next action:** G-05 — decide how power shortages affect industrial production.
