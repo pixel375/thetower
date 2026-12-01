@@ -182,6 +182,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-08 — Extraction production rate scaling (APPROVED):** Option A initially, linear base production growth. Each numbered extraction building upgrade adds a fixed building-type-specific amount to its base production rate, rather than compounding the previous level's output. Deposit richness (D-05) and applicable research, commander, regional command center and transportation modifiers remain distinct from base building-level growth. Keep progression straightforward for initial gameplay testing; reconsider alternative production curves after balancing evidence is available. Exact base rates, increments, bonus stacking, rounding and cost-to-output balance remain open. Illustrative production values are not finalized.
 
+**F-09 — Maximum building levels (APPROVED):** Owner's custom B+C, two-layer level restriction. The central headquarters (HQ) upgrade level cannot exceed the current player level; all other level-based settlement construction/building upgrades are capped by the current HQ level. Thus the progression relationship is building level ≤ HQ level ≤ player level. Increasing player level raises the permitted HQ ceiling but does not automatically upgrade the HQ or other buildings. HQ upgrades must be purchased under ordinary construction rules, and subsequently permit higher upgrades of other buildings. This makes both player XP and headquarters investment meaningful while retaining simple numbered building levels (F-04) and instant upgrades (F-03). No separate research-based level ceiling is introduced by this decision; specific building availability and technology prerequisites remain separate. Exact HQ upgrade costs, individual building content limits and UI presentation remain open.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -277,6 +279,7 @@ Pending.
 | F-06 | 2026-11-30 | APPROVED | E: automatic collection, toggleable visual feedback, per-building and aggregate production statistics, offline summaries. |
 | F-07 | 2026-11-30 | APPROVED | E: fixed base construction costs, progressively increasing upgrade costs and more advanced material requirements. |
 | F-08 | 2026-11-30 | APPROVED | A initially: linear base extraction production growth per building level; reconsider curves after testing. |
+| F-09 | 2026-11-30 | APPROVED | Custom B+C: HQ level capped by player level; other settlement building levels capped by HQ level. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -284,4 +287,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-09 — decide extraction building upgrade level caps and unlock requirements.
+**Next action:** F-10 — decide warehouse building types and upgrade progression.
