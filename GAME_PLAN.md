@@ -203,6 +203,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-05 — Electricity shortages and power allocation (APPROVED):** Option A initially, proportional production reduction. When available shared electrical capacity is below active electricity demand, electricity-dependent operations receive a common efficiency factor equal to available supply divided by demand, capped at 100%; when demand is zero there is no shortage. Scale processing speed and associated material consumption together, preserving recipe ratios and avoiding wasted inputs. Unpowered facilities remain unaffected. Powered production automatically returns to full efficiency as sufficient power becomes available. Shortages never damage buildings and must be clearly indicated in the settlement interface. Apply equivalent rules during offline production. Manual or automatic prioritization is deferred pending gameplay testing. Exact active-demand accounting, generator fuel dependencies, rounding and simulation details remain open. Illustrative capacity figures are not finalized.
 
+**G-06 — Power generation and fuel consumption (APPROVED):** Option E, mixed generation with researchable efficiency. Fuel-dependent generation technologies consume their designated resources automatically from shared inventory while operating; renewable facilities such as solar, wind and hydroelectric generation need no ordinary fuel inputs. Technologies differ in construction costs, capacity and operating requirements. Permanent research can improve generation capacity and fuel efficiency. Fuel-dependent plants stop when required fuel is unavailable and resume automatically when supplied. Initially use constant renewable output rather than weather-dependent fluctuations. Apply ordinary numbered building levels, HQ-based limits and offline simulation (F-05, F-09, F-11). Ensure a recoverable power system, including a means to restore generation without requiring unavailable electricity to produce essential startup fuel. Exact generator types, fuel recipes, costs, generation curves, consumption scaling and whether fuel consumption tracks actual demand remain open. Illustrative facilities and numerical values are not finalized.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -305,6 +307,7 @@ Pending.
 | G-03 | 2026-11-30 | APPROVED | A initially: one active recipe per facility, freely changeable; additional slots deferred until testing. |
 | G-04 | 2026-11-30 | APPROVED | E: progressively introduced electricity requirements for advanced facilities, shared settlement-wide capacity, no mandatory wiring. |
 | G-05 | 2026-11-30 | APPROVED | A initially: proportional reduction of powered production and associated input consumption during shortages; no priority management initially. |
+| G-06 | 2026-11-30 | APPROVED | E: mixed fuel-dependent and fuel-free generation, researchable efficiency, constant renewable output initially and recoverable shortages. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -312,4 +315,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-06 — decide power generation fuel requirements and operating costs.
+**Next action:** G-07 — decide whether fuel-dependent power plants generate on demand or continuously.
