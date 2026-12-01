@@ -337,6 +337,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **L-07 — Boss combat mechanics and abilities (APPROVED):** Option B, specialized defenses. Mini-bosses and main bosses use the approved ordinary enemy mechanics, with substantially stronger statistics and individually configured damage resistances, weaknesses, armor, non-recharging shields and continuous health regeneration where appropriate (L-02, L-03, L-05; I-11). Bosses may use any of the three approved movement categories (L-04), with identical aerial targeting requirements for normal and advanced flying bosses. Distinguish encounters through combinations of existing statistics and defensive properties rather than introducing multi-stage health-triggered behavior, tower disabling, summoned enemies or other active disruptive mechanics. These more complex mechanics are deferred unless explicitly approved in a later revision. Maintain the predefined intermediate mini-boss and final boss schedule and boss-free endless continuation (L-06). Example boss identities (Armored Titan, Shield Guardian, Regenerative Behemoth, Aerial Fortress, Juggernaut) are illustrative, not finalized content. Exact boss statistics, resistance values, movement speeds, visual designs, ordinary enemy accompaniment and breach consequences remain open. No implementation authorized.
 
+**L-08 — Boss breach consequences and victory requirements (APPROVED):** Option C, mini-boss breaches allowed, final boss defeat mandatory. A mini-boss reaching the HQ inflicts its configured maximum breach damage scaled by its remaining health fraction (C-12), then leaves combat. If the HQ survives, the encounter can be completed and the expedition may continue once all other applicable enemies are resolved. If HQ health reaches zero, the expedition fails. A main final boss reaching the HQ without being defeated causes expedition failure regardless of remaining HQ health; surviving the breach does not count as victory or partial victory. Full victory requires defeating the final boss, resolving any remaining required encounter enemies and keeping the HQ alive. On failure, preserve rewards banked in previous completed waves under B-03; no victory gems, completion bonus XP/resources/keys, mod chest discovery roll (K-08), or access to post-victory endless continuation (B-02, L-06). No reduced-reward victory or difficulty-dependent exemption is approved. Exact boss-specific breach values, shield interaction with breach calculations (L-05), encounter numbering, and resolution ordering remain open. No implementation authorized.
+
 Other enemy decisions pending.
 ### M. Battle modes
 Pending.
@@ -491,6 +493,7 @@ Pending.
 | L-05 | 2026-12-01 | APPROVED | A: non-recharging shields absorb damage first; regenerative enemies continuously recover health during active combat. |
 | L-06 | 2026-12-01 | APPROVED | Modified D: mini-bosses at intermediate wave-set boundaries, final boss after last ordinary wave; no bosses in endless continuation. |
 | L-07 | 2026-12-01 | APPROVED | B: bosses use stronger statistics and specialized existing defenses; no multi-stage or active disruptive abilities. |
+| L-08 | 2026-12-01 | APPROVED | C: mini-boss breaches inflict proportional HQ damage; final boss defeat is mandatory for victory; preserve previously banked rewards on failure. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -498,4 +501,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-08 — decide boss breach consequences and expedition victory requirements.
+**Next action:** L-09 — decide how bosses and ordinary enemies are combined within boss encounters.
