@@ -247,6 +247,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 ### I. Towers
 **I-01 — Foundational tower system (APPROVED):** Option E, recognizable tower families with an expanding collection of unique tower types throughout technological progression. Independently unlockable towers should have meaningful combat roles, strengths, weaknesses, costs and upgrade/specialization opportunities; later technology should not automatically render older towers obsolete. Candidate families include projectile, explosive, energy, control, support, economic and experimental towers, with exact families, individual tower catalog, unlock methods, rarity, upgrade paths and synergies reserved for subsequent decisions. Begin gameplay testing with a small foundational roster (approximately five or six towers as a provisional development target) and expand incrementally. Preserve free placement (C-03), temporary run-local construction and upgrades (C-08, E-06), global HQ combat modifiers (H-02, H-09) and the game's discovery/collection focus (A-05). Illustrated towers and family assignments are proposals, not finalized content.
 
+**I-02 — Permanent tower acquisition (APPROVED):** Modified option B, deterministic tower crafting and unlock recipes. Every tower type has a specific, predictable permanent unlock recipe and resource cost, and every upgrade tier of each tower likewise has its own deterministic permanent crafting/unlock recipe and cost. The starting tower access already approved in E-12 remains available through the starting progression; exact starting recipes or pre-unlocked starter treatment remain to be reconciled during content design. Tower types and tower upgrade tiers are never randomly acquired through chests, rare blueprint drops or other chance-based unlocks. Random discoverable special items and perks are reserved for improving commanders, alongside the previously approved commander chest system (E-08); do not introduce random tower acquisition, randomized tower attributes or tower perk discoveries as part of the tower progression system. This supersedes earlier speculative rare tower/blueprint collection concepts, while preserving deterministic collection of distinct towers (I-01). Distinguish permanent recipe unlocks from run-local tower placement and upgrade purchases using battle coins (C-08, E-06); exact relationship between unlocked tiers and run-local upgrade paths, recipe prerequisites, resource quantities and interface remain open. No implementation is authorized by this decision.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -365,6 +367,7 @@ Pending.
 | H-11 | 2026-11-30 | APPROVED | B: HQ level is the sole ordinary level-based expedition access gate; player level indirectly limits access through the HQ ceiling; supersedes B-04's player-level-first rule. |
 | H-12 | 2026-11-30 | APPROVED | A: basic current/max HQ health display in combat; detailed statistics remain on the mining side. |
 | I-01 | 2026-11-30 | APPROVED | E: recognizable tower families with an expanding unique tower collection; keep older towers viable through specialization and upgrades. |
+| I-02 | 2026-11-30 | APPROVED | Modified B: deterministic permanent crafting recipes and costs for every tower and its upgrade tiers; random special items/perks reserved for commanders. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -372,4 +375,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-02 — decide the primary permanent tower unlock and acquisition system.
+**Next action:** I-03 — decide how permanent tower tier unlocks interact with run-local tower upgrades and branching paths.
