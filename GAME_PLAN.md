@@ -287,6 +287,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-08 — Commander upgrade branches and cross-path restrictions (APPROVED):** Option C, three unrestricted upgrade branches per commander. Each of the three branches can be advanced independently to the individual commander's rarity-dependent maximum tier in the same expedition, with no ordinary tower-style primary/secondary cross-path limits. Preserve sequential tier purchases, individual player-owned permanent path unlock eligibility (J-06, J-07), paid run-local upgrades, one free initial commander placement (J-01), and immutable original rarity (J-05). All three branches may be fully developed simultaneously if permanently unlocked and affordable. Using the provisional J-03 rarity ceilings, example maximum configurations range from 1–1–1 for Common through 6–6–6 for Mythic; exact tier ceilings remain provisional. Commander-specific path effects and prices remain open. Fused mods are independent of path progression and remain attached to their individual commander on transfer (J-06). Ordinary towers retain the I-05 5–2–0 cross-path rules. No implementation is authorized.
 
+**J-09 — Commander modification slots and compatibility (APPROVED):** Option E, universal mod slots with mod-specific restrictions. Most discoverable mods may be fused into any commander regardless of original rarity; each mod may define its own compatibility requirements, duplicate limits, stacking caps or other balancing restrictions where necessary. No blanket unique-mod-type rule, blanket mod-tier-to-commander-rarity gate or dedicated slot categories are imposed. Repeated mod types are permitted where their individual definitions allow them. Use the proposed rarity slot distribution as the working design: Common 2, Uncommon 3, Rare 4, Epic 5, Legendary 6, Mythic 8, within the approved 2–8 range (J-06); final balance may be revisited explicitly. Every fusion consumes the discovered mod item, occupies one slot permanently, is irreversible and remains attached to that individual commander on any future sale/trade. Show the mod and its effects, compatibility and remaining capacity before confirmation; prevent invalid fusion or double consumption. Preserve separate individual player-owned path unlocks (J-06–J-08) and additive applicable modifiers (H-09). Exact item definitions, stat ranges, duplicate restrictions and stacking caps are not finalized; illustrated Gem Amplifier restriction is an example only. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -422,6 +424,7 @@ Pending.
 | J-06 | 2026-12-01 | APPROVED | Custom: player-owned permanent path unlocks reset on transfer; paid run-local upgrades; irreversible discoverable fused mods persist on collectible commander; 2–8 mod slots by rarity. |
 | J-07 | 2026-12-01 | APPROVED | A: player-owned permanent path unlocks scoped to individual commander instances; no sharing between duplicate identities; reset on transfer. |
 | J-08 | 2026-12-01 | APPROVED | C: three unrestricted commander upgrade branches, each independently upgradable to the rarity ceiling, subject to permanent unlocks and battle coins. |
+| J-09 | 2026-12-01 | APPROVED | E: universal mod slots with item-specific compatibility and stacking restrictions; working rarity capacities 2–3–4–5–6–8. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -429,4 +432,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-09 — decide commander mod slot capacities and eligibility rules.
+**Next action:** J-10 — decide whether inherent commander attributes can be changed after acquisition.
