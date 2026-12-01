@@ -255,6 +255,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-05 — Number of branches, tiers and cross-path limits (APPROVED):** Option B, three specialization branches with five upgrade tiers each. The base tower is a separate permanent unlock and run-local deployment, with branch progress initially 0–0–0. A deployed tower may advance one primary branch to tier 5 and one secondary branch to tier 2; the third branch remains unused. Before primary commitment, either of the two selected branches may become primary; purchasing tier 3 in a branch establishes that branch as primary for the deployment. No third branch purchases or second branch above tier 2 are permitted. All fifteen branch tier recipes can be permanently unlocked independently subject to sequential prerequisites (I-02 through I-04). Thus a standard tower has one base unlock plus fifteen permanent branch upgrade recipes, and at most seven purchased branch upgrades per deployment (e.g. 5–2–0). This is the approved standard structure, not an automatic technological tier expansion model. Exact tower-specific branch effects, costs, prerequisites beyond sequential unlocks and future exceptions remain open; example towers and numerical combat bonuses are provisional.
 
+**I-06 — Permanent tower crafting requirements (APPROVED):** Option B, headquarters level and deterministic crafting resources. Each tower base unlock and each branch upgrade tier has a defined minimum HQ level and specific material recipe. The base tower must be unlocked before crafting its branch upgrades, and earlier tiers of the same branch must be permanently unlocked before later tiers. No additional mandatory research or dedicated military workshop level gate is required for tower crafting. Advanced manufactured ingredients may indirectly require technological progression through the ordinary industrial economy. Player level limits access indirectly through the HQ ceiling (F-09). Preserve starting tower availability (E-12), deterministic acquisition (I-02), reusable permanent unlocks (I-03) and the three-branch 5–2–0 deployment rules (I-04, I-05). Exact HQ thresholds and crafting recipes remain open; illustrated values are not finalized.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -377,6 +379,7 @@ Pending.
 | I-03 | 2026-11-30 | APPROVED | E: deterministic permanent branching tier unlocks; deployed towers start at T1 and purchase available branch upgrades with run-local battle coins. |
 | I-04 | 2026-11-30 | APPROVED | B: limited cross-path upgrades; one primary specialization and limited secondary specialization per deployed tower. |
 | I-05 | 2026-11-30 | APPROVED | B: three branches, five tiers each; primary T5, secondary T2, third unused; base unlock separate. |
+| I-06 | 2026-11-30 | APPROVED | B: minimum HQ levels and deterministic material recipes for tower and branch-tier unlocks; sequential prerequisites, no extra mandatory research gate. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -384,4 +387,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-06 — decide prerequisites and progression gates for permanently crafting towers and their specialization tiers.
+**Next action:** I-07 — decide tower selection and loadout restrictions for expeditions.
