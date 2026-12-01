@@ -237,6 +237,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-09 — Combat bonus stacking (APPROVED):** Option A, additive stacking. Applicable percentage bonuses to the same combat attribute from permanent HQ upgrades, commander attributes, individual tower upgrades and any subsequently approved support or temporary combat effects are summed and applied once to the relevant base statistic (base × (1 + sum of applicable fractional percentage bonuses)). Do not compound these bonuses by source or create separate permanent/temporary multiplier categories initially. Apply bonuses only to their eligible attributes; flat stat changes, tower branch base-stat definitions, attack interval conversion, caps, rounding and special effects require explicit balancing definitions. The same general additive principle applies to compatible ordinary enemy resource and battle-coin percentage bonuses. Preserve commander-exclusive improvements to gems and rare-drop chances (H-02), and the permanent-only HQ upgrade rules (H-08). This decision does not itself approve support towers or temporary effects. Exact stat calculation order for flat modifiers and numerical limits remains open; example figures are illustrative.
 
+**H-10 — Headquarters management interface (APPROVED):** Owner's custom two-tab interface. Clicking either the settlement HQ building or an on-screen HQ menu button opens the same HQ management menu with exactly two primary tabs: Mining and Combat. Each tab places the relevant upgrade cards at the top, including current level/tier, upgrade requirements, costs, next-upgrade benefits and applicable locked/unaffordable states; the corresponding statistics information appears below the upgrade section, rather than in separate statistics or limits tabs. The Mining tab houses the ordinary HQ building-level upgrade and mining/settlement-related information, including construction allowances and level limits; the Combat tab houses the six independently purchasable permanent expedition attribute upgrades and corresponding combat statistics. Show the relevant contributions and restrictions from H-02 through H-09 and F-09/F-11; clearly distinguish commander-exclusive gem and rare-drop modifiers from HQ upgrades. The allocation of specific statistics to tabs is an initial interpretation of the owner's two-tab structure; exact layout, card density, sorting and visual presentation remain open. No additional primary tabs are required.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -353,6 +355,7 @@ Pending.
 | H-07 | 2026-11-30 | APPROVED | A initially: passive HQ with no direct attacks; potential HQ weapons deferred until testing. |
 | H-08 | 2026-11-30 | APPROVED | A initially: permanent HQ upgrades only; no direct temporary HQ upgrades or purchased emergency repairs during expeditions. |
 | H-09 | 2026-11-30 | APPROVED | A: additive applicable percentage combat bonuses across sources; preserve commander-exclusive gem and rare-drop improvements. |
+| H-10 | 2026-11-30 | APPROVED | Custom: HQ building or on-screen HQ button opens two tabs, Mining and Combat; upgrade cards with requirements above relevant statistics. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -360,4 +363,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-10 — decide how headquarters and permanent combat statistics are presented to players.
+**Next action:** H-11 — decide how HQ upgrades affect expedition difficulty access.
