@@ -174,6 +174,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-04 — Extraction building upgrade structure (APPROVED):** Option A initially. Use straightforward numbered building levels, with each upgrade increasing production rate. Keep the initial extraction upgrade system simple; do not introduce separate technological upgrade tiers, specialization branches or multi-layered level/tier progression at this stage. Preserve F-01's visual evolution objective through appropriate level milestones, and D-05's deposit richness modifiers. Construction and upgrades are instant under F-03. Owner explicitly wishes to reconsider more complex upgrade mechanics after testing; these alternatives are DEFERRED rather than rejected permanently. Exact level ceilings, upgrade costs, production curves and visual milestones remain open.
 
+**F-05 — Offline resource production (APPROVED):** Option B, unlimited offline production limited by storage and ordinary production constraints. Settlement production continues at normal rates while the game is closed, during active settlement play and during expeditions (B-01), without a separate offline-duration cap or efficiency penalty. Individual industrial resource capacities (E-10), available inputs and applicable operational requirements limit accumulation; do not generate resources beyond available capacity through ordinary production. Combat speed changes do not accelerate settlement time (C-07), and offline settlement production does not advance suspended combat or award passive XP (E-07). Reopening the game should account for elapsed time without duplicate accrual or requiring the computer to remain running. Exact elapsed-time accounting, clock-change safeguards, manufacturing dependency handling and offline summary presentation remain open for technical and manufacturing planning. No online connection is required for ordinary offline production.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -265,6 +267,7 @@ Pending.
 | F-03 | 2026-11-30 | APPROVED | A initially: instant construction and upgrades; potential future timers/gem acceleration or Workers Outpost construction logistics deferred. |
 | F-03-FUTURE | 2026-11-30 | DEFERRED | Evaluate optional gem-accelerated construction timers or workers transporting resources from storage to build/upgrade sites via a Workers Outpost; reconcile E-05 and D-09 before approval. |
 | F-04 | 2026-11-30 | APPROVED | A initially: simple linear extraction building levels increasing production; reconsider tier/branch complexity after testing. |
+| F-05 | 2026-11-30 | APPROVED | B: normal-rate offline settlement production without duration cap, limited by storage, inputs and ordinary production constraints. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -272,4 +275,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-05 — decide settlement production timing and offline accumulation.
+**Next action:** F-06 — decide how players collect produced resources from extraction facilities.
