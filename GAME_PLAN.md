@@ -297,7 +297,9 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section J complete — J-01 through J-12 approved.**
 ### K. Synergies and discoveries
-Pending.
+**K-01 — Rare item discovery sources (APPROVED):** Option E with the user's proposed source-weighted mod chest system. Rare commander modifications are discoverable from multiple gameplay sources with source-specific loot pools. In particular, eligible expeditions can award rare mod chests, biased toward combat mods (illustrative combat:industrial weighting 2:1), while newly purchased land can reveal mod treasure chests that require keys to open and are biased toward industrial mods (illustrative industrial:combat weighting 2:1). Neither main source is exclusive to its favored category. Higher difficulty/tier expeditions and higher-tier land should increase discovery probability and the likelihood of higher-rarity mod chest contents; source-category weights may also vary by progression as suggested by the user, but exact ratios and whether the bias increases with tier are not finalized. Mods should remain genuinely rare. Treat the chance of discovering a chest, its rarity distribution, and its combat/industrial category weighting as distinct balancing parameters. User's illustrative discovery rates: Beginner T1 expedition 3%, Expert T5 expedition 15%. Illustrative conditional mod rarity distributions (Common/Uncommon/Rare/Epic/Legendary/Mythic): Beginner T1 85/10/5/0/0/0%; Beginner T5 50/35/10/5/0/0%; Advanced T2 10/20/50/20/10/0% as supplied (totals 110%, so requires correction during balancing, not a valid probability table). Analogous progression for land. None of the sample percentages, tier labels, loot weights, chest key costs or item rarity mapping are final. The broader option E includes mining, manufacturing, contracts and achievements as possible additional specialized discovery sources; exact eligibility, offline discovery and whether those activities yield chests or direct mods remain open. Preserve no rare items during post-victory endless continuation (B-03, E-09), stable one-time land discoveries (D-04), deterministic tower crafting (I-02), irreversible commander mod fusion (J-06, J-09), and strict role-based bonuses (J-11). No implementation authorized.
+
+Other discovery decisions pending.
 ### L. Enemies and bosses
 Pending.
 ### M. Battle modes
@@ -434,6 +436,7 @@ Pending.
 | J-10 | 2026-12-01 | APPROVED | A: original rolled base stats, attribute types and strengths are immutable; improvements only through separate fused mods and expedition upgrades. |
 | J-11 | 2026-12-01 | APPROVED | A: strict role-specific activation; mixed attributes/mods may be inactive, rewarding synergistic combat or industrial builds. |
 | J-12 | 2026-12-01 | APPROVED | E: unlimited collection, reversible storage, favorites, sorting, voluntary key recycling; future Steam Market sales conditional on feasibility. |
+| K-01 | 2026-12-01 | APPROVED | E: rare source-weighted mod chests, combat bias in expeditions and industrial bias on purchased land; higher tiers improve discovery and rarity odds; sample rates provisional. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -441,4 +444,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** K-01 — decide the primary discovery sources for commander mods and other rare collectible items.
+**Next action:** K-02 — decide mod chest rarity, contents and opening requirements.
