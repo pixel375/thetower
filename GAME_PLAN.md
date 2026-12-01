@@ -213,6 +213,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-10 — Manufacturing upgrade benefits (APPROVED):** Option E, production speed through building upgrades and efficiency through permanent research. Ordinary numbered manufacturing facility levels linearly increase base processing speed; recipe ingredient quantities per unit and energy requirements per unit do not automatically decrease with building levels. Separate research may improve material and electricity efficiency. Preserve technology-dependent recipe availability (G-02), HQ level and quantity restrictions (F-09, F-11), power requirements and shortage behavior (G-04, G-05), and proportional material allocation (G-09). Initial development may establish fixed recipe requirements before introducing efficiency research. Prevent zero-cost recipes and profitable circular crafting exploits. Exact speed increments, recipe coefficients, research eligibility, efficiency caps, rounding and power-demand formulas remain open. Illustrated figures are provisional.
 
+**G-11 — Production chain complexity (APPROVED):** Option E, progressively increasing production complexity. Early technological ages use simple raw-to-crafted recipes; later ages gradually introduce intermediate components, deeper recipe chains and interconnected manufacturing categories. Preserve the usefulness of earlier resources and facilities (E-01, G-02), shared inventory without mandatory physical logistics (D-09), automatic/offline manufacturing (G-01) and proportional allocation (G-09). Introduce complexity gradually rather than requiring extensive micromanagement. Provide inspectable recipe dependency trees with ingredients, production rates and bottlenecks as the economy develops. Exact resource catalog, recipe graph, technological unlocks and numerical balance remain open; illustrated chains and stage counts are examples, not hard requirements.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -320,6 +322,7 @@ Pending.
 | G-08 | 2026-11-30 | APPROVED | A initially: no grid energy storage; unused generation capacity is not accumulated; storage facilities deferred until testing. |
 | G-09 | 2026-11-30 | APPROVED | B: proportional shared material distribution among eligible manufacturing facilities; no priority controls initially. |
 | G-10 | 2026-11-30 | APPROVED | E: linear manufacturing speed increases through upgrades; material and electricity efficiency through research. |
+| G-11 | 2026-11-30 | APPROVED | E: gradually deeper and interconnected production chains across technological ages, with inspectable dependencies and bottlenecks. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -327,4 +330,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-11 — decide manufacturing production chain depth and complexity.
+**Next action:** G-12 — decide industrial production monitoring and bottleneck assistance.
