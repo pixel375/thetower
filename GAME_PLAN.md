@@ -223,6 +223,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-02 — Headquarters permanent expedition attributes (APPROVED):** Owner's custom approach. Independently purchasable permanent HQ upgrades include maximum base health, base health regeneration, global tower attack speed, global tower damage, ordinary resource yield per enemy and enemy coin value (run-local battle coins earned per enemy). Resource yield and enemy coin value can increase through repeated upgrade tiers, for example +5 percentage points of ordinary resource yield per tier and +10% enemy coin value; exact increments, stacking formulas and caps remain open. HQ upgrades do not improve gem rewards or rare-drop chances; increases to those rewards/chances are reserved exclusively for commander rarity and commander attributes/statistics. Preserve ordinary baseline expedition rewards and previously approved wave banking and reward eligibility rules (B-03, E-04, E-06, E-09), subject to this explicit restriction on reward modifiers. Clarify exact eligible ordinary enemy resources, rounding, commander interactions and limits during balancing. Shields, resistance and other defensive attributes proposed in H-02 are not approved by this selection. The specific numerical examples are illustrative, not finalized.
 
+**H-03 — Permanent stat upgrade costs (APPROVED):** Option E, progressive costs with increasing material complexity. Each permanent HQ attribute (H-02) has its own independent upgrade progression and cost curve; purchases in one attribute do not increase the price of other attributes. Successive upgrades become progressively more expensive, with higher tiers introducing appropriate raw materials, crafted components and expedition resources. Maintain a meaningful long-term resource sink connecting the settlement and expedition economies. Exact cost curves, tier milestones, resource combinations, purchase limits and headquarters prerequisites remain open. Illustrative costs and tier examples are not finalized.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -332,6 +334,7 @@ Pending.
 | G-12 | 2026-11-30 | APPROVED | E: comprehensive industrial dashboard with statistics, storage, production chains, automatic bottleneck detection and optional recommendations. |
 | H-01 | 2026-11-30 | APPROVED | Custom: settlement HQ is represented as the defended expedition base; HQ levels improve combat stats, separate permanent HQ stat upgrades, matching visual design, no persistent combat damage. |
 | H-02 | 2026-11-30 | APPROVED | Custom: max HP, HP regeneration, global tower attack speed/damage, ordinary enemy resource yield and battle coin value; gem and rare-drop improvements exclusive to commander rarity/stats. |
+| H-03 | 2026-11-30 | APPROVED | E: independent progressive stat upgrade costs with increasing material complexity across industrial and expedition resources. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -339,4 +342,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-03 — decide permanent HQ stat upgrade costs and progression structure.
+**Next action:** H-04 — decide maximum permanent HQ attribute upgrade tiers and their relationship to HQ progression.
