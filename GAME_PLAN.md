@@ -205,6 +205,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-06 — Power generation and fuel consumption (APPROVED):** Option E, mixed generation with researchable efficiency. Fuel-dependent generation technologies consume their designated resources automatically from shared inventory while operating; renewable facilities such as solar, wind and hydroelectric generation need no ordinary fuel inputs. Technologies differ in construction costs, capacity and operating requirements. Permanent research can improve generation capacity and fuel efficiency. Fuel-dependent plants stop when required fuel is unavailable and resume automatically when supplied. Initially use constant renewable output rather than weather-dependent fluctuations. Apply ordinary numbered building levels, HQ-based limits and offline simulation (F-05, F-09, F-11). Ensure a recoverable power system, including a means to restore generation without requiring unavailable electricity to produce essential startup fuel. Exact generator types, fuel recipes, costs, generation curves, consumption scaling and whether fuel consumption tracks actual demand remain open. Illustrative facilities and numerical values are not finalized.
 
+**G-07 — Power generation demand management (APPROVED):** Option C initially, renewable energy priority. Fuel-free renewable generation satisfies active settlement power demand first. Available fuel-dependent facilities automatically supply remaining demand up to their generation capacity, scaling fuel consumption with actual output rather than consuming fuel at full capacity unnecessarily. No fuel is consumed to supply electricity already covered by renewable generation or when there is no remaining demand. Apply the same rules during offline simulation, including fuel availability and proportional shortage efficiency (G-05, G-06). Initial generation allocation should be straightforward and deterministic; efficiency-ranked automatic dispatch and manual generation priorities are deferred for possible later consideration. Exact ordering among fuel-dependent plants, partial-load formulas, fuel accounting and any future storage integration remain open. Illustrative generation and consumption figures are not finalized.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -308,6 +310,7 @@ Pending.
 | G-04 | 2026-11-30 | APPROVED | E: progressively introduced electricity requirements for advanced facilities, shared settlement-wide capacity, no mandatory wiring. |
 | G-05 | 2026-11-30 | APPROVED | A initially: proportional reduction of powered production and associated input consumption during shortages; no priority management initially. |
 | G-06 | 2026-11-30 | APPROVED | E: mixed fuel-dependent and fuel-free generation, researchable efficiency, constant renewable output initially and recoverable shortages. |
+| G-07 | 2026-11-30 | APPROVED | C initially: renewable generation first, fuel-dependent generation covers remaining demand with proportional fuel consumption. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -315,4 +318,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-07 — decide whether fuel-dependent power plants generate on demand or continuously.
+**Next action:** G-08 — decide whether the settlement should support electrical energy storage.
