@@ -201,6 +201,8 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-04 — Electricity and industrial power (APPROVED):** Option E, progressively introduced power requirements. Early extraction and manufacturing facilities operate without electricity. Later technological progression introduces electricity generation and consumption for eligible advanced facilities, with increasingly capable power generation technologies and optional efficiency improvements. Use shared settlement-wide electrical capacity rather than mandatory physical wiring, consistent with D-09's optional transport infrastructure. Introduce power alongside the appropriate technological progression rather than requiring it for the primitive economy. Preserve offline production under F-05 subject to available power and inputs. Exact power plant catalog, unlocks, generation and consumption rates, fuel requirements, shortage allocation, batteries and energy storage remain open. Illustrative power plants, ages and capacity values are not finalized.
 
+**G-05 — Electricity shortages and power allocation (APPROVED):** Option A initially, proportional production reduction. When available shared electrical capacity is below active electricity demand, electricity-dependent operations receive a common efficiency factor equal to available supply divided by demand, capped at 100%; when demand is zero there is no shortage. Scale processing speed and associated material consumption together, preserving recipe ratios and avoiding wasted inputs. Unpowered facilities remain unaffected. Powered production automatically returns to full efficiency as sufficient power becomes available. Shortages never damage buildings and must be clearly indicated in the settlement interface. Apply equivalent rules during offline production. Manual or automatic prioritization is deferred pending gameplay testing. Exact active-demand accounting, generator fuel dependencies, rounding and simulation details remain open. Illustrative capacity figures are not finalized.
+
 Other manufacturing decisions pending.
 ### H. Defensive base
 Pending.
@@ -302,6 +304,7 @@ Pending.
 | G-02 | 2026-11-30 | APPROVED | E: category-based manufacturing facilities with multiple related recipes and technology-based expansion. |
 | G-03 | 2026-11-30 | APPROVED | A initially: one active recipe per facility, freely changeable; additional slots deferred until testing. |
 | G-04 | 2026-11-30 | APPROVED | E: progressively introduced electricity requirements for advanced facilities, shared settlement-wide capacity, no mandatory wiring. |
+| G-05 | 2026-11-30 | APPROVED | A initially: proportional reduction of powered production and associated input consumption during shortages; no priority management initially. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -309,4 +312,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-05 — decide how power shortages affect industrial production.
+**Next action:** G-06 — decide power generation fuel requirements and operating costs.
