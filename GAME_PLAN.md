@@ -285,6 +285,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-07 — Commander upgrade path ownership (APPROVED):** Option A, individual commander progression. Permanent upgrade path unlocks are player-owned progression scoped to each individual owned commander instance, not shared across copies of the same identity, class, or the wider collection. Acquiring another copy of a commander, even of the same identity, requires unlocking that copy's upgrade paths separately, subject to its own rarity-dependent tier ceiling. Preserve J-06: in-run upgrades are purchased with battle coins; permanent path unlocks do not transfer with a sold/traded commander, and irreversible fused mods remain attached to that commander. If future trading is implemented, the recipient starts with the transferred instance's default unlock state; no prior-owner unlocks transfer. Exact default unlocks, permanent recipes, path counts, cross-path restrictions, mod capacities and trade implementation remain open. No implementation is authorized.
 
+**J-08 — Commander upgrade branches and cross-path restrictions (APPROVED):** Option C, three unrestricted upgrade branches per commander. Each of the three branches can be advanced independently to the individual commander's rarity-dependent maximum tier in the same expedition, with no ordinary tower-style primary/secondary cross-path limits. Preserve sequential tier purchases, individual player-owned permanent path unlock eligibility (J-06, J-07), paid run-local upgrades, one free initial commander placement (J-01), and immutable original rarity (J-05). All three branches may be fully developed simultaneously if permanently unlocked and affordable. Using the provisional J-03 rarity ceilings, example maximum configurations range from 1–1–1 for Common through 6–6–6 for Mythic; exact tier ceilings remain provisional. Commander-specific path effects and prices remain open. Fused mods are independent of path progression and remain attached to their individual commander on transfer (J-06). Ordinary towers retain the I-05 5–2–0 cross-path rules. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -419,6 +421,7 @@ Pending.
 | J-05 | 2026-12-01 | APPROVED | A: original commander rarity is permanent; higher rarities must be acquired through chests, not rarity advancement. |
 | J-06 | 2026-12-01 | APPROVED | Custom: player-owned permanent path unlocks reset on transfer; paid run-local upgrades; irreversible discoverable fused mods persist on collectible commander; 2–8 mod slots by rarity. |
 | J-07 | 2026-12-01 | APPROVED | A: player-owned permanent path unlocks scoped to individual commander instances; no sharing between duplicate identities; reset on transfer. |
+| J-08 | 2026-12-01 | APPROVED | C: three unrestricted commander upgrade branches, each independently upgradable to the rarity ceiling, subject to permanent unlocks and battle coins. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -426,4 +429,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-08 — decide commander upgrade branch structure and cross-path limits.
+**Next action:** J-09 — decide commander mod slot capacities and eligibility rules.
