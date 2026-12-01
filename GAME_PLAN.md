@@ -279,6 +279,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **J-04 — Commander chest availability and probabilities (APPROVED):** Option A, all six standard rarity chest types are available from the beginning of the game, provided the player has sufficient universal keys to purchase the chosen chest. No HQ level, player level, technological age, expedition victory or boss defeat gate is imposed on purchasing ordinary commander chests. Players may save keys for higher-rarity chests immediately rather than spending them on lower-rarity chests. Preserve the key-funded, randomized rarity outcomes from E-08, the six-rarity hierarchy (J-03), the free starting common chest (E-12), and no real-money chest purchases. Higher-rarity chest prices and their outcome distributions are balancing mechanisms, not availability gates. Exact chest prices, probability tables, lowest possible rarity per chest, probability disclosures and any guaranteed-drop system remain open; the previous HQ-level example table and simulator were illustrative and their HQ gates are expressly rejected. No additional rare direct chest discovery system is approved by this decision. No implementation is authorized.
 
+**J-05 — Commander rarity advancement (APPROVED):** Option A, permanent original rarity. An individual commander's rarity is established when acquired and cannot be increased through resource spending, duplicate fusion, ascension items or other advancement mechanics. Higher-rarity versions are obtained through the approved key-funded commander chest system (E-08, J-04). Preserve individually collectible copies (J-02), rarity-dependent upgrade ceilings and inherent attribute capacity (J-03), and individual development through commander upgrades, discoverable perks and mods (J-01, I-02). These improvements must not change the original rarity or bypass its upgrade ceiling. Exact rules for modifying attributes, permanent upgrades, equipment, unwanted commander disposal and possible future trading remain open. No implementation is authorized.
+
 Other commander decisions pending.
 ### K. Synergies and discoveries
 Pending.
@@ -410,6 +412,7 @@ Pending.
 | J-02 | 2026-12-01 | APPROVED | E: recognizable predefined commander identities with individually rolled rarity, base stats, special attributes and strengths; collectible individual copies. |
 | J-03 | 2026-12-01 | APPROVED | E: six standard rarities from Common through Mythic, extensible for future content; rarity governs upgrade potential and attribute capacity, exact values provisional. |
 | J-04 | 2026-12-01 | APPROVED | A: all commander chest rarities purchasable from game start with sufficient keys; no HQ or expedition gates. Exact prices and odds remain open. |
+| J-05 | 2026-12-01 | APPROVED | A: original commander rarity is permanent; higher rarities must be acquired through chests, not rarity advancement. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -417,4 +420,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** J-05 — decide whether commander rarity can be increased after acquisition.
+**Next action:** J-06 — decide permanent commander upgrades and their relationship to expedition upgrades.
