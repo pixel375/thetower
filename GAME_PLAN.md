@@ -341,6 +341,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **L-09 — Boss encounter composition (APPROVED):** Modified option D, every mini-boss and final boss encounter includes ordinary accompanying enemies. Accompanying enemies are predefined encounter spawns, not summoned by bosses, consistent with L-07 and the initial predetermined-wave model (C-05). Quantities, types, paths and relative spawn timing remain individually configurable. Each offensive tower independently supports Boss First and Ordinary Enemy First targeting priorities, in addition to existing targeting controls (I-09). Prioritize the selected category among valid targets within range, line-of-sight and movement-targeting eligibility (I-09, I-10, L-04). Working interpretation: the category priority is a preference, not an exclusive targeting filter; fall back to other eligible enemies when the preferred category has no valid target, and use the tower's ordinary targeting setting to resolve targets within a category. This interpretation and exact UI arrangement may be refined later. Mini-bosses and main bosses both qualify as bosses. Preserve mandatory final boss defeat, HQ survival and resolution of remaining enemies for victory (L-08), and no bosses in endless continuation (L-06). Exact composition, timing and targeting defaults remain open. No implementation authorized.
 
+**L-10 — Enemy health bars and combat information (APPROVED):** Modified option B, minimal persistent combat information. Every enemy, including mini-bosses and main bosses, displays a small persistent health bar above its unit and a separate shield bar where applicable (L-05). Display transient damage numbers in real time when enemies receive attacks, giving immediate visual feedback of damage dealt. During a boss encounter, show an additional prominent master boss health bar at the top of the screen for the active boss. Keep the battlefield presentation minimal; persistent numerical health labels for ordinary enemies, detailed inspection panels, resistance/status icon overlays and a comprehensive set of display customization controls are not approved by this decision. Preserve the separate basic HQ health display (H-12) and upcoming wave preview (C-11). Visual styling, damage-number aggregation and lifetime, shield-bar treatment when depleted, whether the master boss bar also shows shield strength or numerical health, and optional accessibility/performance settings remain open. No implementation authorized.
+
 Other enemy decisions pending.
 ### M. Battle modes
 Pending.
@@ -497,6 +499,7 @@ Pending.
 | L-07 | 2026-12-01 | APPROVED | B: bosses use stronger statistics and specialized existing defenses; no multi-stage or active disruptive abilities. |
 | L-08 | 2026-12-01 | APPROVED | C: mini-boss breaches inflict proportional HQ damage; final boss defeat is mandatory for victory; preserve previously banked rewards on failure. |
 | L-09 | 2026-12-01 | APPROVED | Modified D: all boss encounters include ordinary enemies; independent per-tower boss-first or ordinary-enemy-first targeting priorities. |
+| L-10 | 2026-12-01 | APPROVED | Modified B: minimal persistent enemy health/shield bars, real-time floating damage numbers, additional top-screen master boss health bar. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -504,4 +507,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** L-10 — decide enemy and boss visibility, health bars and combat information.
+**Next action:** L-11 — decide enemy defeat rewards and how individual enemy types contribute to the expedition economy.
