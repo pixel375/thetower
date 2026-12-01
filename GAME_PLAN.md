@@ -265,6 +265,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-10 — Tower range and terrain interaction (APPROVED):** Option C, physical line of sight. Terrain and structures such as mountains, cliffs and buildings can obstruct eligible tower attacks, even when an enemy is within nominal attack range. Certain attack/projectile types may bypass appropriate obstacles, creating meaningful distinctions between direct-fire and indirect-fire towers. Preserve free placement subject to valid terrain and footprints (C-03) and eligible automatic targeting priorities (I-09). Attack visibility should be communicated clearly during placement and tower inspection so obstructed coverage is understandable. Exact obstruction categories (including whether deployed towers obstruct one another), height rules, attack-specific bypass behavior, targeting versus projectile collision, range shapes, performance and placement-preview presentation remain open. Terrain-based range bonuses are not approved by this choice. No implementation is authorized.
 
+**I-11 — Damage types and enemy resistances (APPROVED):** Option E, progressive damage and defense complexity. Initial combat uses basic damage types and armor; later technological progression gradually introduces additional damage types, enemy resistances and weaknesses, armor penetration and specialized defenses. Distinct tower damage profiles should encourage varied loadouts and meaningful specialization without overwhelming early players. Provide relevant enemy resistance information before expedition entry so players can prepare their HQ-limited loadout (I-07); preserve the basic upcoming-wave preview (C-11). Maintain additive applicable tower percentage bonuses (H-09), with enemy defenses applied through explicitly defined combat calculations. Begin testing with basic physical damage and armor before expanding interactions. Physical, explosive, electrical, thermal, cryogenic, chemical and experimental categories are candidate examples rather than a finalized damage catalog. Exact damage types, armor/penetration formulas, resistance limits, immunities, shield mechanics, enemy inspection details and technological unlocks remain open. No new HQ shield attribute is implied. Numerical examples are illustrative.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -392,6 +394,7 @@ Pending.
 | I-08 | 2026-11-30 | APPROVED | A: unlimited individual deployments including T5 towers, subject to available terrain, battle coins, loadout and upgrade eligibility. |
 | I-09 | 2026-11-30 | APPROVED | E: five standard selectable targeting priorities, with additional tower-specific modes where appropriate. |
 | I-10 | 2026-11-30 | APPROVED | C: physical line of sight; terrain and structures can obstruct attacks; appropriate attack types may bypass obstacles. |
+| I-11 | 2026-11-30 | APPROVED | E: progressively introduced damage types, armor, resistances, penetration and specialized defenses; relevant enemy resistance information before expeditions. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -399,4 +402,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-11 — decide tower damage types, enemy defenses and combat effectiveness.
+**Next action:** I-12 — decide tower status effects and their stacking rules.
