@@ -229,6 +229,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-05 — Headquarters level bonuses (APPROVED):** Option B initially. Ordinary HQ building-level upgrades automatically improve maximum base health and health regeneration in expeditions. Global tower damage, global tower attack speed, ordinary enemy resource yield and enemy battle-coin value do not automatically increase from HQ levels; those HQ-derived improvements require their independently purchased attribute tiers (H-02 through H-04). Maximum health and regeneration benefit from both HQ levels and their separate attribute upgrades. Preserve the HQ's industrial functions, technological visual progression, player-level ceiling and ten-level attribute tier bands. Gem and rare-drop bonuses remain exclusive to commander rarity and attributes (H-02). Exact base statistics, per-level increments, tier bonuses and stacking formulas remain open; illustrative values are not finalized.
 
+**H-06 — Headquarters health regeneration mechanics (APPROVED):** Option B, regeneration after a damage-free delay. During active expedition waves, headquarters health regeneration becomes eligible after a configurable period without receiving damage; each damaging breach resets that delay. Once eligible, apply the current HP-per-second regeneration rate until full health or further damage. Interpret the delay and healing as active combat simulation time, excluding pause and unlimited between-wave preparation, so waiting outside waves cannot bypass the delay or heal the base. Combat speed changes scale simulation time consistently. New expeditions begin at full health; zero health ends the expedition, without persistent HQ damage (H-01). Preserve health and regeneration progression from HQ levels and purchased attribute tiers (H-02, H-05). Exact delay duration, initial timing and boundary-event ordering remain open. The active-wave-only timing is an initial design interpretation consistent with C-06 and C-07; example timings and rates are not finalized.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -341,6 +343,7 @@ Pending.
 | H-03 | 2026-11-30 | APPROVED | E: independent progressive stat upgrade costs with increasing material complexity across industrial and expedition resources. |
 | H-04 | 2026-11-30 | APPROVED | Modified B: each HQ ten-level band unlocks one additional maximum attribute tier (HQ 1–10 T1, 11–20 T2, etc.). |
 | H-05 | 2026-11-30 | APPROVED | B: ordinary HQ levels improve maximum health and regeneration; other HQ combat/economic bonuses require independent attribute tiers. |
+| H-06 | 2026-11-30 | APPROVED | B: HQ regenerates after a damage-free delay; further damage resets the delay; no healing during pause or preparation. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -348,4 +351,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-06 — decide how headquarters health regeneration operates during expeditions.
+**Next action:** H-07 — decide whether the headquarters can actively attack enemies during expeditions.
