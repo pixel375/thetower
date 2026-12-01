@@ -168,6 +168,8 @@ Section E economy fundamentals complete for this planning pass. Detailed product
 
 **F-01 — Resource extraction buildings (APPROVED):** Option E, hybrid specialized and category-based extraction. Foundational resources such as wood, stone, copper and iron have recognizable dedicated extraction facilities. As the economy expands, more advanced resources may use category-based facilities with selectable resource assignments and specialized upgrades, subject to eligible nearby natural deposits (D-06). Extraction buildings visibly evolve with upgrades and technological advancement, rather than changing production statistics alone. Keep the construction menu approachable and make the system extensible to additional resources (E-01). Deposits remain non-depleting with stable richness modifiers (D-05). Exact facility roster, resource assignments, upgrade tiers, production rates and visual designs remain open; example tiers and rates are illustrative only.
 
+**F-02 — Extraction building limits (APPROVED):** Option E, hybrid progression and deposit limits. Player levels determine the overall permitted number of extraction facilities, with generous limits that guide progression without unnecessarily restricting empire growth. Each natural resource deposit also has an individual supported extraction facility capacity, which can increase through permanent research. Deposit size/capacity and stable production richness (D-05) make exploration and specialized extraction districts meaningful; facilities must meet placement/proximity requirements (D-06). Deposits do not deplete. Exact overall limit formulas, capacity distribution, research tiers, allocation rules and balancing remain open; all numerical examples are illustrative only.
+
 Other extraction and construction decisions pending.
 ### G. Manufacturing
 Pending.
@@ -255,6 +257,7 @@ Pending.
 | E-11 | 2026-11-30 | APPROVED | E: generated industrial contract board with selectable categories, progressive tiers, rare opportunities and material-consuming fulfillment. |
 | E-12 | 2026-11-30 | APPROVED | E: initial resource package, basic headquarters and expedition access, one free common commander chest; player builds first extraction facilities. |
 | F-01 | 2026-11-30 | APPROVED | E: dedicated foundational extraction buildings and category-based advanced facilities with visible technological evolution. |
+| F-02 | 2026-11-30 | APPROVED | E: generous player-level extraction building limits and deposit-specific capacities expandable through research. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -262,4 +265,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** F-02 — decide extraction building quantity limits and deposit utilization.
+**Next action:** F-03 — decide construction and building upgrade timing.
