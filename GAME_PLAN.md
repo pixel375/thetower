@@ -358,6 +358,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **M-04 — Wave counts and mini-boss intervals (APPROVED):** Option B, standardized tier-based wave counts. Across every standard expedition level, Tier T contains exactly 10 × T ordinary waves: T1 = 10, T2 = 20, T3 = 30, T4 = 40, T5 = 50. Divide ordinary waves into sets of ten. Each intermediate set is followed by a dedicated mini-boss encounter; the last set is followed by the mandatory final boss encounter instead (L-06, L-08, L-09). Thus T1 has zero mini-bosses and one final boss; T2–T5 have one to four mini-bosses respectively and one final boss each. Boss encounters are additional to ordinary wave counts; total encounter count is 11 × T. All bosses are accompanied by predefined ordinary enemies. No bosses occur after victory during endless continuation. This formalizes the earlier M-01 example of a higher-level T1 having fewer waves than a lower-level T5 while allowing independent enemy strength, speed, quantity and composition. It also refines B-05: short through long standard runs are available by selecting unlocked tiers at suitable levels; elapsed duration still varies with enemy movement, spawn timing and player speed settings. No exceptions for standard expeditions are approved; specialized modes remain undecided. Exact wave composition, spawn pacing, boss encounter labels and reward values remain open. No implementation authorized.
 
+**M-05 — Enemy spawn pacing (APPROVED):** Option E, individually configured spawn patterns. Each ordinary wave or boss encounter uses a predefined, data-driven spawn schedule capable of combining constant or changing intervals, grouped spawns, pauses, overlapping enemy types and multiple eligible entry paths. Earlier expeditions may use simple predictable patterns; later expeditions may introduce dense swarms and overlapping threats while respecting readability and performance constraints. Preserve predetermined waves for initial development (C-05), approved enemy movement and targeting (L-04, I-09), hybrid difficulty scaling (L-03), accompanying ordinary enemies in all boss encounters (L-09), and standardized ten-wave sets and tier counts (M-04). Spawn schedules advance in active combat simulation time and respect pause and 1x/2x/4x speed controls (C-07), not elapsed real-world time. Complete an encounter only after all scheduled spawns have occurred and all active enemies are resolved, subject to HQ survival and mandatory final boss defeat (L-08); do not allow early completion during a gap in spawning. No randomized normal-wave compositions are introduced by this decision. Exact enemy counts, schedules, spawn intervals, entry-point assignments, simultaneous enemy limits and endless wave generation remain open. All demonstration values were illustrative. No implementation authorized.
+
 Other battle mode decisions pending.
 ### N. Research and long-term progression
 Pending.
@@ -519,6 +521,7 @@ Pending.
 | M-02 | 2026-12-01 | APPROVED | C: HQ unlocks expedition levels; successful consecutive tier victories unlock T2–T5 within each level. |
 | M-03 | 2026-12-01 | APPROVED | E: recognizable level environments with shared, modified and unique predetermined maps across tiers. |
 | M-04 | 2026-12-01 | APPROVED | B: 10 ordinary waves per tier number; mini-boss after each intermediate ten-wave set; final boss after last set; no endless bosses. |
+| M-05 | 2026-12-01 | APPROVED | E: predefined individually configured spawn schedules combining intervals, groups, pauses, overlapping types and eligible entry paths. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -526,4 +529,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** M-05 — decide enemy spawn pacing and timing within individual waves.
+**Next action:** M-06 — decide how standard expedition rewards scale across levels and tiers.
