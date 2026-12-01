@@ -267,7 +267,9 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-11 — Damage types and enemy resistances (APPROVED):** Option E, progressive damage and defense complexity. Initial combat uses basic damage types and armor; later technological progression gradually introduces additional damage types, enemy resistances and weaknesses, armor penetration and specialized defenses. Distinct tower damage profiles should encourage varied loadouts and meaningful specialization without overwhelming early players. Provide relevant enemy resistance information before expedition entry so players can prepare their HQ-limited loadout (I-07); preserve the basic upcoming-wave preview (C-11). Maintain additive applicable tower percentage bonuses (H-09), with enemy defenses applied through explicitly defined combat calculations. Begin testing with basic physical damage and armor before expanding interactions. Physical, explosive, electrical, thermal, cryogenic, chemical and experimental categories are candidate examples rather than a finalized damage catalog. Exact damage types, armor/penetration formulas, resistance limits, immunities, shield mechanics, enemy inspection details and technological unlocks remain open. No new HQ shield attribute is implied. Numerical examples are illustrative.
 
-Other tower decisions pending.
+**I-12 — Status effects and effect stacking (APPROVED):** Option E, progressive status effects and interactions with effect-specific stacking rules. Begin with accessible basic effects such as burning, slowing and poison; introduce additional effects and predictable interactions through later technological progression. Define stacking, magnitude limits, duration refresh, expiration and interaction rules separately for each effect rather than using unrestricted universal stacking. Candidate approaches include capped damage-over-time stacks, strongest applicable slow, capped armor reduction and diminishing effectiveness of repeated stuns. Prevent permanent immobilization through excessive slowing or continuous stunning. Effects and interactions are deterministic tower capabilities and upgrades, not randomly discovered tower perks (I-02); any randomness in combat resolution must be separately specified. Maintain consistency with progressive damage/defense mechanics (I-11), targeting (I-09), and additive applicable tower modifiers (H-09). Exact status catalog, stacking caps, resistance interactions, damage calculation order, durations and example combinations remain open for detailed design and testing.
+
+**Section I complete — I-01 through I-12 approved.**
 ### J. Commanders
 Pending.
 ### K. Synergies and discoveries
@@ -395,6 +397,7 @@ Pending.
 | I-09 | 2026-11-30 | APPROVED | E: five standard selectable targeting priorities, with additional tower-specific modes where appropriate. |
 | I-10 | 2026-11-30 | APPROVED | C: physical line of sight; terrain and structures can obstruct attacks; appropriate attack types may bypass obstacles. |
 | I-11 | 2026-11-30 | APPROVED | E: progressively introduced damage types, armor, resistances, penetration and specialized defenses; relevant enemy resistance information before expeditions. |
+| I-12 | 2026-11-30 | APPROVED | E: progressive status effects and predictable interactions; effect-specific stacking rules, caps and anti-permanent-immobilization safeguards. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -402,4 +405,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-12 — decide tower status effects and their stacking rules.
+**Next action:** J-01 — decide the commander's role, assignment and participation in expeditions.
