@@ -349,7 +349,10 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section L complete — L-01 through L-12 approved.**
 ### M. Battle modes
-Pending.
+
+**M-01 — Expedition difficulty and tier structure (APPROVED):** Owner's custom level-plus-tier progression. Each expedition level L1, L2, L3 and onward contains exactly five tiers T1–T5, identified as L1T1, L1T2, ... L1T5, L2T1, ... L2T5, continuing through L15 and beyond as content is added. There is no separate Beginner/Advanced/Expert difficulty-category structure; earlier such labels were illustrative only. Higher levels and tiers generally indicate greater challenge, but difficulty is multidimensional rather than a strictly increasing single scalar. For example, L2T1 is generally harder than L1T5, but L1T5 may feature more waves, weaker and faster enemies, whereas L2T1 may feature fewer waves, stronger and slower enemies. Actual difficulty depends on player strategy and available tower collection. Configure enemy strength, movement speed, wave count, enemy quantities, composition and other approved combat variables independently per expedition using L-03's hybrid data-driven scaling; do not enforce every parameter increasing at each step. Preserve replayable expeditions and multiple session lengths (B-04, B-05), HQ-only ordinary level-based access (H-11), boss encounter rules (L-06–L-12) and reward progression. Expedition level is a content identifier, not automatically identical to the required HQ level; exact relationship, unlock requirements, map assignment, level count at launch, wave schedules, rewards and scaling formulas remain open. L15 is an example of extensibility, not a finalized launch scope. Earlier Beginner/Advanced/Expert examples in K-01 and K-08 remain historical provisional examples, not approved categories or numerical drop tables. No implementation authorized.
+
+Other battle mode decisions pending.
 ### N. Research and long-term progression
 Pending.
 ### O. Player experience
@@ -506,6 +509,7 @@ Pending.
 | L-10 | 2026-12-01 | APPROVED | Modified B: minimal persistent enemy health/shield bars, real-time floating damage numbers, additional top-screen master boss health bar. |
 | L-11 | 2026-12-01 | APPROVED | Custom E: ordinary kills coins only; mini-boss coins/resources/keys/gems; final boss resources/keys/gems and rare mod or commander opportunity, no coins; remove category targeting controls. |
 | L-12 | 2026-12-01 | APPROVED | B: final boss collectible rewards are mod or commander chests only, opened with keys; no direct collectible drops. |
+| M-01 | 2026-12-01 | APPROVED | Custom: expandable L1T1–L1T5, L2T1–L2T5 and onward; generally increasing multidimensional difficulty with differing wave lengths, speeds and enemy strengths. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -513,4 +517,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** M-01 — decide the expedition difficulty and tier structure.
+**Next action:** M-02 — decide HQ level requirements and tier unlock rules for the level-plus-tier expedition structure.
