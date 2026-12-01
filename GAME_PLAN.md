@@ -253,6 +253,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **I-04 — Tower specialization branch structure (APPROVED):** Option B, limited cross-path upgrades. A deployed tower may advance one primary specialization branch to its eligible maximum tier and purchase a limited number of tiers in one secondary branch; unrestricted advancement of every branch on a single deployment is not permitted. Permanent crafting may unlock all branches independently (I-02, I-03); actual run-local purchases remain subject to permanent unlock eligibility, battle coin affordability, sequential tier prerequisites and cross-path restrictions. Preserve meaningful specialized tower configurations and encourage multiple deployments. The illustrative three-branch, five-tier model with a maximum of two secondary tiers (e.g. 5–2–0) is not yet a finalized numerical rule. Exact number of branches, branch lengths, secondary limits, primary-branch commitment point and special tower exceptions remain open. No implementation is authorized.
 
+**I-05 — Number of branches, tiers and cross-path limits (APPROVED):** Option B, three specialization branches with five upgrade tiers each. The base tower is a separate permanent unlock and run-local deployment, with branch progress initially 0–0–0. A deployed tower may advance one primary branch to tier 5 and one secondary branch to tier 2; the third branch remains unused. Before primary commitment, either of the two selected branches may become primary; purchasing tier 3 in a branch establishes that branch as primary for the deployment. No third branch purchases or second branch above tier 2 are permitted. All fifteen branch tier recipes can be permanently unlocked independently subject to sequential prerequisites (I-02 through I-04). Thus a standard tower has one base unlock plus fifteen permanent branch upgrade recipes, and at most seven purchased branch upgrades per deployment (e.g. 5–2–0). This is the approved standard structure, not an automatic technological tier expansion model. Exact tower-specific branch effects, costs, prerequisites beyond sequential unlocks and future exceptions remain open; example towers and numerical combat bonuses are provisional.
+
 Other tower decisions pending.
 ### J. Commanders
 Pending.
@@ -374,6 +376,7 @@ Pending.
 | I-02 | 2026-11-30 | APPROVED | Modified B: deterministic permanent crafting recipes and costs for every tower and its upgrade tiers; random special items/perks reserved for commanders. |
 | I-03 | 2026-11-30 | APPROVED | E: deterministic permanent branching tier unlocks; deployed towers start at T1 and purchase available branch upgrades with run-local battle coins. |
 | I-04 | 2026-11-30 | APPROVED | B: limited cross-path upgrades; one primary specialization and limited secondary specialization per deployed tower. |
+| I-05 | 2026-11-30 | APPROVED | B: three branches, five tiers each; primary T5, secondary T2, third unused; base unlock separate. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -381,4 +384,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** I-05 — decide the standard number of tower branches, upgrade tiers and cross-path limits.
+**Next action:** I-06 — decide prerequisites and progression gates for permanently crafting towers and their specialization tiers.
