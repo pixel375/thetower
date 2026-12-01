@@ -301,6 +301,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **K-02 — Mod chest opening requirements and contents (APPROVED):** Custom approach: expedition and territory mod chests of the same visible chest rarity have identical opening costs in universal keys; neither source receives free opening or a source-specific price discount. Higher-rarity mod chests require more keys. User-proposed provisional costs: Common 10, Uncommon 25, Rare 50, Epic 100, Legendary 250; Mythic cost remains undecided. Chest rarity determines a conditional probability distribution of awarded mod rarities, not a guaranteed matching mod rarity and not necessarily an upper bound on mod rarity. User-proposed illustrative outcomes: Common chest 90% Common / 10% Uncommon; Uncommon chest 35% Common / 55% Uncommon / 10% Rare. Remaining rarity distributions and all numerical values are subject to balancing. Preserve K-01's distinct discovery probability, discovered chest rarity distribution, and source-weighted combat/industrial category selection; add conditional mod rarity given chest rarity as a separate balancing layer. Expedition and land sources can retain different category weights even though opening prices are identical. Do not conflate commander acquisition chest odds (E-08, J-04) with discovered mod chest odds. One guaranteed mod per chest, indefinite unopened chest storage, exact opening/reveal workflow, item count, and detailed rarity tables remain open for explicit confirmation; no implementation authorized.
 
+**K-03 — Mod chest reward quantities (APPROVED):** Option A, exactly one guaranteed modification per discovered mod chest. Every successful opening consumes the chest and its rarity-dependent universal key cost (K-02), and awards exactly one commander mod; no empty outcomes, additional mod rolls, supplementary resources, gems or other bonus rewards within the mod chest. The awarded mod's rarity follows the conditional distribution for the visible chest rarity (K-02), while its combat/industrial category follows the applicable discovery-source loot weighting (K-01). This applies equally to expedition and land mod chests. Preserve scarcity, irreversible mod fusion (J-06, J-09) and strict role-based activation (J-11). Ordinary expedition rewards outside the chest are unaffected. Exact probabilities, item catalog, opening transaction and persistence details remain open. No implementation authorized.
+
 Other discovery decisions pending.
 ### L. Enemies and bosses
 Pending.
@@ -440,6 +442,7 @@ Pending.
 | J-12 | 2026-12-01 | APPROVED | E: unlimited collection, reversible storage, favorites, sorting, voluntary key recycling; future Steam Market sales conditional on feasibility. |
 | K-01 | 2026-12-01 | APPROVED | E: rare source-weighted mod chests, combat bias in expeditions and industrial bias on purchased land; higher tiers improve discovery and rarity odds; sample rates provisional. |
 | K-02 | 2026-12-01 | APPROVED | Custom: equal key opening prices for expedition and land mod chests by visible chest rarity; conditional mod rarity odds can yield higher or lower rarities; sample prices/odds provisional. |
+| K-03 | 2026-12-01 | APPROVED | A: exactly one guaranteed mod per discovered mod chest, with no additional mod or supplementary reward rolls. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -447,4 +450,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** K-03 — decide the number and guarantees of modification rewards per discovered mod chest.
+**Next action:** K-04 — decide mod tier structure and whether individual mod strengths are fixed or randomized.
