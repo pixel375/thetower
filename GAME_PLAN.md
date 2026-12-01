@@ -225,6 +225,8 @@ Section G manufacturing fundamentals complete for this planning pass. Detailed r
 
 **H-03 — Permanent stat upgrade costs (APPROVED):** Option E, progressive costs with increasing material complexity. Each permanent HQ attribute (H-02) has its own independent upgrade progression and cost curve; purchases in one attribute do not increase the price of other attributes. Successive upgrades become progressively more expensive, with higher tiers introducing appropriate raw materials, crafted components and expedition resources. Maintain a meaningful long-term resource sink connecting the settlement and expedition economies. Exact cost curves, tier milestones, resource combinations, purchase limits and headquarters prerequisites remain open. Illustrative costs and tier examples are not finalized.
 
+**H-04 — Permanent attribute upgrade limits (APPROVED):** Modified option B, HQ-level bands determine the maximum tier of each independent permanent HQ attribute. Owner's specified progression: HQ levels 1–10 permit up to T1, 11–20 up to T2, 21–30 up to T3, 31–40 up to T4, and so on in ten-level bands (maximum tier = ceil(HQ level / 10)). This replaces the original option B's one-tier-per-HQ-level proposal. Advancing the HQ unlocks eligibility to purchase additional tiers but does not automatically grant attribute upgrades. Each attribute retains its independent purchased progression and costs (H-02, H-03); the HQ itself remains capped by player level (F-09). Unlimited or attribute-specific tier ceilings are not approved. Exact stat increments, costs and any overall endgame level ceiling remain open.
+
 Other defensive base decisions pending.
 ### I. Towers
 Pending.
@@ -335,6 +337,7 @@ Pending.
 | H-01 | 2026-11-30 | APPROVED | Custom: settlement HQ is represented as the defended expedition base; HQ levels improve combat stats, separate permanent HQ stat upgrades, matching visual design, no persistent combat damage. |
 | H-02 | 2026-11-30 | APPROVED | Custom: max HP, HP regeneration, global tower attack speed/damage, ordinary enemy resource yield and battle coin value; gem and rare-drop improvements exclusive to commander rarity/stats. |
 | H-03 | 2026-11-30 | APPROVED | E: independent progressive stat upgrade costs with increasing material complexity across industrial and expedition resources. |
+| H-04 | 2026-11-30 | APPROVED | Modified B: each HQ ten-level band unlocks one additional maximum attribute tier (HQ 1–10 T1, 11–20 T2, etc.). |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -342,4 +345,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** H-04 — decide maximum permanent HQ attribute upgrade tiers and their relationship to HQ progression.
+**Next action:** H-05 — decide how ordinary HQ building levels contribute to expedition statistics alongside purchased attribute tiers.
