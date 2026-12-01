@@ -215,7 +215,9 @@ Section F extraction and construction fundamentals complete for this planning pa
 
 **G-11 — Production chain complexity (APPROVED):** Option E, progressively increasing production complexity. Early technological ages use simple raw-to-crafted recipes; later ages gradually introduce intermediate components, deeper recipe chains and interconnected manufacturing categories. Preserve the usefulness of earlier resources and facilities (E-01, G-02), shared inventory without mandatory physical logistics (D-09), automatic/offline manufacturing (G-01) and proportional allocation (G-09). Introduce complexity gradually rather than requiring extensive micromanagement. Provide inspectable recipe dependency trees with ingredients, production rates and bottlenecks as the economy develops. Exact resource catalog, recipe graph, technological unlocks and numerical balance remain open; illustrated chains and stage counts are examples, not hard requirements.
 
-Other manufacturing decisions pending.
+**G-12 — Industrial monitoring and bottleneck management (APPROVED):** Option E, comprehensive industrial management dashboard. Provide centralized production, consumption, net resource balances, electricity, storage capacities and inventory statistics; automatic detection of material shortages, insufficient electricity, full storage and idle or constrained facilities; inspectable recipe dependency chains (G-11); and optional industrial improvement recommendations. Distinguish nominal supply and requested demand from actual credited production and actual consumption (F-06, G-05, G-09), with conditional estimates of time until storage fills or reserves are depleted. Suggested dashboard areas are Overview, Storage, Production Chains, Bottlenecks and Recommendations; exact layout remains open. Recommendations are informational only and never automatically spend resources, construct or upgrade buildings, or change recipes without player approval. Prioritize core resource statistics and bottleneck detection in early development; expand analytical features as the economy grows. Numerical examples and interface mockups are illustrative, not finalized.
+
+Section G manufacturing fundamentals complete for this planning pass. Detailed recipe catalogs, balancing, research and technical implementation remain open.
 ### H. Defensive base
 Pending.
 ### I. Towers
@@ -323,6 +325,7 @@ Pending.
 | G-09 | 2026-11-30 | APPROVED | B: proportional shared material distribution among eligible manufacturing facilities; no priority controls initially. |
 | G-10 | 2026-11-30 | APPROVED | E: linear manufacturing speed increases through upgrades; material and electricity efficiency through research. |
 | G-11 | 2026-11-30 | APPROVED | E: gradually deeper and interconnected production chains across technological ages, with inspectable dependencies and bottlenecks. |
+| G-12 | 2026-11-30 | APPROVED | E: comprehensive industrial dashboard with statistics, storage, production chains, automatic bottleneck detection and optional recommendations. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -330,4 +333,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** G-12 — decide industrial production monitoring and bottleneck assistance.
+**Next action:** H-01 — decide the defensive base's relationship to the permanent settlement headquarters and expedition battlefields.
