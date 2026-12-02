@@ -88,3 +88,7 @@ M02.06 pass 1 introduces corner HUD controls, tracked material pins, category-fi
 M02.06 pass 2: selectable category cards, expandable upgrade details and validated relocation preview. Pass 9 Windows succeeded; Linux blocked on Docker Hub TLS timeout, so the MariaDB pull now has bounded retries. New CI pending.
 
 Pass 10 verified on both native platforms (6,557 assertions each; https://github.com/pixel375/thetower/actions/runs/46847868411). Pass 11 consolidated settlement QC adds integrated deterministic replay, material conservation and initial equal-demand whole-batch allocation. See docs/M02_QC.md for remaining obligations. New CI pending.
+
+M02 consolidated QC verified at 3e662d281f5e40e30d58306a708724b50f48efbe, Actions run 46849084227: both native jobs and aggregate successful, 8,273 C# assertions each (+1,716), 24 witness checks, 114 English keys, 194 exported files per platform, zero compiler warnings/errors, native startup/export, PHP parity/replay, SQLite18 and MariaDB18. Scoped M02 foundation accepted; unresolved obligations in docs/M02_QC.md retained.
+
+M03.01 starts deterministic integer battlefield route and wave scheduling core; new CI pending. No playable combat screen or tower crafting yet. See docs/M03_EXPEDITION_ENTRY.md and owner tower-tier clarification in GAME_PLAN.md.

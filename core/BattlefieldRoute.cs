@@ -1,0 +1,134 @@
+namespace Tower.Core;
+
+public readonly record struct BattlefieldPoint(int X, int Z);
+
+/// <summary>Integer millimetre path; rendering is separate from simulation.</summary>
+public sealed class BattlefieldRoute
+{
+    private readonly BattlefieldPoint[] points;
+    public IReadOnlyList<BattlefieldPoint> Points { get; }
+    public int Length { get; }
+
+    public BattlefieldRoute(IEnumerable<BattlefieldPoint> waypoints)
+    {
+        ArgumentNullException.ThrowIfNull(waypoints);
+        points = waypoints.ToArray();
+        if (points.Length < 2 || points.Length > 128 ||
+            points.Any(p => p.X is < 0 or > 24000 || p.Z is < 0 or > 16000))
+            throw new ArgumentException("Invalid battlefield waypoints.", nameof(waypoints));
+        int length = 0;
+        for (int i = 1; i < points.Length; i++)
+        {
+            int dx = points[i].X - points[i-1].X, dz = points[i].Z - points[i-1].Z;
+            if ((dx == 0) == (dz == 0))
+                throw new ArgumentException("Expected nonempty orthogonal segment.", nameof(waypoints));
+            length = checked(length + Math.Abs(dx) + Math.Abs(dz));
+        }
+        Length = length;
+        Points = Array.AsReadOnly(points);
+    }
+
+    public BattlefieldPoint PositionAt(int distance)
+    {
+        if (distance < 0 || distance > Length) throw new ArgumentOutOfRangeException(nameof(distance));
+        for (int i = 1; i < points.Length; i++)
+        {
+            var a = points[i-1]; var b = points[i];
+            int dx = b.X - a.X, dz = b.Z - a.Z;
+            int length = Math.Abs(dx) + Math.Abs(dz);
+            if (distance <= length)
+                return new(a.X + Math.Sign(dx) * distance, a.Z + Math.Sign(dz) * distance);
+            distance -= length;
+        }
+        return points[^1];
+    }
+
+    public static BattlefieldRoute Starter { get; } = new(new BattlefieldPoint[]
+    {
+        new(0,3000), new(8000,3000), new(8000,12000),
+        new(18000,12000), new(18000,7000), new(24000,7000)
+    });
+}
+
+public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false);
+public readonly record struct ScheduledEnemy(int Tick, string EnemyId);
+public sealed class ExpeditionEncounter
+{
+    public bool Final { get; }
+    public IReadOnlyList<ScheduledEnemy> Spawns { get; }
+
+    public ExpeditionEncounter(bool final, IEnumerable<ScheduledEnemy> spawns)
+    {
+        ArgumentNullException.ThrowIfNull(spawns);
+        var copy = spawns.ToArray();
+        if (copy.Length == 0 || copy.Length > 1000) throw new ArgumentException("Invalid spawn count.");
+        int previous = -1;
+        foreach (var spawn in copy)
+        {
+            StableId.Require(spawn.EnemyId, nameof(spawns));
+            if (spawn.Tick < previous || spawn.Tick < 0 || spawn.Tick > 100000)
+                throw new ArgumentException("Invalid spawn schedule.", nameof(spawns));
+            previous = spawn.Tick;
+        }
+        Final = final;
+        Spawns = Array.AsReadOnly(copy);
+    }
+}
+
+/// <summary>Starter level-one tier-one fixed content. Values are illustrative, not final balance.</summary>
+public sealed class ExpeditionPlan
+{
+    public const string Version = "starter-expedition-v1";
+    public BattlefieldRoute Route { get; }
+    public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
+    public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
+
+    public ExpeditionPlan(BattlefieldRoute route, IEnumerable<ExpeditionEnemyDefinition> enemies,
+        IEnumerable<ExpeditionEncounter> encounters)
+    {
+        Route = route ?? throw new ArgumentNullException(nameof(route));
+        var map = new Dictionary<string, ExpeditionEnemyDefinition>(StringComparer.Ordinal);
+        foreach (var enemy in enemies)
+        {
+            StableId.Require(enemy.Id, nameof(enemies));
+            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 ||
+                !map.TryAdd(enemy.Id, enemy)) throw new ArgumentException("Invalid enemy definition.");
+        }
+        var waves = encounters.ToArray();
+        if (waves.Length != 11) throw new ArgumentException("Starter tier requires ten ordinary waves and a final encounter.");
+        for (int i = 0; i < waves.Length; i++)
+        {
+            var wave = waves[i];
+            if (wave.Final != (i == 10)) throw new ArgumentException("Invalid final encounter position.");
+            int bosses = 0, ordinary = 0;
+            foreach (var spawn in wave.Spawns)
+            {
+                if (!map.TryGetValue(spawn.EnemyId, out var definition)) throw new ArgumentException("Unknown enemy.");
+                if (definition.FinalBoss) bosses++; else ordinary++;
+            }
+            if (ordinary == 0 || bosses != (wave.Final ? 1 : 0)) throw new ArgumentException("Invalid encounter composition.");
+        }
+        Enemies = new System.Collections.ObjectModel.ReadOnlyDictionary<string, ExpeditionEnemyDefinition>(map);
+        Encounters = Array.AsReadOnly(waves);
+    }
+
+    public static ExpeditionPlan Starter { get; } = new(BattlefieldRoute.Starter, new ExpeditionEnemyDefinition[]
+    {
+        new("scout", 12, 450, 4), new("guard", 24, 250, 8), new("final-guardian", 180, 180, 60, true)
+    }, StarterEncounters());
+
+    private static IEnumerable<ExpeditionEncounter> StarterEncounters()
+    {
+        for (int wave = 1; wave <= 10; wave++)
+        {
+            var spawns = new List<ScheduledEnemy>();
+            for (int i = 0; i < 3 + wave; i++)
+                spawns.Add(new(i * 12, wave >= 4 && i % 3 == 2 ? "guard" : "scout"));
+            yield return new(false, spawns);
+        }
+        yield return new(true, new ScheduledEnemy[]
+        {
+            new(0,"guard"), new(10,"scout"), new(25,"final-guardian"), new(40,"guard"), new(60,"scout")
+        });
+    }
+}

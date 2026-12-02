@@ -18,3 +18,7 @@ Pass 11 consolidated M02 QC: real deterministic settlement state fingerprint inc
 Keep all listed unresolved obligations open. M02 scoped native foundation acceptance remains pending pass 11 CI. M03.01 may proceed after this limited foundation verifies because its explicit dependency is M01; no claims of full settlement feature completion. M03.02/04 and M04 integration must preserve the unresolved dependencies above; do not grant fabricated XP or rewards to bypass them. M04 owner playtest remains a distinct gate, as do restricted provenance/backend, cloud sync, release QA and manual Steam Deck validation. No production release or spending authorized.
 
 QC follow-up: prefix the nested hexadecimal region digest with `region-` before canonical ID encoding, since a valid digest may begin with a digit while StableId requires an alphabetic first character. No change to gameplay.
+
+## Verified scoped exit
+
+M02 consolidated QC verified at 3e662d281f5e40e30d58306a708724b50f48efbe, Actions run 46849084227: both native jobs and aggregate successful, 8,273 C# assertions each (+1,716), 24 witness checks, 114 English keys, 194 exported files per platform, zero compiler warnings/errors, native startup/export, PHP parity/replay, SQLite18 and MariaDB18. Scoped M02 foundation accepted; unresolved obligations in docs/M02_QC.md retained.

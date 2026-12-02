@@ -722,6 +722,15 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            var packagedBattle = new ExpeditionRun(ExpeditionPlan.Starter);
+            if (packagedBattle.Plan.Encounters.Count != 11 || !packagedBattle.StartWave() ||
+                packagedBattle.AdvanceHost(System.TimeSpan.FromMilliseconds(100)) != 1 ||
+                packagedBattle.ActiveEnemies.Count != 1)
+            {
+                GD.PushError("Packaged expedition scheduler smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             GetTree().Quit(0);
         }

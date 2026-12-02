@@ -913,5 +913,94 @@ foreach (var qc in new[] { qcA, qcB })
 Equal(qcA.Fingerprint(), qcB.Fingerprint(), "integrated replay exact fingerprint");
 Equal(false, initialQcFingerprint == qcA.Fingerprint(), "state witness changes with progress");
 
+// M03.01 fixed path, authored waves and deterministic scheduling.
+var starterBattle = ExpeditionPlan.Starter;
+Equal(11, starterBattle.Encounters.Count, "ten ordinary waves and one final encounter");
+Equal(38000, starterBattle.Route.Length, "starter route length");
+Equal(new BattlefieldPoint(8000,3000), starterBattle.Route.PositionAt(8000), "path corner exact");
+Equal(new BattlefieldPoint(8000,4000), starterBattle.Route.PositionAt(9000), "path second segment");
+Equal(new BattlefieldPoint(24000,7000), starterBattle.Route.PositionAt(starterBattle.Route.Length), "path destination");
+Throws<ArgumentOutOfRangeException>(() => starterBattle.Route.PositionAt(-1), "negative path distance");
+Throws<ArgumentException>(() => new BattlefieldRoute([new(0,0),new(1,1)]), "diagonal rejected");
+Throws<ArgumentException>(() => new ExpeditionEncounter(false,[new(2,"scout"),new(1,"scout")]), "unordered spawns rejected");
+Throws<ArgumentException>(() => new ExpeditionPlan(starterBattle.Route,starterBattle.Enemies.Values,starterBattle.Encounters.Take(10)), "missing final rejected");
+Equal(1, starterBattle.Encounters[10].Spawns.Count(x => starterBattle.Enemies[x.EnemyId].FinalBoss), "one final boss");
+Equal(true, starterBattle.Encounters[10].Spawns.Any(x => !starterBattle.Enemies[x.EnemyId].FinalBoss), "final accompanied");
+var battle = new ExpeditionRun(starterBattle);
+Equal((int)ExpeditionPhase.Preparation, (int)battle.Phase, "manual start default");
+Equal(false, battle.Auto, "manual preference default");
+Equal(4, battle.WavePreview()["scout"], "first wave preview");
+Equal(0L, battle.AdvanceHost(TimeSpan.FromHours(1)), "preparation no combat time");
+Equal(true,battle.StartWave(),"start wave");
+Equal(false,battle.StartWave(),"no duplicate start");
+Equal(1L,battle.AdvanceHost(TimeSpan.FromMilliseconds(100)),"one active tick");
+Equal(1,battle.ActiveEnemies.Count,"first spawn");
+Equal(450,battle.ActiveEnemies[0].Distance,"movement integer tick");
+long firstEnemy = battle.ActiveEnemies[0].Id;
+battle.SetSpeed(0);
+Equal(0L,battle.AdvanceHost(TimeSpan.FromSeconds(5)),"pause stops simulation");
+Equal(false,battle.ApplyDamage(firstEnemy,1),"no attack while paused");
+Equal(450,battle.ActiveEnemies[0].Distance,"paused position retained");
+battle.SetSpeed(1);
+Equal(true,battle.ApplyDamage(firstEnemy,12),"resolve first enemy");
+Equal(false,battle.ApplyDamage(firstEnemy,12),"no duplicate enemy resolution");
+battle.AdvanceHost(TimeSpan.FromMilliseconds(900));
+Equal(0,battle.ActiveEnemies.Count,"spawn gap empty");
+Equal((int)ExpeditionPhase.Active,(int)battle.Phase,"gap not wave completion");
+Equal(1,battle.Spawned,"next scheduled spawn not yet due");
+Equal(2,ExpeditionRun.BreachDamage(6,12,4),"half health breach");
+Equal(1,ExpeditionRun.BreachDamage(1,12,4),"living enemy rounded up");
+Equal(4,ExpeditionRun.BreachDamage(12,12,4),"full health breach");
+var speedOne = new ExpeditionRun(starterBattle);
+var speedFour = new ExpeditionRun(starterBattle);
+speedOne.StartWave(); speedFour.StartWave(); speedFour.SetSpeed(4);
+speedOne.AdvanceHost(TimeSpan.FromSeconds(2)); speedFour.AdvanceHost(TimeSpan.FromMilliseconds(500));
+Equal(speedOne.EncounterTick,speedFour.EncounterTick,"speed tick equivalence");
+Equal(string.Join(";",speedOne.ActiveEnemies),string.Join(";",speedFour.ActiveEnemies),"speed state equivalence");
+var breachRun = new ExpeditionRun(starterBattle,100);
+breachRun.StartWave(); breachRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+breachRun.ApplyDamage(breachRun.ActiveEnemies[0].Id,6);
+for(int i=0;i<90;i++) breachRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(98,breachRun.Health,"actual partial-health breach");
+var defeatRun = new ExpeditionRun(starterBattle,1);
+defeatRun.StartWave(); defeatRun.AdvanceHost(TimeSpan.FromSeconds(10));
+Equal((int)ExpeditionPhase.Failed,(int)defeatRun.Phase,"zero HQ health fails");
+Equal(0,defeatRun.Health,"health clamped at zero");
+var victoryRun = new ExpeditionRun(starterBattle);
+victoryRun.SetAuto(true);
+victoryRun.StartWave();
+for(int i=0;i<5000 && victoryRun.Phase==ExpeditionPhase.Active;i++)
+{
+    victoryRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+    foreach(var enemy in victoryRun.ActiveEnemies.ToArray()) victoryRun.ApplyDamage(enemy.Id,enemy.Health);
+}
+Equal((int)ExpeditionPhase.Completed,(int)victoryRun.Phase,"final boss and all accompanying enemies resolved");
+Equal(11,victoryRun.CompletedEncounters,"all encounters completed");
+Equal(100,victoryRun.Health,"no breach in attack fixture");
+Equal(false,victoryRun.StartWave(),"cannot restart completed expedition");
+Equal(0L,victoryRun.AdvanceHost(TimeSpan.FromSeconds(10)),"terminal no combat time");
+var finalBreach = new ExpeditionRun(starterBattle,1000);
+finalBreach.SetAuto(true); finalBreach.StartWave();
+for(int i=0;i<10000 && finalBreach.Phase==ExpeditionPhase.Active;i++)
+{
+    finalBreach.AdvanceHost(TimeSpan.FromMilliseconds(100));
+    foreach(var enemy in finalBreach.ActiveEnemies.ToArray())
+        if(!starterBattle.Enemies[enemy.TypeId].FinalBoss) finalBreach.ApplyDamage(enemy.Id,enemy.Health);
+}
+Equal((int)ExpeditionPhase.Failed,(int)finalBreach.Phase,"final breach mandatory failure despite surviving HQ");
+Equal(true,finalBreach.Health>0,"final breach cannot be survived as victory");
+Equal(10,finalBreach.CompletedEncounters,"final failure leaves prior completions");
+var manualRun = new ExpeditionRun(starterBattle);
+manualRun.StartWave();
+for(int i=0;i<1000 && manualRun.Phase==ExpeditionPhase.Active;i++)
+{
+    manualRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+    foreach(var enemy in manualRun.ActiveEnemies.ToArray()) manualRun.ApplyDamage(enemy.Id,enemy.Health);
+}
+Equal((int)ExpeditionPhase.Preparation,(int)manualRun.Phase,"manual waits after wave");
+Equal(1,manualRun.EncounterIndex,"next ordinary wave selected");
+Equal(1,manualRun.CompletedEncounters,"one completion");
+Equal(0L,manualRun.AdvanceHost(TimeSpan.FromMinutes(10)),"waiting cannot start next wave");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

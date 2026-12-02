@@ -1,7 +1,7 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 consolidated QC IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
-The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped native progress verified through pass 10; consolidated QC pass 11 pending. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped QC verified at 3e662d28; M03.01 started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
 
@@ -137,13 +137,13 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 - Deliverable and acceptance evidence: World-first corner controls, three center shortcuts, ordinary buildings selected physically, resource pins/inventory detail, contextual upgrades and placement previews; mouse/controller input foundations.
 - Evidence: pending (commit, test command/results, runtime/owner validation where required).
 
-**Milestone QC:** Starting region permits first unlocks without deadlock; resource conservation, placement/limits, capacity, upgrade ownership and UI tested. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+**Milestone QC:** Scoped native foundation acceptance verified at 3e662d28 (8,273 assertions/platform). Actual remaining obligations remain open in [M02 QC](docs/M02_QC.md); no full game or manual validation claim.
 
 ### M03 — Playable expedition
 
 #### M03.01 — Battlefield, movement paths and wave scheduler
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — deterministic route/wave core, CI pending.
 - Dependencies: M01
 - Primary decision IDs: C-01, C-02, C-03, C-04, C-05, C-06, C-07, C-11, C-12, M-04, M-05
 - Deliverable and acceptance evidence: Compact fixed map, predetermined path and waves, 10 ordinary waves + final encounter, manual default/persisted auto, pause/1x/2x/4x, preview, remaining-HP breach damage; deterministic ordered spawn completion.
@@ -151,7 +151,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.02 — Tower content and permanent crafting interface
 
-- Status: NOT STARTED
+- Status: NOT STARTED — owner tower-specific tier balancing discussion required before final thresholds.
 - Dependencies: M02; M03.01
 - Primary decision IDs: I-01, I-02, I-03, I-04, I-05, I-06, I-07, I-08, C-08, C-09, C-10, E-06, N-10
 - Deliverable and acceptance evidence: Base vs branch IDs, deterministic recipes, limited distinct loadout, unlimited affordable fit, 5–2–0, run coins, instant placement/upgrade/sell including paused; no direct relocation, no profitable sell loops.
@@ -626,3 +626,13 @@ Pass 11 consolidated M02 QC: real deterministic settlement state fingerprint inc
 See [M02 consolidated review](docs/M02_QC.md) for explicit outstanding obligations.
 
 Next: verify pass 11 native CI and integrated conservation/replay, correct regressions, then start M03.01 battlefield path and deterministic wave scheduler; retain M02 open obligations in explicit review. Do not treat scoped foundation as final acceptance.
+
+### M03.01 development pass 1
+
+M02 consolidated QC verified at 3e662d281f5e40e30d58306a708724b50f48efbe, Actions run 46849084227: both native jobs and aggregate successful, 8,273 C# assertions each (+1,716), 24 witness checks, 114 English keys, 194 exported files per platform, zero compiler warnings/errors, native startup/export, PHP parity/replay, SQLite18 and MariaDB18. Scoped M02 foundation accepted; unresolved obligations in docs/M02_QC.md retained.
+
+**Owner revision I-06 (2026-12-02; tower tier balancing pending):** Upgrade-tier eligibility must not use one universal HQ-level-to-tier mapping across all towers. Newer/later-unlocked tower types must not inherit the same available upgrade-tier range as earlier towers merely because HQ level is high. Keep each tower's permanent base unlock and branch-tier recipes independently defined; tower-specific progression requirements and potentially branch-specific requirements are to be discussed and balanced with the owner before finalizing tower crafting/upgrade content. Existing I-02–I-05 deterministic crafting, sequential prerequisites, reusable unlocks and run-local 5–2–0 specialization remain in force. Do not infer a finalized curve, universal tier offset, exact HQ threshold, additional gate or price. This clarification concerns towers; ordinary settlement/HQ attribute ten-level tier bands N-05/H-04 are unchanged unless separately revised. M03.01 battlefield/scheduler may proceed without deciding tower unlock requirements. M03.02 must not hard-code a universal tier mapping or finalize the thresholds before the planned balancing discussion.
+
+M03.01 pass 1: immutable integer-mm starter route and validated authored level-one tier-one plan (10 ordinary encounters + mandatory final boss accompanied by ordinary enemies). Pure fixed 10Hz expedition run reducer with scheduled ordered spawns, integer path movement, manual preparation, automatic subsequent wave transitions, wave enemy-count preview, pause and 1/2/4x clock, proportional remaining-health breach damage (provisional ceiling), zero-health and final-boss-breach failure, completion only after all scheduled/active enemies resolved. Explicit damage reducer seam used by test fixtures; no user-facing damage action, tower targeting, rewards, XP, save, or expedition entitlement. This is actual core gameplay scheduling, not a playable screen yet. Starter path, stats, compositions and tick rate provisional. Tests cover gaps, speed, pause, breach, final failure, completed encounters and manual/auto. Native smoke verifies starter plan is accessible from the packaged core. No new tower balancing decisions implemented; new CI pending.
+
+Next: verify new M03.01 CI; add separate original 2.5D battlefield view with route and enemy movement, wave preview and manual/auto/speed controls in a clearly isolated development preview; integrate legitimate expedition entry and tower placement at appropriate gates. Discuss tower tier balancing before finalizing M03.02 content. Preserve M02 carryovers, active/suspended policy and earned-only rewards.

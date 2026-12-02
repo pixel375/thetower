@@ -82,3 +82,9 @@ Before M01: owner authorization obtained (REV-01 public-visibility preference ac
 ## 5. Deliverables
 
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — dependency-based implementation passes and evidence gates. [TODO.md](TODO.md) — per-decision traceability and risk/decision queue. At the review baseline, all implementation tasks were NOT STARTED. The owner subsequently authorized development; see TODO.md for live progress. No hosting changes, repository settings changes, paid services or Steam publication are authorized by this review.
+
+## Owner clarification — tower tier progression (2026-12-02)
+
+**Owner revision I-06 (2026-12-02; tower tier balancing pending):** Upgrade-tier eligibility must not use one universal HQ-level-to-tier mapping across all towers. Newer/later-unlocked tower types must not inherit the same available upgrade-tier range as earlier towers merely because HQ level is high. Keep each tower's permanent base unlock and branch-tier recipes independently defined; tower-specific progression requirements and potentially branch-specific requirements are to be discussed and balanced with the owner before finalizing tower crafting/upgrade content. Existing I-02–I-05 deterministic crafting, sequential prerequisites, reusable unlocks and run-local 5–2–0 specialization remain in force. Do not infer a finalized curve, universal tier offset, exact HQ threshold, additional gate or price. This clarification concerns towers; ordinary settlement/HQ attribute ten-level tier bands N-05/H-04 are unchanged unless separately revised. M03.01 battlefield/scheduler may proceed without deciding tower unlock requirements. M03.02 must not hard-code a universal tier mapping or finalize the thresholds before the planned balancing discussion.
+
+Open balancing item under REV-08/REV-11; do not alter ordinary building tiers or demo cap. Discussion required before finalized M03.02 tower upgrade requirements.
