@@ -151,7 +151,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.02 — Tower content and permanent crafting interface
 
-- Status: IN PROGRESS — structural preview placement; owner tower-specific tier balancing discussion required before final thresholds.
+- Status: IN PROGRESS — preview placement verified; specialization core pending CI; tower-specific balancing discussion required before final thresholds.
 - Dependencies: M02; M03.01
 - Primary decision IDs: I-01, I-02, I-03, I-04, I-05, I-06, I-07, I-08, C-08, C-09, C-10, E-06, N-10
 - Deliverable and acceptance evidence: Base vs branch IDs, deterministic recipes, limited distinct loadout, unlimited affordable fit, 5–2–0, run coins, instant placement/upgrade/sell including paused; no direct relocation, no profitable sell loops.
@@ -652,3 +652,9 @@ M03.01 pass 2 verified at 91848282f16d75a9c9d45de10f93d9e41e5557bb, Actions run 
 M03.02 structural pass 1: provisional preview-only starter projectile tower, immutable captured loadout, free integer-coordinate square footprint, optional metre snapping, path/entry/HQ/boundary/overlap checks, nonmutating preview and atomic confirmed placement, run-local starting allowance 120 and cost 30, floor 50% actual-investment sale, no direct relocation, no artificial quantity cap, placement/sale during preparation/active/paused and terminal rejection. Render primitive tower, hover validity indicator, bottom construction controls, physical selection and sale, live coins. No attacks, kill income, permanent recipe unlocks or actual entitlement. All costs, geometry and refund rates provisional. Owner tier balancing still open; no universal HQ mapping introduced. New native CI pending.
 
 Next verify CI and discuss tower-specific tier thresholds before finalizing permanent tower progression; continue threshold-independent specialization validation and/or targeting foundation as appropriate. No finalized permanent crafting content or rewards until relevant gates.
+
+### M03.02 structural pass 2
+
+M03.02 structural pass 1 verified at 4ce00e90fe9ef52cb0c752d0ee0f2660fb148572, Actions run 46858836154: both native jobs and aggregate success, 8,350 assertions/platform, 149 keys, 24 witness checks, 194 export files/platform, zero compiler warnings/errors, native placement/refund smoke and Linux PHP/SQL checks.
+
+M03.02 structural pass 2 core: defensive copy of per-tower independent permanent eligibility snapshot; missing eligibility locks upgrades. Approved three sequential branches and 5-2-0 deployment constraints, no universal HQ mapping. Atomic run-local upgrade purchases, paused purchases, investment-inclusive refunds, terminal rejection. Exhaustive 216 vectors and valid transitions plus transaction regression tests. Preview-only price 5×tier; no real permanent recipes, HQ thresholds or combat effects. Core CI pending; UI integration next.

@@ -1041,5 +1041,69 @@ Equal((int)TowerPlacementResult.RunEnded,(int)placementTerminal.TryPlaceTower(st
 Equal(false,placementTerminal.TrySellTower(placementTerminal.Towers.Single().Id),"terminal sale prohibited");
 Equal(120,new ExpeditionRun(ExpeditionPlan.Starter).Coins,"fresh run-local coins");
 
+// Exhaustive specialization states and next transitions.
+int validTierVectors = 0;
+for(int aTier=0;aTier<=5;aTier++)
+for(int bTier=0;bTier<=5;bTier++)
+for(int cTier=0;cTier<=5;cTier++)
+{
+    var tiers = new TowerTiers(aTier,bTier,cTier);
+    int[] levels = [aTier,bTier,cTier];
+    bool valid = levels.Count(x=>x>0)<=2 && levels.Count(x=>x>2)<=1;
+    Equal(valid,tiers.IsValidDeployment,"5-2-0 state enumeration");
+    if(!valid) continue;
+    validTierVectors++;
+    for(int branch=0;branch<3;branch++)
+    {
+        int[] next=(int[])levels.Clone();
+        next[branch]++;
+        var expected=next[branch]>5?TowerUpgradeResult.MaximumTier:
+            next.Count(x=>x>0)>2||next.Count(x=>x>2)>1?TowerUpgradeResult.CrossPathLimit:TowerUpgradeResult.Allowed;
+        Equal((int)expected,(int)TowerSpecialization.Check(tiers,new(5,5,5),branch),"5-2-0 transition enumeration");
+    }
+}
+Equal(64,validTierVectors,"valid deployment vector count");
+Equal(true,new TowerTiers(5,5,5).IsValidUnlock,"all permanent branches may unlock");
+Equal(false,new TowerTiers(5,5,5).IsValidDeployment,"all permanent tiers not one deployment");
+var lockedTierRun=new ExpeditionRun(ExpeditionPlan.Starter);
+lockedTierRun.TryPlaceTower(starterTower,new(3000,6000));
+Equal((int)TowerUpgradeResult.NotUnlocked,(int)lockedTierRun.TryUpgradeTower(1,0),"missing snapshot fails closed");
+Equal(90,lockedTierRun.Coins,"locked upgrade no debit");
+var tierSnapshot=new Dictionary<string,TowerTiers>{[starterTower]=new(1,0,2)};
+var limitedTierRun=new ExpeditionRun(ExpeditionPlan.Starter,permanentTierSnapshot:tierSnapshot);
+tierSnapshot[starterTower]=new(5,5,5);
+limitedTierRun.TryPlaceTower(starterTower,new(3000,6000));
+Equal(new TowerTiers(1,0,2),limitedTierRun.UnlockedTiers(starterTower),"eligibility snapshot defensive copy");
+Equal((int)TowerUpgradeResult.Allowed,(int)limitedTierRun.TryUpgradeTower(1,0),"first unlocked tier");
+Equal((int)TowerUpgradeResult.NotUnlocked,(int)limitedTierRun.TryUpgradeTower(1,0),"independent tower eligibility");
+Equal((int)TowerUpgradeResult.NotUnlocked,(int)limitedTierRun.TryUpgradeTower(1,1),"independent branch eligibility");
+Equal((int)TowerUpgradeResult.InvalidBranch,(int)limitedTierRun.TryUpgradeTower(1,3),"unknown branch rejected");
+Equal((int)TowerUpgradeResult.UnknownTower,(int)limitedTierRun.TryUpgradeTower(999,0),"unknown instance rejected");
+Equal(85,limitedTierRun.Coins,"only valid upgrade spends");
+Throws<ArgumentException>(()=>new ExpeditionRun(ExpeditionPlan.Starter,permanentTierSnapshot:new Dictionary<string,TowerTiers>{[starterTower]=new(6,0,0)}),"invalid eligibility rejected");
+var fullTierRun=new ExpeditionRun(ExpeditionPlan.Starter,permanentTierSnapshot:new Dictionary<string,TowerTiers>{[starterTower]=new(5,5,5)});
+fullTierRun.TryPlaceTower(starterTower,new(3000,6000));
+fullTierRun.StartWave(); fullTierRun.SetSpeed(0);
+for(int i=0;i<2;i++) Equal((int)TowerUpgradeResult.Allowed,(int)fullTierRun.TryUpgradeTower(1,1),"secondary purchases");
+Equal((int)TowerUpgradeResult.Allowed,(int)fullTierRun.TryUpgradeTower(1,0),"primary purchase");
+Equal((int)TowerUpgradeResult.CrossPathLimit,(int)fullTierRun.TryUpgradeTower(1,2),"third branch blocked");
+for(int i=1;i<5;i++) Equal((int)TowerUpgradeResult.Allowed,(int)fullTierRun.TryUpgradeTower(1,0),"primary upgrade");
+Equal(new TowerTiers(5,2,0),fullTierRun.Towers.Single().Tiers,"maximum legal specialization");
+Equal((int)TowerUpgradeResult.CrossPathLimit,(int)fullTierRun.TryUpgradeTower(1,1),"second primary blocked");
+Equal((int)TowerUpgradeResult.MaximumTier,(int)fullTierRun.TryUpgradeTower(1,0),"max tier blocked");
+Equal(120,fullTierRun.Towers.Single().InvestedCoins,"invested coins includes every upgrade");
+Equal(0,fullTierRun.Coins,"full path exact debit");
+Equal(0,fullTierRun.EncounterTick,"paused upgrading no simulation");
+Equal(true,fullTierRun.TrySellTower(1),"sell upgraded tower");
+Equal(60,fullTierRun.Coins,"refund based on actual investment");
+Equal((int)TowerPlacementResult.Allowed,(int)fullTierRun.TryPlaceTower(starterTower,new(3000,6000)),"rebuild after upgraded sale");
+Equal(default(TowerTiers),fullTierRun.Towers.Single().Tiers,"replacement starts at base");
+Equal(30,fullTierRun.Coins,"no profitable upgrade resale");
+var costlyTierRun=new ExpeditionRun(ExpeditionPlan.Starter,permanentTierSnapshot:new Dictionary<string,TowerTiers>{[starterTower]=new(5,5,5)});
+foreach(var p in new BattlefieldPoint[]{new(3000,6000),new(5000,6000),new(3000,9000),new(5000,9000)}) costlyTierRun.TryPlaceTower(starterTower,p);
+Equal((int)TowerUpgradeResult.InsufficientCoins,(int)costlyTierRun.TryUpgradeTower(1,0),"unaffordable tier rejected");
+Equal(default(TowerTiers),costlyTierRun.Towers[0].Tiers,"unaffordable upgrade no mutation");
+Equal((int)TowerUpgradeResult.RunEnded,(int)placementTerminal.TryUpgradeTower(1,0),"terminal upgrade rejected");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -23,6 +23,7 @@ public sealed class ExpeditionRun
     private readonly List<BattleTower> towers = new();
     private long nextTowerId = 1;
     private readonly HashSet<string> loadout;
+    private readonly Dictionary<string, TowerTiers> unlockedTiers = new(StringComparer.Ordinal);
     public IReadOnlyList<BattleTower> Towers => towers.AsReadOnly();
     private bool finalBossDefeated;
     private long nextEnemyId = 1;
@@ -30,13 +31,21 @@ public sealed class ExpeditionRun
     private readonly List<ExpeditionEnemy> active = new();
     public IReadOnlyList<ExpeditionEnemy> ActiveEnemies => active.AsReadOnly();
 
-    public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100, IEnumerable<string>? selectedLoadout = null)
+    public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100, IEnumerable<string>? selectedLoadout = null,
+        IReadOnlyDictionary<string, TowerTiers>? permanentTierSnapshot = null)
     {
         Plan = plan ?? throw new ArgumentNullException(nameof(plan));
         if (maximumHealth <= 0) throw new ArgumentOutOfRangeException(nameof(maximumHealth));
         Health = MaximumHealth = maximumHealth;
         loadout = new HashSet<string>(selectedLoadout ?? new[] { BattleTowerCatalog.Starter.Id }, StringComparer.Ordinal);
         if (loadout.Any(id => BattleTowerCatalog.Find(id) == null)) throw new ArgumentException("Unknown tower in preview loadout.");
+        if (permanentTierSnapshot != null)
+            foreach (var pair in permanentTierSnapshot)
+            {
+                if (!loadout.Contains(pair.Key) || !pair.Value.IsValidUnlock)
+                    throw new ArgumentException("Invalid captured tower tier eligibility.", nameof(permanentTierSnapshot));
+                unlockedTiers.Add(pair.Key, pair.Value);
+            }
     }
 
     public TowerPlacementResult CheckPlacement(string typeId, BattlefieldPoint point)
@@ -68,6 +77,33 @@ public sealed class ExpeditionRun
         nextTowerId = following;
         Coins -= def.Cost;
         return TowerPlacementResult.Allowed;
+    }
+
+    public TowerTiers UnlockedTiers(string typeId) => unlockedTiers.GetValueOrDefault(typeId);
+
+    public TowerUpgradeResult CheckTowerUpgrade(long id, int branch)
+    {
+        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return TowerUpgradeResult.RunEnded;
+        var tower = towers.FirstOrDefault(t => t.Id == id);
+        if (tower == null) return TowerUpgradeResult.UnknownTower;
+        var result = TowerSpecialization.Check(tower.Tiers, UnlockedTiers(tower.TypeId), branch);
+        if (result != TowerUpgradeResult.Allowed) return result;
+        return Coins >= TowerSpecialization.PreviewCost(tower.Tiers.At(branch) + 1)
+            ? TowerUpgradeResult.Allowed : TowerUpgradeResult.InsufficientCoins;
+    }
+
+    public TowerUpgradeResult TryUpgradeTower(long id, int branch)
+    {
+        var result = CheckTowerUpgrade(id, branch);
+        if (result != TowerUpgradeResult.Allowed) return result;
+        int index = towers.FindIndex(t => t.Id == id);
+        var tower = towers[index];
+        int next = tower.Tiers.At(branch) + 1;
+        int cost = TowerSpecialization.PreviewCost(next);
+        towers[index] = tower with { Tiers = tower.Tiers.With(branch, next),
+            InvestedCoins = checked(tower.InvestedCoins + cost) };
+        Coins -= cost;
+        return TowerUpgradeResult.Allowed;
     }
 
     public bool TrySellTower(long id)

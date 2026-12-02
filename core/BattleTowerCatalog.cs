@@ -2,7 +2,7 @@ namespace Tower.Core;
 
 public enum TowerPlacementResult { Allowed, UnknownTower, NotInLoadout, OutsideMap, PathOrObstacle, Occupied, InsufficientCoins, RunEnded }
 public sealed record BattleTowerDefinition(string Id, int HalfWidth, int Cost);
-public sealed record BattleTower(long Id, string TypeId, BattlefieldPoint Position, int InvestedCoins);
+public sealed record BattleTower(long Id, string TypeId, BattlefieldPoint Position, int InvestedCoins, TowerTiers Tiers = default);
 
 /// <summary>Provisional preview catalog. Permanent eligibility and tower-specific
 /// branch tier requirements belong to a separate future crafting catalog.</summary>
