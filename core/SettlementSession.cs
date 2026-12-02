@@ -156,32 +156,41 @@ public sealed class SettlementSession
     }
 
     // Atomic layout edits: validate the complete final arrangement, not intermediate moves.
+    public bool CanRelocate(IReadOnlyDictionary<long, SettlementTile> destinations) => PlanRelocation(destinations) != null;
+
     public bool TryRelocate(IReadOnlyDictionary<long, SettlementTile> destinations)
     {
-        if (destinations.Count == 0 || destinations.Keys.Any(id => !buildings.Any(b => b.Id == id))) return false;
+        var final = PlanRelocation(destinations);
+        if (final is null) return false;
+        buildings.Clear();
+        buildings.AddRange(final);
+        return true;
+    }
+
+    private List<ExtractionBuilding>? PlanRelocation(IReadOnlyDictionary<long, SettlementTile> destinations)
+    {
+        if (destinations.Count == 0 || destinations.Keys.Any(id => !buildings.Any(b => b.Id == id))) return null;
         var final = new List<ExtractionBuilding>(buildings.Count);
         var occupied = new HashSet<SettlementTile>();
         var deposits = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var b in buildings)
         {
             var tile = destinations.TryGetValue(b.Id, out var target) ? target : b.Tile;
-            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || !occupied.Add(tile)) return false;
+            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || !occupied.Add(tile)) return null;
             var def = Definition(b.TypeId);
             string depositId = "";
             if (def.IsExtraction)
             {
                 var deposit = EligibleDeposit(def, tile);
-                if (deposit is null) return false;
+                if (deposit is null) return null;
                 depositId = deposit.Value.Id;
                 int count = deposits.GetValueOrDefault(depositId) + 1;
-                if (count > StartingDepositLimit) return false;
+                if (count > StartingDepositLimit) return null;
                 deposits[depositId] = count;
             }
             final.Add(b with { Tile = tile, DepositId = depositId });
         }
-        buildings.Clear();
-        buildings.AddRange(final);
-        return true;
+        return final;
     }
 
     public IReadOnlyList<MaterialAmount> DemolitionRefund(long id)

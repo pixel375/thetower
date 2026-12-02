@@ -115,7 +115,7 @@ public partial class Main : Control
             stockRows.AddChild(row);
         }
         inventoryButton.Pressed += () => stockPanel.Visible = !stockPanel.Visible;
-        var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -248, 366, -70);
+        var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -334, 380, -70);
         buildPanel.Visible = false;
         var buildColumn = new VBoxContainer();
         buildPanel.AddChild(buildColumn);
@@ -124,9 +124,11 @@ public partial class Main : Control
         categoryChoice.AddItem(Tr("settlement.category_storage"));
         categoryChoice.AddItem(Tr("settlement.category_manufacturing"));
         buildColumn.AddChild(categoryChoice);
-        var buildChoice = new OptionButton();
-        buildColumn.AddChild(buildChoice);
-        var shownDefinitions = new System.Collections.Generic.List<ExtractionDefinition>();
+        var cards = new GridContainer { Columns = 2 };
+        buildColumn.AddChild(cards);
+        var catalogButtons = new System.Collections.Generic.Dictionary<string, Button>();
+        var inspectMode = new Button { Text = Tr("settlement.inspect_mode") };
+        buildColumn.AddChild(inspectMode);
         var cost = new Label();
         buildColumn.AddChild(cost);
         var buildStatus = new Label { Text = Tr("settlement.build_hint") };
@@ -159,8 +161,12 @@ public partial class Main : Control
         productionControls.AddChild(applyProduction);
         long? editingWorkshop = null;
         productionChoice.ItemSelected += index => productionUnits.Visible = index == 1 || index == 2;
-        var upgradeDetails = new Label();
+        var upgradeOverview = new Button { Text = Tr("settlement.upgrades"), Visible = false };
+        column.AddChild(upgradeOverview);
+        var upgradeDetails = new Label { Visible = false };
         column.AddChild(upgradeDetails);
+        long? upgradeInstance = null;
+        bool showUpgradeDetails = false;
         var upgrade = new Button { Text = Tr("settlement.upgrade"), Visible = false };
         column.AddChild(upgrade);
         var manageRow = new HBoxContainer();
@@ -174,6 +180,13 @@ public partial class Main : Control
         long? pendingDemolition = null;
         void RefreshBuild()
         {
+            foreach (var pair in catalogButtons)
+            {
+                var definition = SettlementSession.Definition(pair.Key);
+                bool affordable = session.Inventory.TryBatch(definition.Costs, []) != null;
+                pair.Value.Modulate = affordable ? Colors.White : new Color("#a1a7ad");
+                pair.Value.SetPressedNoSignal(world.SelectedBuildType == pair.Key);
+            }
             if (world.SelectedBuildType is string type)
             {
                 var def = SettlementSession.Definition(type);
@@ -202,7 +215,7 @@ public partial class Main : Control
             var facility = world.SelectedBuilding;
             bool moving = world.MovingBuildingId != null;
             move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
-            move.Disabled = !moving && facility == null;
+            move.Disabled = moving ? !world.CanConfirmMove : facility == null;
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
@@ -218,9 +231,18 @@ public partial class Main : Control
                 productionUnits.Visible = facility.Mode is ProductionMode.Quantity or ProductionMode.TargetInventory;
                 productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
             }
-            upgrade.Visible = !moving && (facility != null || world.SelectedManagement == "hq");
+            long? selectedUpgradeId = moving ? null : facility?.Id ?? (world.SelectedManagement == "hq" ? 0L : (long?)null);
+            if (upgradeInstance != selectedUpgradeId)
+            {
+                upgradeInstance = selectedUpgradeId;
+                showUpgradeDetails = false;
+            }
+            upgradeOverview.Visible = selectedUpgradeId != null;
+            upgradeOverview.Text = showUpgradeDetails ? Tr("settlement.hide_upgrades") : Tr("settlement.upgrades");
+            upgradeDetails.Visible = selectedUpgradeId != null && showUpgradeDetails;
+            upgrade.Visible = upgradeDetails.Visible;
             upgrade.Disabled = true;
-            if (moving) stats.Text = Tr("settlement.move_hint");
+            if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
@@ -260,6 +282,8 @@ public partial class Main : Control
                 {
                     var node = SettlementProgression.NodeCost(facility.PurchasedNodes + 1);
                     upgradeDetails.Text = level + "\n" + string.Format(Tr("settlement.node_cost"), facility.PurchasedNodes + 1, node[0].Quantity, node[1].Quantity);
+                    upgradeDetails.Text += "\n" + (def.IsManufacturing ? Tr("settlement.benefit_work") :
+                        def.WarehouseCategory != null ? Tr("settlement.benefit_capacity") : Tr("settlement.benefit_output"));
                     if (result == UpgradeResult.HeadquartersTier) upgradeDetails.Text += "\n" + Tr("settlement.tier_locked");
                     else if (result == UpgradeResult.StartingAccess) upgradeDetails.Text += "\n" + Tr("settlement.reserve_start");
                     else if (result == UpgradeResult.InsufficientMaterials) upgradeDetails.Text += "\n" + Tr("settlement.build_unaffordable");
@@ -287,6 +311,11 @@ public partial class Main : Control
             return applied;
         }
         applyProduction.Pressed += () => ApplyProduction();
+        upgradeOverview.Pressed += () =>
+        {
+            showUpgradeDetails = !showUpgradeDetails;
+            RefreshManagement();
+        };
         upgrade.Pressed += () =>
         {
             if (world.SelectedManagement == "hq") session.TryUpgradeHeadquarters();
@@ -301,7 +330,6 @@ public partial class Main : Control
             }
             else if (world.BeginMove())
             {
-                buildChoice.Select(0);
                 cost.Text = "";
                 RefreshManagement();
             }
@@ -335,26 +363,36 @@ public partial class Main : Control
         }
         void PopulateCategory(int category)
         {
-            shownDefinitions.Clear();
-            buildChoice.Clear();
-            buildChoice.AddItem(Tr("settlement.inspect_mode"));
+            foreach (Node child in cards.GetChildren())
+            {
+                cards.RemoveChild(child);
+                child.QueueFree();
+            }
+            catalogButtons.Clear();
             foreach (var def in SettlementSession.Definitions)
             {
                 int group = def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
                 if (group != category) continue;
-                shownDefinitions.Add(def);
-                buildChoice.AddItem(BuildingName(def.Id));
+                var card = new Button
+                {
+                    Text = BuildingName(def.Id),
+                    ToggleMode = true,
+                    CustomMinimumSize = new Vector2(160, 48),
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    TooltipText = string.Format(Tr("settlement.build_cost"), def.Costs[0].Quantity, def.Costs[1].Quantity)
+                };
+                card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
+                    def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
+                string typeId = def.Id;
+                card.Pressed += () => { world.SelectBuildType(typeId); RefreshBuild(); };
+                cards.AddChild(card);
+                catalogButtons.Add(typeId, card);
             }
-            buildChoice.Select(0);
             world.SelectBuildType(null);
             RefreshBuild();
         }
         categoryChoice.ItemSelected += index => PopulateCategory((int)index);
-        buildChoice.ItemSelected += index =>
-        {
-            world.SelectBuildType(index == 0 ? null : shownDefinitions[(int)index - 1].Id);
-            RefreshBuild();
-        };
+        inspectMode.Pressed += () => { world.SelectBuildType(null); RefreshBuild(); };
         PopulateCategory(0);
         world.InventoryChanged += RefreshStock;
         build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
@@ -511,7 +549,6 @@ public partial class Main : Control
             buildPanel.Visible = !buildPanel.Visible;
             if (!buildPanel.Visible)
             {
-                buildChoice.Select(0);
                 world.SelectBuildType(null);
             }
         };
@@ -535,7 +572,8 @@ public partial class Main : Control
         // A fresh play session must show the world rather than all detailed panels.
         bool cleanHud = !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 5 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible;
+            tracked.GetChildCount() == 5 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            catalogButtons.Count == 4 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
         // Smoke exercises a disposable in-memory preview; it never writes saves or grants resources.
@@ -639,16 +677,24 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
-            if (!center.Visible || !productionControls.Visible || pinLabels["plank"].Text != "Plank  " + stockLabels["plank"].Text)
+            if (!center.Visible || !productionControls.Visible || !upgradeOverview.Visible || upgrade.Visible || pinLabels["plank"].Text != "Plank  " + stockLabels["plank"].Text)
             {
                 GD.PushError("Settlement contextual HUD or tracked inventory smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            showUpgradeDetails = true;
+            RefreshManagement();
+            if (!upgradeDetails.Visible || !upgrade.Visible || world.SelectedBuilding?.Id != smokeWorkshop)
+            {
+                GD.PushError("Settlement expanded upgrade view smoke failed.");
                 GetTree().Quit(1);
                 return;
             }
             world.ClearInspection();
             center.Visible = false;
             RefreshManagement();
-            if (center.Visible || productionControls.Visible || world.SelectedTile != null)
+            if (center.Visible || productionControls.Visible || upgrade.Visible || world.SelectedTile != null)
             {
                 GD.PushError("Settlement selection close smoke failed.");
                 GetTree().Quit(1);

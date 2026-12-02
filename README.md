@@ -84,3 +84,5 @@ Pass 6 verified (6,472 assertions per platform; https://github.com/pixel375/thet
 Pass 7 verified (6,503 assertions per platform; https://github.com/pixel375/thetower/actions/runs/46845791583). Pass 8 adds continuous/quantity/target/paused production settings with explicit Apply order and storage-aware completion. New CI pending; no persistence or multiple competing workshops yet.
 
 M02.06 pass 1 introduces corner HUD controls, tracked material pins, category-filtered Build menu, contextual building panels, statistics and Help. Pass 8 native status recorded in roadmap. New CI pending; no manual visual test or durable preferences yet.
+
+M02.06 pass 2: selectable category cards, expandable upgrade details and validated relocation preview. Pass 9 Windows succeeded; Linux blocked on Docker Hub TLS timeout, so the MariaDB pull now has bounded retries. New CI pending.

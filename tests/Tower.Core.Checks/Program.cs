@@ -841,5 +841,20 @@ for (int i = 0; i < 100; i++) modeSession.AdvanceOneSecond();
 Equal(12L, modeSession.Inventory.Get("plank").Quantity, "continuous fills expanded storage");
 Equal(12L, modeSession.BuildingAt(new(6,4))!.LifetimeOutput, "actual lifetime output");
 
+// Relocation preview uses exactly the commit validator and never mutates state.
+var previewMoveSession = new SettlementSession();
+Equal((int)BuildResult.Allowed, (int)previewMoveSession.TryBuild("lumber", new(4,3)), "preview lumber");
+var previewMoveBuilding = previewMoveSession.BuildingAt(new(4,3))!;
+var previewValid = new Dictionary<long, SettlementTile> { [previewMoveBuilding.Id] = new(3,4) };
+var previewInvalid = new Dictionary<long, SettlementTile> { [previewMoveBuilding.Id] = new(7,7) };
+Equal(true, previewMoveSession.CanRelocate(previewValid), "valid relocation preview");
+Equal(false, previewMoveSession.CanRelocate(previewInvalid), "invalid relocation preview");
+Equal(false, previewMoveSession.CanRelocate(new Dictionary<long, SettlementTile> { [999] = new(3,4) }), "unknown move preview");
+Equal(previewMoveBuilding, previewMoveSession.BuildingAt(new(4,3))!, "preview does not move building");
+Equal(2L, previewMoveSession.Inventory.Get("wood").Quantity, "preview does not spend materials");
+Equal(false, previewMoveSession.TryRelocate(previewInvalid), "invalid preview agrees with commit");
+Equal(true, previewMoveSession.TryRelocate(previewValid), "valid preview agrees with commit");
+Equal(previewMoveBuilding.Id, previewMoveSession.BuildingAt(new(3,4))!.Id, "commit retains identity");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

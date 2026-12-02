@@ -15,6 +15,8 @@ public partial class SettlementView : Node3D
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
     public long? MovingBuildingId { get; private set; }
+    public bool CanConfirmMove => MovingBuildingId is long id && selected is SettlementTile tile &&
+        Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile });
     public event Action? InventoryChanged;
     private double industrialSeconds;
     private string? buildType;
@@ -24,6 +26,7 @@ public partial class SettlementView : Node3D
         selected = null;
         MovingBuildingId = null;
         if (highlight != null) highlight.Visible = false;
+        if (outline != null) outline.Visible = false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
         ? Session.CheckBuild(buildType, tile) : BuildResult.NoSelection;
@@ -118,6 +121,8 @@ public partial class SettlementView : Node3D
     }
     private Camera3D camera = null!;
     private MeshInstance3D highlight = null!;
+    private Node3D outline = null!;
+    private readonly List<MeshInstance3D> outlineEdges = new();
     private readonly Dictionary<SettlementTile, Node3D> vegetation = new();
     private SettlementTile? selected;
     private int previewWidth = 1;
@@ -187,6 +192,13 @@ public partial class SettlementView : Node3D
         DrawCenter(StartingRegion.CommandersOrigin, new Color("#99734d"), false);
         highlight = Box(new Vector3(0, .08f, 0), new Vector3(.9f, .07f, .9f), new Color("#82e5a0"));
         highlight.Visible = false;
+        outline = new Node3D { Visible = false };
+        AddChild(outline);
+        foreach (var edge in new[] { new Vector3(0,0,-.47f), new Vector3(0,0,.47f), new Vector3(-.47f,0,0), new Vector3(.47f,0,0) })
+        {
+            var size = edge.X == 0 ? new Vector3(.96f,.035f,.035f) : new Vector3(.035f,.035f,.96f);
+            outlineEdges.Add(Box(edge, size, new Color("#82e5a0"), outline));
+        }
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 24f };
         AddChild(camera);
         ResetCamera();
@@ -301,7 +313,7 @@ public partial class SettlementView : Node3D
     public PlacementResult InspectTile(SettlementTile tile)
     {
         selected = tile;
-        var result = Session.CheckPlacement(tile, buildType == null ? previewWidth : 1, 1, buildType == null && rotated);
+        var result = Session.CheckPlacement(tile, buildType == null && MovingBuildingId == null ? previewWidth : 1, 1, buildType == null && MovingBuildingId == null && rotated);
         UpdateHighlight(tile);
         TileSelected?.Invoke(tile, result);
         return result;
@@ -309,18 +321,27 @@ public partial class SettlementView : Node3D
 
     private void UpdateHighlight(SettlementTile tile)
     {
-        var result = Session.CheckPlacement(tile, buildType == null ? previewWidth : 1, 1, buildType == null && rotated);
-        int width = buildType != null || rotated ? 1 : previewWidth;
-        int depth = buildType != null ? 1 : rotated ? previewWidth : 1;
+        var result = Session.CheckPlacement(tile, buildType == null && MovingBuildingId == null ? previewWidth : 1, 1, buildType == null && MovingBuildingId == null && rotated);
+        bool fixedFootprint = buildType != null || MovingBuildingId != null;
+        int width = fixedFootprint || rotated ? 1 : previewWidth;
+        int depth = fixedFootprint ? 1 : rotated ? previewWidth : 1;
         highlight.Visible = StartingRegion.InPreview(tile);
         highlight.Position = new Vector3(tile.X + width * .5f, .08f, tile.Z + depth * .5f);
         highlight.Scale = new Vector3(width, 1, depth);
-        highlight.MaterialOverride = Material(result switch
-        {
-            PlacementResult.Allowed => buildType == null || SelectedBuildResult == BuildResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475"),
-            PlacementResult.NeedsClearing => new Color("#efc45b"),
-            _ => new Color("#ee8475")
-        });
+        var color = MovingBuildingId != null
+            ? (CanConfirmMove ? new Color("#82e5a0") : new Color("#ee8475"))
+            : result switch
+            {
+                PlacementResult.Allowed => buildType == null || SelectedBuildResult == BuildResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475"),
+                PlacementResult.NeedsClearing => new Color("#efc45b"),
+                _ => new Color("#ee8475")
+            };
+        highlight.Visible = StartingRegion.InPreview(tile) && result == PlacementResult.Allowed;
+        highlight.MaterialOverride = Material(color);
+        outline.Visible = StartingRegion.InPreview(tile);
+        outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
+        outline.Scale = new Vector3(width, 1, depth);
+        foreach (var edge in outlineEdges) edge.MaterialOverride = Material(color);
     }
 
     public bool ClearSelectedVegetation()
