@@ -47,14 +47,15 @@ def verify(target,key):
             assert digest(p)==entry["files"][view]
         report=json.loads((target/"source"/(name+".json")).read_text())
         tiles=2 if name=="ref03_hq" else 1
-        assert report["status"]=="CANDIDATE" and report["footprint_tiles"]==[tiles,tiles] and report["art_revision"]==1
+        assert report["status"]=="CANDIDATE" and report["footprint_tiles"]==[tiles,tiles] and report["art_revision"]==2
         assert report["gameplay_id"]==name.removeprefix("ref03_")
         assert max(abs(v) for v in report["bounds_min"][:2]+report["bounds_max"][:2])<=tiles*.5
         raw=model.read_bytes()
         data=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
         images=data.get("images",[])
-        assert len(images)==10 and all("bufferView" in i and "uri" not in i for i in images)
-        assert sum("normalTexture" in m for m in data["materials"])==5
+        assert 3<=len(images)<=5 and all("bufferView" in i and "uri" not in i for i in images)
+        assert not any("normalTexture" in m for m in data["materials"])
+        assert len([m for m in data["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness",{})])>=3
         print("REF03_EMBEDDED_TEXTURES_OK",name,len(images))
     return manifest
 
