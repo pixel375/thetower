@@ -1,6 +1,6 @@
 # The Tower — internal development
 
-Development codename; not the commercial title or a public release. M01.01 technical bootstrap only. The opening screen confirms engine startup; it is not playable gameplay. Public repository visibility does not grant an open-source license.
+Development codename; not the commercial title or a public release. M01 technical foundation only. The opening screen confirms engine startup; it is not playable gameplay. Public repository visibility does not grant an open-source license.
 
 ## Toolchain
 
@@ -45,10 +45,11 @@ Set the real editor console path; use modes update, smoke or export as required.
 - core/: engine-independent C# prototype utilities (seeded RNG, integer tick budget, stable IDs, strict provisional content parser, command-order cursor, immutable named RNG streams and diagnostic frame hashes).
 - content/bootstrap.json: development-only source of the empty versioned bootstrap catalog, embedded in the core assembly at build time. No loose gameplay overrides or approved gameplay balance.
 - docs/CORE_CONTRACTS.md: preliminary content and command conventions, limitations and unresolved acceptance gates.
+- docs/PERSISTENCE_CONTRACTS.md: provisional local snapshot envelope/store and remaining save/recovery decisions. No actual civilization saves yet.
 - tests/Tower.Core.Checks/: dependency-free regression console. Run `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release` from the repo root. No external test package required.
 - scripts/: non-destructive local build/run helpers.
 - .github/workflows/native-build.yml: standard hosted Linux and Windows CI, editor startup and exported startup checks. Aggregate CI result is posted to the tested commit as tower/native-validation when the report job runs. No public artifact upload, larger runner or release publication.
 - THIRD_PARTY.md: dependency/license provenance.
 - GAME_PLAN.md: authoritative design; BLUEPRINT_REVIEW.md: decisions/risks; DEVELOPMENT_ROADMAP.md: milestones; TODO.md: progress and actual verification evidence.
 
-CI is configured, including the core regression console and a bootstrap smoke test of UI localization and the referenced core assembly; successful run evidence is not yet recorded. Static reference vectors have been checked, but actual C# execution and exported startup remain unverified. See https://github.com/pixel375/thetower/actions and TODO.md. Do not treat the bootstrap as a release. No production credentials or real inventory service.
+CI is configured, including the core regression console and a bootstrap smoke test of UI localization and the referenced core assembly; Linux/Windows CI passed at 2c8f449 (run https://github.com/pixel375/thetower/actions/runs/46819203614), including 6,080 assertions per platform and exported startup checks. New local persistence fixtures await CI. Steam Deck hardware validation remains pending. See https://github.com/pixel375/thetower/actions and TODO.md. Do not treat the bootstrap as a release. No production credentials or real inventory service.
