@@ -47,10 +47,12 @@ public sealed class LocalSnapshotStore
             ? LocalSnapshot.Initial(_scope, payload)
             : current.Snapshot.Next(payload);
         string stage = Path.Combine(_directory, "stage-" + Guid.NewGuid().ToString("N") + ".tmp");
+        bool ownsStage = false;
         try
         {
             using (var stream = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                ownsStage = true;
                 stream.Write(next.CopyEncoded());
                 stream.Flush(flushToDisk: true);
             }
@@ -63,7 +65,7 @@ public sealed class LocalSnapshotStore
         finally
         {
             // Only our own staging file; never delete another writer's or recovery files.
-            if (File.Exists(stage)) File.Delete(stage);
+            if (ownsStage && File.Exists(stage)) File.Delete(stage);
         }
     }
 
