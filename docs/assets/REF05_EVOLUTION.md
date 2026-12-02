@@ -1,0 +1,17 @@
+# REF-05 — Additive technology and icon readability
+Owner feedback on REF04: “Will need lots of changes pre releasr, but good for now. Proceed with the next sets”. Record provisional prototype review acceptance for progression only. A01-G final visual direction and production approval remain open. Substantial pre-release art polish is mandatory; no automatic approval inherited from prior refs.
+
+## Four additive visual candidates
+- tower-mechanical: REF01 A timber trestle and bow remain; fitted steel collars and brass winding/reduction gears are added.
+- tower-industrial: same mechanical build plus side reinforcements and compact protected drive; no weapon or projectile behavior changes.
+- lumber-mechanical: REF02 curved timber portal, hook and sled remain; fitted steel shoes, toothed winch drive and axle collar.
+- lumber-industrial: same mechanical build plus rounded motor, cooling fins, coupling and wear rails.
+The labels are art studies, not tiers, HQ levels, new gameplay buildings, age transitions, costs or unlock decisions. Live BattleTowerCatalog.cs starter-projectile half-width remains 550 mm; normalized lumber footprint one tile. Future gameplay integration must explicitly map approved visual variants to independent tower/branch unlocks.
+
+## Animation, export, icon evidence
+Both towers preserve Attack and add a small separate 3-second Idle tilt; lumber retains actual Idle/Work/Blocked loops, rotating gear attached to existing drum. Compact exported groups by material and moving parent, preserve editable source. Evaluate all integer frames in Blender, imported samples in Godot, full tower radial yaw envelope, root and sockets, motion and loop seams. Shared clean R4 materials with restrained metal accents. Actual 512/384 close/normal/far previews, 32 and 64 px RGBA icons plus grayscale and approximate protan/deutan/tritan linear-RGB simulations for both sizes (not clinical simulation or accessibility certification). Validate non-empty icon alpha, exact PNG dimensions and hashes. Human review at actual icon size and in context remains mandatory. All outputs in local immutable evolution-catalog, with prior references intact. No public artwork upload.
+Studio v0.12 adds four selectable entries and Compare variants: mechanical against original reference (tower A or lumber), industrial against mechanical. Same camera scale; the original tower A lacks an Idle clip, so use Attack when comparing animated recoil. Select imported Idle/Attack or Idle/Work/Blocked. Mixed-world preview remains unchanged.
+
+## Release gates
+Before release: redo low-quality/blocky forms, material/surface detail, contextual foundations and terrain, believable mechanism articulation, complete required clips and VFX, role readability at actual gameplay zoom, final palette/lighting, icons including non-color cues, LOD and actual Deck performance, exact revision approval ledger, licensing/provenance, gameplay contract verification and explicit coordinated integration. User's current acceptance is not release approval. No final art selection for A/B or tech tiers.
+Native generation workflow steamos-evolution.yml, first source trigger 13403bd76c5ba1a3e0cc4152758cada7e570e0db. Record actual execution, hashes and model metrics after verification. Next A02/A03 hardening and starter settlement/combat batches can continue in prototype scope; production integration and final art remain gated.
