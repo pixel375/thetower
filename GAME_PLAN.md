@@ -387,6 +387,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **N-05 — HQ requirements for building upgrade tiers (APPROVED):** Option B, standardized ten-level HQ bands for ordinary building upgrade trees. HQ levels 1–10 permit T1 upgrades, 11–20 permit T2, 21–30 permit T3, 31–40 permit T4, and so forth; maximum eligible tier = ceil(HQ level / 10), limited by the upgrade tiers actually defined for that building. Match the existing HQ attribute tier eligibility rule (H-04). HQ eligibility does not purchase upgrades automatically, bypass sequential/tree prerequisites or supply required resources. Each ordinary building retains independently purchased upgrades (N-03) and a derived displayed progress level (N-04). Different buildings may have different upgrade branches, defined maximum tiers, effects and costs; the HQ tier-band requirement itself is standardized with no building-specific exceptions approved. Building availability, tower crafting and commander progression retain their separately approved requirements (F-09, I-06, J-03). Exact branch counts, node costs, effects and derived building-level calculation remain open. No implementation authorized.
 
+**N-06 — Individual building upgrade tree structure (APPROVED):** Option E, building-specific independent linear branches. Each ordinary building type defines as many upgrade branches as appropriate to its functions, with sequential tier purchases within each branch and potentially different maximum supported tiers. Each building instance owns and purchases its own upgrades independently (N-03); all of its defined branches may eventually be fully upgraded without mutually exclusive specializations, cross-path limits or mandatory cross-branch prerequisites. Preserve standardized ten-level HQ tier bands (N-05), displayed building level as a derived progress indicator without independent stat bonuses (N-04), and applicable resource costs and instant upgrades (F-03). A single-function building may have only one branch; more complex facilities may have several. Branch availability and applicable effects remain data-driven and extensible for future content. Existing approved production, storage, manufacturing efficiency, power generation and trading mechanics remain intact; do not infer new or duplicate statistical bonuses merely from illustrative branch names. The example mine, manufacturing plant, warehouse, power plant and trading post branches and six-tier demonstration are provisional, not finalized upgrade catalogs or numerical limits. This decision does not change the three-branch 5–2–0 expedition tower restrictions (I-05), commander progression or independently purchased HQ levels/attributes. Exact branch names, costs, effects, tier counts and derived building-level calculation remain open. No implementation authorized.
+
 Other research and progression decisions pending.
 ### O. Player experience
 Pending.
@@ -559,6 +561,7 @@ Pending.
 | N-03 | 2026-12-01 | APPROVED | A: independently purchased building-instance upgrade trees; no automatic shared building-type upgrades. |
 | N-04 | 2026-12-01 | APPROVED | Modified D: ordinary building level is a derived upgrade-tree progress indicator only; no separate level purchase or duplicate stat bonuses. |
 | N-05 | 2026-12-01 | APPROVED | B: ordinary building upgrade tiers unlock in standardized ten-level HQ bands, matching HQ attributes. |
+| N-06 | 2026-12-01 | APPROVED | E: building-specific independent linear branches, all fully purchasable subject to HQ tier eligibility and costs. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -566,4 +569,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** N-06 — decide building-specific upgrade tree structure and branch progression.
+**Next action:** N-07 — decide how purchased upgrade-tree nodes translate into the displayed ordinary building level.
