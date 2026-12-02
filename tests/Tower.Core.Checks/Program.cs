@@ -51,4 +51,61 @@ Throws<ArgumentOutOfRangeException>(() => new SimulationTicks(0), "zero tick rat
 remainder = clock.FractionalUnits;
 Throws<OverflowException>(() => clock.Accumulate(TimeSpan.MaxValue, 4), "overflow");
 Equal(remainder, clock.FractionalUnits, "overflow atomic");
+
+// Preliminary schema and ordering fixtures. No fixture values are gameplay balance.
+Equal(true, StableId.IsValid("resource.test-ore"), "stable id");
+foreach (string invalid in new[] { "", "Ore", "a..b", "a/", "a-", "é", "a b" })
+    Equal(false, StableId.IsValid(invalid), "invalid id");
+var embedded = PrototypeContent.LoadEmbedded();
+Equal("bootstrap-v1", embedded.ContentVersion, "embedded catalog version");
+Equal(0, embedded.Resources.Count, "no premature resource definitions");
+Equal(64, embedded.SourceSha256.Length, "digest length");
+const string fixture = """
+{
+  "schemaVersion": 1,
+  "rulesVersion": "test-rules-v1",
+  "contentVersion": "test-catalog-v1",
+  "resources": [
+    {"id":"test.ore","nameKey":"test.ore.name"},
+    {"id":"test.bar","nameKey":"test.bar.name"}
+  ],
+  "recipes": [
+    {"id":"test.recipe","nameKey":"test.recipe.name",
+     "inputs":[{"resourceId":"test.ore","quantity":2}],
+     "outputs":[{"resourceId":"test.bar","quantity":1}]}
+  ]
+}
+""";
+var catalog = PrototypeContent.Parse(fixture);
+Equal("test.bar", catalog.Resources.Keys.First(), "ordinal catalog iteration");
+Equal(2L, catalog.Recipes["test.recipe"].Inputs[0].Quantity, "recipe quantity");
+Equal(catalog.SourceSha256, PrototypeContent.Parse(fixture).SourceSha256, "repeatable content hash");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2")), "unknown schema");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": \"1\"")), "schema type");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"schemaVersion\": 1")), "duplicate field");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"surprise\": 0")), "unknown field");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"id\":\"test.bar\"", "\"id\":\"test.ore\"")), "duplicate resource");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"resourceId\":\"test.ore\"", "\"resourceId\":\"test.missing\"")), "unknown input");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"quantity\":2", "\"quantity\":0")), "zero quantity");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"quantity\":2", "\"quantity\":1.5")), "fractional quantity");
+Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("{\"resourceId\":\"test.ore\",\"quantity\":2}", "{\"resourceId\":\"test.ore\",\"quantity\":2},{\"resourceId\":\"test.ore\",\"quantity\":1}")), "duplicate material");
+
+var cursor = new CommandCursor();
+cursor.Accept(new OrderedCommand<string>(0, 0, "test-first"));
+cursor.Accept(new OrderedCommand<string>(0, 1, "test-second"));
+Equal(0L, cursor.CompletedTicks, "commands do not advance paused ticks");
+Equal(2L, cursor.NextSequence, "same-boundary sequence");
+Throws<InvalidOperationException>(() => cursor.Accept(new OrderedCommand<string>(0, 1, "duplicate")), "duplicate command");
+Throws<InvalidOperationException>(() => cursor.Accept(new OrderedCommand<string>(0, 3, "gap")), "sequence gap");
+Throws<InvalidOperationException>(() => cursor.Accept(new OrderedCommand<string>(1, 2, "future")), "future command");
+Equal(2L, cursor.NextSequence, "rejected commands atomic");
+cursor.CompleteTick();
+Throws<InvalidOperationException>(() => cursor.Accept(new OrderedCommand<string>(0, 2, "late")), "late command");
+cursor.Accept(new OrderedCommand<string>(1, 2, "test-third"));
+Equal(3L, cursor.NextSequence, "next boundary sequence");
+var overflowCursor = new CommandCursor(long.MaxValue, long.MaxValue);
+Throws<OverflowException>(() => overflowCursor.CompleteTick(), "tick overflow");
+Equal(long.MaxValue, overflowCursor.CompletedTicks, "tick overflow atomic");
+Equal(false, overflowCursor.CanAccept(new OrderedCommand<int>(long.MaxValue, long.MaxValue, 1)), "sequence overflow rejected");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
