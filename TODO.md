@@ -8,7 +8,8 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [x] A–S design interview recorded (204 specifications/log entries; Q-07 conditional).
 - [x] Consolidated documentation audit and reconciliation register prepared.
 - [x] Primary requirement coverage mapped to roadmap passes.
-- [ ] Owner review of findings and repository privacy decision (REV-01).
+- [ ] Owner review of remaining findings.
+- [x] Repository visibility decision (REV-01): retain public for now to conserve Actions allowance.
 - [ ] Confirm practical Q-07 criterion and authorize architecture feasibility work; explicit permission to start M01.
 - [ ] Resolve active/suspended civilization policy before committing save schema (REV-06).
 - Next implementation pass after explicit authorization: M01.01.
@@ -18,7 +19,7 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 
 All findings remain tracked until evidenced/resolved; precedence items can be normalized without changing decisions. See review for details and gates. Do not consider an unresolved finding closed just because its pass is checked.
 
-- [ ] REV-01 — Repository privacy (owner)
+- [x] REV-01 — Owner accepted public visibility for now; revisit before sensitive or production-ready material. Owner decision (post-review): retain public repository visibility for now to conserve GitHub Actions compute allowance; use standard free GitHub-hosted runners, avoid paid/larger runners and unnecessary artifact retention. Revisit visibility before sensitive or production-ready material is committed. Public development source and history are accessible to others; this is not permission for public marketing, publication of builds, open-source licensing, or disclosure of credentials, signing keys, production secrets or private user data. Keep secrets outside the repository and workflow logs. No spending authorized. GitHub billing reference: https://docs.github.com/en/billing/concepts/product-billing/github-actions.
 - [ ] REV-02 — Authoritative start-state provenance (architecture/production gate)
 - [ ] REV-03 — Shared-hosting/C# verifier parity and capacity (feasibility gate)
 - [ ] REV-04 — Practical content integrity condition (owner/technical gate)
