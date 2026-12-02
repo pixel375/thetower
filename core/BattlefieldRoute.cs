@@ -106,6 +106,10 @@ public sealed class ExpeditionPlan
         }
         var waves = encounters.ToArray();
         if (waves.Length != 11) throw new ArgumentException("Starter tier requires ten ordinary waves and a final encounter.");
+        // Even if every scheduled enemy is killed, run-local coins must fit in
+        // their integer representation. Purchases and half-price refunds cannot
+        // increase this upper bound. Reject invalid authored content before play.
+        long maximumRunCoins = BattleTowerCatalog.PreviewStartingCoins;
         for (int i = 0; i < waves.Length; i++)
         {
             var wave = waves[i];
@@ -114,6 +118,9 @@ public sealed class ExpeditionPlan
             foreach (var spawn in wave.Spawns)
             {
                 if (!map.TryGetValue(spawn.EnemyId, out var definition)) throw new ArgumentException("Unknown enemy.");
+                maximumRunCoins += definition.KillCoins;
+                if (maximumRunCoins > int.MaxValue)
+                    throw new ArgumentException("Encounter kill rewards exceed run coin capacity.", nameof(encounters));
                 if (definition.FinalBoss) bosses++; else ordinary++;
             }
             if (ordinary == 0 || bosses != (wave.Final ? 1 : 0)) throw new ArgumentException("Invalid encounter composition.");

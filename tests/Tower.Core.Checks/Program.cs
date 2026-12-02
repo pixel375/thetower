@@ -1318,6 +1318,9 @@ ExpeditionPlan QcEffectPlan(int health, int armor, int shield, int reward)
         [new("qc-unit",health,100,2,KillCoins:reward,Armor:armor,Shield:shield),
          new("qc-boss",4,100,1,true,0)],waves);
 }
+int qcSafeReward=(int.MaxValue-BattleTowerCatalog.PreviewStartingCoins)/11;
+Equal(11,QcEffectPlan(3,0,0,qcSafeReward).Encounters.Count,"QC bounded authored coin budget accepted");
+Throws<ArgumentException>(()=>QcEffectPlan(3,0,0,qcSafeReward+1),"QC overflowing authored coin budget rejected");
 var qcLive=new ExpeditionRun(QcEffectPlan(3,3,0,7),selectedLoadout:[burnId]);
 Equal((int)TowerPlacementResult.Allowed,(int)qcLive.TryPlaceTower(burnId,new(2000,4500)),"QC live burn placement");
 qcLive.StartWave();
