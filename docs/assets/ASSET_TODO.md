@@ -1,5 +1,5 @@
 # The Tower — Master asset TODO / independent roadmap
-Status: A01 planning documented; comparative prototype evidence and owner art approval OPEN. 2026-12-02.
+Status: MB-01–15 interview complete; reference model production ready, comparative visual evidence and A01-G OPEN. 2026-12-02.
 Branch: assets/development. Gameplay baseline 4ce00e90fe9ef52cb0c752d0ee0f2660fb148572 (M03.02 structural pass 1; native CI pending at reviewed snapshot). GAME_PLAN.md authoritative; M10.01/M10.03 remain gameplay acceptance gates. This ledger tracks assets only. Links: [Art direction](ART_DIRECTION.md), [Pipeline](ASSET_PIPELINE.md). No gameplay file edits or main merge. No automatic approval based on checked planning tasks.
 
 ## Operating rules
@@ -12,7 +12,7 @@ One bounded pass at a time; start by reading this ledger, art direction, pipelin
 - [x] A01.04 Define isolated branch and viewer/CI plan with integration restrictions, provenance and performance hypotheses.
 - [x] A01.05 Establish asset-only master TODO and decision gates.
 - [ ] A01.06 Build minimum reusable candidate generators and neutral comparison recipes; this is reversible exploration, no production selection.
-- [ ] A01.07 Produce actual matched Blender meshes and render A/B/C/D comparisons for HQ, early tower, extraction, mine, storage, enemy and mixed-tech scene; compare camera elevation/yaw, small thumbnails, grayscale, color-vision and path readability. Record actual visual evidence.
+- [ ] A01.07 Produce actual matched Blender meshes and render focused variations within the approved MB direction for HQ, early tower, extraction, mine, storage, enemy and mixed-tech scene; compare camera elevation/yaw, small thumbnails, grayscale, color-vision and path readability. Record actual visual evidence.
 - [ ] A01.08 Owner reviews concepts and selects/rejects/refines direction; record exact choice. If none selected, revise candidates and repeat.
 - [ ] A01-G Art direction approval gate. No production art, style bible lock or gameplay integration until explicit approval. A02 exploratory tooling can overlap A01.06–07 without committing to a visual style.
 
@@ -69,9 +69,9 @@ One bounded pass at a time; start by reading this ledger, art direction, pipelin
 - [ ] A07-G production art accepted; no unsupported performance or license claims.
 
 ## Decision log
-- A-ART-01 (OPEN): choose style after matched A/B/C/D actual comparison. Initial A+B hypothesis not approved.
-- A-ART-02 (OPEN): camera angle/projection/zoom and terrain lighting.
-- A-ART-03 (OPEN): final palette, shape grammar, material and animation standards.
+- A-ART-01 (DIRECTION APPROVED / reference acceptance OPEN): MB-01–15 chosen, MB-09 provisional; four historical candidates are no longer mandatory.
+- A-ART-02 (DIRECTION APPROVED / tuning OPEN): MB-05 60-degree orthographic soft daylight, adjustable zoom.
+- A-ART-03 (DIRECTION APPROVED / final standards OPEN): MB-03/04/12 shape, texture and animation decisions; exact palette/technical tuning remains open.
 - A-TECH-01 (PROPOSED): Blender LTS, GLB and Godot standalone viewer; exact pin/API and renderer feasibility untested.
 - A-TECH-02 (PROPOSED): asset budgets and performance scenarios are hypotheses, not gameplay limits.
 - A-WORK-01 (working isolation decision): separate branch chosen to avoid collisions with gameplay development. Main unchanged by asset pass. Owner may change integration strategy.
@@ -79,7 +79,7 @@ One bounded pass at a time; start by reading this ledger, art direction, pipelin
 - A-DEPEND-01 (OPEN): tower-specific unlock balancing, branch states and final catalog depend on gameplay decisions.
 
 ## Handoff
-Next bounded pass: A01.06/A02 reversible exploratory minimum pipeline, then generate matched candidate meshes and preview package. Do not lock art direction. No new Blender/Godot runtime execution, models, previews, or benchmarks claimed in this planning pass. Existing native CI evidence relates to gameplay only.
+Current handoff: see MODEL_PRODUCTION_ROADMAP.md; next REF-01 actual starter-projectile reference model and preview fixture. Historical evidence below retained; no production model accepted yet.
 
 ## A03 early viewer pass — 2026-12-02 (owner authorized standalone Deck studio)
 - [x] Create independent Godot 4.7.2 GDScript project at asset_pipeline/viewer; no gameplay project changes.
@@ -105,8 +105,8 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [x] Establish [MODEL_BLUEPRINT.md](MODEL_BLUEPRINT.md): model-specific MB-01–15 decision agenda, reference batch, inventory and per-family card template, visual review and integration workflow. All model decisions remain open. Do not treat plan as owner acceptance.
 - [x] Confirm v0.2 latest work/filter/idle regression CI passed at 3d594af5, run 46929212211. Owner reported much better UI; no explicit art approval.
 - [x] Diagnose prior Blender CI failure at f885eb29, run 46929136115: Ubuntu Blender 4.0.2 GLTF exporter missing NumPy; weighted normals also warned about Auto Smooth. Added python3-numpy runner dependency and guarded legacy auto-smooth property. Fix revision c24c1ded, status at this check: []. Do not count export validation as complete until success and inspect logs. No production-quality models made in this pass.
-- [ ] MB-01 owner preference discussion; then create matched reference models and compare at actual game zoom. First art target is proposed primitive projectile/arrow tower, then HQ/extraction and mixed scene; retain alternate candidates. Actual gameplay footprint 1100 mm square for current starter-projectile preview, not existing 2.25m Blender base; redesign/scale before integration, do not change gameplay.
-- [ ] Versioned generated model package/catalog sync for desktop launcher; currently only tracked Git files update. Local generated GLBs not regenerated automatically.
+- [x] MB-01–15 owner preference interview complete (MB-09 provisional); next create matched reference models and compare at actual game zoom. First art target is proposed primitive projectile/arrow tower, then HQ/extraction and mixed scene; retain alternate candidates. Actual gameplay footprint 1100 mm square for current starter-projectile preview, not existing 2.25m Blender base; redesign/scale before integration, do not change gameplay.
+- [x] Same-machine versioned generated model catalog sync implemented and verified; launcher updates Studio source, runner separately generates assets. Cross-machine transport remains open.
 - [ ] Complete actual Blender export and imported runtime/visual checks, reference scene, approval and later production gate.
 
 ## SteamOS workstation setup
@@ -121,4 +121,11 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [x] Branch-only SteamOS generation workflow triggers on generator/Studio changes, tests actual catalog import, reuse and viewer smoke. Source commit 872c9e58, status at this check: [{"context":"assets/steamos-catalog","state":"success","target_url":"https://github.com/pixel375/thetower/actions/runs/46934337282"}]. Hosted Studio smoke at a5d42980: [{"context":"assets/studio-smoke","state":"success","target_url":"https://github.com/pixel375/thetower/actions/runs/46934321974"}]. Empty status means unconfirmed. No production art approval or gameplay change.
 - [x] Catalog workflow execution verified: run 46934337282, all 16 Blender GLBs generated and imported with animations, content cache hit, Studio catalog import and 420-configuration regression passed. Catalog 16M; initial generation about 9 seconds, cached verification about 0.15 seconds on this runner. This is pipeline evidence, not visual approval.
 - [ ] Deck visual inspection and aesthetic acceptance. Full batch rebuild on generator changes; per-model caching, graphical previews, final art and cross-machine transport are still open. Keep main CI unchanged until private/isolation decision.
-- Next model design decision MB-01 remains OPEN. Resume interview rather than locking art from exploratory generator results.
+- MB-01–15 decision interview now complete; see latest handoff below. Exploratory generator results remain unapproved art.
+
+## MB interview closure — 2026-12-02
+- [x] All 15 owner choices recorded in MODEL_BLUEPRINT.md, 14 approved direction preferences and MB-09 provisional machine-first. MB-15 C automatic candidate pipeline with explicit exact-revision approval before integration.
+- [x] Reconcile ART_DIRECTION.md, ASSET_PIPELINE.md, and roadmap with decisions; preserve historical candidate palettes as research, not required four-way variants. Main snapshot 69091f1c; starter-projectile still provisional 1.10 m square footprint. No gameplay change.
+- [x] Create [MODEL_PRODUCTION_ROADMAP.md](MODEL_PRODUCTION_ROADMAP.md) with REF-01–05, model brief, QA and approval contract.
+- [ ] REF-01: actual starter projectile tower Blender reference alternatives, pivot/socket/animated envelope validation, model-derived thumbnails and matched visual evidence. No reference model authored in this documentation pass. Next after REF-01 review: extraction and stone mine.
+- [ ] A01-G visual direction acceptance, actual Deck visual performance, approval ledger implementation and coordinated integration still open. No unapproved assets into main.
