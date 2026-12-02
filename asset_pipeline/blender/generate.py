@@ -56,6 +56,8 @@ class Builder:
             modifier.width = bevel
             modifier.segments = self.segments
             modifier.limit_method = "ANGLE"
+            if hasattr(obj.data, "use_auto_smooth"):
+                obj.data.use_auto_smooth = True
             normal = obj.modifiers.new("Face normals", "WEIGHTED_NORMAL")
             normal.keep_sharp = True
         return obj
