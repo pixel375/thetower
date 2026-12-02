@@ -77,7 +77,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.6")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.7")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -764,7 +764,7 @@ func _update_actions() -> void:
 		action.add_item(choice)
 	action.select(maxi(0,choices.find(previous)))
 	action.disabled = imported and not active_extraction
-	animation_hint.text = "Idle / Work / Blocked: visual state only." if active_extraction else ("Use the imported clip selector." if imported else "Concept action preview only. No gameplay simulation.")
+	animation_hint.text = "Idle / Work / Blocked: authored visual loops." if active_extraction else ("Use the imported clip selector." if imported else "Concept action preview only. No gameplay simulation.")
 
 func _toggle_pause() -> void:
 	speed.select(1 if speed.selected == 0 else 0)
@@ -843,6 +843,14 @@ func _apply_extraction_state(restart: bool = false) -> void:
 	for player in view_a.players + view_b.players:
 		if not player.has_animation("Work"):
 			continue
+		if player.has_animation(mode):
+			player.get_animation(mode).loop_mode = Animation.LOOP_LINEAR
+			player.speed_scale = _rate()
+			if restart or player.current_animation != mode or not player.is_playing():
+				player.play(mode)
+				player.seek(0.0,true)
+			continue
+		# Backward compatibility for first-generation Work-only extraction GLBs.
 		var animation: Animation = player.get_animation("Work")
 		animation.loop_mode = Animation.LOOP_LINEAR
 		if mode == "Work":
@@ -1043,26 +1051,23 @@ func _smoke() -> void:
 			push_error("REF-02 comparison failed")
 			get_tree().quit(1)
 			return
-		action.select(1)
-		_replay_action()
-		var player: AnimationPlayer = view_a.players[0]
-		if not player.is_playing() or player.current_animation != "Work":
-			push_error("REF-02 working state failed")
-			get_tree().quit(1)
-			return
-		action.select(2)
-		_replay_action()
-		var blocked_position := player.current_animation_position
-		if player.is_playing() or blocked_position < 0.2:
-			push_error("REF-02 blocked state failed")
-			get_tree().quit(1)
-			return
+		for state_index in range(3):
+			action.select(state_index)
+			_replay_action()
+			var mode := action.get_item_text(state_index)
+			for player in view_a.players + view_b.players:
+				if not player.has_animation(mode) or not player.is_playing() or player.current_animation != mode or player.get_animation(mode).loop_mode != Animation.LOOP_LINEAR:
+					push_error("REF-02 authored state failed: "+mode)
+					get_tree().quit(1)
+					return
+				player.advance(0.33)
+				if player.current_animation_position < 0.1:
+					push_error("REF-02 state does not advance: "+mode)
+					get_tree().quit(1)
+					return
 		action.select(0)
 		_replay_action()
-		if player.is_playing() or absf(player.current_animation_position) > 0.001:
-			push_error("REF-02 idle state failed")
-			get_tree().quit(1)
-			return
+		print("STUDIO_EXTRACTION_AUTHORED_LOOPS_OK")
 		source.select(extraction_start+1)
 		_rebuild()
 		if not active_extraction or not pane_b.visible or view_a.stats.meshes < 1 or view_b.stats.meshes < 1:
