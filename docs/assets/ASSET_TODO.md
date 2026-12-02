@@ -175,3 +175,8 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [x] Nine REF04 model generators, independent local catalog, actual scout Idle/Move loops, static flush terrain, vegetation/rock and wood/stone/copper/iron deposits. Concept-only scout sizing, no gameplay changes.
 - [x] Studio v0.10 source entries and illustrative mixed-world review, 7x5 terrain strip and prior actual reference assets. See REF04_ENVIRONMENT.md.
 - [ ] Confirm latest native generation, import and Studio mixed-world smoke; record actual metrics/hashes. Owner visual review and REF05 next; A01-G and actual graphical profiling still open.
+
+## REF04 delivery repair
+- [x] Diagnose first REF04 delivery failure: Blender completed all nine designs, Godot probe timed out before atomic publication; correct typed state construction and expose failure diagnostics.
+- [x] Studio v0.11 defaults to reference models, filters obsolete generated concepts. Disable automatic old concept generation; scoped idempotent removal script, runner cleanup and desktop startup cleanup. Preserve all REF snapshots and other local models.
+- [ ] Verify actual native REF04 catalog publication, mixed-scene regression and old concept removal. Runs 46992351916 / 46992351809. No claim of completion until native evidence.
