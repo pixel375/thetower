@@ -11,8 +11,13 @@ namespace Tower.Game;
 public partial class ExpeditionView : Control
 {
     // Disposable preview eligibility only; no actual civilization unlock.
-    public ExpeditionRun Run { get; } = new(ExpeditionPlan.Starter,
+    public ExpeditionRun Run { get; private set; } = new(ExpeditionPlan.Starter,
         permanentTierSnapshot: new Dictionary<string,TowerTiers> { [BattleTowerCatalog.Starter.Id] = new(5,5,5) });
+    public void ConfigureDefenseSmoke(ExpeditionPlan plan)
+    {
+        if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
+        Run=new ExpeditionRun(plan);
+    }
     public event Action? ReturnRequested;
     private Node3D terrain = null!;
     private Camera3D camera = null!;
@@ -36,7 +41,7 @@ public partial class ExpeditionView : Control
     public int RenderedTowers => towerNodes.Count;
     public string CoinText => coins.Text;
     private Button start = null!, pause = null!;
-    private readonly Dictionary<long, (Node3D Root, MeshInstance3D HealthBar)> enemies = new();
+    private readonly Dictionary<long, (Node3D Root, MeshInstance3D HealthBar, MeshInstance3D? ShieldBar)> enemies = new();
     private readonly Dictionary<int, Button> speedButtons = new();
     private int resumeSpeed = 1;
     private Vector3 focus = new(12, 0, 8);
@@ -526,14 +531,28 @@ public partial class ExpeditionView : Control
                 Box(root,new(0,size*.5f+.06f,0),new(size,size,size),color);
                 Box(root,new(0,size+.2f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
                 var bar=Box(root,new(0,size+.25f,0),new(1.1f,.05f,.14f),new Color("#94d080"));
-                visual=(root,bar);
+                MeshInstance3D? shieldBar = null;
+                if(def.Shield>0)
+                {
+                    Box(root,new(0,size+.35f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
+                    shieldBar=Box(root,new(0,size+.4f,0),new(1.1f,.05f,.14f),new Color("#79b9df"));
+                }
+                if(def.Armor>0)
+                    Box(root,new(0,size*.5f+.06f,0),new(size+.12f,.2f,size+.12f),new Color("#7b858b"));
+                visual=(root,bar,shieldBar);
                 enemies.Add(enemy.Id,visual);
             }
             visual.Root.Position=ToWorld(Run.Plan.Route.PositionAt(enemy.Distance));
             visual.HealthBar.Scale=new Vector3((float)enemy.Health/def.Health,1,1);
+            if(visual.ShieldBar!=null)
+            {
+                visual.ShieldBar.Visible=enemy.Shield>0;
+                visual.ShieldBar.Scale=new Vector3((float)enemy.Shield/def.Shield,1,1);
+            }
         }
     }
     public Vector3 EnemyPosition(long id)=>enemies[id].Root.Position;
+    public bool ShieldVisible(long id)=>enemies[id].ShieldBar?.Visible==true;
 
     private static MeshInstance3D Box(Node3D parent,Vector3 position,Vector3 size,Color color)
     {

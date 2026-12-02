@@ -846,6 +846,36 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            var shieldSmokeWaves = new System.Collections.Generic.List<ExpeditionEncounter>();
+            for (int i=0;i<10;i++) shieldSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"guard")}));
+            shieldSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));
+            var shieldSmokePlan = new ExpeditionPlan(BattlefieldRoute.Starter, ExpeditionPlan.Starter.Enemies.Values, shieldSmokeWaves);
+            var shieldView = new ExpeditionView();
+            shieldView.ConfigureDefenseSmoke(shieldSmokePlan);
+            world.SetWorldInteraction(false);
+            AddChild(shieldView);
+            bool defensePlaced = shieldView.PlaceTower(new BattlefieldPoint(2000,4500)) == TowerPlacementResult.Allowed;
+            shieldView.StartWave();
+            shieldView.AdvancePreview(System.TimeSpan.FromSeconds(.1));
+            if (!defensePlaced || shieldView.Run.ActiveEnemies.Count != 1 ||
+                shieldView.Run.ActiveEnemies[0].Health != 24 || shieldView.Run.ActiveEnemies[0].Shield != 3 ||
+                !shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
+            {
+                GD.PushError("Shield damage and indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            shieldView.AdvancePreview(System.TimeSpan.FromSeconds(.8));
+            if (shieldView.Run.ActiveEnemies.Count != 1 || shieldView.Run.ActiveEnemies[0].Shield != 0 ||
+                shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
+            {
+                GD.PushError("Shield depletion indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            RemoveChild(shieldView);
+            shieldView.QueueFree();
+            world.SetWorldInteraction(true);
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             GetTree().Quit(0);
         }
