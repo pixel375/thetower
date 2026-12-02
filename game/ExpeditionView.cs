@@ -13,10 +13,10 @@ public partial class ExpeditionView : Control
     // Disposable preview eligibility only; no actual civilization unlock.
     public ExpeditionRun Run { get; private set; } = new(ExpeditionPlan.Starter,
         permanentTierSnapshot: new Dictionary<string,TowerTiers> { [BattleTowerCatalog.Starter.Id] = new(5,5,5) });
-    public void ConfigureDefenseSmoke(ExpeditionPlan plan)
+    public void ConfigureDefenseSmoke(ExpeditionPlan plan, string? towerId = null)
     {
         if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
-        Run=new ExpeditionRun(plan);
+        Run=new ExpeditionRun(plan, selectedLoadout: towerId==null?null:new[]{towerId});
     }
     public event Action? ReturnRequested;
     private Node3D terrain = null!;
@@ -47,6 +47,7 @@ public partial class ExpeditionView : Control
     public string CoinText => coins.Text;
     private Button start = null!, pause = null!;
     private readonly Dictionary<long, (Node3D Root, MeshInstance3D HealthBar, MeshInstance3D? ShieldBar)> enemies = new();
+    private readonly Dictionary<(long Id,StatusKind Kind),MeshInstance3D> effectMarkers = new();
     private readonly Dictionary<int, Button> speedButtons = new();
     private int resumeSpeed = 1;
     private Vector3 focus = new(12, 0, 8);
@@ -218,9 +219,9 @@ public partial class ExpeditionView : Control
         RefreshHud();
     }
 
-    public TowerPlacementResult PlaceTower(BattlefieldPoint point)
+    public TowerPlacementResult PlaceTower(BattlefieldPoint point, string? previewTypeId = null)
     {
-        var result = Run.TryPlaceTower(BattleTowerCatalog.Starter.Id, point);
+        var result = Run.TryPlaceTower(previewTypeId ?? BattleTowerCatalog.Starter.Id, point);
         if (result == TowerPlacementResult.Allowed)
         {
             var tower = Run.Towers[^1];
@@ -565,6 +566,7 @@ public partial class ExpeditionView : Control
             root.Visible=false;
             root.QueueFree();
             enemies.Remove(id);
+            foreach(var key in effectMarkers.Keys.Where(k=>k.Id==id).ToArray()) effectMarkers.Remove(key);
         }
         foreach(var enemy in Run.ActiveEnemies)
         {
@@ -592,6 +594,9 @@ public partial class ExpeditionView : Control
             visual.Root.Position=ToWorld(BattlefieldGeometry.PositionAt(Run.Plan.Route,def.Movement,enemy.Distance)) +
                 new Vector3(0,def.Movement==EnemyMovement.Ground?0:2.5f,0);
             visual.HealthBar.Scale=new Vector3((float)enemy.Health/def.Health,1,1);
+            UpdateEffectMarker(enemy.Id,visual.Root,StatusKind.Burn,enemy.Effects.Burn.Active,-.30f,new Color("#f29843"));
+            UpdateEffectMarker(enemy.Id,visual.Root,StatusKind.Poison,enemy.Effects.Poison.Active,0,new Color("#8cca65"));
+            UpdateEffectMarker(enemy.Id,visual.Root,StatusKind.Slow,enemy.Effects.Slow.Active,.30f,new Color("#79c9ef"));
             if(visual.ShieldBar!=null)
             {
                 visual.ShieldBar.Visible=enemy.Shield>0;
@@ -599,6 +604,19 @@ public partial class ExpeditionView : Control
             }
         }
     }
+    private void UpdateEffectMarker(long id,Node3D root,StatusKind kind,bool active,float offset,Color color)
+    {
+        var key=(id,kind);
+        if(!effectMarkers.TryGetValue(key,out var marker))
+        {
+            if(!active) return;
+            marker=Box(root,new(offset,1.8f,0),new(.18f,.18f,.18f),color);
+            marker.MaterialOverride=new StandardMaterial3D {AlbedoColor=color,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded};
+            effectMarkers.Add(key,marker);
+        }
+        marker.Visible=active;
+    }
+    public bool EffectVisible(long id,StatusKind kind)=>effectMarkers.TryGetValue((id,kind),out var marker)&&marker.Visible;
     public Vector3 EnemyPosition(long id)=>enemies[id].Root.Position;
     public bool ShieldVisible(long id)=>enemies[id].ShieldBar?.Visible==true;
 

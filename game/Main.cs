@@ -876,6 +876,37 @@ public partial class Main : Control
             RemoveChild(shieldView);
             shieldView.QueueFree();
             world.SetWorldInteraction(true);
+            var effectView=new ExpeditionView();
+            string burnSmokeId=BattleTowerCatalog.BurnPreview.Id;
+            effectView.ConfigureDefenseSmoke(shieldSmokePlan,burnSmokeId);
+            world.SetWorldInteraction(false);
+            AddChild(effectView);
+            if(effectView.PlaceTower(new BattlefieldPoint(2000,4500),burnSmokeId)!=TowerPlacementResult.Allowed ||
+                !effectView.StartWave())
+            {
+                GD.PushError("Status preview fixture placement failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            effectView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            if(effectView.Run.ActiveEnemies.Count!=1 || !effectView.EffectVisible(effectView.Run.ActiveEnemies[0].Id,StatusKind.Burn))
+            {
+                GD.PushError("Status effect indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            long effectEnemy=effectView.Run.ActiveEnemies[0].Id;
+            effectView.SellTower(effectView.Run.Towers[0].Id);
+            effectView.AdvancePreview(System.TimeSpan.FromSeconds(3));
+            if(effectView.Run.ActiveEnemies.Count!=1 || effectView.EffectVisible(effectEnemy,StatusKind.Burn))
+            {
+                GD.PushError("Status effect indicator expiration smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            RemoveChild(effectView);
+            effectView.QueueFree();
+            world.SetWorldInteraction(true);
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             GetTree().Quit(0);
         }
