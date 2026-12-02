@@ -46,6 +46,10 @@ jobs:
           php -v
           php -l tools/verification-spike/parity.php
           php tools/verification-spike/parity.php
+      - name: Disposable SQL transaction and process recovery spike
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: python3 tools/verification-spike/sql_spike.py
       - name: Install matching official Godot .NET editor and templates
         shell: pwsh
         run: |
