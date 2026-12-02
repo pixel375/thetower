@@ -129,3 +129,10 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [x] Create [MODEL_PRODUCTION_ROADMAP.md](MODEL_PRODUCTION_ROADMAP.md) with REF-01–05, model brief, QA and approval contract.
 - [ ] REF-01: actual starter projectile tower Blender reference alternatives, pivot/socket/animated envelope validation, model-derived thumbnails and matched visual evidence. No reference model authored in this documentation pass. Next after REF-01 review: extraction and stone mine.
 - [ ] A01-G visual direction acceptance, actual Deck visual performance, approval ledger implementation and coordinated integration still open. No unapproved assets into main.
+
+## REF-01 development pass 1
+- [x] Author two original starter projectile reference designs, open trestle and enclosed plinth, with common curved launcher and animated recoil, grounded 1.04 m base for 1.10 m preview footprint. See [model card](REF01_STARTER_TOWER.md). Geometry, palette and height are candidate hypotheses; no owner model approval.
+- [x] Add evaluated Blender bounds and all-yaw radial envelope validation, imported Godot sockets/axes/Attack motion and sampled yaw envelope validation, CPU Cycles 512/384/64/32 px matched previews and local immutable reference catalog with source/model/report/preview hashes and retention guards.
+- [x] Studio v0.4 adds separate REF-01 A/B entries, actual imported side-by-side comparison, shared camera and synchronized clip controls; existing exploratory 16-model catalog unchanged. Existing SteamOS catalog regression passed run 46960646137; hosted Studio smoke at bd0b7685 canceled (not a pass).
+- [x] Initial REF-01 run 46960694862 failed before generation: Blender Object has no parent_recursive property; corrected to supported aim.children_recursive membership in d60af5b5. Last-good catalogs unaffected. 
+- [ ] Verify corrected run 46960918075, actual exported assets, previews, metrics and Studio reference comparison; do not claim model delivery until confirmed. Owner visual review of exact revisions, mixed-scene/Deck profiling, LOD and final approval remain open. No gameplay changes.
