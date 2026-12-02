@@ -1,0 +1,665 @@
+# The Tower — Master implementation TODO
+
+Status: PLANNING ONLY — no gameplay implementation started or authorized.
+Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
+
+## Current status and session handoff
+
+- [x] A–S design interview recorded (204 specifications/log entries; Q-07 conditional).
+- [x] Consolidated documentation audit and reconciliation register prepared.
+- [x] Primary requirement coverage mapped to roadmap passes.
+- [ ] Owner review of findings and repository privacy decision (REV-01).
+- [ ] Confirm practical Q-07 criterion and authorize architecture feasibility work; explicit permission to start M01.
+- [ ] Resolve active/suspended civilization policy before committing save schema (REV-06).
+- Next implementation pass after explicit authorization: M01.01.
+- No actual builds, test execution, real backend, assets or Steam integration exist as a result of this planning pass.
+
+## Decision/risk queue
+
+All findings remain tracked until evidenced/resolved; precedence items can be normalized without changing decisions. See review for details and gates. Do not consider an unresolved finding closed just because its pass is checked.
+
+- [ ] REV-01 — Repository privacy (owner)
+- [ ] REV-02 — Authoritative start-state provenance (architecture/production gate)
+- [ ] REV-03 — Shared-hosting/C# verifier parity and capacity (feasibility gate)
+- [ ] REV-04 — Practical content integrity condition (owner/technical gate)
+- [ ] REV-05 — Single authority and cross-service transactions
+- [ ] REV-06 — Multiple civilization suspended sessions (owner)
+- [ ] REV-07 — HQ/expedition access precedence
+- [ ] REV-08 — Deterministic tower and gem sink precedence
+- [ ] REV-09 — Building levels and HQ-only recipes precedence
+- [ ] REV-10 — Wave/boss/endless settlement precedence
+- [ ] REV-11 — Base vs branch tiers and demo cap
+- [ ] REV-12 — HQ Mining/Combat tab placement
+- [ ] REV-13 — General capability ownership/location
+- [ ] REV-14 — Relocation/refund/clearing precedence
+- [ ] REV-15 — Online discovery and offline first-victory rules
+- [ ] REV-16 — Economy/recycling/contract exploits
+- [ ] REV-17 — Deterministic industrial allocation and clock
+- [ ] REV-18 — Storage overflow/recipe dependencies
+- [ ] REV-19 — Starter/fusion/commander sale details
+- [ ] REV-20 — Chest reward and probability contracts
+- [ ] REV-21 — Deterministic combat ordering and targeting
+- [ ] REV-22 — Save/cloud/ownership reconciliation
+- [ ] REV-23 — Demo eligibility/import/deletion
+- [ ] REV-24 — Platform, licensing and name clearance
+- [ ] REV-25 — Scale and numeric overflow
+- [ ] REV-26 — Historical wording and status cleanup
+- [ ] REV-27 — Operational security/privacy/support
+- [ ] REV-28 — Cross-cutting scope and gates
+
+## Implementation ledger
+
+Status convention: unchecked = NOT STARTED unless explicitly marked BLOCKED or IN PROGRESS. Mark complete only when pass acceptance and relevant verification are evidenced. For a revised ID, implement its controlling later decision, not an obsolete rule. Link commits and test evidence after each pass; flag user-dependent checks separately.
+
+### M01 — Technical foundation
+
+#### M01.01 — Repository, toolchain and repeatable native builds
+
+Dependencies: Authorization. Acceptance: Pin Godot .NET and SDK; document repository structure, dependency/asset licenses, SteamOS pull/build/run, Linux/Windows export and CI cost limits; test clean builds and report failures.
+
+- [ ] Q-01 — Game engine and primary technology. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Q-02 — Target platforms and development priorities. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Q-12 — Simplified development and controlled commercial releases. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] S-02 — Dependency-based milestones and incremental quality control. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M01.02 — Independent deterministic core and content contracts
+
+Dependencies: M01.01. Acceptance: Define versioned IDs, schemas, ordered commands, RNG streams, fixed numeric conventions, packaged-release content boundary and localization keys; repeat fixtures across platforms; no loose gameplay overrides or shipping developer tools.
+
+- [ ] Q-04 — Hybrid deterministic simulation architecture. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Q-07 — Data-driven content and protected release builds (CONDITIONALLY APPROVED; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Q-11 — Localization-ready English-first architecture. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M01.03 — Persistence, authority interfaces and save model
+
+Dependencies: M01.02. Acceptance: Define civilization identity, revision ancestry, atomic local snapshots, transactions, checkpoint and cloud boundaries, ownership references, tombstones and clock policy; crash/retry fixtures and explicit multi-civilization suspension decision REV-06.
+
+- [ ] Q-05 — Layered save architecture and synchronization. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M01.04 — Trusted reward feasibility spike (no production deployment)
+
+Dependencies: M01.02–03. Acceptance: Assess independently validated start-state provenance and eligible sessions, PHP/MariaDB verifier parity or permitted portable runtime, request budget, concurrency and provider limits; document measured or untested evidence, options and go/no-go. REV-02/03/04/05. No paid infrastructure.
+
+- [ ] Q-06 — Steam-assisted shared-hosting-first trusted service. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M01.05 — Regression harness, diagnostics and milestone QC
+
+Dependencies: M01.01–04. Acceptance: Unit/integration/headless simulation harness, deterministic fixtures, consent-based sanitized JSON diagnostics, test isolation, benchmark instrumentation and automated validation; demonstrate reproducible tests.
+
+- [ ] Q-10 — Comprehensive testing, balancing and diagnostics. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M01 consolidated QC and acceptance: Owner authorizes implementation; clean checkout builds on supported Linux/Windows; tests run; schemas and service boundaries documented; security/hosting spike results recorded (not assumed solved).
+
+### M02 — Playable settlement
+
+#### M02.01 — Settlement terrain, grid and starting region
+
+Dependencies: M01. Acceptance: Initial authored region, stable plot/deposit identities, protected deposits, no depletion, fixed HQ, valid owned-tile placement, basic clearing only, fixed-angle 2.5D camera; compare original assets/readability with reference.
+
+- [ ] D-01 — Settlement visual perspective. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-02 — Settlement map and expansion structure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-05 — Natural resource depletion. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-06 — Settlement building placement. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-07 — Settlement headquarters. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-10 — Terrain modification and land preparation (REVISED BY N-10; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Q-03 — Rendering architecture and visual reference. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M02.02 — Starting civilization and material registry
+
+Dependencies: M02.01. Acceptance: HQ + Tower Research Center + Commanders Center preplaced; starter stock and capacity rules; raw vs crafted warehouses, uncapped expedition materials; validate starting progression graph and over-capacity retention.
+
+- [ ] E-01 — Resource categories and economy complexity. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-10 — Resource storage capacity. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-12 — Starting inventory and economy. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-10 — Warehouse buildings and upgrades. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M02.03 — Extraction, building construction and limits
+
+Dependencies: M02.02. Acceptance: Instant purchase, extraction deposit/player cap vs non-extraction HQ cap; automatic collection, relocation retains upgrades, safe demolition; linear purchased-node production and additive bonuses/richness; validate conservation and refund behavior.
+
+- [ ] F-01 — Resource extraction buildings. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-02 — Extraction building limits. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-03 — Construction and upgrade timing. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-04 — Extraction building upgrade structure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-06 — Resource collection and production feedback. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-07 — Construction and upgrade cost scaling. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-08 — Extraction production rate scaling. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-09 — Maximum building levels. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-11 — General building quantity limits. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-12 — Production bonus stacking. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-08 — Building relocation and demolition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M02.04 — Building progression and management centers
+
+Dependencies: M02.03. Acceptance: HQ <= player; ten-level upgrade tier bands; derived level 1 + purchased nodes; independent branches, HQ-only recipe/building availability, no center stat gate; resolve HQ tab presentation and show accurate next costs.
+
+- [ ] N-02 — Location and purpose of technological unlocks. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-03 — Individual building upgrade scope. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-04 — Building levels and upgrade tiers. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-05 — HQ requirements for building upgrade tiers. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-06 — Individual building upgrade tree structure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-07 — Displayed building level calculation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-09 — Building and manufacturing recipe availability. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-12 — Management center progression. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-10 — Headquarters management interface. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M02.05 — Basic manufacturing and input/storage conservation
+
+Dependencies: M02.02–04. Acceptance: One active recipe/facility, continuous first then order/target modes, deterministic partial batches and output reservation; use early proportional allocation interface (G-09) and no required roads/power for primitive content.
+
+- [ ] G-01 — Manufacturing and processing model. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-02 — Manufacturing facility specialization. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-03 — Simultaneous manufacturing recipes. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M02.06 — Settlement interaction, HUD and construction UX
+
+Dependencies: M02.01–05. Acceptance: World-first corner controls, three center shortcuts, ordinary buildings selected physically, resource pins/inventory detail, contextual upgrades and placement previews; mouse/controller input foundations.
+
+- [ ] O-01 — Main settlement interface and navigation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-02 — Resource display and inventory visibility. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-03 — Individual building management interface. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-04 — Construction menu and placement workflow. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-08 — Inventory interface and material inspection. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M02 consolidated QC and acceptance: Starting region permits first unlocks without deadlock; resource conservation, placement/limits, capacity, upgrade ownership and UI tested.
+
+### M03 — Playable expedition
+
+#### M03.01 — Battlefield, movement paths and wave scheduler
+
+Dependencies: M01. Acceptance: Compact fixed map, predetermined path and waves, 10 ordinary waves + final encounter, manual default/persisted auto, pause/1x/2x/4x, preview, remaining-HP breach damage; deterministic ordered spawn completion.
+
+- [ ] C-01 — Battlefield perspective. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-02 — Camera navigation and battlefield size. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-03 — Tower placement system. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-04 — Enemy paths and route manipulation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-05 — Enemy spawning and wave composition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-06 — Wave initiation and preparation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-07 — Battle speed and pause controls. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-11 — Upcoming wave information. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-12 — Enemy damage to the base. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-04 — Wave counts and mini-boss intervals. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-05 — Enemy spawn pacing. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M03.02 — Tower content and permanent crafting interface
+
+Dependencies: M02; M03.01. Acceptance: Base vs branch IDs, deterministic recipes, limited distinct loadout, unlimited affordable fit, 5–2–0, run coins, instant placement/upgrade/sell including paused; no direct relocation, no profitable sell loops.
+
+- [ ] I-01 — Foundational tower system. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-02 — Permanent tower acquisition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-03 — Permanent tower tiers and expedition upgrades. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-04 — Tower specialization branch structure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-05 — Number of branches, tiers and cross-path limits. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-06 — Permanent tower crafting requirements. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-07 — Expedition tower loadouts. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-08 — Tower deployment quantity limits. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-08 — Construction during combat. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-09 — Tower selling (REVISED BY N-10; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] C-10 — Starting battle conditions. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-06 — Temporary battle coin generation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-10 — General capability upgrades (APPROVED, custom; follow-up pending; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M03.03 — Targeting, damage and foundational enemy roles
+
+Dependencies: M03.01–02. Acceptance: First/Last/Strongest/Weakest/Closest, LOS and attack eligibility, defined defenses, status stacking and three movement types; implement basic subset first and extend at M06; deterministic ordering and attribution tests.
+
+- [ ] I-09 — Tower targeting controls. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-10 — Tower range and terrain interaction. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-11 — Damage types and enemy resistances. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] I-12 — Status effects and effect stacking. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-01 — Enemy identity and technological progression. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-02 — Enemy archetypes and combat roles. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-03 — Enemy difficulty scaling. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-04 — Ground, flying and specialized enemy movement. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-05 — Enemy shields and regeneration. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M03.04 — HQ base and combat attribute framework
+
+Dependencies: M02; M03.03. Acceptance: Persistent HQ snapshot, passive base, HP/regen active-wave delay, seven permanent attributes, additive applicable boosts, no run-local repairs; zero-health failure and correct damage/regen timing.
+
+- [ ] H-01 — Defensive base identity. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-02 — Headquarters permanent expedition attributes. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-03 — Permanent stat upgrade costs. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-04 — Permanent attribute upgrade limits. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-05 — Headquarters level bonuses. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-06 — Headquarters health regeneration mechanics. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-07 — Headquarters offensive capabilities. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-08 — Temporary headquarters upgrades during expeditions. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-09 — Combat bonus stacking. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-12 — In-combat headquarters information. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M03.05 — Boss encounters, standard reward settlement and HUD
+
+Dependencies: M03.01–04. Acceptance: Mandatory final boss defeat and encounter resolution, mini-boss breach survival, ordinary kill coins only, wave/encounter banking, final payout once, proper unfinished forfeiture, persistent top HUD and contextual bottom/sidebar; mock restricted eligibility only.
+
+- [ ] L-06 — Boss encounter frequency. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-07 — Boss combat mechanics and abilities. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-08 — Boss breach consequences and victory requirements. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-09 — Boss encounter composition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-10 — Enemy health bars and combat information. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-11 — Individual enemy defeat rewards. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] B-02 — Expedition structure (APPROVED, refined by B-03; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] B-03 — Defeat, withdrawal and reward retention. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-09 — Expedition HUD and combat interface. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M03 consolidated QC and acceptance: L1T1-style 10 ordinary waves and final boss encounter; placement, targeting, pause/speeds, upgrades, rewards, win/fail/withdraw tests; no double banking.
+
+### M04 — Interconnected first playable prototype
+
+#### M04.01 — Connect the two gameplay systems
+
+Dependencies: M02/M03. Acceptance: Separate screens, no settlement management while active/suspended, production continues, HQ level gates combat; prove both directional resource dependencies, earned-only currencies and non-passive XP; initial sources/sinks with no random tower unlock.
+
+- [ ] A-01 — Primary gameplay focus. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] A-02 — Accessibility and gameplay depth. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] B-01 — Simultaneous gameplay / main world. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] H-11 — Expedition access restrictions. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-02 — Resource acquisition and exclusivity. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-04 — Gem acquisition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-05 — Gem spending. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-07 — Player XP acquisition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M04.02 — Starter commander, ordinary offline production and recovery
+
+Dependencies: M04.01; M01.03. Acceptance: Fixed identical starter zero mods and role exclusivity, one free deployment and no duplicate entitlement; offline catch-up, wave checkpoints, resume/quit and cloud-ready revisions; simulate crash, overcapacity, clock change, duplicate receipts and safe report.
+
+- [ ] J-01 — Commander role and battlefield presence. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-11 — Passive bonus activation and commander assignments. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-02 — Starter commander entitlement and transfer eligibility. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] F-05 — Offline resource production. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] B-06 — Expedition saving and resuming. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-11 — Save slots and main menu. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-12 — Offline production summary. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M04.03 — First playable prototype acceptance
+
+Dependencies: M04.01–02. Acceptance: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.
+
+- [ ] S-01 — First playable prototype: interconnected miniature gameplay loop. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] S-03 — Combined prototype acceptance criteria and playtesting feedback. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-05 — Camera navigation and controls. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-06 — Onboarding and tutorials. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M04 consolidated QC and acceptance: S-01/S-03: mining→unlock→fight→bank→reinvest; saves, offline production, commander and two-way progression; native builds and hands-on owner gate.
+
+### M05 — Industrial expansion
+
+#### M05.01 — Land expansion, biomes and settlement events
+
+Dependencies: M04. Acceptance: Adjacent gem/player-level gates, special victory gates, stable seeded plots, hidden richness, beneficial events only; stable opportunity ID and offline warning seam, no actual collectible issuance; guaranteed early resources.
+
+- [ ] D-03 — Land expansion requirements. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-04 — Land visibility and exploration. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-11 — Settlement safety and environmental threats. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] D-12 — Environmental variety and biomes. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M05.02 — Expanded manufacturing chains and facility upgrades
+
+Dependencies: M04; M05.01. Acceptance: Raw→refined→components with HQ-only availability and purchased node effects, dependency inspection; no unreachable ingredients or duplicate displayed-level bonus.
+
+- [ ] G-10 — Manufacturing upgrade benefits. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-11 — Production chain complexity. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M05.03 — Electricity and deterministic proportional allocation
+
+Dependencies: M05.02. Acceptance: Shared grid, proportional shortage, renewable-first fuel dispatch, no battery mechanic initially; one recipe mode, multi-input allocation, output-blocked consumption, active/offline parity and no negative stock.
+
+- [ ] G-04 — Electricity and industrial power. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-05 — Electricity shortages and power allocation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-06 — Power generation and fuel consumption. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-07 — Power generation demand management. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-08 — Electrical energy storage. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-09 — Shared resource allocation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M05.04 — Optional transport, regional benefits and industry statistics
+
+Dependencies: M05.01–03. Acceptance: Optional connections and visual transport, unconnected production works, localized bonuses without mandatory routing, actual supply/demand and bottleneck dashboard, gross/net offline reports.
+
+- [ ] D-09 — Roads and transportation infrastructure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-11 — Construction and transportation infrastructure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] G-12 — Industrial monitoring and bottleneck management. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M05 consolidated QC and acceptance: Deterministic active/offline equivalence and conservation; proportional multi-input/power allocation; no circular recipe or inaccessible progression; no passive collectibles.
+
+### M06 — Combat expansion
+
+#### M06.01 — Expedition levels, five tiers and map variety
+
+Dependencies: M04. Acceptance: HQ sole ordinary level gate plus tier victories, independent higher-level T1 interpretation, five tiers and fixed maps, meaningful short/long choices; specialized modes deferred.
+
+- [ ] B-04 — Expedition selection and unlocks. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] B-05 — Expedition duration. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-01 — Expedition difficulty and tier structure. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-02 — Expedition unlock requirements. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-03 — Expedition maps and environments. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-09 — Specialized expedition modes. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M06.02 — Expanded towers, enemies and encounter content
+
+Dependencies: M03; M06.01. Acceptance: Expand tower specializations, aerial/LOS/defense variety, predefined boss/ordinary spawns and resource-specific level/tier reward curves; validate all I/L/C requirements as well as M-04/05, no new modes or random wave promises.
+
+- [ ] M-06 — Expedition reward scaling. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-07 — Combat resource distribution. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M06.03 — Endless and expedition selection/results/records
+
+Dependencies: M06.01–02. Acceptance: Voluntary resource-only continuation, multiplicative bounded difficulty, no bosses or XP/gems/keys/chests; persistent records and victory counted once, preview/selection/results, correct ordinary vs encounter counters.
+
+- [ ] M-08 — Endless continuation scaling. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-10 — Expedition selection interface. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-11 — Expedition statistics and personal records. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] M-12 — Expedition results and post-battle interface. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M06 consolidated QC and acceptance: All configured tiers follow approved wave/encounter rules; deterministic replay, damage/status/LOS tests; meaningful difficulty/reward niches and performance stress.
+
+### M07 — Commanders and collectibles
+
+#### M07.01 — Commander instance definitions, rarities, paths and assignments
+
+Dependencies: M04; M01.03. Acceptance: Six rarity model, fixed immutable original rolls, rarity ceilings, three unrestricted paths, paid run upgrades and local unlocks, slot/compatibility and role semantics; no unapproved rerolls.
+
+- [ ] J-02 — Commander identities and random generation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-03 — Commander rarity hierarchy. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-04 — Commander chest availability and probabilities. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-06 — Permanent and temporary commander upgrades; fused mods. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-07 — Commander upgrade path ownership. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-08 — Commander upgrade branches and cross-path restrictions. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-09 — Commander modification slots and compatibility. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-10 — Inherent commander attribute modification. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M07.02 — Chests, keys, discovery sources and probability tables
+
+Dependencies: M07.01. Acceptance: One key type, six ordinary chest types available regardless of level, found chest pays once, one mod per mod chest, fixed definitions, source-weighting, final boss/first victory rolls, physical stable treasure and bounds; finalize numerical tables before trusted issuance.
+
+- [ ] E-08 — Commander unlock keys and chests. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-09 — Universal key acquisition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-01 — Rare item discovery sources. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-02 — Mod chest opening requirements and contents. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-03 — Mod chest reward quantities. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-04 — Modification tiers and statistical variation. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-08 — Expedition discovery eligibility. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-09 — Territory treasure discoveries. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-10 — Commander reward and discovery bonuses. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] L-12 — Final boss rare collectible rewards. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M07.03 — Commander fusion, recycling and mod management
+
+Dependencies: M07.01–02. Acceptance: Three matching commanders→next rarity; weighted random inheritance, destroyed inputs/new ID/default unlocks, irreversible mods, favorites/confirmation, no mod tier fusion or pity; test compatibility, expected-value loops and exact transactions in mock.
+
+- [ ] J-05 — Commander rarity advancement (APPROVED; REVISED 2026-12-01 alongside K-04; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] J-12 — Unwanted and duplicate commanders. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-05 — Commander fusion inheritance. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-06 — Mod and chest inventory management. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-11 — Modification application and protection. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-12 — Randomness and bad-luck protection. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M07.04 — Account storage, civilization binding and ownership model
+
+Dependencies: M07.01–03; M01.03. Acceptance: Stable ownership generation; regular items transferable internally, chests bound, no duplicate instance, preserve eligible items atomically on deletion, reset unlocks on external sale; mock only; market not implemented.
+
+- [ ] P-01 — Collectible ownership across civilizations. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-03 — Commander progression across civilizations. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-04 — Unopened chest transferability. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-05 — Shared storage and civilization deletion. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-06 — Conditional marketplace collectible eligibility. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M07 consolidated QC and acceptance: All six rarity definitions, compatible mods, roles, fusion, chests, ownership/transfers/deletion invariants and probability tests; no test economy leakage.
+
+### M08 — Long-term progression
+
+#### M08.01 — Material exchange, contracts and industrial milestones
+
+Dependencies: M05–M07. Acceptance: Trade rates/rounding/circular exchange tests, generated obtainable contracts consume materials, reroll/XP/gem/key safeguards, no passive chest rolls; restricted rewards use mock trusted criteria only.
+
+- [ ] E-03 — Material trading system. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] E-11 — Industrial contracts and objectives. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] K-07 — Passive and offline rare discoveries. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M08.02 — Research, capabilities and long-term technological pacing
+
+Dependencies: M08.01. Acceptance: Resolve general capability ownership/location, no duplicate universal research or formal ages; keep old content useful; achievements and milestone definitions, progression graph and pacing; random rewards reserved to approved commander system.
+
+- [ ] N-01 — Research system structure (APPROVED, qualified by owner; apply controlling current rule). Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] N-08 — Technological ages. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] A-03 — World setting and technological identity. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] A-05 — Signature gameplay hook. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M08 consolidated QC and acceptance: Dependency graph, repeatability, gem/key/XP and trade-cycle invariants tested; no duplicate research paths or forced wait; owner reviews pacing.
+
+### M09 — Trusted online infrastructure
+
+#### M09.01 — Authentication and independent eligibility validation
+
+Dependencies: M01.04; M07/M08; owner approval. Acceptance: Verify Steam identity/entitlement, approved build/rules versions, server-owned starting eligibility and independently validated actions; reject stale, forged, replayed and modified inputs; no insecure client-trust fallback.
+
+- [ ] P-07 — Online-only collectible acquisition. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-08 — Online-only keys and offline reward transparency. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Q-08 — Layered integrity protection and graduated enforcement. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M09.02 — Authoritative transactions and production isolation
+
+Dependencies: M09.01; M07.04. Acceptance: Choose one authority per record, PHP/MariaDB/Steam integration where feasible, secure credentials, issuance, keys, chests, fusion, moves, deletion, idempotency/receipts, failure/retry/reconciliation; separate environments; no real issuance until acceptance.
+
+- [ ] P-11 — Offline collectible gameplay and ownership management. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-12 — Trusted collectible service development and release gates. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M09.03 — Connectivity, discoveries and cloud conflict recovery
+
+Dependencies: M09.01–02. Acceptance: Verified disconnect pauses, reconnect same validated session or permanently downgrade; endless not interrupted; explicit offline plot warning and later independently verified unused opportunity; no auto retrocredits, protect banked rewards, restore/deletion/ownership conflict tests.
+
+- [ ] P-09 — Expedition connectivity loss and reconnection. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] P-10 — Offline territory expansion and one-time discoveries. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M09.04 — Hosting/security/operational acceptance
+
+Dependencies: M09.01–03. Acceptance: Actual host CPU/RAM/request/DB/concurrency measurements, parity/security tests, backup/restore, privacy, logging, support, abuse policy; Q-07 conditional requirement tested; block public collectible tests/release on failure. No spending or insecure fallback.
+
+- [ ] Execute cross-cutting validation against previously mapped Q/R/P requirements.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M09 consolidated QC and acceptance: Independent progression provenance, deterministic verifier parity, invalid state rejection, concurrent/idempotent transactions, disconnect/recovery, host load, privacy/support and real Steam auth verified; no issuance if gate fails.
+
+### M10 — Visual and interface refinement
+
+#### M10.01 — Production art, visual consistency and atmosphere
+
+Dependencies: M04 onward. Acceptance: Original stylized industrial assets, tech evolution, animation and sound; minimal story, no copied assets; readability at zoom and licensing register.
+
+- [ ] A-04 — Atmosphere and personality. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] A-06 — Story and world lore. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M10.02 — Usability, accessibility, notifications and settings
+
+Dependencies: M04 onward. Acceptance: Nonintrusive alerts, configurable settings, UI scale, reduced motion, readable status labels, remapping, safe display changes; update Help and test on Deck.
+
+- [ ] O-07 — Notifications and alerts. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] O-10 — Game settings and accessibility. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M10.03 — Scalability, performance and final presentation QC
+
+Dependencies: M05–M09. Acceptance: Representative and stress scenes, 60 FPS target ordinary/30 exceptional, frame-time/memory/tick throughput, no altered authoritative simulation or arbitrary gameplay caps; real Deck validation.
+
+- [ ] Q-09 — Performance, scalability and adaptive optimization. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M10 consolidated QC and acceptance: Representative late-game Deck/desktop runtime evidence, readability, licensed asset register, localization-ready UI, approved interface and input checks.
+
+### M11 — Alpha/beta quality control
+
+#### M11.01 — Alpha/beta acceptance and feature freeze
+
+Dependencies: M05–M10. Acceptance: All required implemented systems verified against task ledger; private alpha, closed beta with approval; no public collectible testing before M09, no critical issues, explicit freeze, owner playtest; document noncritical risks.
+
+- [ ] Execute cross-cutting validation against previously mapped Q/R/P requirements.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M11 consolidated QC and acceptance: Full regression/security/performance/compatibility matrix; owner playtest; no critical issues; isolated test data; frozen scope and documented residual defects.
+
+### M12 — Commercial preparation
+
+#### M12.01 — Private codename to cleared commercial brand
+
+Dependencies: Owner-led naming session; M10. Acceptance: Separate owner-approved name research and clearance; configurable title, authentic screenshots/trailer, organic marketing, no publication or paid outreach without approval.
+
+- [ ] R-05 — Private development codename and deferred commercial naming. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] R-07 — Gradual organic marketing and community growth. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M12.02 — Free demo and validated entitlement/save transfer
+
+Dependencies: M11; M09 boundary. Acceptance: Starter only, no keys/regular collectibles, T2 ceiling, curated content, full-game-only labels, unlimited playtime, validated ordinary import, no duplicate rewards; resolve exact caps/deletion.
+
+- [ ] R-03 — Free progression-limited demo with save transfer. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M12.03 — Localization and Steam features
+
+Dependencies: M10/M11. Acceptance: English initial, reviewed multilingual release, accurate store declarations; Steam Cloud/auth/achievements/stats/Input/presence; conditional cards/market deferred; native compatibility and offline tests.
+
+- [ ] R-04 — Phased international localization before release. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] R-06 — Selective phased Steam platform integration. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+#### M12.04 — Commercial price, revenue model and materials
+
+Dependencies: M12.01–03. Acceptance: Owner approves final price at/below provisional USD 14.99, 30–40% eligible sale target, regional policy, free updates, no microtransactions/paid DLC, no market dependence; verify platform eligibility and assets.
+
+- [ ] R-01 — Premium purchase-only business model. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] R-02 — Base-game pricing and seasonal discounts. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M12 consolidated QC and acceptance: Verified entitlement/import, demo restrictions, translations, cloud/Steam features, store materials and legal/asset checks; pricing and publication approved separately.
+
+### M13 — Release candidate
+
+#### M13.01 — Release readiness and scope compliance
+
+Dependencies: All M01–M12. Acceptance: Consolidated A–S acceptance, approved changes only, freeze, all required gates and regression evidence, save migration/recovery, owner authorization, no paid Early Access initially; post-launch free updates and sustainable support.
+
+- [ ] R-08 — Phased testing, polished full release and sustainable support. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] S-04 — Controlled launch scope and phased feature freezes. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
+- [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
+- Evidence: pending.
+
+- [ ] M13 consolidated QC and acceptance: Every required decision verified or explicitly revised by owner; critical issues closed; release artifacts, migration/recovery and explicit commercial authorization.
+
+## Requirement coverage check
+
+| Section | Unique primary decision tasks |
+|---|---:|
+| A | 6 |
+| B | 6 |
+| C | 12 |
+| D | 12 |
+| E | 12 |
+| F | 12 |
+| G | 12 |
+| H | 12 |
+| I | 12 |
+| J | 12 |
+| K | 12 |
+| L | 12 |
+| M | 12 |
+| N | 12 |
+| O | 12 |
+| P | 12 |
+| Q | 12 |
+| R | 8 |
+| S | 4 |
+| Total | 204 |
+
+Implementation coverage: 0/204; planning traceability: 204/204. No build, runtime or security evidence yet.
+
+## Deferred/conditional backlog (not launch tasks)
+
+- [ ] Steam Community Market — only after approval, trusted provenance and Valve feasibility; never substitute for P-12.
+- [ ] Steam Trading Cards — conditional eligibility; separate from game collectibles.
+- [ ] Competitive leaderboards, co-op, multiplayer/PvP — separate design and independently trusted scoring if ever approved.
+- [ ] Additional platforms, specialized expedition modes, advanced content — separate approval; free updates.
+- [ ] Deferred alternatives documented in GAME_PLAN.md (controlled random waves, batteries, alternate building construction/production systems etc.) — revisit only with owner approval.
+- Excluded initial features are not tasks; see roadmap and S-04. No paid DLC/direct microtransactions, compulsory tutorials, story campaigns or gameplay mods.
+
+## Pass report template
+
+Pass / status / commit SHA / completed decision IDs / exact tests and results / actual runtime or owner checks / untested or blocked / deviations approved by owner / next pass. Preserve evidence and known issues, never report false completion.
