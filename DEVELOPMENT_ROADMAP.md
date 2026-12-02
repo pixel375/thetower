@@ -70,7 +70,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.04 — Trusted reward feasibility spike (no production deployment)
 
-- Status: PREPARATION ONLY — primitive/synthetic replay, mock concurrency and SQLite verified; PHP/MariaDB pending; real gameplay/hosting unverified.
+- Status: PREPARATION ONLY — primitive/synthetic replay, mock concurrency and SQLite verified; PHP/MariaDB verified on CI; real gameplay/hosting unverified.
 - Dependencies: M01.02–03
 - Primary decision IDs: Q-06
 - Deliverable and acceptance evidence: Assess independently validated start-state provenance and eligible sessions, PHP/MariaDB verifier parity or permitted portable runtime, request budget, concurrency and provider limits; document measured or untested evidence, options and go/no-go. REV-02/03/04/05. No paid infrastructure.
@@ -79,7 +79,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.05 — Regression harness, diagnostics and milestone QC
 
-- Status: NOT STARTED
+- Status: PREPARATION ONLY — initial diagnostics and export audit; CI pending.
 - Dependencies: M01.01–04
 - Primary decision IDs: Q-10
 - Deliverable and acceptance evidence: Unit/integration/headless simulation harness, deterministic fixtures, consent-based sanitized JSON diagnostics, test isolation, benchmark instrumentation and automated validation; demonstrate reproducible tests.
@@ -494,3 +494,11 @@ Pass 11 adds a CLI-only PHP PDO/InnoDB fixture with actor-row locking, unique re
 After CI validation prioritize M01.05 sanitized diagnostics and milestone QC rather than speculative backend implementation. M01.02 practical integrity criterion and M01.03 suspension policy require owner decision before affected architecture. Real gameplay verification, provider capacity and production authority remain unproven. M02 entry remains gated by M01 acceptance.
 
 See [M01 foundation QC and entry gates](docs/M01_QUALITY_CONTROL.md).
+
+### M01 development pass 12 evidence
+
+Pass 11 verified at 6517963199af7f2d2642e8681bdc3884bbd82353, Actions run 46827143916: 6,181 C# assertions per platform, zero warnings/errors, native startup/export, PHP parity, SQLite 18 checks and PHP/PDO MariaDB 18 checks on 11.8.10-MariaDB-ubu2404. Production host capacity and gameplay provenance are not established.
+
+Pass 12 begins M01.05 reversible preparation: allowlisted opt-in bootstrap JSON diagnostics with schema/game/content/rules versions, catalog counts/fingerprint and fixed RNG probe; local-only explicit button, disclosure and success/failure text. No account IDs, raw logs, device info, saves or uploads. Adds eight core assertions, English translation/source consistency checks, game reference audit, exported executable/PCK and loose development-file audit, and named resource absence checks in runtime smoke. Current fixed filename overwrites prior report; game version is provisional and guarded by source check. Full PCK inventory, user-driven UI test, diagnostic write failure simulation, gameplay metrics, benchmark harness, accessibility and commercial release checks remain open. New C# and native CI execution pending.
+
+Next: verify pass 12, address failures, finish bounded foundation QC and present concrete Q-07/REV-06 decisions before affected commitments. Do not expand speculative backend until gameplay reducers exist. No change to approved gameplay, no real reward issuance or spending.

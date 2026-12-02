@@ -395,4 +395,22 @@ Parallel.For(0, acceptedClaims.Length, i =>
 Equal(1, acceptedClaims.Count(x => x), "parallel competing claims single winner");
 Equal((2L, 1L, 1, 1), conflictRace.Inspect(), "parallel competing claims single mutation");
 
+// Explicit consent and closed diagnostic schema: no arbitrary user or device data.
+Throws<InvalidOperationException>(() => BootstrapDiagnostics.Create(false), "diagnostic consent required");
+string diagnosticJson = BootstrapDiagnostics.Create(true);
+Equal(diagnosticJson, BootstrapDiagnostics.Create(true), "reproducible diagnostic report");
+using (var diagnosticDoc = System.Text.Json.JsonDocument.Parse(diagnosticJson))
+{
+    var report = diagnosticDoc.RootElement;
+    var allowed = new[] { "schemaVersion", "gameVersion", "scenario", "rulesVersion",
+        "contentVersion", "contentSha256", "resourceCount", "recipeCount", "rngAlgorithm", "rngProbe" };
+    Equal(true, report.EnumerateObject().Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal)
+        .SequenceEqual(allowed.OrderBy(x => x, StringComparer.Ordinal)), "diagnostic field allowlist");
+    Equal(1, report.GetProperty("schemaVersion").GetInt32(), "diagnostic schema");
+    Equal(embedded.SourceSha256, report.GetProperty("contentSha256").GetString()!, "diagnostic content identity");
+    Equal("e220a8397b1dcdaf", report.GetProperty("rngProbe").GetString()!, "diagnostic deterministic probe");
+    Equal(0, report.GetProperty("resourceCount").GetInt32(), "bootstrap resource count");
+    Equal(0, report.GetProperty("recipeCount").GetInt32(), "bootstrap recipe count");
+}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");

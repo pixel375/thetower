@@ -37,6 +37,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Bootstrap localization and project boundary checks
+        shell: pwsh
+        run: python scripts/check_bootstrap.py
       - name: Deterministic core regression checks
         run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release
       - name: PHP deterministic primitive parity (development only)
@@ -144,6 +147,9 @@ jobs:
           $process = Start-Process (Resolve-Path 'dist/windows/TheTower.exe').Path -ArgumentList "--headless --log-file `"$log`" --quit-after 120 -- --smoke-test" -PassThru
           if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Export smoke test timed out.' }
           if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'TOWER_BOOTSTRAP_SMOKE_OK' -Quiet)) { throw 'Export smoke test failed.' }
+      - name: Inspect exported file boundary
+        shell: pwsh
+        run: python scripts/check_bootstrap.py ${{ matrix.platform }}
       # No artifact upload or release publication: public repository policy.
 
   report-status:

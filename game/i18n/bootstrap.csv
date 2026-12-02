@@ -3,3 +3,7 @@ bootstrap.title,THE TOWER
 bootstrap.detail,Development build · Technical foundation
 bootstrap.not_playable,Gameplay is not implemented yet.
 bootstrap.exit,Exit
+bootstrap.diagnostics_info,Includes version and test data only. Replaces the previous local report.
+bootstrap.diagnostics_export,Export local diagnostic report
+bootstrap.diagnostics_saved,Saved to the game data folder: tower-diagnostics.json
+bootstrap.diagnostics_failed,Diagnostic report could not be saved.
