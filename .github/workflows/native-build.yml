@@ -1,0 +1,98 @@
+name: Native build and smoke test
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - 'scripts/**'
+      - 'global.json'
+      - '.github/workflows/native-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-2022
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: '4.7.2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install matching official Godot .NET editor and templates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "$env:GODOT_VERSION-stable"
+          $release = Invoke-RestMethod "https://api.github.com/repos/godotengine/godot-builds/releases/tags/$tag"
+          $platform = "${{ matrix.platform }}"
+          $editorName = if ($platform -eq 'linux') { "Godot_v${tag}_mono_linux_x86_64.zip" } else { "Godot_v${tag}_mono_win64.zip" }
+          $templateName = "Godot_v${tag}_mono_export_templates.tpz"
+          $root = Join-Path $env:RUNNER_TEMP 'tower-godot'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          function Get-ReleaseAsset([string]$Name, [string]$Destination) {
+            $asset = @($release.assets | Where-Object name -eq $Name)
+            if ($asset.Count -ne 1) { throw "Missing or ambiguous official release asset: $Name" }
+            Invoke-WebRequest -Uri $asset[0].browser_download_url -OutFile $Destination
+            if ($asset[0].digest -match '^sha256:(.+)$') {
+              $expected = $Matches[1]
+              if ((Get-FileHash $Destination -Algorithm SHA256).Hash -ne $expected) { throw "Checksum mismatch: $Name" }
+            }
+          }
+          $editorZip = Join-Path $root 'editor.zip'
+          $templateZip = Join-Path $root 'templates.zip'
+          Get-ReleaseAsset $editorName $editorZip
+          Get-ReleaseAsset $templateName $templateZip
+          Expand-Archive $editorZip (Join-Path $root 'editor') -Force
+          Expand-Archive $templateZip (Join-Path $root 'templates') -Force
+          if ($platform -eq 'linux') {
+            $binary = @(Get-ChildItem (Join-Path $root 'editor') -Recurse -File | Where-Object Name -eq "Godot_v${tag}_mono_linux.x86_64")
+            $data = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local/share' }
+            $templateBase = Join-Path $data 'godot/export_templates'
+          } else {
+            $binary = @(Get-ChildItem (Join-Path $root 'editor') -Recurse -File | Where-Object Name -eq "Godot_v${tag}_mono_win64_console.exe")
+            $templateBase = Join-Path $env:APPDATA 'Godot/export_templates'
+          }
+          if ($binary.Count -ne 1) { throw 'Expected exactly one editor binary.' }
+          $godot = $binary[0].FullName
+          if ($platform -eq 'linux') {
+            chmod +x $godot
+            if ($LASTEXITCODE -ne 0) { throw 'chmod failed' }
+          }
+          $target = Join-Path $templateBase "$env:GODOT_VERSION.stable.mono"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item (Join-Path $root 'templates/templates/*') $target -Recurse -Force
+          "GODOT_BIN=$godot" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Linux editor smoke and native export
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          bash scripts/dev.sh smoke
+          bash scripts/dev.sh export
+          log="$RUNNER_TEMP/tower-export.log"
+          timeout 30s dist/linux/TheTower.x86_64 --headless --log-file "$log" --quit-after 120 -- --smoke-test
+          grep -q TOWER_BOOTSTRAP_SMOKE_OK "$log"
+      - name: Windows editor smoke and native export
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          ./scripts/dev.ps1 -Mode smoke
+          ./scripts/dev.ps1 -Mode export
+          $log = Join-Path $env:RUNNER_TEMP 'tower-export.log'
+          $process = Start-Process (Resolve-Path 'dist/windows/TheTower.exe').Path -ArgumentList "--headless --log-file `"$log`" --quit-after 120 -- --smoke-test" -PassThru
+          if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Export smoke test timed out.' }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'TOWER_BOOTSTRAP_SMOKE_OK' -Quiet)) { throw 'Export smoke test failed.' }
+      # No artifact upload or release publication: public repository policy.
