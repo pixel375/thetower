@@ -52,7 +52,8 @@ public sealed class PrototypeContent
         if (json.Length > 1_000_000) throw new FormatException("Content document too large.");
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
         var root = Fields(doc.RootElement, "schemaVersion", "rulesVersion", "contentVersion", "resources", "recipes");
-        if (!root["schemaVersion"].TryGetInt32(out int schema) || schema != SchemaVersion)
+        if (root["schemaVersion"].ValueKind != JsonValueKind.Number ||
+            !root["schemaVersion"].TryGetInt32(out int schema) || schema != SchemaVersion)
             throw new FormatException("Unsupported content schema.");
         string rules = Id(root["rulesVersion"]);
         string version = Id(root["contentVersion"]);
