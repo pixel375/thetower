@@ -11,8 +11,8 @@ function Invoke-Checked {
 }
 if ($Mode -eq 'update') {
     if ((git branch --show-current) -ne 'main' -or $LASTEXITCODE -ne 0) { throw 'Switch to main first.' }
-    $dirty = git status --porcelain
-    if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Working tree is not clean.' }
+    $dirty = git status --porcelain --untracked-files=no
+    if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Tracked files have changes.' }
     Invoke-Checked git @('pull','--ff-only','origin','main')
     $Mode = 'run'
 }
