@@ -19,18 +19,71 @@ public sealed class ExpeditionRun
     public ExpeditionPhase Phase { get; private set; } = ExpeditionPhase.Preparation;
     public int Speed { get; private set; } = 1;
     public bool Auto { get; private set; }
+    public int Coins { get; private set; } = BattleTowerCatalog.PreviewStartingCoins;
+    private readonly List<BattleTower> towers = new();
+    private long nextTowerId = 1;
+    private readonly HashSet<string> loadout;
+    public IReadOnlyList<BattleTower> Towers => towers.AsReadOnly();
     private bool finalBossDefeated;
     private long nextEnemyId = 1;
     private SimulationTicks clock = new(TicksPerSecond);
     private readonly List<ExpeditionEnemy> active = new();
     public IReadOnlyList<ExpeditionEnemy> ActiveEnemies => active.AsReadOnly();
 
-    public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100)
+    public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100, IEnumerable<string>? selectedLoadout = null)
     {
         Plan = plan ?? throw new ArgumentNullException(nameof(plan));
         if (maximumHealth <= 0) throw new ArgumentOutOfRangeException(nameof(maximumHealth));
         Health = MaximumHealth = maximumHealth;
+        loadout = new HashSet<string>(selectedLoadout ?? new[] { BattleTowerCatalog.Starter.Id }, StringComparer.Ordinal);
+        if (loadout.Any(id => BattleTowerCatalog.Find(id) == null)) throw new ArgumentException("Unknown tower in preview loadout.");
     }
+
+    public TowerPlacementResult CheckPlacement(string typeId, BattlefieldPoint point)
+    {
+        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return TowerPlacementResult.RunEnded;
+        var def = BattleTowerCatalog.Find(typeId);
+        if (def == null) return TowerPlacementResult.UnknownTower;
+        if (!loadout.Contains(typeId)) return TowerPlacementResult.NotInLoadout;
+        int half = def.HalfWidth;
+        if (point.X < half || point.X > 24000 - half || point.Z < half || point.Z > 16000 - half)
+            return TowerPlacementResult.OutsideMap;
+        if (BattleTowerCatalog.OverlapsRoute(Plan.Route, point, half) ||
+            BattleTowerCatalog.Overlaps(point, half, Plan.Route.Points[0], 800) ||
+            BattleTowerCatalog.Overlaps(point, half, Plan.Route.Points[^1], 1150))
+            return TowerPlacementResult.PathOrObstacle;
+        if (towers.Any(t => BattleTowerCatalog.Overlaps(point, half, t.Position, BattleTowerCatalog.Find(t.TypeId)!.HalfWidth)))
+            return TowerPlacementResult.Occupied;
+        return Coins < def.Cost ? TowerPlacementResult.InsufficientCoins : TowerPlacementResult.Allowed;
+    }
+
+    public TowerPlacementResult TryPlaceTower(string typeId, BattlefieldPoint point)
+    {
+        var result = CheckPlacement(typeId, point);
+        if (result != TowerPlacementResult.Allowed) return result;
+        var def = BattleTowerCatalog.Find(typeId)!;
+        long id = nextTowerId;
+        long following = checked(id + 1);
+        towers.Add(new(id, typeId, point, def.Cost));
+        nextTowerId = following;
+        Coins -= def.Cost;
+        return TowerPlacementResult.Allowed;
+    }
+
+    public bool TrySellTower(long id)
+    {
+        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return false;
+        int index = towers.FindIndex(t => t.Id == id);
+        if (index < 0) return false;
+        // Provisional floor 50% of actually invested run coins. No relocation.
+        int next = checked(Coins + towers[index].InvestedCoins / 2);
+        towers.RemoveAt(index);
+        Coins = next;
+        return true;
+    }
+
+    public BattleTower? TowerAt(BattlefieldPoint point) => towers.FirstOrDefault(t =>
+        BattleTowerCatalog.Overlaps(point, 0, t.Position, BattleTowerCatalog.Find(t.TypeId)!.HalfWidth));
 
     public IReadOnlyDictionary<string,int> WavePreview() =>
         new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(

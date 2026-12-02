@@ -96,3 +96,7 @@ M03.01 starts deterministic integer battlefield route and wave scheduling core; 
 M03.01 pass 1 verified at 4c6418d32057604fc34f28e0e4d4d19f4f837acf, Actions run 46850618961: both native jobs and aggregate success; 8,321 assertions per platform, 24 entry witness checks, 114 keys, 194 export files each, zero compiler warnings/errors, PHP parity/replay, SQLite18 and MariaDB18.
 
 M03.01 pass 2 introduces a disposable battlefield preview accessible from the settlement. Actual core movement and wave controls; no towers or rewards connected. New CI pending.
+
+M03.01 pass 2 verified at 91848282f16d75a9c9d45de10f93d9e41e5557bb, Actions run 46854813995: both native jobs and aggregate success, 8,321 assertions per platform, 136 English keys, 24 entry witness checks, 194 export files each, zero compiler warnings/errors, native battlefield transition and movement smoke, PHP/SQLite/MariaDB checks.
+
+M03.02 starts preview-only tower placement, collision checks and run-local coin transactions. No attacks or permanent progression yet. New CI pending; tower tier balancing remains open.

@@ -14,7 +14,16 @@ public partial class ExpeditionView : Control
     public event Action? ReturnRequested;
     private Node3D terrain = null!;
     private Camera3D camera = null!;
-    private Label health = null!, wave = null!, composition = null!, status = null!;
+    private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
+    private Button towerChoice = null!, sellTower = null!;
+    private CheckButton snap = null!;
+    private MeshInstance3D placementGhost = null!;
+    private bool placing;
+    private long? selectedTower;
+    private BattlefieldPoint? cursorPoint;
+    private readonly Dictionary<long, Node3D> towerNodes = new();
+    public int RenderedTowers => towerNodes.Count;
+    public string CoinText => coins.Text;
     private Button start = null!, pause = null!;
     private readonly Dictionary<long, (Node3D Root, MeshInstance3D HealthBar)> enemies = new();
     private readonly Dictionary<int, Button> speedButtons = new();
@@ -65,7 +74,8 @@ public partial class ExpeditionView : Control
         wave = new Label();
         top.AddChild(health);
         top.AddChild(wave);
-        top.AddChild(new Label { Text = Tr("expedition.coins_unavailable") });
+        coins = new Label();
+        top.AddChild(coins);
 
         var side = Panel(LayoutPreset.TopRight,-310,76,-16,76);
         var rows = new VBoxContainer();
@@ -102,7 +112,104 @@ public partial class ExpeditionView : Control
         var back = new Button { Text = Tr("expedition.return") };
         back.Pressed += () => ReturnRequested?.Invoke();
         rows.AddChild(back);
+        var buildPanel = Panel(LayoutPreset.CenterBottom,-260,-112,260,-16);
+        var buildRows = new VBoxContainer();
+        buildPanel.AddChild(buildRows);
+        var buildButtons = new HBoxContainer();
+        buildRows.AddChild(buildButtons);
+        towerChoice = new Button { Text = string.Format(Tr("expedition.tower_starter"), BattleTowerCatalog.Starter.Cost), ToggleMode = true };
+        towerChoice.Pressed += () => SetPlacementMode(!placing);
+        buildButtons.AddChild(towerChoice);
+        snap = new CheckButton { Text = Tr("expedition.snap") };
+        snap.Toggled += _ => RefreshPlacement();
+        buildButtons.AddChild(snap);
+        var cancel = new Button { Text = Tr("expedition.cancel_placement") };
+        cancel.Pressed += () => SetPlacementMode(false);
+        buildButtons.AddChild(cancel);
+        sellTower = new Button { Text = Tr("expedition.sell_tower"), Visible = false };
+        sellTower.Pressed += () => { if (selectedTower is long id) SellTower(id); };
+        rows.AddChild(sellTower);
+        placementStatus = new Label { Text = Tr("expedition.select_tower") };
+        buildRows.AddChild(placementStatus);
+        placementGhost = Box(terrain, Vector3.Zero, new Vector3(1.1f,.09f,1.1f), new Color("#82e5a0"));
+        placementGhost.Visible = false;
         RefreshHud();
+    }
+
+    public void SetPlacementMode(bool enabled)
+    {
+        placing = enabled;
+        selectedTower = null;
+        towerChoice.SetPressedNoSignal(enabled);
+        RefreshPlacement();
+        RefreshHud();
+    }
+
+    public TowerPlacementResult PlaceTower(BattlefieldPoint point)
+    {
+        var result = Run.TryPlaceTower(BattleTowerCatalog.Starter.Id, point);
+        if (result == TowerPlacementResult.Allowed)
+        {
+            var tower = Run.Towers[^1];
+            var root = new Node3D { Position = ToWorld(tower.Position) };
+            terrain.AddChild(root);
+            towerNodes.Add(tower.Id, root);
+            Box(root,new(0,.15f,0),new(1.1f,.3f,1.1f),new Color("#455960"));
+            Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color("#b4b7a8"));
+            Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
+        }
+        RefreshPlacement();
+        RefreshHud();
+        return result;
+    }
+
+    public bool SellTower(long id)
+    {
+        if (!Run.TrySellTower(id)) return false;
+        if (towerNodes.Remove(id, out var root))
+        {
+            root.Visible = false;
+            root.QueueFree();
+        }
+        selectedTower = null;
+        RefreshPlacement();
+        RefreshHud();
+        return true;
+    }
+
+    private BattlefieldPoint? PointAt(Vector2 screen)
+    {
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        if (Math.Abs(direction.Y) < .0001f) return null;
+        float distance = -origin.Y / direction.Y;
+        if (distance < 0) return null;
+        var p = origin + direction * distance;
+        return new BattlefieldPoint(Mathf.RoundToInt(p.X*1000),Mathf.RoundToInt(p.Z*1000));
+    }
+
+    private void RefreshPlacement()
+    {
+        if (placementGhost == null) return;
+        placementGhost.Visible = placing && cursorPoint != null && Run.Phase is not (ExpeditionPhase.Completed or ExpeditionPhase.Failed);
+        if (!placementGhost.Visible)
+        {
+            placementStatus.Text = placing ? Tr("expedition.place_hint") : Tr("expedition.select_tower");
+            return;
+        }
+        var p = snap.ButtonPressed ? BattleTowerCatalog.Snap(cursorPoint!.Value) : cursorPoint!.Value;
+        var result = Run.CheckPlacement(BattleTowerCatalog.Starter.Id,p);
+        placementGhost.Position = ToWorld(p) + new Vector3(0,.12f,0);
+        placementGhost.MaterialOverride = new StandardMaterial3D { AlbedoColor = result == TowerPlacementResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475") };
+        placementStatus.Text = result switch
+        {
+            TowerPlacementResult.Allowed => Tr("expedition.place_valid"),
+            TowerPlacementResult.InsufficientCoins => Tr("expedition.no_coins"),
+            TowerPlacementResult.Occupied => Tr("expedition.place_occupied"),
+            TowerPlacementResult.PathOrObstacle => Tr("expedition.place_path"),
+            TowerPlacementResult.OutsideMap => Tr("expedition.place_outside"),
+            _ => Tr("expedition.place_unavailable")
+        };
     }
 
     private PanelContainer Panel(LayoutPreset anchor,float left,float top,float right,float bottom)
@@ -144,6 +251,7 @@ public partial class ExpeditionView : Control
         if (ticks != 0)
         {
             SyncEnemies();
+            RefreshPlacement();
             RefreshHud();
         }
         return ticks;
@@ -168,6 +276,31 @@ public partial class ExpeditionView : Control
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
         {
             Pan(-motion.Relative*camera.Size/Math.Max(1f,GetViewportRect().Size.Y));
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event is InputEventMouseMotion hover)
+        {
+            cursorPoint = PointAt(hover.Position);
+            RefreshPlacement();
+        }
+        else if (@event is InputEventMouseButton click && click.Pressed && click.ButtonIndex == MouseButton.Right)
+        {
+            SetPlacementMode(false);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event is InputEventMouseButton left && left.Pressed && left.ButtonIndex == MouseButton.Left)
+        {
+            GetViewport().GuiReleaseFocus();
+            cursorPoint = PointAt(left.Position);
+            if (cursorPoint is BattlefieldPoint point)
+            {
+                if (placing) PlaceTower(snap.ButtonPressed ? BattleTowerCatalog.Snap(point) : point);
+                else
+                {
+                    selectedTower = Run.TowerAt(point)?.Id;
+                    RefreshHud();
+                }
+            }
             GetViewport().SetInputAsHandled();
         }
         else if (@event is InputEventMouseButton mouse && mouse.Pressed &&
@@ -199,6 +332,7 @@ public partial class ExpeditionView : Control
     private void RefreshHud()
     {
         health.Text=string.Format(Tr("expedition.health"),Run.Health,Run.MaximumHealth);
+        coins.Text=string.Format(Tr("expedition.coins"),Run.Coins);
         wave.Text=Run.EncounterIndex==10 ? Tr("expedition.final") : string.Format(Tr("expedition.wave"),Run.EncounterIndex+1);
         status.Text=Run.Phase switch
         {
@@ -218,6 +352,10 @@ public partial class ExpeditionView : Control
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
         bool terminal=Run.Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed;
         pause.Disabled=terminal;
+        towerChoice.Disabled=terminal;
+        sellTower.Visible=selectedTower != null && !terminal;
+        if (selectedTower is long id && Run.Towers.FirstOrDefault(t=>t.Id==id) is BattleTower selected)
+            sellTower.Text=string.Format(Tr("expedition.sell_refund"),selected.InvestedCoins/2);
         pause.Text=Run.Speed==0?Tr("expedition.resume"):Tr("expedition.pause");
         foreach(var pair in speedButtons)
         {

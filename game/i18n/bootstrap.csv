@@ -115,11 +115,10 @@ settlement.benefit_output,+1 unit per production cycle
 settlement.move_ready,Valid destination · confirm move
 expedition.open_preview,Expedition preview
 expedition.preview_title,Battlefield preview
-expedition.preview_notice,Development only · Towers and rewards not connected
+expedition.preview_notice,Development only · Tower attacks and rewards not connected
 expedition.health,HQ {0} / {1}
 expedition.wave,Wave {0} / 10
 expedition.final,Final encounter
-expedition.coins_unavailable,Coins —
 expedition.start_wave,Start Wave
 expedition.auto,Auto
 expedition.pause,Pause
@@ -135,3 +134,17 @@ expedition.upcoming,Upcoming enemies
 expedition.enemy_scout,Scout
 expedition.enemy_guard,Guard
 expedition.enemy_final,Final guardian
+expedition.coins,Coins {0}
+expedition.tower_starter,Starter tower · {0} coins
+expedition.snap,Snap
+expedition.cancel_placement,Cancel
+expedition.sell_tower,Sell tower
+expedition.sell_refund,Sell · +{0} coins
+expedition.select_tower,Select a tower or choose one to build
+expedition.place_hint,Choose a location
+expedition.place_valid,Click to construct
+expedition.no_coins,Not enough coins
+expedition.place_occupied,Tower footprint occupied
+expedition.place_path,Path or structure blocked
+expedition.place_outside,Outside battlefield
+expedition.place_unavailable,Construction unavailable

@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural work IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped QC verified at 3e662d28; M03.01 started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -143,7 +143,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.01 — Battlefield, movement paths and wave scheduler
 
-- Status: IN PROGRESS — deterministic route/wave core verified; isolated battlefield preview CI pending.
+- Status: IN PROGRESS — deterministic route/wave and isolated battlefield preview verified; persistent preferences and manual validation remain.
 - Dependencies: M01
 - Primary decision IDs: C-01, C-02, C-03, C-04, C-05, C-06, C-07, C-11, C-12, M-04, M-05
 - Deliverable and acceptance evidence: Compact fixed map, predetermined path and waves, 10 ordinary waves + final encounter, manual default/persisted auto, pause/1x/2x/4x, preview, remaining-HP breach damage; deterministic ordered spawn completion.
@@ -151,7 +151,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.02 — Tower content and permanent crafting interface
 
-- Status: NOT STARTED — owner tower-specific tier balancing discussion required before final thresholds.
+- Status: IN PROGRESS — structural preview placement; owner tower-specific tier balancing discussion required before final thresholds.
 - Dependencies: M02; M03.01
 - Primary decision IDs: I-01, I-02, I-03, I-04, I-05, I-06, I-07, I-08, C-08, C-09, C-10, E-06, N-10
 - Deliverable and acceptance evidence: Base vs branch IDs, deterministic recipes, limited distinct loadout, unlimited affordable fit, 5–2–0, run coins, instant placement/upgrade/sell including paused; no direct relocation, no profitable sell loops.
@@ -644,3 +644,11 @@ M03.01 pass 1 verified at 4c6418d32057604fc34f28e0e4d4d19f4f837acf, Actions run 
 M03.01 pass 2 adds isolated Godot 2.5D battlefield preview, authored route segments, enemy instance meshes and health bars synchronized to actual core movement, HQ health/wave top HUD, upcoming enemy quantities, manual/auto, pause/resume and 1/2/4x buttons, fit/pan/zoom, return to settlement. Settlement interaction and HUD hidden during preview while industrial time continues independently; no real expedition entitlement, reward, tower deployment, player progression, or suspended-run save. Preview is explicitly disposable; no coins fabricated. Native smoke exercises actual screen switch, spawning, pause, speed, position, settlement fingerprint isolation and return. Source localization scan expanded across game C# scripts. Provisional meshes/camera; no visual/Deck verification or persisted auto preference yet. No tower tier balancing finalized.
 
 Next: verify pass 2 native CI; fix regressions, inspect battlefield interaction and timing. Discuss tower-specific tier progression before finalizing M03.02 thresholds. Structural tower placement and upgrade eligibility work can remain threshold-independent pending owner balancing; no fabricated rewards or unlocks.
+
+### M03.02 structural pass 1
+
+M03.01 pass 2 verified at 91848282f16d75a9c9d45de10f93d9e41e5557bb, Actions run 46854813995: both native jobs and aggregate success, 8,321 assertions per platform, 136 English keys, 24 entry witness checks, 194 export files each, zero compiler warnings/errors, native battlefield transition and movement smoke, PHP/SQLite/MariaDB checks.
+
+M03.02 structural pass 1: provisional preview-only starter projectile tower, immutable captured loadout, free integer-coordinate square footprint, optional metre snapping, path/entry/HQ/boundary/overlap checks, nonmutating preview and atomic confirmed placement, run-local starting allowance 120 and cost 30, floor 50% actual-investment sale, no direct relocation, no artificial quantity cap, placement/sale during preparation/active/paused and terminal rejection. Render primitive tower, hover validity indicator, bottom construction controls, physical selection and sale, live coins. No attacks, kill income, permanent recipe unlocks or actual entitlement. All costs, geometry and refund rates provisional. Owner tier balancing still open; no universal HQ mapping introduced. New native CI pending.
+
+Next verify CI and discuss tower-specific tier thresholds before finalizing permanent tower progression; continue threshold-independent specialization validation and/or targeting foundation as appropriate. No finalized permanent crafting content or rewards until relevant gates.
