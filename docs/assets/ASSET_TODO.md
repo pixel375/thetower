@@ -80,3 +80,13 @@ One bounded pass at a time; start by reading this ledger, art direction, pipelin
 
 ## Handoff
 Next bounded pass: A01.06/A02 reversible exploratory minimum pipeline, then generate matched candidate meshes and preview package. Do not lock art direction. No new Blender/Godot runtime execution, models, previews, or benchmarks claimed in this planning pass. Existing native CI evidence relates to gameplay only.
+
+## A03 early viewer pass — 2026-12-02 (owner authorized standalone Deck studio)
+- [x] Create independent Godot 4.7.2 GDScript project at asset_pipeline/viewer; no gameplay project changes.
+- [x] Implement seven provisional built-in 3D concept families, four preliminary palettes, five vocabulary states, three detail settings; two-view comparison, shared camera/zoom, ground/shadow toggles, basic moving parts and visual-only 25/100 instance stress fixture.
+- [x] Implement trusted local GLB selection, limited header/URI/node checks, runtime import and clip selection; local JSON/screenshot capture and approximate static mesh statistics.
+- [x] Add SteamOS fullscreen/window/smoke/update launcher and instructions for separate checkout.
+- [ ] Verify actual headless smoke, runtime screenshots, local GLB fixture, Deck controls, layout and profiling. No runtime execution in current container (Godot unavailable).
+- [ ] Expand style geometry and Blender output; built-in concepts are not the required A01.07 Blender comparison or final art.
+- [ ] Complete semantic catalog, search, imported LOD/texture/bone/socket validation, visual overlay and optimized stress profiling.
+- Evidence: source commits through 18c7cd440b7fbb24e8e2ab7c7a5ddbeaa3b9ddb8; source code only until CI/hardware evidence. Separate path-filtered Linux headless workflow planned in same pass. Do not mark A01-G/A02-G/A03-G accepted. Main remains independent. No exported app binary.
