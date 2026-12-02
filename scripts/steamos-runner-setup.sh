@@ -12,6 +12,17 @@ bash "$root/scripts/steamos-provision.sh"
 source "$HOME/Applications/TowerToolchain/environment.sh"
 command -v podman
 [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]] || { echo "::error::Rootless Podman required"; exit 1; }
+# Recover only the known abandoned temporary tree from run 46934995403.
+# Its container layers were written using subordinate rootless UIDs. No global
+# Podman reset, prune, sudo or deletion of any other runner/user directories.
+if [[ -n "${RUNNER_TEMP:-}" ]]; then
+  legacy="$RUNNER_TEMP/tower-ci.TdXbGPFd"
+  if [[ -d "$legacy" && ! -L "$legacy" ]]; then
+    podman unshare rm -rf -- "$legacy"
+    test ! -e "$legacy"
+    echo TOWER_LEGACY_CI_TEMP_CLEANED
+  fi
+fi
 command -v ffmpeg
 command -v openssl
 ffmpeg -version | sed -n '1p'

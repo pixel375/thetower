@@ -889,4 +889,6 @@ Pass / status / commit SHA / completed decision IDs / exact tests and results / 
 - Reuse the existing asset toolchain in `~/Applications/TowerToolchain` and `~/tower-build-cache`. Maintain separate fast-forward-only managed gameplay and asset checkouts; never overwrite personal work or auto-prune unrelated data. Keep gameplay on main and asset work on assets/development until explicitly integrated. See [docs/STEAMOS_RUNNER.md](docs/STEAMOS_RUNNER.md). This is a development-infrastructure revision, not a gameplay decision or modification of A–S decision IDs.
 
 - [x] SteamOS-first routing and provisioning workflow implemented in main.
-- [ ] Verify new main workflow on SteamOS including rootless PHP/MariaDB and both managed checkouts; verify Windows matrix and aggregate status.
+- [x] SteamOS game, workspace synchronization, PHP/PDO, MariaDB, SQLite and Windows checks passed in run 46934995403; final cleanup failed due to Podman storage inheriting disposable XDG data.
+- [x] Asset Studio and Blender migration verified on SteamOS (46934912923, 46934912904).
+- [ ] Verify corrected persistent Podman storage, scoped recovery, temporary cleanup and aggregate native workflow.

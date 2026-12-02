@@ -21,7 +21,7 @@ Asset-branch diagnostic run 46933485984 and SteamOS toolchain setup run 46933762
 - `~/tower-build-cache/workspaces/gameplay`: managed main checkout.
 - `~/tower-build-cache/workspaces/assets`: managed assets/development checkout.
 - `~/tower-build-cache/nuget`, `dotnet-cli`, asset caches: persistent.
-- Rootless Podman storage: locally cached PHP 8.3 CLI/PDO image and MariaDB 11.8 image; disposable database in an isolated pod, no published ports or real data.
+- Rootless Podman storage: dedicated persistent `~/tower-build-cache/podman/data/containers/storage`, separate from Godot's disposable XDG directories and the user's default container store. Cached PHP 8.3 CLI/PDO image and MariaDB 11.8 image; disposable database in an isolated pod, no published ports or real data.
 - Runner temp: per-job isolated Godot XDG state, removed at job completion. No local game saves used.
 
 Run from a trusted main checkout:
@@ -44,3 +44,9 @@ If main is queued and the machine is offline, cancel the queued workflow and dis
 No automatic cleanup of personal files, no sudo/pacman/apt, no unreviewed network scripts or force-reset. A dirty managed mirror stops synchronization rather than discarding work. A new toolchain version requires updating both provisioning copies and checksum pins. Host OS updates can require rechecking Podman/user tool availability. Runner labels are generic; if more Linux hosts are added, use a dedicated SteamOS label. The repository is public: GitHub recommends against persistent self-hosted runners for public repositories. Trusted-event guards reduce but do not eliminate risk.
 
 Acceptance: main workflow success on SteamOS, successful rootless PHP and MariaDB parity/recovery tests, verified main and assets checkout revisions, native Linux export execution, Windows native build and aggregate commit status. Record run ID and actual results before claiming success.
+
+## Migration quality control — 2026-12-02
+
+Run 46934995403 (617f4e5f): actual SteamOS runner steamdeck synchronized both managed mirrors (main 617f4e5f, assets 731ae849), passed 9,638 core assertions, 24 entry checks, 167 localization keys, PHP parity (10,000 draws) and replay, MariaDB 11.8.10 (18 checks), SQLite (18 checks), editor/native Linux smoke and 194 exported files. Windows job passed. Overall failure was exclusively final cleanup: inherited Godot XDG_DATA_HOME directed Podman image layers into disposable data, whose subordinate UID ownership prevented ordinary rm. Fixed by separate persistent project Podman XDG directories, graph-root validation, serialized DB checks, cache reuse, verified pod removal, and scoped recovery of the exact known abandoned CI directory via rootless podman unshare. No global prune or sudo. Full new workflow success still required.
+
+Asset migration runs 46934912904 (16 GLBs and .blend files) and 46934912923 (420 Studio configurations) both passed on steamdeck. No gameplay changes.

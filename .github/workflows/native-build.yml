@@ -45,7 +45,10 @@ jobs:
       - name: SteamOS toolchain, isolated CI directories and workspace sync
         if: matrix.platform == 'linux' && runner.environment == 'self-hosted'
         shell: bash
-        run: bash scripts/steamos-runner-setup.sh
+        run: |
+          bash -n scripts/steamos-runner-setup.sh
+          bash -n scripts/steamos-db-checks.sh
+          bash scripts/steamos-runner-setup.sh
       - uses: actions/setup-dotnet@v4
         if: runner.environment != 'self-hosted'
         with:
@@ -214,7 +217,10 @@ jobs:
         shell: bash
         run: |
           if [[ -n "${TOWER_CI_XDG_ROOT:-}" && "$TOWER_CI_XDG_ROOT" == "$RUNNER_TEMP"/tower-ci.* ]]; then
+            test ! -e "$TOWER_CI_XDG_ROOT/data/containers/storage"
             rm -rf -- "$TOWER_CI_XDG_ROOT"
+            test ! -e "$TOWER_CI_XDG_ROOT"
+            echo TOWER_STEAMOS_TEMP_CLEAN_OK
           fi
       # No artifact upload or release publication: public repository policy.
 
