@@ -301,4 +301,18 @@ finally
     if (Directory.Exists(repairDir)) Directory.Delete(repairDir, recursive: true);
 }
 
+// Shared PHP/C# unsigned arithmetic parity vector; not a gameplay benchmark.
+var parityRng = new DeterministicRandom(ulong.MaxValue);
+using (var parityHash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+{
+    byte[] parityBytes = new byte[8];
+    for (int i = 0; i < 10000; i++)
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(parityBytes, parityRng.NextUInt64());
+        parityHash.AppendData(parityBytes);
+    }
+    Equal("93bddfd47aad3685494c680b612627a069ec3cd2e1cc57f9f9eabbfb1975838a",
+        Convert.ToHexString(parityHash.GetHashAndReset()).ToLowerInvariant(), "PHP/C# 10000-draw parity");
+}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
