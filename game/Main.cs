@@ -127,6 +127,10 @@ public partial class Main : Control
         };
         var stats = new Label();
         column.AddChild(stats);
+        var upgradeDetails = new Label();
+        column.AddChild(upgradeDetails);
+        var upgrade = new Button { Text = Tr("settlement.upgrade"), Visible = false };
+        column.AddChild(upgrade);
         var manageRow = new HBoxContainer();
         column.AddChild(manageRow);
         var move = new Button { Text = Tr("settlement.move"), Disabled = true };
@@ -149,6 +153,7 @@ public partial class Main : Control
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
                 BuildResult.PlayerLimit => Tr("settlement.build_player_limit"),
                 BuildResult.HeadquartersLimit => Tr("settlement.build_hq_limit"),
+                BuildResult.StartingAccess => Tr("settlement.reserve_start"),
                 BuildResult.InsufficientMaterials => Tr("settlement.build_unaffordable"),
                 _ => Tr("settlement.build_hint")
             };
@@ -162,15 +167,47 @@ public partial class Main : Control
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
+            upgradeDetails.Text = "";
+            upgrade.Visible = !moving && (facility != null || world.SelectedManagement == "hq");
+            upgrade.Disabled = true;
             if (moving) stats.Text = Tr("settlement.move_hint");
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
                 stats.Text = def.WarehouseCategory != null
-                    ? string.Format(Tr("settlement.warehouse_stats"), def.CapacityBonus)
-                    : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, def.IntervalSeconds);
+                    ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
+                    : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
+                upgrade.Text = Tr("settlement.upgrade");
+                var result = session.CheckUpgrade(facility.Id);
+                upgrade.Disabled = result != UpgradeResult.Allowed;
+                string level = string.Format(Tr("settlement.building_level"), SettlementProgression.DisplayLevel(facility.PurchasedNodes));
+                if (result == UpgradeResult.Complete) upgradeDetails.Text = level + " · " + Tr("settlement.upgrade_complete");
+                else
+                {
+                    var node = SettlementProgression.NodeCost(facility.PurchasedNodes + 1);
+                    upgradeDetails.Text = level + "\n" + string.Format(Tr("settlement.node_cost"), facility.PurchasedNodes + 1, node[0].Quantity, node[1].Quantity);
+                    if (result == UpgradeResult.HeadquartersTier) upgradeDetails.Text += "\n" + Tr("settlement.tier_locked");
+                    else if (result == UpgradeResult.StartingAccess) upgradeDetails.Text += "\n" + Tr("settlement.reserve_start");
+                    else if (result == UpgradeResult.InsufficientMaterials) upgradeDetails.Text += "\n" + Tr("settlement.build_unaffordable");
+                }
+            }
+            else if (world.SelectedManagement == "hq")
+            {
+                upgrade.Text = Tr("settlement.upgrade_hq");
+                var costs = SettlementProgression.HeadquartersCost(session.HeadquartersLevel);
+                upgradeDetails.Text = string.Format(Tr("settlement.hq_progress"), session.HeadquartersLevel, session.PlayerLevel, session.MaximumUpgradeTier) +
+                    "\n" + string.Format(Tr("settlement.build_cost"), costs[0].Quantity, costs[1].Quantity);
+                var result = session.CheckHeadquartersUpgrade();
+                upgrade.Disabled = result != UpgradeResult.Allowed;
+                if (result == UpgradeResult.PlayerLevel) upgradeDetails.Text += "\n" + Tr("settlement.player_level_locked");
             }
         }
+        upgrade.Pressed += () =>
+        {
+            if (world.SelectedManagement == "hq") session.TryUpgradeHeadquarters();
+            else world.UpgradeSelected();
+            RefreshStock();
+        };
         move.Pressed += () =>
         {
             if (world.MovingBuildingId != null)
@@ -197,7 +234,7 @@ public partial class Main : Control
         };
         dialog.Confirmed += () =>
         {
-            if (pendingDemolition is long id) world.DemolishSelected(id);
+            if (pendingDemolition is long id && !world.DemolishSelected(id)) stats.Text = Tr("settlement.reserve_start");
             pendingDemolition = null;
         };
         void RefreshStock()
@@ -234,7 +271,7 @@ public partial class Main : Control
             RefreshManagement();
             management.Text = world.SelectedManagement switch
             {
-                "hq" => Tr("settlement.hq_info"),
+                "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
                 _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : Tr("settlement.management_hint")
@@ -338,9 +375,17 @@ public partial class Main : Control
             world.InspectTile(new(3, 4));
             moved = moved && world.ConfirmMove() && session.BuildingAt(new(4, 3)) == null &&
                 session.BuildingAt(new(3, 4))?.LifetimeOutput == 1;
-            bool removed = world.SelectedBuilding is ExtractionBuilding testBuilding &&
-                world.DemolishSelected(testBuilding.Id) && world.RenderedExtractionBuildings == 0 &&
-                session.Inventory.Get("wood").Quantity == 4;
+            var testBuilding = world.SelectedBuilding!;
+            bool guarded = !world.DemolishSelected(testBuilding.Id);
+            world.SelectBuildType("quarry");
+            world.InspectTile(new(13,3));
+            bool quarryBuilt = world.BuildSelected() == BuildResult.Allowed;
+            world.AdvanceIndustrialSecond();
+            world.AdvanceIndustrialSecond();
+            world.SelectBuildType(null);
+            world.InspectTile(new(3,4));
+            bool removed = guarded && quarryBuilt && world.DemolishSelected(testBuilding.Id) &&
+                world.RenderedExtractionBuildings == 1 && session.Inventory.Get("wood").Quantity == 3;
             if (!moved || !removed)
             {
                 GD.PushError("Settlement relocation or demolition failed.");

@@ -76,3 +76,5 @@ M02.01 pass 2 verified in run https://github.com/pixel375/thetower/actions/runs/
 M02.02 verified (6,366 assertions per platform, https://github.com/pixel375/thetower/actions/runs/46837182830). M02.03 begins live construction and automatic extraction: choose a facility, select a suitable tile directly next to its matching resource, and Construct; inventory updates automatically. Prototype balance and no save/offline production yet. New CI pending.
 
 M02.03 pass 1 verified (6,401 checks per platform, https://github.com/pixel375/thetower/actions/runs/46838090351). Pass 2 adds raw/crafted warehouses, free relocation and confirmed partial-refund demolition. New CI pending. Provisional balance and local in-memory state only.
+
+Pass 5 verified (6,434 assertions per platform; https://github.com/pixel375/thetower/actions/runs/46840579514). M02.04 begins individual upgrade nodes and HQ eligibility, protects starting resource access. Player remains level 1 until legitimate XP integration; prototype balance, CI pending.

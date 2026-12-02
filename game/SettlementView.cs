@@ -63,6 +63,21 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
     }
+    public UpgradeResult UpgradeSelected()
+    {
+        if (MovingBuildingId != null || SelectedBuilding is not ExtractionBuilding b) return UpgradeResult.UnknownBuilding;
+        var result = Session.TryUpgrade(b.Id);
+        if (result == UpgradeResult.Allowed)
+        {
+            // Small visual marker on the existing instance, retained through relocation.
+            Box(new Vector3(0, 1.08f + .12f * b.PurchasedNodes, 0), new Vector3(.56f, .12f, .56f),
+                new Color("#d6b676"), buildingNodes[b.Id]);
+            InventoryChanged?.Invoke();
+            InspectTile(b.Tile);
+        }
+        return result;
+    }
+
     public bool BeginMove()
     {
         if (SelectedBuilding is not ExtractionBuilding building) return false;

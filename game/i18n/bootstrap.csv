@@ -28,7 +28,7 @@ settlement.management_hint,Select a management building
 settlement.hq,HQ
 settlement.research,Research
 settlement.commanders,Commanders
-settlement.hq_info,Headquarters · Level 1
+settlement.hq_info,Headquarters · Level {0}
 settlement.research_info,Tower Research Center · Unlocks coming later.
 settlement.commanders_info,Commanders Center · Management coming later.
 settlement.inventory,Inventory
@@ -65,4 +65,13 @@ settlement.move_invalid,Invalid destination; select another tile.
 settlement.demolish,Demolish
 settlement.demolish_confirm,Demolish this building? Refund: {0} wood + {1} stone.
 settlement.warehouse_stats,+{0} capacity per eligible material
-settlement.production_stats,Lifetime output: {0} · 1 unit / {1}s
+settlement.production_stats,Lifetime output: {0} · {1} units / {2}s
+settlement.upgrade,Purchase upgrade
+settlement.upgrade_hq,Upgrade HQ
+settlement.building_level,Building level {0}
+settlement.node_cost,T{0}: {1} wood + {2} stone
+settlement.upgrade_complete,All available nodes purchased
+settlement.tier_locked,Requires higher HQ tier
+settlement.hq_progress,HQ {0} · Player {1} · T{2}
+settlement.player_level_locked,Increase player level to upgrade HQ
+settlement.reserve_start,Reserve materials for wood and stone production

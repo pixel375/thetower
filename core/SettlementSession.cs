@@ -1,14 +1,14 @@
 namespace Tower.Core;
 
 public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0);
-public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0);
-public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit }
+public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0);
+public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess }
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-extraction-v2";
+    public const string RulesVersion = "settlement-extraction-v3";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -18,7 +18,8 @@ public sealed class SettlementSession
     public const int StartingWarehouseLimit = 1;
     public IReadOnlyList<ExtractionBuilding> Buildings => buildings.AsReadOnly();
     public int PlayerLevel => 1;
-    public int HeadquartersLevel => 1;
+    public int HeadquartersLevel { get; private set; } = 1;
+    public int MaximumUpgradeTier => SettlementProgression.MaximumTier(HeadquartersLevel);
 
     public static IReadOnlyList<ExtractionDefinition> Definitions { get; } = Array.AsReadOnly(new[]
     {
@@ -71,7 +72,10 @@ public sealed class SettlementSession
             if (buildings.Count(b => Definition(b.TypeId).WarehouseCategory is null) >= StartingExtractionLimit)
                 return BuildResult.PlayerLimit;
         }
-        return Inventory.TryBatch(def.Costs, []) is null ? BuildResult.InsufficientMaterials : BuildResult.Allowed;
+        var next = Inventory.TryBatch(def.Costs, []);
+        if (next is null) return BuildResult.InsufficientMaterials;
+        return PreservesStartingAccess(next, buildings.Select(b => b.TypeId).Append(typeId))
+            ? BuildResult.Allowed : BuildResult.StartingAccess;
     }
 
     public BuildResult TryBuild(string typeId, SettlementTile tile)
@@ -104,12 +108,15 @@ public sealed class SettlementSession
             int elapsed = building.ElapsedSeconds + 1;
             if (elapsed >= def.IntervalSeconds)
             {
-                var next = Inventory.TryBatch([], [new MaterialAmount(def.ResourceId, 1)]);
-                if (next != null)
+                var stock = Inventory.Get(def.ResourceId);
+                long remaining = Math.Max(0, stock.Capacity!.Value - stock.Quantity);
+                long units = Math.Min(remaining, SettlementProgression.ExtractionOutput(building.PurchasedNodes));
+                if (units > 0)
                 {
-                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + 1) };
+                    var next = Inventory.TryBatch([], [new MaterialAmount(def.ResourceId, units)])!;
+                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + units) };
                     Inventory = next;
-                    credited++;
+                    credited += units;
                 }
                 elapsed = 0;
             }
@@ -151,9 +158,13 @@ public sealed class SettlementSession
     {
         var building = buildings.FirstOrDefault(b => b.Id == id);
         if (building is null) return Array.Empty<MaterialAmount>();
-        // Prototype refund: floor(50%) independently per original cost.
-        return Definition(building.TypeId).Costs.Where(c => c.Quantity >= 2)
-            .Select(c => c with { Quantity = c.Quantity / 2 }).ToArray();
+        // Refund based on all actually purchased nodes and original construction.
+        var invested = Definition(building.TypeId).Costs.ToList();
+        for (int tier = 1; tier <= building.PurchasedNodes; tier++)
+            invested.AddRange(SettlementProgression.NodeCost(tier));
+        return invested.GroupBy(c => c.ResourceId, StringComparer.Ordinal)
+            .Select(group => new MaterialAmount(group.Key, group.Sum(c => c.Quantity) / 2))
+            .Where(c => c.Quantity > 0).OrderBy(c => c.ResourceId, StringComparer.Ordinal).ToArray();
     }
 
     public bool TryDemolish(long id)
@@ -164,10 +175,68 @@ public sealed class SettlementSession
         var next = Inventory.RefundInvestedMaterials(DemolitionRefund(id));
         if (def.WarehouseCategory is MaterialCategory category)
             foreach (var stock in next.Materials.Values.Where(s => s.Category == category).ToArray())
-                next = next.WithCapacity(stock.Id, checked(stock.Capacity!.Value - def.CapacityBonus));
+                next = next.WithCapacity(stock.Id, checked(stock.Capacity!.Value - SettlementProgression.WarehouseBonus(def, buildings[index].PurchasedNodes)));
+        if (!PreservesStartingAccess(next, buildings.Where(b => b.Id != id).Select(b => b.TypeId))) return false;
         buildings.RemoveAt(index);
         Inventory = next;
         return true;
+    }
+
+    // Before both foundational sources exist, reserve any missing non-producible inputs.
+    // Once lumber and quarry both exist, ordinary production can replenish costs.
+    private static bool PreservesStartingAccess(SettlementInventory stock, IEnumerable<string> types)
+    {
+        var present = types.ToHashSet(StringComparer.Ordinal);
+        bool wood = present.Contains("lumber"), stone = present.Contains("quarry");
+        if (!wood && !stone) return stock.Get("wood").Quantity >= 4 && stock.Get("stone").Quantity >= 2;
+        if (!wood) return stock.Get("wood").Quantity >= 2;
+        if (!stone) return stock.Get("stone").Quantity >= 1;
+        return true;
+    }
+
+    public UpgradeResult CheckUpgrade(long id)
+    {
+        var b = buildings.FirstOrDefault(x => x.Id == id);
+        if (b is null) return UpgradeResult.UnknownBuilding;
+        var gate = SettlementProgression.CheckNode(b.PurchasedNodes, HeadquartersLevel);
+        if (gate != UpgradeResult.Allowed) return gate;
+        var next = Inventory.TryBatch(SettlementProgression.NodeCost(b.PurchasedNodes + 1), []);
+        if (next is null) return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next, buildings.Select(x => x.TypeId)) ? UpgradeResult.Allowed : UpgradeResult.StartingAccess;
+    }
+
+    public UpgradeResult TryUpgrade(long id)
+    {
+        var result = CheckUpgrade(id);
+        if (result != UpgradeResult.Allowed) return result;
+        int index = buildings.FindIndex(x => x.Id == id);
+        var b = buildings[index];
+        var def = Definition(b.TypeId);
+        var next = Inventory.TryBatch(SettlementProgression.NodeCost(b.PurchasedNodes + 1), [])!;
+        if (def.WarehouseCategory is MaterialCategory category)
+            next = next.AddWarehouseCapacity(category, 4);
+        buildings[index] = b with { PurchasedNodes = b.PurchasedNodes + 1 };
+        Inventory = next;
+        return UpgradeResult.Allowed;
+    }
+
+    public UpgradeResult CheckHeadquartersUpgrade()
+    {
+        var gate = SettlementProgression.CheckHeadquarters(HeadquartersLevel, PlayerLevel);
+        if (gate != UpgradeResult.Allowed) return gate;
+        var next = Inventory.TryBatch(SettlementProgression.HeadquartersCost(HeadquartersLevel), []);
+        if (next is null) return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next, buildings.Select(b => b.TypeId)) ? UpgradeResult.Allowed : UpgradeResult.StartingAccess;
+    }
+
+    public UpgradeResult TryUpgradeHeadquarters()
+    {
+        var result = CheckHeadquartersUpgrade();
+        if (result != UpgradeResult.Allowed) return result;
+        var next = Inventory.TryBatch(SettlementProgression.HeadquartersCost(HeadquartersLevel), [])!;
+        HeadquartersLevel = checked(HeadquartersLevel + 1);
+        Inventory = next;
+        return UpgradeResult.Allowed;
     }
 
     public bool TryClear(SettlementTile tile) => BuildingAt(tile) == null && Region.TryClearVegetation(tile);

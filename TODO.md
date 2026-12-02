@@ -1,6 +1,6 @@
 # The Tower — Master implementation TODO
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 IN PROGRESS.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 IN PROGRESS.
 Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
 
 ## Current status and session handoff
@@ -13,7 +13,7 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [x] Explicit owner authorization to start development obtained.
 - [x] Practical Q-07 criterion confirmed (REV-04/A); production reward provenance/authority and hosting remain open.
 - [x] Resolve active/suspended civilization policy (REV-06/B); local guard verified at pass 16, integration later.
-- Current pass: M02.03 — extraction verified; warehouses and building management CI pending.
+- Current pass: M02.04 — individual upgrades and HQ eligibility, CI pending.
 - Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. Pass 8 native CI passed (6,152 assertions each), including C#/PHP replay parity. Pass 9 mock transactions passed on both platforms (6,181 assertions each). Pass 11 PHP/MariaDB fixture passed. Pass 14 both native builds verified; pass 15 both native jobs and witness verified; pass 16 CI passed; M02.01 terrain preview started. No real backend or Steam integration.
 
 ## Decision/risk queue
@@ -786,3 +786,9 @@ Pass / status / commit SHA / completed decision IDs / exact tests and results / 
 - [x] M02.03 pass 1 verified at e4708af9f05c3a7b4d6dfca901e3cfa220661169, Actions run 46838090351: both native jobs and aggregate successful; 6,401 C# assertions each, 24 witness checks, 55 English keys, 194 export files per platform, zero compiler warnings/errors, scene build/extraction smoke and Linux PHP/SQL checks.
 - [x] Pass 5 / M02.03 pass 2: raw and crafted warehouses with separate per-material capacity increases, provisional 4 wood + 2 stone cost each, +12 raw/+8 crafted capacity, one of each per HQ level; no extraction slots consumed. Added stable monotonic instance IDs, lifetime credited output, atomic validated multi-building relocation core (UI single-building move/confirm/cancel), partial demolition refund floor(50%) per paid material, confirmed UI demolition and preservation of over-capacity holdings including legitimate refunds. No free production from warehouses, no refund twice, no reuse of IDs. Rendering tracks per-instance nodes. Added 34 regression assertions and move/demolition smoke; live selection feedback refreshes after credited output. Values and single-tile footprint provisional; no upgrades or full multi-move UI yet; actual rendered layout and native CI pending. Offline/save and advanced modifiers remain open.
 - [ ] Next: verify pass 5 CI; fix regressions; add building upgrade and HQ-level gated progression with legitimate player progression dependency, preserve no duplicate level purchase and no new management center gate. Complete staged multi-building editor and production/clearing economy follow-up as applicable.
+
+### M02.04 development pass 1 handoff
+
+- [x] Pass 5 verified at 3af11abaa6b5a001199a82ccae74e5709d30b75f, Actions run 46840579514: both native jobs and aggregate success; 6,434 C# assertions each, 24 witness checks each, 67 English keys, 194 export files per platform, zero compiler warnings/errors, native relocation/demolition smoke and Linux PHP/SQL checks.
+- [x] Pass 6 / M02.04 initial progression: provisional individual sequential T1/T2 upgrade nodes, derived ordinary level 1 + purchased nodes, HQ ten-level bands, linear extraction +1 unit per cycle per node, warehouse +4 capacity per eligible material per node; partial batch capped by remaining storage. Upgrades preserve identity/progress on relocation and refund floor(50%) of total actually invested materials on demolition, remove full upgraded warehouse capacity. Add HQ purchase/eligibility core and UI preview; player level remains 1 until real approved XP sources are implemented, no debug level grant. Reserve essential starting materials against construction/upgrade/demolition deadlocks. Selection upgrade button, next cost/level/lock feedback and small visual marker. Added regression checks and adapted native smoke for protected demolition. No finalized balance, no combat stats, no full HQ Mining/Combat tabs or multi-branch UI yet. CI pending; manual visuals not verified.
+- [ ] Next: verify CI, address any regression, reconcile progression UI and actual capacity/production feedback, then implement first manufacturing recipe with real input/output conservation. Full player XP, HQ combat attributes, expanded branch content, save/offline and production gate follow-up remain.
