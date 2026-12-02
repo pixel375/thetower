@@ -5,6 +5,7 @@ import math
 import sys
 from pathlib import Path
 import bpy
+import bmesh
 from mathutils import Vector
 
 def rgb(hexcode):
@@ -94,6 +95,11 @@ class Tower:
         mesh = bpy.data.meshes.new("Bent limb mesh")
         mesh.from_pydata(vertices, [], faces)
         mesh.update()
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.to_mesh(mesh)
+        bm.free()
         o = bpy.data.objects.new("Bow limb",mesh)
         bpy.context.collection.objects.link(o)
         self.finish(o,"Bow limb",(0,0,0),"wood_light",parent,.006)
