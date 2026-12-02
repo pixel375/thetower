@@ -8,6 +8,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     Dictionary<string,long> Quantities,OwnedExpeditionCheckpoint? Expedition)
 {
     public bool BallistaUnlocked { get; init; }
+    public bool SlowingUnlocked { get; init; }
 }
 
 public sealed partial class SettlementSession
@@ -29,7 +30,7 @@ public sealed partial class SettlementSession
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
-            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked};
+            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -97,7 +98,7 @@ public sealed partial class SettlementSession
         s.Experience=state.Experience;s.Keys=state.Keys;s.Gems=state.Gems;
         s.HeadquartersLevel=state.HeadquartersLevel;s.CombatTiers=state.CombatTiers;
         s.StarterUnlocks=state.StarterUnlocks;s.HighestStarterVictory=state.HighestStarterVictory;
-        s.BallistaUnlocked=state.BallistaUnlocked;
+        s.BallistaUnlocked=state.BallistaUnlocked;s.SlowingUnlocked=state.SlowingUnlocked;
         s.starterMiningAssigned=state.StarterMiningAssigned;s.starterMiningSeconds=state.StarterMiningSeconds;
         s.nextId=state.NextId;s.lastWorkshopServed=state.LastWorkshopServed;
         if(state.Expedition is { } owned)

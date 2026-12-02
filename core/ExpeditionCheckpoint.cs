@@ -17,6 +17,19 @@ public sealed partial class ExpeditionRun
 
     // Restore only the authored owned starter loadout. Do not accept arbitrary
     // plans, HQ values, grant data or preview-only towers from disk.
+    // Only the authored slowing tower is presently entitled to create effects.
+    // An effect may retain attribution to a sold tower; IDs are never reused.
+    private static bool ValidSavedEffects(EnemyEffects effects,ExpeditionRun run,long nextId)
+    {
+        if(effects.Burn!=default || effects.Poison!=default) return false;
+        var slow=effects.Slow;
+        if(slow==default) return true;
+        if(!run.HasTowerInLoadout(BattleTowerCatalog.Slowing.Id) || slow.SourceId<1 || slow.SourceId>=nextId ||
+            slow.Magnitude!=30 || slow.RemainingTicks is <1 or >30 || slow.PulseTicks is <1 or >TicksPerSecond) return false;
+        var source=run.towers.FirstOrDefault(t=>t.Id==slow.SourceId);
+        return source==null || source.TypeId==BattleTowerCatalog.Slowing.Id;
+    }
+
     internal static ExpeditionRun RestoreCheckpoint(ExpeditionPlan plan,HeadquartersCombatSnapshot hq,
         TowerTiers research,ExpeditionCheckpoint c,IEnumerable<string> selectedLoadout)
     {
@@ -91,7 +104,7 @@ public sealed partial class ExpeditionRun
                 encounter.Spawns[(int)(e.Id-priorSpawns-1)].EnemyId!=e.TypeId ||
                 e.Health<1 || e.Health>def.Health || e.Shield<0 || e.Shield>def.Shield ||
                 e.Distance<0 || e.Distance>=BattlefieldGeometry.TravelLength(plan.Route,def.Movement) ||
-                e.RegenerationTicks is <0 or >=TicksPerSecond || e.Effects!=default)
+                e.RegenerationTicks is <0 or >=TicksPerSecond || !ValidSavedEffects(e.Effects,r,c.NextTowerId))
                 throw new FormatException("Invalid saved enemy.");
             r.active.Add(e);lastEnemy=e.Id;
         }

@@ -356,6 +356,7 @@ public partial class Main : Control
         researchBranch.AddItem(Tr("expedition.branch_b"));
         researchBranch.AddItem(Tr("expedition.branch_c"));
         researchBranch.AddItem(Tr("settlement.research_ballista"));
+        researchBranch.AddItem(Tr("settlement.research_slowing"));
         researchBranch.Select(0);
         column.AddChild(researchBranch);
         var researchRecipe=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -446,11 +447,11 @@ public partial class Main : Control
             if(selectedResearch)
             {
                 int branch=researchBranch.Selected;
-                bool baseBallista=branch==3;
-                var gate=baseBallista?session.CheckBallistaResearch():session.CheckStarterResearch(branch);
+                bool baseBallista=branch==3,baseSlow=branch==4;
+                var gate=baseSlow?session.CheckSlowingResearch():baseBallista?session.CheckBallistaResearch():session.CheckStarterResearch(branch);
                 string name=researchBranch.GetItemText(branch);
                 researchRecipe.Text=gate==UpgradeResult.Complete?string.Format(Tr("settlement.research_branch_complete"),name):
-                    (baseBallista?Tr("settlement.ballista_recipe"):string.Format(Tr("settlement.research_branch_t1"),name))+"\n"+MaterialCost(baseBallista?SettlementSession.BallistaResearchCost:SettlementSession.StarterResearchRecipe(branch))+"\n"+
+                    (baseSlow?Tr("settlement.slowing_recipe"):baseBallista?Tr("settlement.ballista_recipe"):string.Format(Tr("settlement.research_branch_t1"),name))+"\n"+MaterialCost(baseSlow?SettlementSession.SlowingResearchCost:baseBallista?SettlementSession.BallistaResearchCost:SettlementSession.StarterResearchRecipe(branch))+"\n"+
                     string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)+"\n"+UpgradeStatus(gate);
                 researchBuy.Disabled=gate!=UpgradeResult.Allowed;
             }
@@ -597,7 +598,8 @@ public partial class Main : Control
         researchBuy.Pressed+=()=>
         {
             if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree()) return;
-            if(researchBranch.Selected==3) session.TryResearchBallista();
+            if(researchBranch.Selected==4) session.TryResearchSlowing();
+            else if(researchBranch.Selected==3) session.TryResearchBallista();
             else session.TryResearchStarter(researchBranch.Selected);
             RefreshStock();
         };

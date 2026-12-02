@@ -2185,5 +2185,41 @@ try
 }
 finally {if(Directory.Exists(ballistaSaveDir)) Directory.Delete(ballistaSaveDir,true);}
 
+
+// M04.03 crowd-control unlock, live slowing, saved attribution and expiry.
+var slowSettlement=OfflineFixture(false);
+var slowSeed=slowSettlement.BeginStarterExpedition()!;
+Equal((int)TowerPlacementResult.NotInLoadout,(int)slowSeed.TryPlaceTower(BattleTowerCatalog.Slowing.Id,new(2000,4500)),"locked slowing tower");
+slowSeed.StartWave();slowSeed.AdvanceHost(TimeSpan.FromSeconds(30));
+slowSeed.Withdraw();slowSettlement.FinishExpedition();slowSettlement.AdvanceOffline(120);
+Equal((int)UpgradeResult.Allowed,(int)slowSettlement.TryResearchSlowing(),"earned slowing research");
+Equal((int)UpgradeResult.Complete,(int)slowSettlement.TryResearchSlowing(),"no duplicate slowing research");
+Equal(false,slowSettlement.BallistaUnlocked,"slow independent of ballista");
+var slowOwned=slowSettlement.BeginStarterExpedition()!;
+Equal((int)TowerPlacementResult.Allowed,(int)slowOwned.TryPlaceTower(BattleTowerCatalog.Slowing.Id,new(2000,4500)),"slowing deploy");
+Equal(75,slowOwned.Coins,"slowing coin cost");
+slowOwned.StartWave();slowOwned.AdvanceHost(TimeSpan.FromMilliseconds(100));
+var slowEnemy=slowOwned.ActiveEnemies[0];
+Equal(true,slowEnemy.Effects.Slow.Active,"slowing applied by actual attack");
+Equal(30,slowEnemy.Effects.Slow.Magnitude,"owned slowing strength");
+Equal(true,slowOwned.TrySellTower(slowOwned.Towers[0].Id),"sell slowing source");
+string slowSaveDir=Path.Combine(Path.GetTempPath(),"tower-slow-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var slowSave=new SettlementSaveStore(Path.Combine(slowSaveDir,"civilization.json"));
+    slowSave.Save(slowSettlement,offlineAnchor,0);
+    var slowRestored=slowSave.Load()!.Session;
+    Equal(true,slowRestored.SlowingUnlocked,"slowing entitlement restored");
+    var slowReloaded=slowRestored.OwnedExpedition!;
+    Equal(true,slowOwned.ActiveEnemies.SequenceEqual(slowReloaded.ActiveEnemies),"sold slowing attribution persisted");
+    slowOwned.AdvanceHost(TimeSpan.FromSeconds(1));slowReloaded.AdvanceHost(TimeSpan.FromSeconds(1));
+    Equal(true,slowOwned.ActiveEnemies.SequenceEqual(slowReloaded.ActiveEnemies),"slowing movement after restore deterministic");
+    Equal(3150,slowReloaded.ActiveEnemies[0].Distance-slowEnemy.Distance,"slowing reduces movement");
+    slowOwned.AdvanceHost(TimeSpan.FromSeconds(2));slowReloaded.AdvanceHost(TimeSpan.FromSeconds(2));
+    Equal(true,slowOwned.ActiveEnemies.SequenceEqual(slowReloaded.ActiveEnemies),"slowing expiry deterministic");
+    Equal(false,slowReloaded.ActiveEnemies[0].Effects.Slow.Active,"slowing expires without source");
+}
+finally {if(Directory.Exists(slowSaveDir)) Directory.Delete(slowSaveDir,true);}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
