@@ -37,7 +37,7 @@ def verify(target,key):
         model=target/"models"/entry["file"]
         assert model.stat().st_size==entry["bytes"] and digest(model)==entry["sha256"]
         stats=validate(model)
-        assert "Work" in stats["animations"],stats
+        assert set(("Idle","Work","Blocked")).issubset(stats["animations"]),stats
         for suffix in (".blend",".json"):
             p=target/"source"/(name+suffix)
             assert not p.is_symlink() and digest(p)==entry["files"][suffix]
@@ -46,7 +46,7 @@ def verify(target,key):
             check_png(p,pixels)
             assert digest(p)==entry["files"][view]
         report=json.loads((target/"source"/(name+".json")).read_text())
-        assert report["status"]=="CANDIDATE" and report["footprint_tiles"]==[1,1]
+        assert report["status"]=="CANDIDATE" and report["footprint_tiles"]==[1,1] and report["art_revision"]==2
         assert report["gameplay_id"]==name.removeprefix("ref02_")
         assert max(abs(v) for v in report["bounds_min"][:2]+report["bounds_max"][:2])<=.5
         raw=model.read_bytes()
@@ -94,7 +94,7 @@ def main():
                     subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
                         "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("ref02_"),"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
-                    assert "Work" in stats["animations"],stats
+                    assert set(("Idle","Work","Blocked")).issubset(stats["animations"]),stats
                     dest=batch/"models"/raw.name
                     raw.rename(dest)
                     hashes={}
