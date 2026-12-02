@@ -18,6 +18,7 @@ public partial class SettlementView : Node3D
     public bool CanConfirmMove => MovingBuildingId is long id && selected is SettlementTile tile &&
         Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile });
     public event Action? InventoryChanged;
+    public event Action? IndustrialSecondAdvanced;
     private double industrialSeconds;
     public double PendingIndustrialSeconds=>industrialSeconds;
     public void RestoreIndustrialFraction(double seconds)
@@ -64,6 +65,7 @@ public partial class SettlementView : Node3D
     public long AdvanceIndustrialSecond()
     {
         long credited = Session.AdvanceOneSecond();
+        IndustrialSecondAdvanced?.Invoke();
         if (credited != 0 || SelectedBuilding?.TypeId == SettlementManufacturing.WorkshopId)
             InventoryChanged?.Invoke();
         if (credited != 0 && selected is SettlementTile tile) UpdateHighlight(tile);

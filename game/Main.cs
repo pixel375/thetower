@@ -18,7 +18,15 @@ public partial class Main : Control
         // asking the engine to load a not-yet-imported resource on a clean editor boot.
         var english = GD.Load<Translation>("res://i18n/bootstrap.en.translation");
         if (english != null) TranslationServer.AddTranslation(english);
-        bool smoke = System.Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--smoke-test");
+        var userArgs=OS.GetCmdlineUserArgs();
+        bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
+        string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
+        string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
+        if(qaMode!=null && (smoke || DisplayServer.GetName()!="headless" || qaMode is not ("seed" or "resume" or "recover") ||
+            string.IsNullOrEmpty(qaId) || qaId.Length>64 || !qaId.All(c=>char.IsAsciiLetterOrDigit(c)||c=='-')))
+        {
+            GD.PushError("Invalid persistence QA arguments.");GetTree().Quit(1);return;
+        }
         if (smoke)
             TranslationServer.SetLocale("en");
 
@@ -26,15 +34,26 @@ public partial class Main : Control
         var session = new SettlementSession();
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
-        var saveAnchor=System.DateTimeOffset.UtcNow;
+        var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
+        var startupObserved=qaMode switch {"seed"=>qaEpoch,"resume"=>qaEpoch.AddHours(8),"recover"=>qaEpoch.AddHours(9),_=>System.DateTimeOffset.UtcNow};
+        var saveAnchor=startupObserved;
         OfflineProductionReport? offlineReport=null;
         bool recovered=false;
         if(!smoke)
         {
             try
             {
-                saveStore=new SettlementSaveStore(ProjectSettings.GlobalizePath("user://civilization-v2.json"));
+                string savePath=ProjectSettings.GlobalizePath(qaMode==null?"user://civilization-v2.json":$"user://qa-persistence-{qaId}.json");
+                if(qaMode=="seed" && (System.IO.File.Exists(savePath)||System.IO.File.Exists(savePath+".bak")))
+                    throw new System.InvalidOperationException("QA seed requires a fresh file.");
+                if(qaMode=="recover")
+                {
+                    if(!System.IO.File.Exists(savePath+".bak")) throw new System.InvalidOperationException("QA backup missing.");
+                    System.IO.File.WriteAllText(savePath,"corrupt QA primary");
+                }
+                saveStore=new SettlementSaveStore(savePath);
                 var loaded=saveStore.Load();
+                if(qaMode is "resume" or "recover" && loaded==null) throw new System.InvalidOperationException("QA save missing.");
                 if(loaded!=null)
                 {
                     session=loaded.Session;saveRevision=loaded.Revision;recovered=loaded.RecoveredFromBackup;
@@ -48,6 +67,7 @@ public partial class Main : Control
             catch(System.Exception ex)
             {
                 GD.PushError("Civilization load/save refused: "+ex.Message);
+                if(qaMode!=null){GetTree().Quit(1);return;}
                 var error=new AcceptDialog {Title=Tr("settlement.save_error"),DialogText=Tr("settlement.load_failed")};
                 AddChild(error);
                 error.Confirmed+=()=>GetTree().Quit(1);
@@ -60,9 +80,12 @@ public partial class Main : Control
         AddChild(world);
         if(!smoke)
         {
-            double fraction=(System.DateTimeOffset.UtcNow-saveAnchor).TotalSeconds;
+            double fraction=(startupObserved-saveAnchor).TotalSeconds;
             if(fraction>=0 && fraction<1) world.RestoreIndustrialFraction(fraction);
         }
+        // Advance the high-water anchor only for actual processed industrial seconds.
+        // A wall-clock adjustment while playing cannot silently move the saved anchor.
+        world.IndustrialSecondAdvanced+=()=>saveAnchor=saveAnchor.AddSeconds(1);
         var saveError=new AcceptDialog {Title=Tr("settlement.save_error"),DialogText=Tr("settlement.save_failed")};
         AddChild(saveError);
         bool Persist()
@@ -70,13 +93,7 @@ public partial class Main : Control
             if(saveStore==null) return true;
             try
             {
-                // Keep the elapsed online fraction/backlog outside the committed anchor.
-                var observed=System.DateTimeOffset.UtcNow;
-                var pending=System.TimeSpan.FromSeconds(System.Math.Max(0,world.PendingIndustrialSeconds));
-                var anchor=observed-pending;
-                if(anchor<saveAnchor) anchor=saveAnchor;
-                saveRevision=saveStore.Save(session,anchor,saveRevision);
-                saveAnchor=anchor;
+                saveRevision=saveStore.Save(session,saveAnchor,saveRevision);
                 return true;
             }
             catch(System.Exception ex)
@@ -88,7 +105,12 @@ public partial class Main : Control
         }
         void SafeExit()
         {
-            if(Persist()) GetTree().Quit();
+            if(Persist())
+            {
+                if(qaMode!=null) GD.Print("TOWER_PERSISTENCE_"+qaMode.ToUpperInvariant()+"_OK");
+                GetTree().Quit();
+            }
+            else if(qaMode!=null) GetTree().Quit(1);
         }
         safeExit=SafeExit;
         if(!smoke) GetTree().AutoAcceptQuit=false;
@@ -920,6 +942,61 @@ public partial class Main : Control
                 summary.DialogText=report;
                 summary.PopupCentered(new Vector2I(440,220));
             }
+        }
+        // Separate-process native QA uses a unique disposable file, never the
+        // ordinary civilization. It drives the real entry/return/exit handlers.
+        if(qaMode!=null)
+        {
+            void Require(bool ok,string message)
+            {
+                if(!ok) throw new System.InvalidOperationException("Persistence QA: "+message);
+            }
+            try
+            {
+                if(qaMode=="seed")
+                {
+                    Require(!session.ManagementLocked && session.Experience==0,"fresh settlement");
+                    world.SelectBuildType("lumber");world.InspectTile(new(4,3));
+                    Require(world.BuildSelected()==BuildResult.Allowed,"build lumber");
+                    world.SelectBuildType("quarry");world.InspectTile(new(13,3));
+                    Require(world.BuildSelected()==BuildResult.Allowed,"build quarry");
+                    expeditionButton.EmitSignal(Button.SignalName.Pressed);
+                    Require(expedition!=null,"open actual expedition");
+                    var seeded=expedition!;
+                    Require(seeded.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)==TowerPlacementResult.Allowed,"deploy commander");
+                    Require(seeded.PlaceTower(new BattlefieldPoint(4000,1500))==TowerPlacementResult.Allowed,"deploy ordinary tower");
+                    Require(seeded.StartWave(),"start first wave");
+                    seeded.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"bank first completed wave");
+                    Require(seeded.StartWave(),"start second wave");
+                    seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
+                    Require(seeded.Run.EncounterTick==13 && seeded.Run.Phase==ExpeditionPhase.Active,"mid-wave checkpoint");
+                    seeded.ActivateSaveExitControl();
+                    return;
+                }
+                if(qaMode=="resume")
+                {
+                    Require(!recovered && offlineReport?.ElapsedSeconds==28800,"exact offline catch-up");
+                    Require(session.Inventory.Get("wood").Quantity==12 && session.Inventory.Get("stone").Quantity==12,"offline stock caps");
+                    Require(world.RenderedExtractionBuildings==2 && !world.WorldInteractionEnabled,"restored settlement visuals and lock");
+                    Require(expedition!=null,"restored battlefield");
+                    var restored=expedition!;
+                    Require(restored.Run.EncounterTick==13 && restored.Run.Speed==0 && restored.Run.Phase==ExpeditionPhase.Active,"paused exact checkpoint");
+                    Require(restored.RenderedTowers==2 && restored.RenderedEnemies==restored.Run.ActiveEnemies.Count,"restored battle visuals");
+                    Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20 && !session.SyncExpeditionRewards(),"no repeated reward");
+                    Require(restored.PlaceTower(new BattlefieldPoint(6000,4500),StarterCommander.Id)==TowerPlacementResult.CommanderAlreadyPlaced,"no second commander");
+                    restored.SetSpeed(1);restored.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"resumed wave banks once");
+                    restored.ActivateReturnControl();restored.ActivateReturnControl();
+                    Require(!session.ManagementLocked && expedition==null && world.WorldInteractionEnabled,"return restores settlement");
+                    SafeExit();return;
+                }
+                Require(recovered && !session.ManagementLocked,"corrupt primary restored valid backup");
+                Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"backup preserves banked progress");
+                Require(world.RenderedExtractionBuildings==2,"backup restored buildings");
+                SafeExit();return;
+            }
+            catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
         }
         // A fresh play session must show the world rather than all detailed panels.
         // Exercise the real toggle handlers before the rest of the headless smoke.

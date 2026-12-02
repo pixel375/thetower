@@ -37,6 +37,8 @@ public partial class ExpeditionView : Control
     public event Action? ProgressChanged;
     public event Action? ReturnRequested;
     public event Action? SaveExitRequested;
+    private Button? saveExitControl;
+    public void ActivateSaveExitControl()=>saveExitControl?.EmitSignal(Button.SignalName.Pressed);
     private Node3D terrain = null!;
     private Camera3D camera = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
@@ -198,6 +200,7 @@ public partial class ExpeditionView : Control
         if(connected)
         {
             var saveExit=new Button { Text=Tr("expedition.save_exit") };
+            saveExitControl=saveExit;
             saveExit.Pressed+=()=>SaveExitRequested?.Invoke();
             rows.AddChild(saveExit);
         }
