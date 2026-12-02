@@ -108,3 +108,9 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [ ] MB-01 owner preference discussion; then create matched reference models and compare at actual game zoom. First art target is proposed primitive projectile/arrow tower, then HQ/extraction and mixed scene; retain alternate candidates. Actual gameplay footprint 1100 mm square for current starter-projectile preview, not existing 2.25m Blender base; redesign/scale before integration, do not change gameplay.
 - [ ] Versioned generated model package/catalog sync for desktop launcher; currently only tracked Git files update. Local generated GLBs not regenerated automatically.
 - [ ] Complete actual Blender export and imported runtime/visual checks, reference scene, approval and later production gate.
+
+## SteamOS workstation setup
+- [x] Confirm diagnostic run 46933485984 / 68a6ab81 passed (owner also confirmed). Prior probe showed SteamOS, 12 threads, 15.5 GiB RAM, 33 GB available at that time, Blender 4.5.1 GLB export, cache read/write; Godot subsequently provisioned and headless probe passed.
+- [x] Provisioning script asset_pipeline/steamos/provision.sh and dedicated branch-only workflow .github/workflows/steamos-toolchain.yml committed. Uses pinned main game snapshot bad3c6972, Microsoft SDK metadata + SHA-512, pinned Godot .NET and template SHA-256, persistent toolchain/cache, isolated XDG directories, no sudo. See [workstation guide](STEAMOS_WORKSTATION.md).
+- [ ] Confirm actual full setup execution at d1ea12bc (assets/steamos-toolchain status), including real animated Blender GLB import, Studio checks, .NET/core and native Linux export. No completed setup claims until observed.
+- [ ] Dedicated label, private repository / runner isolation before routine migration, cache bounds and generated model sync. Windows and PHP/MariaDB experiments remain hosted. Main native workflow unchanged.
