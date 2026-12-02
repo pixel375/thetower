@@ -46,7 +46,7 @@ def verify(target,key):
             check_png(p,pixels)
             assert digest(p)==entry["files"][view]
         report=json.loads((target/"source"/(name+".json")).read_text())
-        assert report["status"]=="CANDIDATE" and report["footprint_m"]==1.10
+        assert report["status"]=="CANDIDATE" and report["footprint_m"]==1.10 and report["art_revision"]==3
         assert report["animated_yaw_radius_m"]<=.55
     return manifest
 
@@ -62,6 +62,7 @@ def main():
     gv=subprocess.check_output([godot,"--version"],text=True,timeout=20).strip()
     assert bv=="Blender 4.5.1 LTS" and gv.startswith("4.7.2.stable")
     fingerprint={"schema":1,"blender":bv,"godot":gv,"inputs":{p.name:digest(p) for p in sorted(HERE.iterdir()) if p.suffix in (".py",".gd")}}
+    fingerprint["palette_sha256"]=digest(HERE.parent/"style"/"settlement.py")
     key=hashlib.sha256(json.dumps(fingerprint,sort_keys=True).encode()).hexdigest()
     root=args.root.resolve()
     gens=root/"generations"
