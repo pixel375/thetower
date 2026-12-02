@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'game/**'
+      - 'core/**'
+      - 'tests/**'
       - 'scripts/**'
       - 'global.json'
       - '.github/workflows/native-build.yml'
@@ -32,6 +34,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Deterministic core regression checks
+        run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release
       - name: Install matching official Godot .NET editor and templates
         shell: pwsh
         run: |
