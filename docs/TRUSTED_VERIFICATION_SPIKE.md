@@ -1,0 +1,47 @@
+# M01.04 — Trusted reward feasibility spike
+
+Status: preliminary, no production service or security approval. References Q-04–Q-08, P-07–P-12, REV-02–05 and REV-06. Do not treat this document as approval of a new gameplay progression policy.
+
+## Findings and boundaries
+
+Steam authentication can identify an account and Steam Inventory can support trusted-server inventory operations. Neither verifies this game's local progression or battle outcome. Steam Cloud is save synchronization, not collectible authority. See official Steamworks documentation:
+- https://partner.steamgames.com/doc/features/auth
+- https://partner.steamgames.com/doc/features/inventory
+
+Hostinger plan limits cover CPU, memory, processes, PHP workers, execution time and database resources; limits and actual available capacity must be checked in the owner's account, considering other hosted websites:
+- https://www.hostinger.com/support/6976044-parameters-and-limits-of-hosting-plans-in-hostinger/
+- https://www.hostinger.com/support/1583532-what-to-do-if-your-hosting-plan-limits-are-reached-in-hostinger/
+- https://www.hostinger.com/support/2436138-how-to-check-resource-usage-in-hostinger/
+No live hosting access, workload test, Steam partner credentials, actual application entitlement or MariaDB deployment was used in this spike.
+
+## Local cross-language primitive experiment
+
+Development-only tools/verification-spike/parity.php (Git blob f6408cc306934921120eb4ae8687cb2c96bbc276) requires 64-bit PHP CLI, refuses non-CLI execution, accepts no client requests, and issues no rewards. It exercises:
+- SplitMix64 exact wraparound multiplication/addition and logical shifts using four 16-bit limbs instead of PHP signed integer overflow or float coercion.
+- Three existing C# golden outputs from seed zero; SHA-256 named-stream derivation for root seed 123/test.combat; canonical length-prefixed binary digest with signed and unsigned integer fields.
+- 10,000 raw 64-bit draws from the maximum unsigned seed, hashed in little-endian order; independent Python integer reference digest 93bddfd47aad3685494c680b612627a069ec3cd2e1cc57f9f9eabbfb1975838a. Added identical C# digest fixture and PHP CLI check in Linux native workflow.
+- Actual local PHP 8.4.24 CLI lint and three runs passed. Times 36.846, 35.653, 36.072 ms; PHP reported allocator peak 2,097,152 bytes in each run. This is a primitive microbenchmark on the development container only; excludes rule execution, bounded RNG draw parity, parsing, I/O, HTTP, authentication, SQL and concurrency. Peak is PHP allocator usage, not process RSS or host memory demand. CI cross-platform C# and Linux PHP execution of the newly extended fixture is pending. Do not extrapolate to whole-battle duration or player capacity.
+
+Run from repository root: `php tools/verification-spike/parity.php`. No network, credentials, production dependency, endpoint or test item issuance. Keep the tool outside shipped game and web document root.
+
+## Candidate verification direction (not finalized)
+
+1. Trusted identity and eligibility: authenticate account with Steam on backend; backend owns validated progression anchor, entitlement, civilization identity and versioned rule/content references. Never accept an arbitrary client-supplied starting state, locally declared XP/gems/unlocks, checksum, time elapsed, or a Steam achievement as proof.
+2. Server opens a bounded session from an eligible anchor. Client may simulate/render immediately. Server independently applies only validated command inputs and deterministic ticks to trusted start state with legal rules, authenticated session binding, bounded resource use and sequence/checkpoint validation. Intermediate anchors must derive from validated predecessor, not the client's snapshot. Keep secrets and restricted reward entropy server-side, separate from local SplitMix64.
+3. Server derives reward from validated outcome, not client claims; one session/encounter/opportunity identity and idempotency receipt per mutation. Repeated requests must return same committed result, mismatched retries fail. Verify ownership and eligibility inside transaction; use DB uniqueness constraints and concurrency control. Never keep a DB transaction open during long verification; recheck anchor/version when committing.
+4. For collectible operations use one authority per record. A possible initial authority is MariaDB for game-specific keys, chests, item instances and mod/ownership records; Steam identity is authenticated separately. Steam Inventory integration and any external trade require a separately reviewed mapping and reconciliation/outbox strategy. Do not issue independently in both systems. No production schema is approved by this document.
+5. Offline ordinary gameplay remains usable. Offline-earned progress can affect restricted eligibility only if independently validated; no automatic credit, no offline key spend or grant, no retroactive rewards. Replaying a legal offline journal from a server anchor might validate deterministic transitions but cannot establish elapsed time, actual human play, or prevent repeated local exploration by itself. Long unbounded histories, offline clock manipulation, replay/reroll, automated play, arbitrary local save edits and alternate branches require explicit policy and feasibility review. Do not impose a separate online civilization, reset ordinary progression, add compulsory connectivity or weaken the approved design without owner approval.
+6. Preserve banked rewards, one-way offline downgrade, and authoritative deletion/ownership records across local repair or Steam Cloud conflicts. If eligibility cannot be proven, deny restricted issuance and retain ordinary play as approved.
+
+## Alternatives and gates
+
+| Approach | Assessment |
+|---|---|
+| Bounded PHP verifier, generated or independently implemented from common rules/content | First candidate. Primitive parity established locally, full-rule parity and safe throughput not yet demonstrated. Cross-language divergence is a major risk; require golden replays and adversarial validation. |
+| Portable compiled verifier in a permitted shared-host runtime | Evaluate actual host permissions and request limits; no assumed native executable, .NET runtime or always-running worker support. |
+| Dedicated authoritative service | Potential fallback if shared hosting fails, but new spending/hosting needs owner approval. |
+| Steam inventory drops based on reported play, client-signed checksums, client claims or trusting replay from unverified starting state | Not acceptable for restricted rewards. |
+
+Next experimental work: implement a small bounded synthetic command replay in both runtimes with trusted initial anchor, command-order/eligibility validation and matching final state; test wrong versions, invalid/duplicate commands, replay budgets and mismatched claims. Then test representative actual deterministic combat/industry workloads once implemented; measure PHP/SQL timing, memory, request rate, queue/backpressure and impact on other sites under owner-approved isolated test conditions. Test authoritative receipt concurrency, retry, rollback, stale snapshot, discovery and disconnect cases before public collectible flows. Limits must be measured and configured with headroom rather than guessed from this microbenchmark.
+
+Decision: GO for internal technical investigation and mock-only interfaces; NO-GO for real restricted issuance, production deployment or claim of secure/adequate shared-host verification at this time. REV-02–05 and Q-07 conditional acceptance remain open. No budget commitment or gameplay change.
