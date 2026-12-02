@@ -42,12 +42,12 @@ Set the real editor console path; use modes update, smoke or export as required.
 ## Project layout
 
 - game/: Godot project, C# bootstrap scene, explicit solution, English translation CSV and native export presets.
-- core/: engine-independent C# prototype utilities (seeded RNG, integer tick budget, stable IDs, strict provisional content parser, command-order cursor).
+- core/: engine-independent C# prototype utilities (seeded RNG, integer tick budget, stable IDs, strict provisional content parser, command-order cursor, immutable named RNG streams and diagnostic frame hashes).
 - content/bootstrap.json: development-only source of the empty versioned bootstrap catalog, embedded in the core assembly at build time. No loose gameplay overrides or approved gameplay balance.
 - docs/CORE_CONTRACTS.md: preliminary content and command conventions, limitations and unresolved acceptance gates.
 - tests/Tower.Core.Checks/: dependency-free regression console. Run `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release` from the repo root. No external test package required.
 - scripts/: non-destructive local build/run helpers.
-- .github/workflows/native-build.yml: standard hosted Linux and Windows CI, editor startup and exported startup checks. No public artifact upload, larger runner or release publication.
+- .github/workflows/native-build.yml: standard hosted Linux and Windows CI, editor startup and exported startup checks. Aggregate CI result is posted to the tested commit as tower/native-validation when the report job runs. No public artifact upload, larger runner or release publication.
 - THIRD_PARTY.md: dependency/license provenance.
 - GAME_PLAN.md: authoritative design; BLUEPRINT_REVIEW.md: decisions/risks; DEVELOPMENT_ROADMAP.md: milestones; TODO.md: progress and actual verification evidence.
 
