@@ -1,10 +1,5 @@
-name: Exploratory Blender export
+name: Legacy exploratory Blender diagnostic (manual only)
 on:
-  push:
-    branches: [assets/development]
-    paths:
-      - 'asset_pipeline/blender/**'
-      - '.github/workflows/asset-blender.yml'
   workflow_dispatch:
     inputs:
       hosted_linux:
