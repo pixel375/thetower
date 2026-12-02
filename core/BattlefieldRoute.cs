@@ -51,14 +51,18 @@ public sealed class BattlefieldRoute
 }
 
 public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false, int KillCoins = 2,
-    int Armor = 0, int Shield = 0, int RegenerationPerSecond = 0, EnemyMovement Movement = EnemyMovement.Ground);
+    int Armor = 0, int Shield = 0, int RegenerationPerSecond = 0, EnemyMovement Movement = EnemyMovement.Ground, bool MiniBoss = false)
+{
+    public bool IsBoss => FinalBoss || MiniBoss;
+}
 public readonly record struct ScheduledEnemy(int Tick, string EnemyId);
 public sealed class ExpeditionEncounter
 {
     public bool Final { get; }
+    public bool MiniBoss { get; }
     public IReadOnlyList<ScheduledEnemy> Spawns { get; }
 
-    public ExpeditionEncounter(bool final, IEnumerable<ScheduledEnemy> spawns)
+    public ExpeditionEncounter(bool final, IEnumerable<ScheduledEnemy> spawns, bool miniBoss = false)
     {
         ArgumentNullException.ThrowIfNull(spawns);
         var copy = spawns.ToArray();
@@ -71,7 +75,9 @@ public sealed class ExpeditionEncounter
                 throw new ArgumentException("Invalid spawn schedule.", nameof(spawns));
             previous = spawn.Tick;
         }
+        if(final && miniBoss) throw new ArgumentException("A boss encounter cannot be both intermediate and final.");
         Final = final;
+        MiniBoss = miniBoss;
         Spawns = Array.AsReadOnly(copy);
     }
 }
@@ -84,6 +90,7 @@ public sealed class ExpeditionPlan
     public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
     public IReadOnlyList<BattlefieldObstacle> Obstacles { get; }
+    public int OrdinaryWaveCount => Encounters.Count(e=>!e.Final && !e.MiniBoss);
 
     public ExpeditionPlan(BattlefieldRoute route, IEnumerable<ExpeditionEnemyDefinition> enemies,
         IEnumerable<ExpeditionEncounter> encounters, IEnumerable<BattlefieldObstacle>? obstacles = null)
@@ -101,11 +108,12 @@ public sealed class ExpeditionPlan
         foreach (var enemy in enemies)
         {
             StableId.Require(enemy.Id, nameof(enemies));
-            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || enemy.Armor < 0 || enemy.Shield < 0 || enemy.RegenerationPerSecond < 0 || !Enum.IsDefined(enemy.Movement) || (enemy.Movement==EnemyMovement.AdvancedFlying && route.Points[0]==route.Points[^1]) || (enemy.FinalBoss && enemy.KillCoins != 0) ||
+            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || enemy.Armor < 0 || enemy.Shield < 0 || enemy.RegenerationPerSecond < 0 || !Enum.IsDefined(enemy.Movement) || (enemy.Movement==EnemyMovement.AdvancedFlying && route.Points[0]==route.Points[^1]) || (enemy.FinalBoss && (enemy.KillCoins != 0 || enemy.MiniBoss)) ||
                 !map.TryAdd(enemy.Id, enemy)) throw new ArgumentException("Invalid enemy definition.");
         }
         var waves = encounters.ToArray();
-        if (waves.Length != 11) throw new ArgumentException("Starter tier requires ten ordinary waves and a final encounter.");
+        if (waves.Length < 11 || waves.Length > 110 || waves.Length % 11 != 0)
+            throw new ArgumentException("Standard expeditions require sets of ten ordinary waves followed by a boss encounter.");
         // Even if every scheduled enemy is killed, run-local coins must fit in
         // their integer representation. Purchases and half-price refunds cannot
         // increase this upper bound. Reject invalid authored content before play.
@@ -113,17 +121,19 @@ public sealed class ExpeditionPlan
         for (int i = 0; i < waves.Length; i++)
         {
             var wave = waves[i];
-            if (wave.Final != (i == 10)) throw new ArgumentException("Invalid final encounter position.");
-            int bosses = 0, ordinary = 0;
+            bool boundary=i%11==10, final=i==waves.Length-1;
+            if (wave.Final != final || wave.MiniBoss != (boundary && !final))
+                throw new ArgumentException("Invalid standard boss encounter position.");
+            int bosses = 0, miniBosses=0, ordinary = 0;
             foreach (var spawn in wave.Spawns)
             {
                 if (!map.TryGetValue(spawn.EnemyId, out var definition)) throw new ArgumentException("Unknown enemy.");
                 maximumRunCoins += definition.KillCoins;
                 if (maximumRunCoins > int.MaxValue)
                     throw new ArgumentException("Encounter kill rewards exceed run coin capacity.", nameof(encounters));
-                if (definition.FinalBoss) bosses++; else ordinary++;
+                if (definition.FinalBoss) bosses++; else if(definition.MiniBoss) miniBosses++; else ordinary++;
             }
-            if (ordinary == 0 || bosses != (wave.Final ? 1 : 0)) throw new ArgumentException("Invalid encounter composition.");
+            if (ordinary == 0 || bosses != (wave.Final ? 1 : 0) || miniBosses != (wave.MiniBoss ? 1 : 0)) throw new ArgumentException("Invalid encounter composition.");
         }
         Enemies = new System.Collections.ObjectModel.ReadOnlyDictionary<string, ExpeditionEnemyDefinition>(map);
         Encounters = Array.AsReadOnly(waves);

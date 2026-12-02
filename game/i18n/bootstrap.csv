@@ -117,7 +117,7 @@ expedition.open_preview,Expedition preview
 expedition.preview_title,Battlefield preview
 expedition.preview_notice,Development only · Test tier access · No permanent rewards
 expedition.health,HQ {0} / {1}
-expedition.wave,Wave {0} / 10
+expedition.wave,Wave {0} / {1}
 expedition.final,Final encounter
 expedition.start_wave,Start Wave
 expedition.auto,Auto
@@ -187,3 +187,10 @@ Damage +{2}% · Speed +{3}%
 Resource yield +{4}% · Coins +{5}%
 Refund {6}%"
 settlement.hq_commander_only,"Gem and rare-drop bonuses are commander-only. Resource rewards are not enabled in this preview."
+expedition.mini_boss,"Mini-boss"
+expedition.withdraw,"Withdraw"
+expedition.withdrawn,"Expedition withdrawn"
+expedition.reward_line,"{0}: {1} resources · {2} XP · {3} keys · {4} gems"
+expedition.banked,"Banked (preview)"
+expedition.at_risk,"At risk"
+expedition.completion,"Victory bonus"

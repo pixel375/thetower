@@ -1,6 +1,6 @@
 namespace Tower.Core;
 
-public enum ExpeditionPhase { Preparation, Active, Completed, Failed }
+public enum ExpeditionPhase { Preparation, Active, Completed, Failed, Withdrawn }
 public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Distance, int Shield = 0, int RegenerationTicks = 0, EnemyEffects Effects = default);
 
 /// <summary>Fixed-tick battlefield preview. No permanent reward issuance, XP,
@@ -21,6 +21,12 @@ public sealed class ExpeditionRun
     public int Spawned { get; private set; }
     public int CompletedEncounters { get; private set; }
     public ExpeditionPhase Phase { get; private set; } = ExpeditionPhase.Preparation;
+    public bool IsTerminal => Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed or ExpeditionPhase.Withdrawn;
+    public bool RewardPreviewEnabled { get; }
+    public PreviewRewards BankedRewards { get; private set; }
+    public PreviewRewards AtRiskRewards { get; private set; }
+    public PreviewRewards CompletionRewards { get; private set; }
+    private bool earnedFinalBoss;
     public int Speed { get; private set; } = 1;
     public bool Auto { get; private set; }
     public int Coins { get; private set; } = BattleTowerCatalog.PreviewStartingCoins;
@@ -39,13 +45,14 @@ public sealed class ExpeditionRun
 
     public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100, IEnumerable<string>? selectedLoadout = null,
         IReadOnlyDictionary<string, TowerTiers>? permanentTierSnapshot = null,
-        HeadquartersCombatSnapshot? headquarters = null)
+        HeadquartersCombatSnapshot? headquarters = null, bool previewRewards = false)
     {
         Plan = plan ?? throw new ArgumentNullException(nameof(plan));
         if (maximumHealth <= 0 || (headquarters != null && maximumHealth != 100))
             throw new ArgumentOutOfRangeException(nameof(maximumHealth));
         Headquarters = headquarters ?? HeadquartersCombatSnapshot.Legacy(maximumHealth);
         Health = MaximumHealth;
+        RewardPreviewEnabled=previewRewards;
         // A captured coin modifier must not invalidate the authored run coin bound.
         long maximumCoins=BattleTowerCatalog.PreviewStartingCoins;
         foreach (var encounter in Plan.Encounters)
@@ -67,7 +74,7 @@ public sealed class ExpeditionRun
 
     public TowerPlacementResult CheckPlacement(string typeId, BattlefieldPoint point)
     {
-        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return TowerPlacementResult.RunEnded;
+        if (IsTerminal) return TowerPlacementResult.RunEnded;
         var def = BattleTowerCatalog.Find(typeId);
         if (def == null) return TowerPlacementResult.UnknownTower;
         if (!loadout.Contains(typeId)) return TowerPlacementResult.NotInLoadout;
@@ -101,7 +108,7 @@ public sealed class ExpeditionRun
 
     public TowerUpgradeResult CheckTowerUpgrade(long id, int branch)
     {
-        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return TowerUpgradeResult.RunEnded;
+        if (IsTerminal) return TowerUpgradeResult.RunEnded;
         var tower = towers.FirstOrDefault(t => t.Id == id);
         if (tower == null) return TowerUpgradeResult.UnknownTower;
         var result = TowerSpecialization.Check(tower.Tiers, UnlockedTiers(tower.TypeId), branch);
@@ -126,7 +133,7 @@ public sealed class ExpeditionRun
 
     public bool TrySetTargetPriority(long id, TargetPriority priority)
     {
-        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed || !Enum.IsDefined(priority)) return false;
+        if (IsTerminal || !Enum.IsDefined(priority)) return false;
         int index = towers.FindIndex(t => t.Id == id);
         if (index < 0) return false;
         towers[index] = towers[index] with { Priority = priority };
@@ -135,7 +142,7 @@ public sealed class ExpeditionRun
 
     public bool TrySellTower(long id)
     {
-        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return false;
+        if (IsTerminal) return false;
         int index = towers.FindIndex(t => t.Id == id);
         if (index < 0) return false;
         // Refund uses the captured permanent HQ modifier, floor and no relocation.
@@ -150,7 +157,7 @@ public sealed class ExpeditionRun
 
     public IReadOnlyDictionary<string,int> WavePreview() =>
         new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(
-            Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed
+            IsTerminal
                 ? new Dictionary<string,int>(StringComparer.Ordinal)
                 : Plan.Encounters[EncounterIndex].Spawns.GroupBy(s => s.EnemyId, StringComparer.Ordinal)
                     .OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal));
@@ -159,16 +166,49 @@ public sealed class ExpeditionRun
     {
         if (Phase != ExpeditionPhase.Preparation) return false;
         Phase = ExpeditionPhase.Active;
+        BeginRewardPreview();
         EncounterTick = Spawned = 0;
         clock = new(TicksPerSecond);
         return true;
     }
 
-    public void SetAuto(bool enabled) => Auto = enabled;
+    private void BeginRewardPreview()
+    {
+        AtRiskRewards=RewardPreviewEnabled && !Plan.Encounters[EncounterIndex].Final
+            ? ExpeditionRewardPreview.Wave(Headquarters):default;
+    }
+
+    private void RecordAttributedBossKill(ExpeditionEnemyDefinition definition)
+    {
+        if(definition.FinalBoss)
+        {
+            finalBossDefeated=true;
+            earnedFinalBoss=true;
+        }
+        if(RewardPreviewEnabled && definition.MiniBoss)
+            AtRiskRewards+=ExpeditionRewardPreview.MiniBoss(Headquarters);
+    }
+
+    private void Fail()
+    {
+        AtRiskRewards=default;
+        Phase=ExpeditionPhase.Failed;
+    }
+
+    public bool Withdraw()
+    {
+        if(IsTerminal) return false;
+        AtRiskRewards=default;
+        Phase=ExpeditionPhase.Withdrawn;
+        recentShots.Clear();
+        return true;
+    }
+
+    public void SetAuto(bool enabled) { if(!IsTerminal) Auto=enabled; }
     public void SetSpeed(int speed)
     {
         if (speed is not (0 or 1 or 2 or 4)) throw new ArgumentOutOfRangeException(nameof(speed));
-        Speed = speed;
+        if(!IsTerminal) Speed = speed;
     }
 
     public long AdvanceHost(TimeSpan elapsed)
@@ -234,7 +274,7 @@ public sealed class ExpeditionRun
         }
         if(killed)
         {
-            if(def.FinalBoss) finalBossDefeated=true;
+            RecordAttributedBossKill(def);
             active.RemoveAt(index);
         }
         else active[index]=enemy with {Health=enemy.Health-hit.HealthDamage,Shield=enemy.Shield-hit.ShieldDamage};
@@ -272,7 +312,7 @@ public sealed class ExpeditionRun
             if (index < 0) throw new InvalidOperationException("Invalid ordered attack.");
             if (killed)
             {
-                if (definition.FinalBoss) finalBossDefeated = true;
+                RecordAttributedBossKill(definition);
                 active.RemoveAt(index);
             }
             else
@@ -324,7 +364,7 @@ public sealed class ExpeditionRun
             active.RemoveAt(i);
             if (Health == 0 || def.FinalBoss)
             {
-                Phase = ExpeditionPhase.Failed;
+                Fail();
                 return;
             }
         }
@@ -346,20 +386,27 @@ public sealed class ExpeditionRun
         if (Spawned != wave.Spawns.Count || active.Count != 0) return;
         if (wave.Final && !finalBossDefeated)
         {
-            Phase = ExpeditionPhase.Failed;
+            Fail();
             return;
         }
         CompletedEncounters++;
         if (wave.Final)
         {
+            // Final boss permanent loot is folded into the one completion
+            // preview. Test-only ApplyDamage never earns the final payout.
+            if(RewardPreviewEnabled && earnedFinalBoss)
+                CompletionRewards=ExpeditionRewardPreview.Victory(Headquarters);
+            AtRiskRewards=default;
             Phase = ExpeditionPhase.Completed;
             return;
         }
+        BankedRewards+=AtRiskRewards;
+        AtRiskRewards=default;
         EncounterIndex++;
         Phase = ExpeditionPhase.Preparation;
         EncounterTick = Spawned = 0;
         // Automatic transitions preserve the current host-tick budget and fraction.
-        if (Auto) Phase = ExpeditionPhase.Active;
+        if (Auto) { Phase = ExpeditionPhase.Active; BeginRewardPreview(); }
         else clock = new(TicksPerSecond);
     }
 }

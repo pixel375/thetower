@@ -18,7 +18,7 @@ public partial class ExpeditionView : Control
         if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
         Run=new ExpeditionRun(ExpeditionPlan.Starter,
             permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=new(5,5,5)},
-            headquarters:headquarters);
+            headquarters:headquarters,previewRewards:true);
     }
     public void ConfigureDefenseSmoke(ExpeditionPlan plan, string? towerId = null)
     {
@@ -29,6 +29,10 @@ public partial class ExpeditionView : Control
     private Node3D terrain = null!;
     private Camera3D camera = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
+    private Label rewardSummary=null!;
+    private ProgressBar bossHealth=null!;
+    private Label bossTitle=null!;
+    private Button back=null!;
     private Button towerChoice = null!, sellTower = null!;
     private CheckButton snap = null!;
     private HBoxContainer constructionButtons = null!, upgradeButtons = null!;
@@ -102,15 +106,21 @@ public partial class ExpeditionView : Control
         camera.MakeCurrent();
 
         var header = Panel(LayoutPreset.CenterTop,-290,16,290,16);
+        var headerRows=new VBoxContainer();
+        header.AddChild(headerRows);
         var top = new HBoxContainer();
         top.AddThemeConstantOverride("separation",24);
-        header.AddChild(top);
+        headerRows.AddChild(top);
         health = new Label();
         wave = new Label();
         top.AddChild(health);
         top.AddChild(wave);
         coins = new Label();
         top.AddChild(coins);
+        bossTitle=new Label { Visible=false, HorizontalAlignment=HorizontalAlignment.Center };
+        headerRows.AddChild(bossTitle);
+        bossHealth=new ProgressBar { Visible=false, ShowPercentage=false, CustomMinimumSize=new Vector2(0,12) };
+        headerRows.AddChild(bossHealth);
 
         var side = Panel(LayoutPreset.TopRight,-310,76,-16,76);
         var rows = new VBoxContainer();
@@ -122,6 +132,8 @@ public partial class ExpeditionView : Control
         rows.AddChild(status);
         composition = new Label();
         rows.AddChild(composition);
+        rewardSummary=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart, CustomMinimumSize=new Vector2(250,0) };
+        rows.AddChild(rewardSummary);
         start = new Button { Text = Tr("expedition.start_wave") };
         start.Pressed += () => StartWave();
         rows.AddChild(start);
@@ -144,8 +156,17 @@ public partial class ExpeditionView : Control
         var fit = new Button { Text = Tr("expedition.fit_map") };
         fit.Pressed += FitMap;
         rows.AddChild(fit);
-        var back = new Button { Text = Tr("expedition.return") };
-        back.Pressed += () => ReturnRequested?.Invoke();
+        back = new Button { Text = Tr("expedition.return") };
+        back.Pressed += () =>
+        {
+            if(!Run.IsTerminal)
+            {
+                Run.Withdraw();
+                RefreshPlacement();
+                RefreshHud();
+            }
+            else ReturnRequested?.Invoke();
+        };
         rows.AddChild(back);
         var buildPanel = Panel(LayoutPreset.CenterBottom,-260,-112,260,-16);
         var buildRows = new VBoxContainer();
@@ -296,7 +317,7 @@ public partial class ExpeditionView : Control
     private void RefreshPlacement()
     {
         if (placementGhost == null) return;
-        placementGhost.Visible = placing && cursorPoint != null && Run.Phase is not (ExpeditionPhase.Completed or ExpeditionPhase.Failed);
+        placementGhost.Visible = placing && cursorPoint != null && !Run.IsTerminal;
         if (!placementGhost.Visible)
         {
             if(selectedTower==null) HideCoverage();
@@ -487,11 +508,31 @@ public partial class ExpeditionView : Control
     {
         health.Text=string.Format(Tr("expedition.health"),Run.Health,Run.MaximumHealth);
         coins.Text=string.Format(Tr("expedition.coins"),Run.Coins);
-        wave.Text=Run.EncounterIndex==10 ? Tr("expedition.final") : string.Format(Tr("expedition.wave"),Run.EncounterIndex+1);
+        var encounter=Run.Plan.Encounters[Run.EncounterIndex];
+        int ordinaryNumber=Run.Plan.Encounters.Take(Run.EncounterIndex+1).Count(e=>!e.Final && !e.MiniBoss);
+        wave.Text=encounter.Final?Tr("expedition.final"):encounter.MiniBoss?Tr("expedition.mini_boss"):
+            string.Format(Tr("expedition.wave"),ordinaryNumber,Run.Plan.OrdinaryWaveCount);
+        var boss=Run.ActiveEnemies.FirstOrDefault(e=>Run.Plan.Enemies[e.TypeId].IsBoss);
+        bossHealth.Visible=bossTitle.Visible=boss!=null && !Run.IsTerminal;
+        if(boss!=null)
+        {
+            var definition=Run.Plan.Enemies[boss.TypeId];
+            bossTitle.Text=definition.FinalBoss?Tr("expedition.final"):Tr("expedition.mini_boss");
+            bossHealth.MaxValue=definition.Health;
+            bossHealth.Value=boss.Health;
+        }
+        back.Text=Run.IsTerminal?Tr("expedition.return"):Tr("expedition.withdraw");
+        string RewardLine(string name,PreviewRewards reward)=>string.Format(Tr("expedition.reward_line"),
+            name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
+        rewardSummary.Visible=Run.RewardPreviewEnabled;
+        rewardSummary.Text=RewardLine(Tr("expedition.banked"),Run.BankedRewards)+"\n"+
+            RewardLine(Tr("expedition.at_risk"),Run.AtRiskRewards)+"\n"+
+            RewardLine(Tr("expedition.completion"),Run.CompletionRewards);
         status.Text=Run.Phase switch
         {
             ExpeditionPhase.Completed=>Tr("expedition.completed"),
             ExpeditionPhase.Failed=>Tr("expedition.failed"),
+            ExpeditionPhase.Withdrawn=>Tr("expedition.withdrawn"),
             ExpeditionPhase.Preparation=>Tr("expedition.preparation"),
             _=>Run.Speed==0?Tr("expedition.paused"):Tr("expedition.active")
         };
@@ -504,7 +545,7 @@ public partial class ExpeditionView : Control
                     .OrderBy(g=>g.Key,StringComparer.Ordinal).Select(g=>EnemyName(g.Key)+" × "+g.Count()));
         }
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
-        bool terminal=Run.Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed;
+        bool terminal=Run.IsTerminal;
         pause.Disabled=terminal;
         towerChoice.Disabled=terminal;
         var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
@@ -559,7 +600,7 @@ public partial class ExpeditionView : Control
     {
         "scout"=>Tr("expedition.enemy_scout"),
         "guard"=>Tr("expedition.enemy_guard"),
-        _=>Tr("expedition.enemy_final")
+        _=>Run.Plan.Enemies.TryGetValue(id,out var definition) && definition.MiniBoss?Tr("expedition.mini_boss"):Tr("expedition.enemy_final")
     };
     private static Vector3 ToWorld(BattlefieldPoint point)=>new(point.X/1000f,0,point.Z/1000f);
 
@@ -582,8 +623,8 @@ public partial class ExpeditionView : Control
             {
                 var root=new Node3D();
                 terrain.AddChild(root);
-                float size=def.FinalBoss?1.15f:enemy.TypeId=="guard"?.82f:.55f;
-                var color=def.FinalBoss?new Color("#9d5161"):enemy.TypeId=="guard"?new Color("#b67b48"):new Color("#c76350");
+                float size=def.IsBoss?1.15f:enemy.TypeId=="guard"?.82f:.55f;
+                var color=def.IsBoss?new Color("#9d5161"):enemy.TypeId=="guard"?new Color("#b67b48"):new Color("#c76350");
                 Box(root,new(0,size*.5f+.06f,0),new(size,size,size),color);
                 Box(root,new(0,size+.2f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
                 var bar=Box(root,new(0,size+.25f,0),new(1.1f,.05f,.14f),new Color("#94d080"));

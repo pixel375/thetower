@@ -1549,5 +1549,68 @@ Equal(hqQcA.EncounterTick,hqQcB.EncounterTick,"HQ healing replay tick");
 Equal((int)hqQcA.Phase,(int)hqQcB.Phase,"HQ healing replay phase");
 Equal(hqQcA.Coins,hqQcB.Coins,"HQ healing replay coins");
 
+// M03.05 two-set authoring, real boss kill attribution and preview banking.
+var bossDefs=new ExpeditionEnemyDefinition[]{
+    new("bank-unit",1,100,1,KillCoins:2),
+    new("bank-mini",1,100,2,KillCoins:4,MiniBoss:true),
+    new("bank-final",1,100,2,true,0)
+};
+var bossWaves=Enumerable.Range(0,22).Select(i=>i==10?
+    new ExpeditionEncounter(false,[new(0,"bank-mini"),new(20,"bank-unit")],miniBoss:true):
+    i==21?new ExpeditionEncounter(true,[new(0,"bank-final"),new(20,"bank-unit")]):
+    new ExpeditionEncounter(false,[new(0,"bank-unit")])).ToArray();
+var bossPlan=new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,bossWaves);
+Equal(20,bossPlan.OrdinaryWaveCount,"two ten-wave boss sets");
+Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,bossWaves.Take(21)),"incomplete boss set rejected");
+var badBossWaves=bossWaves.ToArray();
+badBossWaves[10]=new ExpeditionEncounter(false,[new(0,"bank-unit")],miniBoss:true);
+Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,badBossWaves),"intermediate boss required");
+badBossWaves=bossWaves.ToArray();
+badBossWaves[10]=new ExpeditionEncounter(false,[new(0,"bank-mini")],miniBoss:true);
+Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,badBossWaves),"boss requires ordinary accompaniment");
+var bossBank=new ExpeditionRun(bossPlan,headquarters:hqBoosted,previewRewards:true);
+Equal((int)TowerPlacementResult.Allowed,(int)bossBank.TryPlaceTower(starterTower,new(2000,4500)),"boss bank tower placed");
+for(int i=0;i<10;i++){bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(2));}
+Equal(new PreviewRewards(210,50,0,0),bossBank.BankedRewards,"ordinary completed waves bank only resources and XP");
+Equal(110,bossBank.Coins,"ordinary enemy coins only");
+bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(new PreviewRewards(42,5,1,1),bossBank.AtRiskRewards,"mini-boss rewards at risk until accompanying units resolved");
+Equal(new PreviewRewards(210,50,0,0),bossBank.BankedRewards,"mini-boss not banked early");
+bossBank.AdvanceHost(TimeSpan.FromSeconds(3));
+Equal(new PreviewRewards(252,55,1,1),bossBank.BankedRewards,"mini-boss encounter banks once");
+for(int i=0;i<10;i++){bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(2));}
+int coinsBeforeFinal=bossBank.Coins;
+bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(coinsBeforeFinal,bossBank.Coins,"final boss kill awards no coins");
+Equal(default(PreviewRewards),bossBank.CompletionRewards,"final boss loot waits for full victory");
+bossBank.AdvanceHost(TimeSpan.FromSeconds(3));
+Equal((int)ExpeditionPhase.Completed,(int)bossBank.Phase,"final boss and ordinary resolved");
+Equal(new PreviewRewards(42,20,1,3),bossBank.CompletionRewards,"completion preview once");
+Equal(new PreviewRewards(462,105,1,1),bossBank.BankedRewards,"prior wave bank intact");
+Equal(false,bossBank.Withdraw(),"completed run cannot withdraw twice");
+bossBank.AdvanceHost(TimeSpan.FromHours(1));
+Equal(new PreviewRewards(42,20,1,3),bossBank.CompletionRewards,"terminal payout idempotent");
+var bossWithdraw=new ExpeditionRun(bossPlan,previewRewards:true);
+bossWithdraw.TryPlaceTower(starterTower,new(2000,4500));
+for(int i=0;i<10;i++){bossWithdraw.StartWave();bossWithdraw.AdvanceHost(TimeSpan.FromSeconds(2));}
+bossWithdraw.StartWave();bossWithdraw.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(new PreviewRewards(40,5,1,1),bossWithdraw.AtRiskRewards,"withdraw fixture pending boss loot");
+Equal(true,bossWithdraw.Withdraw(),"withdraw active encounter");
+Equal(default(PreviewRewards),bossWithdraw.AtRiskRewards,"unfinished rewards forfeited");
+Equal(new PreviewRewards(200,50,0,0),bossWithdraw.BankedRewards,"withdraw preserves previous bank");
+Equal(false,bossWithdraw.StartWave(),"withdraw terminal cannot restart");
+Equal((int)TowerPlacementResult.RunEnded,(int)bossWithdraw.TryPlaceTower(starterTower,new(5000,4500)),"withdraw blocks building");
+// Fast authored breach fixture proves intermediate survival vs final breach failure.
+var breachBossPlan=new ExpeditionPlan(hqRoute,bossDefs.Select(d=>d with {MovementPerTick=1000}),bossWaves);
+var breachBossRun=new ExpeditionRun(breachBossPlan,previewRewards:true);
+for(int i=0;i<11;i++){breachBossRun.StartWave();breachBossRun.AdvanceHost(TimeSpan.FromSeconds(4));}
+Equal((int)ExpeditionPhase.Preparation,(int)breachBossRun.Phase,"mini-boss breach can survive");
+Equal(new PreviewRewards(220,55,0,0),breachBossRun.BankedRewards,"breached mini-boss grants no loot");
+for(int i=0;i<11;i++){breachBossRun.StartWave();breachBossRun.AdvanceHost(TimeSpan.FromSeconds(4));}
+Equal((int)ExpeditionPhase.Failed,(int)breachBossRun.Phase,"final breach fails even with HQ health");
+Equal(true,breachBossRun.Health>0,"final breach survivor still fails");
+Equal(default(PreviewRewards),breachBossRun.CompletionRewards,"failed run no victory");
+Equal(new PreviewRewards(420,105,0,0),breachBossRun.BankedRewards,"failure preserves prior bank");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

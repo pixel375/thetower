@@ -167,7 +167,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.04 — HQ base and combat attribute framework
 
-- Status: IN PROGRESS — snapshot, paid attributes and HQ tabs implemented; consolidated native QC pending; durable persistence deferred
+- Status: VERIFIED — scoped HQ combat, paid attributes and management UI passed 46954310869; durable saves and final balance deferred
 - Dependencies: M02; M03.03
 - Primary decision IDs: H-01, H-02, H-03, H-04, H-05, H-06, H-07, H-08, H-09, H-12
 - Deliverable and acceptance evidence: Persistent HQ snapshot, passive base, HP/regen active-wave delay, seven permanent attributes, additive applicable boosts, no run-local repairs; zero-health failure and correct damage/regen timing.
@@ -175,7 +175,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.05 — Boss encounters, standard reward settlement and HUD
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — standard boss sets and isolated reward preview implemented; CI pending
 - Dependencies: M03.01–04
 - Primary decision IDs: L-06, L-07, L-08, L-09, L-10, L-11, B-02, B-03, O-09
 - Deliverable and acceptance evidence: Mandatory final boss defeat and encounter resolution, mini-boss breach survival, ordinary kill coins only, wave/encounter banking, final payout once, proper unfinished forfeiture, persistent top HUD and contextual bottom/sidebar; mock restricted eligibility only.
@@ -721,3 +721,8 @@ Pass 10 SteamOS run 46947696493 passed 9,679 assertions and native export, datab
 ## M03.04 development pass 12 — native compile correction and consolidated HQ QC
 
 Run 46949818076 on eb990db8: both platforms passed 9,702 core assertions and 185 localization keys; SteamOS provisioning, cached database tests, SQLite and cleanup passed. Both native builds failed CS0165 in Main.cs because HQ purchase lambdas registered before RefreshStock's captured controls were definitely assigned. Moved both callback registrations after complete control initialization; require visible active HQ tab and no relocation. Native smoke now covers wrong-tab, repeated locked-tier and hidden-panel purchase rejection with unchanged settlement fingerprint. Added all-seven actual paid attribute purchase tests, refund cap/no coin mint, minimum attack interval and fragmented-vs-coarse HQ regeneration replay. No new gameplay balancing decisions or reward issuance. Full native CI on corrected source is required before scoped M03.04 acceptance; durable persistence, actual player XP and final recipes remain deferred. M03.05 not started.
+
+
+## M03.05 development pass 13 — boss sets and reward preview
+
+M03.04 scoped acceptance: run 46954310869 on d4645926 passed 9,734 assertions per platform, both native smoke/exports (194 files), SteamOS DB checks and cleanup, aggregate status. M03.05 generalizes standard plan validation to ten ordinary waves per set plus intermediate mini-boss/final encounter; boss must have accompanying ordinary enemies; one final boss, no final boss kill coins, mini-boss breach survives if HQ remains alive. Starter stays one set. Adds explicitly opt-in, isolated preview reward totals for actual settlement preview entry: ordinary wave completion 20 abstract resources/5 XP, mini-boss kill stages 20 resources/1 key/1 gem until encounter completion; final attributed kill plus full victory grants one integrated 40 resource/20 XP/1 key/3 gem preview bonus. Resource modifier applied only to resource quantities, integer floor; values and scope provisional. No persistent inventory/currency/XP issuance, receipt, actual rare chest roll, wave coin bonus or endless mode. Test-only direct damage does not grant attributed boss loot. Withdraw clears unfinished rewards, preserves bank, terminal commands rejected; preview return button first withdraws into summary, then returns to settlement. Top active boss health bar, dynamic wave count and reward status text. Tests cover two-set authoring, actual tower mini/final kills, breach, withdrawal, reward preservation and final payout once. New CI and manual visual validation pending; do not treat preview rewards as permanent entitlements.
