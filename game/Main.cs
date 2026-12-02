@@ -984,9 +984,18 @@ public partial class Main : Control
                         Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"banked checkpoint");
                         seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
                         Require(seeded.Run.EncounterTick==13,"unsaved in-progress ticks");
-                        // Freeze the test process without invoking any safe-exit path.
-                        // External CI kills this process after observing the marker.
+                        // Freeze without invoking safe exit. Godot's log may
+                        // remain buffered until exit, so signal through a dedicated
+                        // CreateNew, flushed file in the isolated runner directory.
                         GetTree().Paused=true;
+                        string? readyPath=System.Environment.GetEnvironmentVariable("TOWER_QA_CRASH_READY");
+                        Require(!string.IsNullOrEmpty(readyPath) && System.IO.Path.IsPathFullyQualified(readyPath) &&
+                            System.IO.Path.GetFileName(readyPath)=="tower-crash-"+qaId+".ready","valid isolated readiness path");
+                        using(var ready=new System.IO.FileStream(readyPath!,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.Read))
+                        {
+                            ready.Write(System.Text.Encoding.ASCII.GetBytes(qaId!));
+                            ready.Flush(flushToDisk:true);
+                        }
                         GD.Print("TOWER_PERSISTENCE_CRASH_READY");
                         return;
                     }

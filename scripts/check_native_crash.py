@@ -1,4 +1,5 @@
 """Kill a disposable headless exported game after a completed wave checkpoint."""
+import os
 import pathlib
 import subprocess
 import sys
@@ -13,25 +14,43 @@ def cmd(phase, log):
             "--", "--persistence-qa=" + phase, "--persistence-id=" + qa_id]
 seed = root / ("tower-crash-seed-" + qa_id + ".log")
 resume = root / ("tower-crash-resume-" + qa_id + ".log")
-with subprocess.Popen(cmd("crash-seed", seed), stdout=subprocess.DEVNULL,
-                      stderr=subprocess.DEVNULL) as process:
-    try:
-        deadline = time.monotonic() + 30
-        while time.monotonic() < deadline:
+output = root / ("tower-crash-output-" + qa_id + ".log")
+ready = root / ("tower-crash-" + qa_id + ".ready")
+if ready.exists():
+    raise RuntimeError("Unexpected existing crash readiness file")
+env = dict(os.environ, TOWER_QA_CRASH_READY=str(ready))
+try:
+    with output.open("wb") as console, subprocess.Popen(
+        cmd("crash-seed", seed), stdout=console, stderr=subprocess.STDOUT, env=env
+    ) as process:
+        try:
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError("Crash fixture exited before forced termination: " + str(process.returncode))
+                if ready.exists() and ready.read_bytes() == qa_id.encode("ascii"):
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError("Crash fixture did not write readiness file")
             if process.poll() is not None:
-                raise RuntimeError("Crash fixture exited before forced termination")
-            if seed.exists() and "TOWER_PERSISTENCE_CRASH_READY" in seed.read_text(errors="replace"):
-                break
-            time.sleep(0.1)
-        else:
-            raise RuntimeError("Crash fixture did not reach checkpoint")
-    finally:
-        if process.poll() is None:
+                raise RuntimeError("Crash fixture unexpectedly exited before kill")
             process.kill()
-        process.wait(timeout=10)
-result = subprocess.run(cmd("crash-resume", resume), timeout=30)
-if result.returncode or not resume.exists() or "TOWER_PERSISTENCE_CRASH-RESUME_OK" not in resume.read_text(errors="replace"):
-    if resume.exists():
-        print(resume.read_text(errors="replace"))
-    raise RuntimeError("Forced termination recovery failed")
-print("TOWER_NATIVE_CRASH_RECOVERY_OK")
+            process.wait(timeout=10)
+            print("TOWER_NATIVE_CRASH_FORCED_TERMINATION")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+    result = subprocess.run(cmd("crash-resume", resume), timeout=30)
+    if result.returncode or not resume.exists() or "TOWER_PERSISTENCE_CRASH-RESUME_OK" not in resume.read_text(errors="replace"):
+        raise RuntimeError("Forced termination recovery failed")
+    print("TOWER_NATIVE_CRASH_RECOVERY_OK")
+except Exception:
+    for log in (seed, output, resume):
+        if log.exists():
+            print(f"--- {log.name} ---")
+            print(log.read_text(errors="replace")[-12000:])
+    raise
+finally:
+    ready.unlink(missing_ok=True)
