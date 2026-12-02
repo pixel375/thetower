@@ -177,7 +177,7 @@ public sealed class SettlementSession
     // Reproducibility witness only: no signature, durable save or reward proof.
     public string Fingerprint() => CanonicalState.Digest(w =>
     {
-        w.Id(RulesVersion); w.Id(Region.Fingerprint()); w.Id(Inventory.Version);
+        w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
         w.Count(Inventory.Materials.Count);
         foreach (var stock in Inventory.Materials.Values.OrderBy(x => x.Id, StringComparer.Ordinal))
