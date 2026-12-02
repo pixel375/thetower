@@ -169,3 +169,9 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [x] Replace striped textures and normal maps with low-gradient 512px painted color patches, natural palette, integrated contextual foundations; REF-01 R3, REF-02 R4, REF-03 R2. HQ/warehouse broad modeled roof shakes. Preserve previous snapshots and animation clips; no gameplay changes.
 - [x] SteamOS verified all six models: REF-01 run 46985562075 (initial shared import-path failure fixed), REF-02 run 46985135008, REF-03 run 46985141924. Actual metrics, hashes and generation IDs in GLOBAL_ART_POLISH.md. Studio v0.9 neutral lighting, 4x MSAA, texture filtering, smoke passed. Additional extraction/landmark reruns after import path fix are regression checks.
 - [ ] Owner visual review of all six revised assets using Studio direct screenshot where practical. A01-G, graphical Deck profiling, tower idle animation, final integration still open. REF-04 paused until revised visual direction is acceptable.
+
+## REF-04 development pass 1
+- [x] Owner accepts current global REF01–03 appearance for now and authorizes next reference pass. No final art approval or main integration.
+- [x] Nine REF04 model generators, independent local catalog, actual scout Idle/Move loops, static flush terrain, vegetation/rock and wood/stone/copper/iron deposits. Concept-only scout sizing, no gameplay changes.
+- [x] Studio v0.10 source entries and illustrative mixed-world review, 7x5 terrain strip and prior actual reference assets. See REF04_ENVIRONMENT.md.
+- [ ] Confirm latest native generation, import and Studio mixed-world smoke; record actual metrics/hashes. Owner visual review and REF05 next; A01-G and actual graphical profiling still open.
