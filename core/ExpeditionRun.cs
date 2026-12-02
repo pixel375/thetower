@@ -234,7 +234,7 @@ public sealed partial class ExpeditionRun
         if(!IsTerminal) Speed = speed;
     }
 
-    public long AdvanceHost(TimeSpan elapsed)
+    public long AdvanceHost(TimeSpan elapsed,Func<bool>? checkpointBoundary=null)
     {
         if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
         if (Phase != ExpeditionPhase.Active || Speed == 0) return 0;
@@ -244,8 +244,16 @@ public sealed partial class ExpeditionRun
         long executed = 0;
         while (executed < budget && Phase == ExpeditionPhase.Active)
         {
+            int before=CompletedEncounters;
             AdvanceTick();
             executed++;
+            // The host can durably commit the exact transition before another
+            // auto-wave tick. A failed write pauses rather than risking progress.
+            if((CompletedEncounters!=before || IsTerminal) && checkpointBoundary!=null && !checkpointBoundary())
+            {
+                if(!IsTerminal) SetSpeed(0);
+                break;
+            }
         }
         return executed;
     }

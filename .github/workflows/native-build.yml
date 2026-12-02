@@ -201,6 +201,7 @@ jobs:
             grep -q "TOWER_PERSISTENCE_${phase^^}_OK" "$log"
           done
           echo TOWER_NATIVE_PERSISTENCE_OK
+          python3 scripts/check_native_crash.py dist/linux/TheTower.x86_64 "$RUNNER_TEMP" "$qa_id"
       - name: Windows editor smoke and native export
         if: matrix.platform == 'windows'
         shell: pwsh
@@ -220,6 +221,8 @@ jobs:
             if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern $marker -Quiet)) { if (Test-Path $log) { Get-Content $log }; throw "Persistence QA $phase failed." }
           }
           Write-Output TOWER_NATIVE_PERSISTENCE_OK
+          python scripts/check_native_crash.py dist/windows/TheTower.exe $env:RUNNER_TEMP $qaId
+          if ($LASTEXITCODE -ne 0) { throw 'Forced termination recovery failed.' }
       - name: Inspect exported file boundary (SteamOS)
         if: runner.environment == 'self-hosted'
         shell: bash

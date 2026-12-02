@@ -22,7 +22,7 @@ public partial class Main : Control
         bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
         string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
         string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
-        if(qaMode!=null && (smoke || DisplayServer.GetName()!="headless" || qaMode is not ("seed" or "resume" or "recover") ||
+        if(qaMode!=null && (smoke || DisplayServer.GetName()!="headless" || qaMode is not ("seed" or "resume" or "recover" or "crash-seed" or "crash-resume") ||
             string.IsNullOrEmpty(qaId) || qaId.Length>64 || !qaId.All(c=>char.IsAsciiLetterOrDigit(c)||c=='-')))
         {
             GD.PushError("Invalid persistence QA arguments.");GetTree().Quit(1);return;
@@ -35,7 +35,7 @@ public partial class Main : Control
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
-        var startupObserved=qaMode switch {"seed"=>qaEpoch,"resume"=>qaEpoch.AddHours(8),"recover"=>qaEpoch.AddHours(9),_=>System.DateTimeOffset.UtcNow};
+        var startupObserved=qaMode switch {"seed" or "crash-seed"=>qaEpoch,"resume" or "crash-resume"=>qaEpoch.AddHours(8),"recover"=>qaEpoch.AddHours(9),_=>System.DateTimeOffset.UtcNow};
         var saveAnchor=startupObserved;
         OfflineProductionReport? offlineReport=null;
         bool recovered=false;
@@ -44,7 +44,7 @@ public partial class Main : Control
             try
             {
                 string savePath=ProjectSettings.GlobalizePath(qaMode==null?"user://civilization-v2.json":$"user://qa-persistence-{qaId}.json");
-                if(qaMode=="seed" && (System.IO.File.Exists(savePath)||System.IO.File.Exists(savePath+".bak")))
+                if(qaMode is ("seed" or "crash-seed") && (System.IO.File.Exists(savePath)||System.IO.File.Exists(savePath+".bak")))
                     throw new System.InvalidOperationException("QA seed requires a fresh file.");
                 if(qaMode=="recover")
                 {
@@ -53,7 +53,7 @@ public partial class Main : Control
                 }
                 saveStore=new SettlementSaveStore(savePath);
                 var loaded=saveStore.Load();
-                if(qaMode is "resume" or "recover" && loaded==null) throw new System.InvalidOperationException("QA save missing.");
+                if(qaMode is ("resume" or "recover" or "crash-resume") && loaded==null) throw new System.InvalidOperationException("QA save missing.");
                 if(loaded!=null)
                 {
                     session=loaded.Session;saveRevision=loaded.Revision;recovered=loaded.RecoveredFromBackup;
@@ -865,6 +865,13 @@ public partial class Main : Control
         ExpeditionView? expedition = null;
         bool terminalSaved=false;
         void PersistTerminalOnce(){if(!terminalSaved) terminalSaved=Persist();}
+        bool SaveWaveBoundary()
+        {
+            if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();}
+            bool saved=Persist();
+            if(expedition?.Run.IsTerminal==true) terminalSaved=saved;
+            return saved;
+        }
         void SyncOwnedRewards()
         {
             if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();bool saved=Persist();if(expedition?.Run.IsTerminal==true) terminalSaved=saved;}
@@ -880,6 +887,7 @@ public partial class Main : Control
             closing.SetProcessUnhandledInput(false);
             closing.ReturnRequested -= CloseExpedition;
             closing.ProgressChanged -= SyncOwnedRewards;
+            closing.CheckpointBoundary=null;
             closing.SaveExitRequested -= SafeExit;
             RemoveChild(closing);
             closing.QueueFree();
@@ -910,6 +918,7 @@ public partial class Main : Control
             expedition = new ExpeditionView();
             expedition.ConfigureOwnedRun(owned,session.OwnedExpeditionTier);
             expedition.ProgressChanged += SyncOwnedRewards;
+            expedition.CheckpointBoundary=SaveWaveBoundary;
             expedition.ReturnRequested += CloseExpedition;
             expedition.SaveExitRequested += SafeExit;
             AddChild(expedition);
@@ -927,7 +936,7 @@ public partial class Main : Control
             var autosave=new Timer {WaitTime=15,Autostart=true};
             AddChild(autosave);
             autosave.Timeout+=()=>Persist();
-            if(offlineReport is {ElapsedSeconds:>=60} || recovered)
+            if(qaMode==null && (offlineReport is {ElapsedSeconds:>=60} || recovered))
             {
                 var summary=new AcceptDialog {Title=Tr("settlement.welcome_back")};
                 AddChild(summary);
@@ -953,7 +962,7 @@ public partial class Main : Control
             }
             try
             {
-                if(qaMode=="seed")
+                if(qaMode is "seed" or "crash-seed")
                 {
                     Require(!session.ManagementLocked && session.Experience==0,"fresh settlement");
                     world.SelectBuildType("lumber");world.InspectTile(new(4,3));
@@ -965,6 +974,22 @@ public partial class Main : Control
                     var seeded=expedition!;
                     Require(seeded.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)==TowerPlacementResult.Allowed,"deploy commander");
                     Require(seeded.PlaceTower(new BattlefieldPoint(4000,1500))==TowerPlacementResult.Allowed,"deploy ordinary tower");
+                    if(qaMode=="crash-seed")
+                    {
+                        seeded.Run.SetAuto(true);
+                        Require(seeded.StartWave(),"start automatic wave");
+                        for(int tick=0;tick<1000 && seeded.Run.CompletedEncounters==0;tick++)
+                            seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+                        Require(seeded.Run.CompletedEncounters==1 && seeded.Run.EncounterTick==0 && seeded.Run.Phase==ExpeditionPhase.Active,"exact automatic checkpoint");
+                        Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"banked checkpoint");
+                        seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
+                        Require(seeded.Run.EncounterTick==13,"unsaved in-progress ticks");
+                        // Freeze the test process without invoking any safe-exit path.
+                        // External CI kills this process after observing the marker.
+                        GetTree().Paused=true;
+                        GD.Print("TOWER_PERSISTENCE_CRASH_READY");
+                        return;
+                    }
                     Require(seeded.StartWave(),"start first wave");
                     seeded.AdvancePreview(System.TimeSpan.FromSeconds(30));
                     Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"bank first completed wave");
@@ -973,6 +998,21 @@ public partial class Main : Control
                     Require(seeded.Run.EncounterTick==13 && seeded.Run.Phase==ExpeditionPhase.Active,"mid-wave checkpoint");
                     seeded.ActivateSaveExitControl();
                     return;
+                }
+                if(qaMode=="crash-resume")
+                {
+                    Require(!recovered && offlineReport?.ElapsedSeconds==28800,"crash offline elapsed");
+                    Require(expedition!=null && session.ManagementLocked,"crash restored owned expedition");
+                    var crashRun=expedition!;
+                    Require(crashRun.Run.CompletedEncounters==1 && crashRun.Run.EncounterTick==0 && crashRun.Run.Speed==0 && crashRun.Run.Auto,"crash recovered last wave boundary not unsaved ticks");
+                    Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20 && !session.SyncExpeditionRewards(),"crash bank restored exactly once");
+                    Require(crashRun.RenderedTowers==2 && crashRun.RenderedEnemies==0,"crash checkpoint visuals");
+                    crashRun.Run.SetAuto(false);crashRun.SetSpeed(1);
+                    crashRun.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"crash resumed wave bank once");
+                    crashRun.ActivateReturnControl();crashRun.ActivateReturnControl();
+                    Require(!session.ManagementLocked,"crash restored return");
+                    SafeExit();return;
                 }
                 if(qaMode=="resume")
                 {

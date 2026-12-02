@@ -195,7 +195,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.02 — Starter commander, ordinary offline production and recovery
 
-- Status: IN PROGRESS — fixed starter role and deployment foundation; native CI pending
+- Status: IN PROGRESS — native restart/backup recovery verified; exact wave checkpoint and forced termination QC pending
 - Dependencies: M04.01; M01.03
 - Primary decision IDs: J-01, J-11, P-02, F-05, B-06, O-11, O-12
 - Deliverable and acceptance evidence: Fixed identical starter zero mods and role exclusivity, one free deployment and no duplicate entitlement; offline catch-up, wave checkpoints, resume/quit and cloud-ready revisions; simulate crash, overcapacity, clock change, duplicate receipts and safe report.
@@ -786,3 +786,8 @@ Pass 4 run 46977156241 failed both core test compilations on duplicate local var
 ## M04.02 development pass 6 — native restart and recovery QC
 
 Run 46978859936 on d012ebd passed both platforms (10,210 core assertions, native smoke/export 194 files, SteamOS cleanup). Correct runtime time-anchor handling: advance saved UTC anchor by each actual industrial second, retain initial fractional remainder from the same observed startup timestamp, do not derive save time from wall clock minus frame backlog. Add exported-game headless QA with unique separate test file and deterministic elapsed-time observation; seed starts real settlement and expedition, banks a wave, saves mid-wave via real Save & exit, resume asserts eight hours of offline stock, paused exact checkpoint and restored visuals, no duplicate reward/commander, completes next wave and returns; recovery deliberately corrupts only the unique QA primary and verifies valid backup progress. CI invokes three separate exported processes on SteamOS and Windows; no ordinary civilization writes. QA guards headless and safe unique filename; hosted fallback uses same Linux test. Test logs in runner temp. New native QA pending. Limitations: this is controlled corruption/restart rather than real process-kill or power-loss test; offline forward wall-clock tampering remains indistinguishable from ordinary elapsed time; runtime suspend and multi-civilization/cloud work still pending.
+
+
+## M04.02 development pass 7 — exact wave checkpoints and forced termination QA
+
+Run 46980858034 on 355e902 passed both platforms (10,210 core assertions, native three-process seed/resume/corruption recovery, exports 194 files, SteamOS cleanup). Add optional core host-boundary callback invoked immediately after every completed encounter or terminal tick, before next automatic tick, synchronizing rewards and saving actual boundary state. A failed boundary write pauses nonterminal battle. Keep ordinary frame reward/withdraw handler as fallback. Add regression for coarse host crossing multiple auto-wave checkpoints and write failure pause. Native crash QA separate unique disposable file: exported process auto-completes first wave, saves exact next wave tick zero, advances unsaved ticks, pauses scene and emits readiness; Python kills actual process externally, launches fresh process with deterministic eight-hour elapsed timestamp, asserts restored tick zero and banked XP/gold once, resumes and returns. No personal saves touched. CI on self-hosted SteamOS and Windows. Native forced termination and boundary regression pending. No real power interruption, SteamOS suspend, cloud or multi-civilization acceptance yet. M04.03 remains gated on latest QC.

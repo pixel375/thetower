@@ -2116,5 +2116,31 @@ try
 }
 finally { if(Directory.Exists(saveDir)) Directory.Delete(saveDir,true); }
 
+// M04.02 exact automatic transition checkpoint, even on coarse host updates.
+var checkpointSession=new SettlementSession();
+var boundaryRun=checkpointSession.BeginStarterExpedition()!;
+boundaryRun.SetAuto(true);
+boundaryRun.StartWave();
+int observedBoundaries=0;
+boundaryRun.AdvanceHost(TimeSpan.FromSeconds(30),()=>{
+    observedBoundaries++;
+    Equal(0,boundaryRun.EncounterTick,"automatic checkpoint before next wave tick");
+    Equal(observedBoundaries,boundaryRun.CompletedEncounters,"ordered automatic boundary");
+    Equal(true,checkpointSession.SyncExpeditionRewards(),"boundary banks once");
+    return true;
+});
+Equal(true,observedBoundaries>=2,"coarse host update crosses multiple checkpoints");
+Equal((long)observedBoundaries*20,checkpointSession.Inventory.Get("gold").Quantity,"exact boundary gold");
+var failedWriteSession=new SettlementSession();
+var failedWriteRun=failedWriteSession.BeginStarterExpedition()!;
+failedWriteRun.SetAuto(true);failedWriteRun.StartWave();
+int failedBoundaries=0;
+failedWriteRun.AdvanceHost(TimeSpan.FromSeconds(30),()=>{failedBoundaries++;return false;});
+Equal(1,failedBoundaries,"failed checkpoint interrupts automatic wave progression");
+Equal(0,failedWriteRun.EncounterTick,"failed checkpoint does not advance next wave");
+Equal(0,failedWriteRun.Speed,"failed checkpoint pauses combat");
+Equal(1,failedWriteRun.CompletedEncounters,"failed checkpoint preserves earned wave");
+Equal(0L,failedWriteRun.AdvanceHost(TimeSpan.FromSeconds(30)),"paused failed checkpoint remains frozen");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -35,6 +35,7 @@ public partial class ExpeditionView : Control
     private bool connected;
     private int connectedTier=1;
     public event Action? ProgressChanged;
+    public Func<bool>? CheckpointBoundary { get; set; }
     public event Action? ReturnRequested;
     public event Action? SaveExitRequested;
     private Button? saveExitControl;
@@ -462,7 +463,7 @@ public partial class ExpeditionView : Control
 
     public long AdvancePreview(TimeSpan elapsed)
     {
-        long ticks = Run.AdvanceHost(elapsed);
+        long ticks = Run.AdvanceHost(elapsed,CheckpointBoundary);
         if (ticks != 0)
         {
             SyncEnemies();
