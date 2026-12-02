@@ -36,6 +36,13 @@ var catalog_status := "Generated catalog not installed"
 var catalog_revision := ""
 var compare_previous: CheckButton
 var previous_reference_paths: Array[String] = []
+var environment_start := -1
+var environment_count := 0
+var environment_status := "REF-04 not installed"
+var active_environment := false
+var active_mixed := false
+var mixed_index := -1
+const ENV_KINDS = ["scout","grass","path","vegetation","rock","wood","stone","copper","iron"]
 var landmark_start := -1
 var landmark_count := 0
 var active_landmark := false
@@ -81,7 +88,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.9")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.10")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -279,6 +286,7 @@ func _refresh_files() -> void:
 	_read_reference_catalog()
 	_read_extraction_catalog()
 	_read_landmark_catalog()
+	_read_environment_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -524,6 +532,120 @@ func _read_landmark_catalog() -> void:
 	landmark_count = 2
 	landmark_status = "REF-03 · " + revision.left(8)
 
+func _read_environment_catalog() -> void:
+	environment_count = 0
+	mixed_index = -1
+	environment_start = -1
+	environment_status = "REF-04 not installed"
+	var root_path := OS.get_environment("TOWER_ENVIRONMENT_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/environment-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	environment_status = "REF-04 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != ENV_KINDS.size():
+		return
+	var paths: Array[String] = []
+	var names: Array[String] = []
+	for kind in ENV_KINDS:
+		names.append("ref04_"+kind+".glb")
+	for i in range(names.size()):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	environment_start = source.item_count
+	local_paths.append_array(paths)
+	var labels := ["Mechanical scout","Grass tile","Path strip","Vegetation","Rock obstacle","Wood deposit","Stone deposit","Copper deposit","Iron deposit"]
+	for label_text in labels:
+		source.add_item("REF-04 · "+label_text)
+	environment_count = ENV_KINDS.size()
+	if reference_count == 2 and extraction_count == 2 and landmark_count == 2:
+		mixed_index = source.item_count
+		source.add_item("REF-04 · Mixed world review")
+		local_paths.append("")
+	environment_status = "REF-04 · " + revision.left(8)
+
+func _is_environment() -> bool:
+	return environment_start > 0 and source.selected >= environment_start and source.selected < environment_start+environment_count
+
+func _world_add(parent: Node3D, source_index: int, position: Vector3, label_text: String) -> bool:
+	var model := _load_glb(local_paths[source_index-1])
+	if model == null:
+		return false
+	model.name = label_text
+	parent.add_child(model)
+	model.position = position
+	return true
+
+func _build_world_review() -> Node3D:
+	# Illustrative layout only: not an authored level or a settlement save.
+	var stage := Node3D.new()
+	stage.name = "REF04_MixedWorld"
+	var templates: Array[Node3D] = []
+	for offset in [1,2]:
+		var tile := _load_glb(local_paths[environment_start+offset-1])
+		if tile == null:
+			for template in templates: template.free()
+			stage.free()
+			return null
+		templates.append(tile)
+	for z in range(-2,3):
+		for x in range(-3,4):
+			var tile := templates[1 if z==1 else 0].duplicate() as Node3D
+			stage.add_child(tile)
+			tile.position = Vector3(x,0,z)
+	for template in templates: template.free()
+	var layout: Array = [
+		[landmark_start,Vector3(-1.5,.008,-.5),"HQ"],
+		[landmark_start+1,Vector3(1,.008,-1),"Warehouse"],
+		[extraction_start,Vector3(-3,.008,-2),"Lumber"],
+		[environment_start+5,Vector3(-3,.008,-1),"WoodDeposit"],
+		[extraction_start+1,Vector3(2,.008,-2),"Quarry"],
+		[environment_start+6,Vector3(3,.008,-2),"StoneDeposit"],
+		[environment_start+7,Vector3(3,.008,-1),"CopperDeposit"],
+		[environment_start+8,Vector3(3,.008,0),"IronDeposit"],
+		[reference_start,Vector3(0,.008,0),"Tower"],
+		[environment_start,Vector3(-1,.008,1),"Scout"],
+		[environment_start,Vector3(2,.008,1),"Scout2"],
+		[environment_start+3,Vector3(-2,.008,2),"Vegetation"],
+		[environment_start+4,Vector3(2,.008,2),"RockObstacle"]
+	]
+	for item in layout:
+		if not _world_add(stage,int(item[0]),item[1],str(item[2])):
+			stage.free()
+			return null
+	return stage
+
 func _read_original_reference(root_path: String, current_generation: String) -> void:
 	# Exact first review snapshot; never silently substitute another model.
 	const ORIGINAL = "b55f5a37ea4299ee39523df98064973a24ca6edd83af791f4a5357f9a1b0757e"
@@ -616,8 +738,12 @@ func _rebuild() -> void:
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
-	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark:
-		zoom = 4.6 if now_landmark else (2.4 if now_reference or now_extraction else 6.5)
+	var now_environment := _is_environment()
+	var now_mixed := mixed_index > 0 and source.selected == mixed_index
+	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed:
+		zoom = 10.5 if now_mixed else (4.6 if now_landmark else (2.4 if now_reference or now_extraction or now_environment else 6.5))
+	active_environment = now_environment
+	active_mixed = now_mixed
 	active_reference = now_reference
 	active_extraction = now_extraction
 	active_landmark = now_landmark
@@ -636,7 +762,7 @@ func _rebuild() -> void:
 	_clear(view_a)
 	_clear(view_b)
 	if imported:
-		var model := _load_glb(local_paths[source.selected-1])
+		var model := _build_world_review() if active_mixed else _load_glb(local_paths[source.selected-1])
 		if model != null:
 			view_a.root.add_child(model)
 			_collect(view_a,model)
@@ -685,7 +811,7 @@ func _rebuild() -> void:
 		for anim in names:
 			clip.add_item(anim)
 		if names.size() > 0:
-			clip.select(1)
+			clip.select(names.find("Idle")+1 if names.has("Idle") else 1)
 	clip.disabled = active_extraction or not imported or clip.item_count <= 1
 	_update_actions()
 	_apply_clips()
@@ -755,10 +881,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,0.46 if active_extraction else (0.64 if active_reference else 1.1),0)
+		var target := Vector3(0,0.65 if active_mixed else (0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference else 1.1))),0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -779,7 +905,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(4.6 if active_landmark else (2.4 if active_reference or active_extraction else 6.5))
+	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark else (2.4 if active_reference or active_extraction or active_environment else 6.5)))
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -951,7 +1077,7 @@ func _apply_clips() -> void:
 		else:
 			var name_selected := clip.get_item_text(clip.selected)
 			if player.has_animation(name_selected):
-				if name_selected.to_lower() in ["work","idle","blocked"]:
+				if name_selected.to_lower() in ["work","idle","blocked","move"]:
 					player.get_animation(name_selected).loop_mode = Animation.LOOP_LINEAR
 				if player.current_animation != name_selected:
 					player.play(name_selected)
@@ -980,7 +1106,7 @@ func _update_info() -> void:
 	if pane_b.visible:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
-	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status)
+	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status)
 
 func _export_report() -> void:
 	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
@@ -1174,5 +1300,34 @@ func _smoke() -> void:
 					get_tree().quit(1)
 					return
 		print("STUDIO_LANDMARK_OK count=2")
+	if "--studio-environment-smoke" in OS.get_cmdline_user_args():
+		if environment_count != 9 or environment_start <= 0:
+			push_error("REF-04 catalog unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(environment_count):
+			source.select(environment_start+i)
+			_rebuild()
+			if not active_environment or view_a.stats.meshes<1:
+				push_error("REF-04 model failed "+str(i))
+				get_tree().quit(1)
+				return
+			if i==0:
+				for player in view_a.players:
+					if not player.has_animation("Idle") or not player.has_animation("Move") or not player.is_playing():
+						push_error("REF-04 scout animation unavailable")
+						get_tree().quit(1)
+						return
+		if mixed_index<=0:
+			push_error("REF-04 mixed world prerequisites unavailable")
+			get_tree().quit(1)
+			return
+		source.select(mixed_index)
+		_rebuild()
+		if not active_mixed or view_a.stats.meshes<40 or view_a.root.find_child("HQ",true,false)==null or view_a.root.find_child("Scout",true,false)==null:
+			push_error("REF-04 mixed world failed")
+			get_tree().quit(1)
+			return
+		print("STUDIO_ENVIRONMENT_OK count=9 mixed_meshes=",view_a.stats.meshes)
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
