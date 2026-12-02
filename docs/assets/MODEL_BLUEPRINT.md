@@ -86,3 +86,6 @@ Owner feedback: v0.2 UI looks much better; previous models explicitly considered
 
 ## Animation quality clarification — REF-02 review (2026-12-02)
 Owner rejected both first extraction references as blocky and requested improved animations, specifically noting the absence of idle motion. For future animated settlement machinery, author a meaningful subtle Idle loop by default, a distinct more active Work loop, and a visibly loaded/stalled Blocked state where applicable. Keep MB-12 controlled/playful/minimal weighting qualitative. Static props may deliberately remain static. Preserve accepted REF-01 revision 2 artwork; future tower idle clip enhancement requires a new review revision. REF-02 R2 is a candidate redesign, not an approved production asset.
+
+## Material refinement clarification — REF-02 R2 review
+Owner requested stronger coloring and texture and immediate REF-03. Keep MB-04 stylized material separation, but increase deliberate color saturation/contrast and visible grain/mineral structure; use R3 512px embedded color and normal maps where appropriate. Exact palette remains candidate; no retroactive change to accepted REF-01 baseline. REF-02 geometry improved in owner's view; material revision not yet visually accepted. Proceed with REF-03, retaining visual acceptance and integration gates.
