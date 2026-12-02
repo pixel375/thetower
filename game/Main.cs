@@ -258,6 +258,12 @@ public partial class Main : Control
                 snapshot.RegenerationPerSecond,snapshot.DamageBonusPercent,snapshot.AttackSpeedBonusPercent,
                 snapshot.ResourceYieldBonusPercent,snapshot.EnemyCoinBonusPercent,snapshot.SellRefundPercent);
         }
+        var researchBranch=new OptionButton { Visible=false };
+        researchBranch.AddItem(Tr("expedition.branch_a"));
+        researchBranch.AddItem(Tr("expedition.branch_b"));
+        researchBranch.AddItem(Tr("expedition.branch_c"));
+        researchBranch.Select(0);
+        column.AddChild(researchBranch);
         var researchRecipe=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(researchRecipe);
         var researchBuy=new Button { Text=Tr("settlement.research_buy"),Visible=false };
@@ -329,12 +335,14 @@ public partial class Main : Control
             hqTabs.Visible=selectedHq;
             if(selectedHq) RefreshHeadquarters();
             bool selectedResearch=!moving && world.SelectedManagement=="tower-research";
-            researchRecipe.Visible=researchBuy.Visible=selectedResearch;
+            researchBranch.Visible=researchRecipe.Visible=researchBuy.Visible=selectedResearch;
             if(selectedResearch)
             {
-                var gate=session.CheckStarterResearch();
-                researchRecipe.Text=gate==UpgradeResult.Complete?Tr("settlement.research_complete"):
-                    Tr("settlement.research_starter")+"\n"+MaterialCost(SettlementSession.StarterResearchCost)+"\n"+
+                int branch=researchBranch.Selected;
+                var gate=session.CheckStarterResearch(branch);
+                string name=researchBranch.GetItemText(branch);
+                researchRecipe.Text=gate==UpgradeResult.Complete?string.Format(Tr("settlement.research_branch_complete"),name):
+                    string.Format(Tr("settlement.research_branch_t1"),name)+"\n"+MaterialCost(SettlementSession.StarterResearchRecipe(branch))+"\n"+
                     string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)+"\n"+UpgradeStatus(gate);
                 researchBuy.Disabled=gate!=UpgradeResult.Allowed;
             }
@@ -481,9 +489,10 @@ public partial class Main : Control
         researchBuy.Pressed+=()=>
         {
             if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree()) return;
-            session.TryResearchStarter();
+            session.TryResearchStarter(researchBranch.Selected);
             RefreshStock();
         };
+        researchBranch.ItemSelected+=_=>RefreshManagement();
         void PopulateCategory(int category)
         {
             foreach (Node child in cards.GetChildren())
@@ -715,8 +724,31 @@ public partial class Main : Control
         resource.Visible = false;
         RefreshStock();
         var expeditionButton = new Button { Text = Tr("expedition.open_preview") };
-        var expeditionEntry = Corner(LayoutPreset.BottomRight, -236, -60, -16, -16);
-        expeditionEntry.AddChild(expeditionButton);
+        var expeditionEntry = Corner(LayoutPreset.BottomRight, -286, -152, -16, -16);
+        var expeditionOptions=new VBoxContainer();
+        expeditionEntry.AddChild(expeditionOptions);
+        var expeditionTier=new OptionButton();
+        for(int tier=1;tier<=5;tier++) expeditionTier.AddItem($"L1T{tier}");
+        expeditionTier.Select(0);
+        expeditionOptions.AddChild(expeditionTier);
+        var expeditionAccess=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
+        expeditionOptions.AddChild(expeditionAccess);
+        expeditionOptions.AddChild(expeditionButton);
+        void RefreshExpeditionAccess()
+        {
+            int tier=expeditionTier.Selected+1;
+            var gate=session.CheckExpeditionAccess(tier);
+            expeditionButton.Disabled=gate!=ExpeditionAccess.Allowed;
+            expeditionAccess.Text=gate switch
+            {
+                ExpeditionAccess.Allowed=>string.Format(Tr("expedition.access_ready"),session.HeadquartersLevel),
+                ExpeditionAccess.PreviousVictory=>string.Format(Tr("expedition.access_previous"),tier-1),
+                ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),1,session.HeadquartersLevel),
+                _=>Tr("expedition.access_pending")
+            };
+        }
+        expeditionTier.ItemSelected+=_=>RefreshExpeditionAccess();
+        RefreshExpeditionAccess();
         ExpeditionView? expedition = null;
         void SyncOwnedRewards()
         {
@@ -738,11 +770,12 @@ public partial class Main : Control
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = true;
             RefreshStock();
             RefreshProgress();
+            RefreshExpeditionAccess();
         }
         void OpenExpedition()
         {
             if (expedition != null) return;
-            var owned=session.BeginStarterExpedition();
+            var owned=session.BeginStarterExpedition(expeditionTier.Selected+1);
             if(owned==null) return;
             CloseConstruction();
             world.ClearInspection();
@@ -751,7 +784,7 @@ public partial class Main : Control
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
             expedition = new ExpeditionView();
-            expedition.ConfigureOwnedRun(owned);
+            expedition.ConfigureOwnedRun(owned,session.OwnedExpeditionTier);
             expedition.ProgressChanged += SyncOwnedRewards;
             expedition.ReturnRequested += CloseExpedition;
             AddChild(expedition);
@@ -962,6 +995,17 @@ public partial class Main : Control
                 return;
             }
             // Real screen transition and native rendered-node checks.
+            expeditionTier.Select(1);RefreshExpeditionAccess();
+            if(!expeditionButton.Disabled || session.CheckExpeditionAccess(2)!=ExpeditionAccess.PreviousVictory)
+            {
+                GD.PushError("Locked expedition selection smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            if(expedition!=null || session.ManagementLocked)
+            {
+                GD.PushError("Locked expedition entry bypass smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionTier.Select(0);RefreshExpeditionAccess();
             string beforePreview = session.Fingerprint();
             expeditionButton.EmitSignal(Button.SignalName.Pressed);
             var battlefield = expedition;

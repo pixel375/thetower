@@ -12,7 +12,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v9";
+    public const string RulesVersion = "settlement-industry-v10";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -29,20 +29,26 @@ public sealed class SettlementSession
     // Temporary development curve: ten earned XP per level, no passive XP.
     public int PlayerLevel => (int)Math.Min(int.MaxValue,1+Experience/10);
     public TowerTiers StarterUnlocks { get; private set; }
-    public bool StarterVictory { get; private set; }
+    public int HighestStarterVictory { get; private set; }
+    public bool StarterVictory => HighestStarterVictory>=1;
+    public int OwnedExpeditionTier { get; private set; }
     public ExpeditionRun? OwnedExpedition { get; private set; }
     private int settledWaveCount;
     private bool settledVictory;
     public bool ManagementLocked => OwnedExpedition!=null;
 
-    public ExpeditionRun? BeginStarterExpedition()
+    public ExpeditionAccess CheckExpeditionAccess(int tier)=>
+        StarterExpeditions.Check(tier,HeadquartersLevel,HighestStarterVictory,ManagementLocked);
+
+    public ExpeditionRun? BeginStarterExpedition(int tier=1)
     {
-        if(ManagementLocked || HeadquartersLevel<1) return null;
-        var run=new ExpeditionRun(ExpeditionPlan.Starter,
+        if(CheckExpeditionAccess(tier)!=ExpeditionAccess.Allowed) return null;
+        var run=new ExpeditionRun(StarterExpeditions.Plan(tier),
             permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=StarterUnlocks},
             headquarters:CaptureCombatHeadquarters(),previewRewards:true);
         settledWaveCount=0;
         settledVictory=false;
+        OwnedExpeditionTier=tier;
         OwnedExpedition=run;
         return run;
     }
@@ -64,7 +70,7 @@ public sealed class SettlementSession
         Inventory=inventory;
         Experience=xp;Keys=keys;Gems=gems;
         settledWaveCount=run.WaveReceipts.Count;
-        if(victory){settledVictory=true;StarterVictory=true;}
+        if(victory){settledVictory=true;HighestStarterVictory=Math.Max(HighestStarterVictory,OwnedExpeditionTier);}
         return true;
     }
 
@@ -73,32 +79,41 @@ public sealed class SettlementSession
         if(OwnedExpedition==null || !OwnedExpedition.IsTerminal) return false;
         SyncExpeditionRewards();
         OwnedExpedition=null;
+        OwnedExpeditionTier=0;
         settledWaveCount=0;settledVictory=false;
         return true;
     }
 
     // One explicitly provisional deterministic recipe, not an HQ-to-tier
     // mapping or a final tower-specific balance table. Base starter is free.
-    public UpgradeResult CheckStarterResearch()
+    public UpgradeResult CheckStarterResearch(int branch=0)
     {
         if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
-        if(StarterUnlocks.A>=1) return UpgradeResult.Complete;
-        var next=Inventory.TryBatch(StarterResearchCost,[]);
+        if(branch is <0 or >2) return UpgradeResult.RecipeUnavailable;
+        if(StarterUnlocks.At(branch)>=1) return UpgradeResult.Complete;
+        var next=Inventory.TryBatch(StarterResearchRecipe(branch),[]);
         if(next==null) return UpgradeResult.InsufficientMaterials;
         return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
     }
     public const long StarterResearchXp=5;
     public static IReadOnlyList<MaterialAmount> StarterResearchCost { get; } =
         Array.AsReadOnly(new MaterialAmount[]{new("wood",2),new("stone",1),new("gold",10)});
-    public UpgradeResult TryResearchStarter()
+    public static IReadOnlyList<MaterialAmount> StarterResearchRecipe(int branch)=>branch switch
     {
-        var result=CheckStarterResearch();
+        0=>StarterResearchCost,
+        1=>Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",2),new("gold",10)}),
+        2=>Array.AsReadOnly(new MaterialAmount[]{new("wood",3),new("stone",1),new("gold",10)}),
+        _=>throw new ArgumentOutOfRangeException(nameof(branch))
+    };
+    public UpgradeResult TryResearchStarter(int branch=0)
+    {
+        var result=CheckStarterResearch(branch);
         if(result!=UpgradeResult.Allowed) return result;
-        var next=Inventory.TryBatch(StarterResearchCost,[])!;
+        var next=Inventory.TryBatch(StarterResearchRecipe(branch),[])!;
         long nextXp=checked(Experience+StarterResearchXp);
         Inventory=next;
         Experience=nextXp;
-        StarterUnlocks=StarterUnlocks.With(0,1);
+        StarterUnlocks=StarterUnlocks.With(branch,1);
         return UpgradeResult.Allowed;
     }
     public int HeadquartersLevel { get; private set; } = 1;
@@ -260,7 +275,7 @@ public sealed class SettlementSession
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
-        w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(StarterVictory?1:0);
+        w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
         w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C);
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));
         w.Count(Inventory.Materials.Count);

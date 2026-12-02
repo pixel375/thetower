@@ -25,13 +25,15 @@ public partial class ExpeditionView : Control
         if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
         Run=new ExpeditionRun(plan, selectedLoadout: towerId==null?null:new[]{towerId});
     }
-    public void ConfigureOwnedRun(ExpeditionRun run)
+    public void ConfigureOwnedRun(ExpeditionRun run,int tier=1)
     {
         if(IsInsideTree() || !run.RewardPreviewEnabled) throw new InvalidOperationException("Invalid owned expedition.");
         Run=run;
         connected=true;
+        connectedTier=tier;
     }
     private bool connected;
+    private int connectedTier=1;
     public event Action? ProgressChanged;
     public event Action? ReturnRequested;
     private Node3D terrain = null!;
@@ -144,7 +146,7 @@ public partial class ExpeditionView : Control
         var side = Panel(LayoutPreset.TopRight,-310,110,-16,110);
         var rows = new VBoxContainer();
         side.AddChild(rows);
-        rows.AddChild(new Label { Text = connected?Tr("expedition.connected_title"):Tr("expedition.preview_title") });
+        rows.AddChild(new Label { Text = connected?string.Format(Tr("expedition.connected_tier"),connectedTier):Tr("expedition.preview_title") });
         var notice = new Label { Text = connected?Tr("expedition.connected_notice"):Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
         rows.AddChild(notice);
         status = new Label();

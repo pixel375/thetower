@@ -115,7 +115,7 @@ public sealed class ExpeditionPlan
                 !map.TryAdd(enemy.Id, enemy)) throw new ArgumentException("Invalid enemy definition.");
         }
         var waves = encounters.ToArray();
-        if (waves.Length < 11 || waves.Length > 110 || waves.Length % 11 != 0)
+        if (waves.Length < 11 || waves.Length > 55 || waves.Length % 11 != 0)
             throw new ArgumentException("Standard expeditions require sets of ten ordinary waves followed by a boss encounter.");
         // Even if every scheduled enemy is killed, run-local coins must fit in
         // their integer representation. Purchases and half-price refunds cannot
@@ -148,6 +148,24 @@ public sealed class ExpeditionPlan
     {
         new("scout", 12, 450, 4), new("guard", 24, 250, 8, false, 4, Armor: 1, Shield: 6), new("final-guardian", 180, 180, 60, true, 0, Armor: 2, Shield: 20, RegenerationPerSecond: 1)
     }, StarterEncounters(), new BattlefieldObstacle[] { new(new(12000,6000),900,2200) });
+
+    public static ExpeditionPlan StarterTierTwo { get; } = new(BattlefieldRoute.Starter,
+        Starter.Enemies.Values.Append(new ExpeditionEnemyDefinition("mini-guardian",90,220,25,KillCoins:12,Armor:1,Shield:10,MiniBoss:true)),
+        TierTwoEncounters(),Starter.Obstacles);
+
+    private static IEnumerable<ExpeditionEncounter> TierTwoEncounters()
+    {
+        foreach(var encounter in Starter.Encounters.Take(10)) yield return encounter;
+        yield return new(false,new ScheduledEnemy[]{new(0,"guard"),new(20,"mini-guardian"),new(40,"scout"),new(60,"guard")},
+            miniBoss:true,completionCoins:5);
+        for(int wave=11;wave<=20;wave++)
+        {
+            var spawns=new List<ScheduledEnemy>();
+            for(int i=0;i<3+wave;i++) spawns.Add(new(i*12,i%3==2?"guard":"scout"));
+            yield return new(false,spawns,completionCoins:5);
+        }
+        yield return Starter.Encounters[^1];
+    }
 
     private static IEnumerable<ExpeditionEncounter> StarterEncounters()
     {
