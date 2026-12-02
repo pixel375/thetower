@@ -54,3 +54,15 @@ settlement.build_adjacent,Select a tile next to the matching deposit
 settlement.build_deposit_limit,Deposit facility limit reached
 settlement.build_player_limit,Player extraction limit reached
 settlement.build_unaffordable,Not enough materials
+settlement.build_raw_warehouse,Raw warehouse
+settlement.build_crafted_warehouse,Crafted warehouse
+settlement.build_hq_limit,HQ building allowance reached
+settlement.move,Move
+settlement.confirm_move,Confirm move
+settlement.cancel_move,Cancel
+settlement.move_hint,Select a destination and confirm move.
+settlement.move_invalid,Invalid destination; select another tile.
+settlement.demolish,Demolish
+settlement.demolish_confirm,Demolish this building? Refund: {0} wood + {1} stone.
+settlement.warehouse_stats,+{0} capacity per eligible material
+settlement.production_stats,Lifetime output: {0} · 1 unit / {1}s

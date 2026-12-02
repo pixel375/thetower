@@ -115,6 +115,17 @@ public sealed class SettlementInventory
         return new SettlementInventory(Version, updated.Values);
     }
 
+    // Only settlement demolition invokes this for a refund derived from a paid instance.
+    // Preserve legitimate refunded material even if warehouse removal leaves stock over capacity.
+    internal SettlementInventory RefundInvestedMaterials(IEnumerable<MaterialAmount> refunds)
+    {
+        var credit = ValidateAmounts(refunds);
+        if (credit.Keys.Any(id => Get(id).Category == MaterialCategory.Expedition))
+            throw new InvalidOperationException("Industrial refund cannot issue expedition materials.");
+        return new SettlementInventory(Version, entries.Values.Select(s => credit.TryGetValue(s.Id, out long amount)
+            ? s with { Quantity = checked(s.Quantity + amount) } : s));
+    }
+
     private SortedDictionary<string, long> ValidateAmounts(IEnumerable<MaterialAmount> amounts)
     {
         ArgumentNullException.ThrowIfNull(amounts);

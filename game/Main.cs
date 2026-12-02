@@ -107,6 +107,8 @@ public partial class Main : Control
         buildChoice.AddItem(Tr("settlement.build_quarry"));
         buildChoice.AddItem(Tr("settlement.build_copper"));
         buildChoice.AddItem(Tr("settlement.build_iron"));
+        buildChoice.AddItem(Tr("settlement.build_raw_warehouse"));
+        buildChoice.AddItem(Tr("settlement.build_crafted_warehouse"));
         buildColumn.AddChild(buildChoice);
         var cost = new Label();
         buildColumn.AddChild(cost);
@@ -119,8 +121,21 @@ public partial class Main : Control
             "lumber" => Tr("settlement.build_lumber"),
             "quarry" => Tr("settlement.build_quarry"),
             "copper-mine" => Tr("settlement.build_copper"),
+            "raw-warehouse" => Tr("settlement.build_raw_warehouse"),
+            "crafted-warehouse" => Tr("settlement.build_crafted_warehouse"),
             _ => Tr("settlement.build_iron")
         };
+        var stats = new Label();
+        column.AddChild(stats);
+        var manageRow = new HBoxContainer();
+        column.AddChild(manageRow);
+        var move = new Button { Text = Tr("settlement.move"), Disabled = true };
+        var cancelMove = new Button { Text = Tr("settlement.cancel_move"), Visible = false };
+        var demolish = new Button { Text = Tr("settlement.demolish"), Disabled = true };
+        manageRow.AddChild(move); manageRow.AddChild(cancelMove); manageRow.AddChild(demolish);
+        var dialog = new ConfirmationDialog();
+        AddChild(dialog);
+        long? pendingDemolition = null;
         void RefreshBuild()
         {
             var result = world.SelectedBuildResult;
@@ -133,10 +148,58 @@ public partial class Main : Control
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
                 BuildResult.PlayerLimit => Tr("settlement.build_player_limit"),
+                BuildResult.HeadquartersLimit => Tr("settlement.build_hq_limit"),
                 BuildResult.InsufficientMaterials => Tr("settlement.build_unaffordable"),
                 _ => Tr("settlement.build_hint")
             };
         }
+        void RefreshManagement()
+        {
+            var facility = world.SelectedBuilding;
+            bool moving = world.MovingBuildingId != null;
+            move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
+            move.Disabled = !moving && facility == null;
+            cancelMove.Visible = moving;
+            demolish.Disabled = moving || facility == null;
+            stats.Text = "";
+            if (moving) stats.Text = Tr("settlement.move_hint");
+            else if (facility != null)
+            {
+                var def = SettlementSession.Definition(facility.TypeId);
+                stats.Text = def.WarehouseCategory != null
+                    ? string.Format(Tr("settlement.warehouse_stats"), def.CapacityBonus)
+                    : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, def.IntervalSeconds);
+            }
+        }
+        move.Pressed += () =>
+        {
+            if (world.MovingBuildingId != null)
+            {
+                if (!world.ConfirmMove()) stats.Text = Tr("settlement.move_invalid");
+            }
+            else if (world.BeginMove())
+            {
+                buildChoice.Select(0);
+                cost.Text = "";
+                RefreshManagement();
+            }
+        };
+        cancelMove.Pressed += world.CancelMove;
+        demolish.Pressed += () =>
+        {
+            if (world.SelectedBuilding is not ExtractionBuilding facility) return;
+            pendingDemolition = facility.Id;
+            var refund = session.DemolitionRefund(facility.Id);
+            long wood = 0, stone = 0;
+            foreach (var item in refund) { if (item.ResourceId == "wood") wood = item.Quantity; if (item.ResourceId == "stone") stone = item.Quantity; }
+            dialog.DialogText = string.Format(Tr("settlement.demolish_confirm"), wood, stone);
+            dialog.PopupCentered();
+        };
+        dialog.Confirmed += () =>
+        {
+            if (pendingDemolition is long id) world.DemolishSelected(id);
+            pendingDemolition = null;
+        };
         void RefreshStock()
         {
             foreach (var pair in stockLabels)
@@ -145,6 +208,7 @@ public partial class Main : Control
                 pair.Value.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity);
             }
             RefreshBuild();
+            RefreshManagement();
         }
         buildChoice.ItemSelected += index =>
         {
@@ -167,6 +231,7 @@ public partial class Main : Control
         {
             clear.Disabled = !world.CanClearSelected;
             RefreshBuild();
+            RefreshManagement();
             management.Text = world.SelectedManagement switch
             {
                 "hq" => Tr("settlement.hq_info"),
@@ -265,6 +330,20 @@ public partial class Main : Control
             if (!built || session.Inventory.Get("wood").Quantity != 3 || stockLabels["wood"].Text != "3 / 12")
             {
                 GD.PushError("Settlement construction or automatic inventory refresh failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.SelectBuildType(null);
+            bool moved = world.BeginMove();
+            world.InspectTile(new(3, 4));
+            moved = moved && world.ConfirmMove() && session.BuildingAt(new(4, 3)) == null &&
+                session.BuildingAt(new(3, 4))?.LifetimeOutput == 1;
+            bool removed = world.SelectedBuilding is ExtractionBuilding testBuilding &&
+                world.DemolishSelected(testBuilding.Id) && world.RenderedExtractionBuildings == 0 &&
+                session.Inventory.Get("wood").Quantity == 4;
+            if (!moved || !removed)
+            {
+                GD.PushError("Settlement relocation or demolition failed.");
                 GetTree().Quit(1);
                 return;
             }

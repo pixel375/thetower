@@ -74,3 +74,5 @@ M02.01 pass 2 adds deterministic neighboring terrain, visible deposit inspection
 M02.01 pass 2 verified in run https://github.com/pixel375/thetower/actions/runs/46836322535 (6,310 checks per platform). M02.02 pass 1 introduces the preplaced management centers and a read-only starting inventory; no actual building purchases or production yet. New CI pending.
 
 M02.02 verified (6,366 assertions per platform, https://github.com/pixel375/thetower/actions/runs/46837182830). M02.03 begins live construction and automatic extraction: choose a facility, select a suitable tile directly next to its matching resource, and Construct; inventory updates automatically. Prototype balance and no save/offline production yet. New CI pending.
+
+M02.03 pass 1 verified (6,401 checks per platform, https://github.com/pixel375/thetower/actions/runs/46838090351). Pass 2 adds raw/crafted warehouses, free relocation and confirmed partial-refund demolition. New CI pending. Provisional balance and local in-memory state only.

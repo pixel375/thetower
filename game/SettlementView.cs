@@ -12,7 +12,9 @@ public partial class SettlementView : Node3D
     private StartingRegion region => Session.Region;
     public SettlementTile? SelectedTile => selected;
     public ExtractionBuilding? SelectedBuilding => selected is SettlementTile tile ? Session.BuildingAt(tile) : null;
-    public int RenderedExtractionBuildings { get; private set; }
+    public int RenderedExtractionBuildings => buildingNodes.Count;
+    private readonly Dictionary<long, Node3D> buildingNodes = new();
+    public long? MovingBuildingId { get; private set; }
     public event Action? InventoryChanged;
     private double industrialSeconds;
     private string? buildType;
@@ -21,6 +23,7 @@ public partial class SettlementView : Node3D
     public void SelectBuildType(string? type)
     {
         buildType = type;
+        if (type != null) MovingBuildingId = null;
         if (selected is SettlementTile tile) InspectTile(tile);
     }
     public BuildResult BuildSelected()
@@ -37,21 +40,61 @@ public partial class SettlementView : Node3D
     public long AdvanceIndustrialSecond()
     {
         long credited = Session.AdvanceOneSecond();
-        if (credited != 0) InventoryChanged?.Invoke();
+        if (credited != 0)
+        {
+            InventoryChanged?.Invoke();
+            if (selected is SettlementTile tile) UpdateHighlight(tile);
+        }
         return credited;
     }
     private void DrawExtraction(ExtractionBuilding building)
     {
-        var p = new Vector3(building.Tile.X + .5f, 0, building.Tile.Z + .5f);
+        var root = new Node3D { Position = new Vector3(building.Tile.X + .5f, 0, building.Tile.Z + .5f) };
+        AddChild(root);
+        buildingNodes.Add(building.Id, root);
+        var p = Vector3.Zero;
         var color = building.TypeId switch
         {
             "lumber" => new Color("#926b43"), "quarry" => new Color("#a5a69c"),
-            "copper-mine" => new Color("#c27b43"), _ => new Color("#858fa0")
+            "copper-mine" => new Color("#c27b43"), "raw-warehouse" => new Color("#8b7558"),
+            "crafted-warehouse" => new Color("#587d88"), _ => new Color("#858fa0")
         };
-        Box(p + new Vector3(0, .08f, 0), new Vector3(.94f, .16f, .94f), new Color("#384955"));
-        Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color);
-        Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"));
-        RenderedExtractionBuildings++;
+        Box(p + new Vector3(0, .08f, 0), new Vector3(.94f, .16f, .94f), new Color("#384955"), root);
+        Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
+        Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
+    }
+    public bool BeginMove()
+    {
+        if (SelectedBuilding is not ExtractionBuilding building) return false;
+        MovingBuildingId = building.Id;
+        SelectBuildType(null);
+        return true;
+    }
+    public bool ConfirmMove()
+    {
+        if (MovingBuildingId is not long id || selected is not SettlementTile target ||
+            !Session.TryRelocate(new Dictionary<long, SettlementTile> { [id] = target })) return false;
+        buildingNodes[id].Position = new Vector3(target.X + .5f, 0, target.Z + .5f);
+        MovingBuildingId = null;
+        InspectTile(target);
+        return true;
+    }
+    public void CancelMove()
+    {
+        MovingBuildingId = null;
+        if (selected is SettlementTile tile) InspectTile(tile);
+    }
+    public bool DemolishSelected(long expectedId)
+    {
+        if (SelectedBuilding?.Id != expectedId || !Session.TryDemolish(expectedId)) return false;
+        if (buildingNodes.Remove(expectedId, out var node))
+        {
+            node.Visible = false;
+            node.QueueFree();
+        }
+        InventoryChanged?.Invoke();
+        if (selected is SettlementTile tile) InspectTile(tile);
+        return true;
     }
     private Camera3D camera = null!;
     private MeshInstance3D highlight = null!;
@@ -235,6 +278,14 @@ public partial class SettlementView : Node3D
     {
         selected = tile;
         var result = Session.CheckPlacement(tile, buildType == null ? previewWidth : 1, 1, buildType == null && rotated);
+        UpdateHighlight(tile);
+        TileSelected?.Invoke(tile, result);
+        return result;
+    }
+
+    private void UpdateHighlight(SettlementTile tile)
+    {
+        var result = Session.CheckPlacement(tile, buildType == null ? previewWidth : 1, 1, buildType == null && rotated);
         int width = buildType != null || rotated ? 1 : previewWidth;
         int depth = buildType != null ? 1 : rotated ? previewWidth : 1;
         highlight.Visible = StartingRegion.InPreview(tile);
@@ -246,8 +297,6 @@ public partial class SettlementView : Node3D
             PlacementResult.NeedsClearing => new Color("#efc45b"),
             _ => new Color("#ee8475")
         });
-        TileSelected?.Invoke(tile, result);
-        return result;
     }
 
     public bool ClearSelectedVegetation()
@@ -263,10 +312,10 @@ public partial class SettlementView : Node3D
     }
 
     private static StandardMaterial3D Material(Color color) => new() { AlbedoColor = color, Roughness = .9f };
-    private MeshInstance3D Box(Vector3 position, Vector3 size, Color color)
+    private MeshInstance3D Box(Vector3 position, Vector3 size, Color color, Node3D? parent = null)
     {
         var node = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = position, MaterialOverride = Material(color) };
-        AddChild(node);
+        (parent ?? this).AddChild(node);
         return node;
     }
     private Node3D Tree(Vector3 position)

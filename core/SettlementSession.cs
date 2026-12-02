@@ -1,19 +1,21 @@
 namespace Tower.Core;
 
-public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs);
-public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds);
-public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials }
+public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0);
+public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0);
+public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit }
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-extraction-v1";
+    public const string RulesVersion = "settlement-extraction-v2";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
     public SettlementInventory Inventory { get; private set; } = SettlementInventory.CreateNew();
     private readonly List<ExtractionBuilding> buildings = new();
+    private long nextId = 1;
+    public const int StartingWarehouseLimit = 1;
     public IReadOnlyList<ExtractionBuilding> Buildings => buildings.AsReadOnly();
     public int PlayerLevel => 1;
     public int HeadquartersLevel => 1;
@@ -23,7 +25,9 @@ public sealed class SettlementSession
         new ExtractionDefinition("lumber", "wood", 2, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 1) })),
         new ExtractionDefinition("quarry", "stone", 2, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 1) })),
         new ExtractionDefinition("copper-mine", "copper", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
-        new ExtractionDefinition("iron-mine", "iron", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) }))
+        new ExtractionDefinition("iron-mine", "iron", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
+        new ExtractionDefinition("raw-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Raw, 12),
+        new ExtractionDefinition("crafted-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Crafted, 8)
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
@@ -54,10 +58,19 @@ public sealed class SettlementSession
         var def = Definition(typeId);
         if (BuildingAt(tile) != null) return BuildResult.Occupied;
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
-        var deposit = EligibleDeposit(def, tile);
-        if (deposit is null) return BuildResult.NoEligibleDeposit;
-        if (buildings.Count(b => b.DepositId == deposit.Value.Id) >= StartingDepositLimit) return BuildResult.DepositLimit;
-        if (buildings.Count >= StartingExtractionLimit) return BuildResult.PlayerLimit;
+        if (def.WarehouseCategory is not null)
+        {
+            if (buildings.Count(b => b.TypeId == typeId) >= StartingWarehouseLimit * HeadquartersLevel)
+                return BuildResult.HeadquartersLimit;
+        }
+        else
+        {
+            var deposit = EligibleDeposit(def, tile);
+            if (deposit is null) return BuildResult.NoEligibleDeposit;
+            if (buildings.Count(b => b.DepositId == deposit.Value.Id) >= StartingDepositLimit) return BuildResult.DepositLimit;
+            if (buildings.Count(b => Definition(b.TypeId).WarehouseCategory is null) >= StartingExtractionLimit)
+                return BuildResult.PlayerLimit;
+        }
         return Inventory.TryBatch(def.Costs, []) is null ? BuildResult.InsufficientMaterials : BuildResult.Allowed;
     }
 
@@ -66,10 +79,14 @@ public sealed class SettlementSession
         var result = CheckBuild(typeId, tile);
         if (result != BuildResult.Allowed) return result;
         var definition = Definition(typeId);
-        var deposit = EligibleDeposit(definition, tile)!.Value;
+        var deposit = definition.WarehouseCategory is null ? EligibleDeposit(definition, tile)!.Value.Id : "";
         var next = Inventory.TryBatch(definition.Costs, [])!;
-        // There is no external effect or second thread between validation and commit.
-        buildings.Add(new ExtractionBuilding(buildings.Count + 1L, typeId, tile, deposit.Id, 0));
+        if (definition.WarehouseCategory is MaterialCategory category)
+            next = next.AddWarehouseCapacity(category, definition.CapacityBonus);
+        long id = nextId;
+        long followingId = checked(id + 1);
+        buildings.Add(new ExtractionBuilding(id, typeId, tile, deposit, 0));
+        nextId = followingId;
         Inventory = next;
         return BuildResult.Allowed;
     }
@@ -83,16 +100,74 @@ public sealed class SettlementSession
         {
             var building = buildings[i];
             var def = Definition(building.TypeId);
+            if (def.WarehouseCategory is not null) continue;
             int elapsed = building.ElapsedSeconds + 1;
             if (elapsed >= def.IntervalSeconds)
             {
                 var next = Inventory.TryBatch([], [new MaterialAmount(def.ResourceId, 1)]);
-                if (next != null) { Inventory = next; credited++; }
+                if (next != null)
+                {
+                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + 1) };
+                    Inventory = next;
+                    credited++;
+                }
                 elapsed = 0;
             }
             buildings[i] = building with { ElapsedSeconds = elapsed };
         }
         return credited;
+    }
+
+    // Atomic layout edits: validate the complete final arrangement, not intermediate moves.
+    public bool TryRelocate(IReadOnlyDictionary<long, SettlementTile> destinations)
+    {
+        if (destinations.Count == 0 || destinations.Keys.Any(id => !buildings.Any(b => b.Id == id))) return false;
+        var final = new List<ExtractionBuilding>(buildings.Count);
+        var occupied = new HashSet<SettlementTile>();
+        var deposits = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var b in buildings)
+        {
+            var tile = destinations.TryGetValue(b.Id, out var target) ? target : b.Tile;
+            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || !occupied.Add(tile)) return false;
+            var def = Definition(b.TypeId);
+            string depositId = "";
+            if (def.WarehouseCategory is null)
+            {
+                var deposit = EligibleDeposit(def, tile);
+                if (deposit is null) return false;
+                depositId = deposit.Value.Id;
+                int count = deposits.GetValueOrDefault(depositId) + 1;
+                if (count > StartingDepositLimit) return false;
+                deposits[depositId] = count;
+            }
+            final.Add(b with { Tile = tile, DepositId = depositId });
+        }
+        buildings.Clear();
+        buildings.AddRange(final);
+        return true;
+    }
+
+    public IReadOnlyList<MaterialAmount> DemolitionRefund(long id)
+    {
+        var building = buildings.FirstOrDefault(b => b.Id == id);
+        if (building is null) return Array.Empty<MaterialAmount>();
+        // Prototype refund: floor(50%) independently per original cost.
+        return Definition(building.TypeId).Costs.Where(c => c.Quantity >= 2)
+            .Select(c => c with { Quantity = c.Quantity / 2 }).ToArray();
+    }
+
+    public bool TryDemolish(long id)
+    {
+        int index = buildings.FindIndex(b => b.Id == id);
+        if (index < 0) return false;
+        var def = Definition(buildings[index].TypeId);
+        var next = Inventory.RefundInvestedMaterials(DemolitionRefund(id));
+        if (def.WarehouseCategory is MaterialCategory category)
+            foreach (var stock in next.Materials.Values.Where(s => s.Category == category).ToArray())
+                next = next.WithCapacity(stock.Id, checked(stock.Capacity!.Value - def.CapacityBonus));
+        buildings.RemoveAt(index);
+        Inventory = next;
+        return true;
     }
 
     public bool TryClear(SettlementTile tile) => BuildingAt(tile) == null && Region.TryClearVegetation(tile);
