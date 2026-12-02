@@ -237,4 +237,68 @@ finally
     if (Directory.Exists(snapshotDir)) Directory.Delete(snapshotDir, recursive: true);
 }
 
+
+// Controlled local repair and conservative revision comparison.
+string repairDir = Path.Combine(Path.GetTempPath(), "tower-repair-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var primaryStore = new LocalSnapshotStore(Path.Combine(repairDir, "main"), scope);
+    var branchStore = new LocalSnapshotStore(Path.Combine(repairDir, "branch"), scope);
+    var foreignStore = new LocalSnapshotStore(Path.Combine(repairDir, "foreign"), wrongScope);
+    var rev1 = primaryStore.Commit(null, new byte[] { 1 });
+    var sameRoot = branchStore.Commit(null, new byte[] { 1 });
+    var foreign = foreignStore.Commit(null, new byte[] { 1 });
+    var rev2 = primaryStore.Commit(rev1.Fingerprint, new byte[] { 2 });
+    var branch2 = branchStore.Commit(sameRoot.Fingerprint, new byte[] { 9 });
+    var rev3 = primaryStore.Commit(rev2.Fingerprint, new byte[] { 3 });
+    Equal(true, SnapshotRelations.Compare(rev1, sameRoot) == SnapshotRelation.Identical, "identical revision");
+    Equal(true, SnapshotRelations.Compare(rev1, rev2) == SnapshotRelation.LeftIsDirectParent, "direct parent");
+    Equal(true, SnapshotRelations.Compare(rev2, rev1) == SnapshotRelation.RightIsDirectParent, "reverse parent");
+    Equal(true, SnapshotRelations.Compare(rev1, rev3) == SnapshotRelation.UnprovenAncestry, "gap not presumed ancestor");
+    Equal(true, SnapshotRelations.Compare(rev2, branch2) == SnapshotRelation.DifferentAtSameRevision, "same revision fork");
+    Equal(true, SnapshotRelations.Compare(branch2, rev3) == SnapshotRelation.UnprovenAncestry, "wrong parent fingerprint");
+    Equal(true, SnapshotRelations.Compare(rev1, foreign) == SnapshotRelation.DifferentScope, "unrelated scope");
+    Throws<InvalidOperationException>(() => primaryStore.RepairFromBackup(rev2.Fingerprint), "healthy primary cannot roll back");
+
+    string mainDir = Path.Combine(repairDir, "main");
+    string currentPath = Path.Combine(mainDir, "current.snapshot");
+    string previousPath = Path.Combine(mainDir, "previous.snapshot");
+    byte[] damaged = File.ReadAllBytes(currentPath);
+    damaged[72] ^= 0xff;
+    File.WriteAllBytes(currentPath, damaged);
+    byte[] previous = File.ReadAllBytes(previousPath);
+    Throws<InvalidOperationException>(() => primaryStore.RepairFromBackup(rev1.Fingerprint), "wrong recovery fingerprint");
+    Equal(true, File.ReadAllBytes(currentPath).SequenceEqual(damaged), "failed repair leaves primary");
+    var repair = primaryStore.RepairFromBackup(rev2.Fingerprint);
+    Equal(rev2.Fingerprint, repair.Fingerprint, "repair restores exact backup revision");
+    Equal(2L, repair.Revision, "repair does not create progress");
+    Equal(true, primaryStore.Read().Origin == SnapshotOrigin.Primary, "repaired primary available");
+    Equal(true, File.ReadAllBytes(previousPath).SequenceEqual(previous), "backup preserved during repair");
+    string[] evidence = Directory.GetFiles(mainDir, "corrupt-*.snapshot");
+    Equal(1, evidence.Length, "one evidence file");
+    Equal(true, File.ReadAllBytes(evidence[0]).SequenceEqual(damaged), "damaged evidence preserved");
+    Throws<InvalidOperationException>(() => primaryStore.RepairFromBackup(rev2.Fingerprint), "repeated repair cannot roll back");
+    var resumedSave = primaryStore.Commit(repair.Fingerprint, new byte[] { 4 });
+    Equal(3L, resumedSave.Revision, "ordinary commit after repair");
+    Equal(rev2.Fingerprint, resumedSave.ParentFingerprint, "resumed ancestry");
+    Equal(true, SnapshotRelations.Compare(rev3, resumedSave) == SnapshotRelation.DifferentAtSameRevision, "repair fork detectable");
+    File.Delete(currentPath);
+    var missingRepair = primaryStore.RepairFromBackup(rev2.Fingerprint);
+    Equal(rev2.Fingerprint, missingRepair.Fingerprint, "missing primary repair");
+    Equal(1, Directory.GetFiles(mainDir, "corrupt-*.snapshot").Length, "missing file produces no evidence copy");
+
+    var future = File.ReadAllBytes(currentPath);
+    future[8] = 2;
+    File.WriteAllBytes(currentPath, future);
+    Throws<NotSupportedException>(() => primaryStore.RepairFromBackup(rev2.Fingerprint), "incompatible primary not repaired");
+    Equal(true, File.ReadAllBytes(currentPath).SequenceEqual(future), "incompatible bytes preserved");
+    File.WriteAllBytes(currentPath, previous);
+    Throws<InvalidOperationException>(() => new LocalSnapshotStore(mainDir, wrongScope).RepairFromBackup(rev2.Fingerprint),
+        "wrong scope repair rejected after compatible primary");
+}
+finally
+{
+    if (Directory.Exists(repairDir)) Directory.Delete(repairDir, recursive: true);
+}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
