@@ -113,3 +113,25 @@ settlement.benefit_work,+1 work per second
 settlement.benefit_capacity,+4 capacity per eligible material
 settlement.benefit_output,+1 unit per production cycle
 settlement.move_ready,Valid destination · confirm move
+expedition.open_preview,Expedition preview
+expedition.preview_title,Battlefield preview
+expedition.preview_notice,Development only · Towers and rewards not connected
+expedition.health,HQ {0} / {1}
+expedition.wave,Wave {0} / 10
+expedition.final,Final encounter
+expedition.coins_unavailable,Coins —
+expedition.start_wave,Start Wave
+expedition.auto,Auto
+expedition.pause,Pause
+expedition.resume,Resume
+expedition.fit_map,Fit map
+expedition.return,Return to settlement
+expedition.completed,Encounter sequence completed
+expedition.failed,Expedition failed
+expedition.preparation,Preparation
+expedition.paused,Paused
+expedition.active,Wave active
+expedition.upcoming,Upcoming enemies
+expedition.enemy_scout,Scout
+expedition.enemy_guard,Guard
+expedition.enemy_final,Final guardian

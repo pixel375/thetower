@@ -581,6 +581,39 @@ public partial class Main : Control
         manageRow.Visible = false;
         resource.Visible = false;
         RefreshStock();
+        var expeditionButton = new Button { Text = Tr("expedition.open_preview") };
+        var expeditionEntry = Corner(LayoutPreset.BottomRight, -236, -60, -16, -16);
+        expeditionEntry.AddChild(expeditionButton);
+        ExpeditionView? expedition = null;
+        void CloseExpedition()
+        {
+            if (expedition == null) return;
+            var closing = expedition;
+            expedition = null;
+            closing.Visible = false;
+            closing.SetProcess(false);
+            closing.SetProcessUnhandledInput(false);
+            closing.ReturnRequested -= CloseExpedition;
+            RemoveChild(closing);
+            closing.QueueFree();
+            world.SetWorldInteraction(true);
+            hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = true;
+            RefreshStock();
+        }
+        void OpenExpedition()
+        {
+            if (expedition != null) return;
+            CloseConstruction();
+            world.ClearInspection();
+            RefreshManagement();
+            center.Visible = stockPanel.Visible = menuPanel.Visible = false;
+            hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
+            world.SetWorldInteraction(false);
+            expedition = new ExpeditionView();
+            expedition.ReturnRequested += CloseExpedition;
+            AddChild(expedition);
+        }
+        expeditionButton.Pressed += OpenExpedition;
         // A fresh play session must show the world rather than all detailed panels.
         // Exercise the real toggle handlers before the rest of the headless smoke.
         bool panelSwitching = true;
@@ -728,6 +761,47 @@ public partial class Main : Control
                 packagedBattle.ActiveEnemies.Count != 1)
             {
                 GD.PushError("Packaged expedition scheduler smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Real screen transition and native rendered-node checks.
+            string beforePreview = session.Fingerprint();
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            var battlefield = expedition;
+            if (battlefield == null || !battlefield.IsReady || !battlefield.HasCurrentCamera ||
+                world.WorldInteractionEnabled || hud.Visible || !battlefield.CanStart ||
+                battlefield.HealthText != "HQ 100 / 100" || battlefield.WaveText != "Wave 1 / 10" ||
+                !battlefield.StartWave() || battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
+                battlefield.RenderedEnemies != 1)
+            {
+                GD.PushError("Expedition screen entry or spawning smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            long visualId = battlefield.Run.ActiveEnemies[0].Id;
+            Vector3 initialPosition = battlefield.EnemyPosition(visualId);
+            battlefield.SetSpeed(0);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromSeconds(1)) != 0 ||
+                battlefield.EnemyPosition(visualId) != initialPosition)
+            {
+                GD.PushError("Expedition screen pause smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.SetSpeed(4);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 4 ||
+                battlefield.EnemyPosition(visualId) == initialPosition ||
+                session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition screen movement or isolation smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            CloseExpedition();
+            if (expedition != null || !world.WorldInteractionEnabled || !world.HasCurrentCamera ||
+                !hud.Visible || session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition return smoke failed.");
                 GetTree().Quit(1);
                 return;
             }

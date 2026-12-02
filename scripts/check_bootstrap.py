@@ -18,7 +18,8 @@ def source():
     keys = [r[0] for r in rows[1:]]
     require(len(set(keys)) == len(keys), "Duplicate translation key")
     main = (ROOT / "game/Main.cs").read_text(encoding="utf-8")
-    used = set(re.findall(r'\bTr\("([^"]+)"\)', main))
+    sources = '\n'.join(p.read_text(encoding='utf-8') for p in sorted((ROOT / 'game').glob('*.cs')))
+    used = set(re.findall(r'\bTr\("([^"]+)"\)', sources))
     require(set(keys) == used, "Missing or unused bootstrap translation")
     project = (ROOT / "game/project.godot").read_text(encoding="utf-8")
     require('locale/fallback="en"' in project, "Missing English fallback")

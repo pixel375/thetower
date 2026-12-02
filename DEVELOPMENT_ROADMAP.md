@@ -143,7 +143,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.01 — Battlefield, movement paths and wave scheduler
 
-- Status: IN PROGRESS — deterministic route/wave core, CI pending.
+- Status: IN PROGRESS — deterministic route/wave core verified; isolated battlefield preview CI pending.
 - Dependencies: M01
 - Primary decision IDs: C-01, C-02, C-03, C-04, C-05, C-06, C-07, C-11, C-12, M-04, M-05
 - Deliverable and acceptance evidence: Compact fixed map, predetermined path and waves, 10 ordinary waves + final encounter, manual default/persisted auto, pause/1x/2x/4x, preview, remaining-HP breach damage; deterministic ordered spawn completion.
@@ -636,3 +636,11 @@ M02 consolidated QC verified at 3e662d281f5e40e30d58306a708724b50f48efbe, Action
 M03.01 pass 1: immutable integer-mm starter route and validated authored level-one tier-one plan (10 ordinary encounters + mandatory final boss accompanied by ordinary enemies). Pure fixed 10Hz expedition run reducer with scheduled ordered spawns, integer path movement, manual preparation, automatic subsequent wave transitions, wave enemy-count preview, pause and 1/2/4x clock, proportional remaining-health breach damage (provisional ceiling), zero-health and final-boss-breach failure, completion only after all scheduled/active enemies resolved. Explicit damage reducer seam used by test fixtures; no user-facing damage action, tower targeting, rewards, XP, save, or expedition entitlement. This is actual core gameplay scheduling, not a playable screen yet. Starter path, stats, compositions and tick rate provisional. Tests cover gaps, speed, pause, breach, final failure, completed encounters and manual/auto. Native smoke verifies starter plan is accessible from the packaged core. No new tower balancing decisions implemented; new CI pending.
 
 Next: verify new M03.01 CI; add separate original 2.5D battlefield view with route and enemy movement, wave preview and manual/auto/speed controls in a clearly isolated development preview; integrate legitimate expedition entry and tower placement at appropriate gates. Discuss tower tier balancing before finalizing M03.02 content. Preserve M02 carryovers, active/suspended policy and earned-only rewards.
+
+### M03.01 development pass 2
+
+M03.01 pass 1 verified at 4c6418d32057604fc34f28e0e4d4d19f4f837acf, Actions run 46850618961: both native jobs and aggregate success; 8,321 assertions per platform, 24 entry witness checks, 114 keys, 194 export files each, zero compiler warnings/errors, PHP parity/replay, SQLite18 and MariaDB18.
+
+M03.01 pass 2 adds isolated Godot 2.5D battlefield preview, authored route segments, enemy instance meshes and health bars synchronized to actual core movement, HQ health/wave top HUD, upcoming enemy quantities, manual/auto, pause/resume and 1/2/4x buttons, fit/pan/zoom, return to settlement. Settlement interaction and HUD hidden during preview while industrial time continues independently; no real expedition entitlement, reward, tower deployment, player progression, or suspended-run save. Preview is explicitly disposable; no coins fabricated. Native smoke exercises actual screen switch, spawning, pause, speed, position, settlement fingerprint isolation and return. Source localization scan expanded across game C# scripts. Provisional meshes/camera; no visual/Deck verification or persisted auto preference yet. No tower tier balancing finalized.
+
+Next: verify pass 2 native CI; fix regressions, inspect battlefield interaction and timing. Discuss tower-specific tier progression before finalizing M03.02 thresholds. Structural tower placement and upgrade eligibility work can remain threshold-independent pending owner balancing; no fabricated rewards or unlocks.

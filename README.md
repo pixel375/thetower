@@ -92,3 +92,7 @@ Pass 10 verified on both native platforms (6,557 assertions each; https://github
 M02 consolidated QC verified at 3e662d281f5e40e30d58306a708724b50f48efbe, Actions run 46849084227: both native jobs and aggregate successful, 8,273 C# assertions each (+1,716), 24 witness checks, 114 English keys, 194 exported files per platform, zero compiler warnings/errors, native startup/export, PHP parity/replay, SQLite18 and MariaDB18. Scoped M02 foundation accepted; unresolved obligations in docs/M02_QC.md retained.
 
 M03.01 starts deterministic integer battlefield route and wave scheduling core; new CI pending. No playable combat screen or tower crafting yet. See docs/M03_EXPEDITION_ENTRY.md and owner tower-tier clarification in GAME_PLAN.md.
+
+M03.01 pass 1 verified at 4c6418d32057604fc34f28e0e4d4d19f4f837acf, Actions run 46850618961: both native jobs and aggregate success; 8,321 assertions per platform, 24 entry witness checks, 114 keys, 194 export files each, zero compiler warnings/errors, PHP parity/replay, SQLite18 and MariaDB18.
+
+M03.01 pass 2 introduces a disposable battlefield preview accessible from the settlement. Actual core movement and wave controls; no towers or rewards connected. New CI pending.

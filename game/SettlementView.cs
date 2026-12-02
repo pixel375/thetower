@@ -19,6 +19,14 @@ public partial class SettlementView : Node3D
         Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile });
     public event Action? InventoryChanged;
     private double industrialSeconds;
+    public bool WorldInteractionEnabled { get; private set; } = true;
+    public bool HasCurrentCamera => camera.Current;
+    public void SetWorldInteraction(bool enabled)
+    {
+        WorldInteractionEnabled = enabled;
+        Visible = enabled;
+        if (enabled) camera.MakeCurrent();
+    }
     private string? buildType;
     public string? SelectedBuildType => buildType;
     public void ClearInspection()
@@ -247,6 +255,7 @@ public partial class SettlementView : Node3D
             industrialSeconds -= 1;
             AdvanceIndustrialSecond();
         }
+        if (!WorldInteractionEnabled) return;
         var focused = GetViewport().GuiGetFocusOwner();
         if (focused is LineEdit || focused is TextEdit) return;
         bool arrows = focused == null;
@@ -266,7 +275,7 @@ public partial class SettlementView : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (camera == null) return;
+        if (camera == null || !WorldInteractionEnabled) return;
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
         {
             var right = camera.GlobalTransform.Basis.X; right.Y = 0;
