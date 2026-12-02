@@ -1,7 +1,7 @@
 # The Tower — Game Plan / Development Blueprint
 
 Status: **Pre-production — design interview in progress.**
-Working title: The Tower (temporary, not commercially cleared).
+Working codename: The Tower (private development name; commercial title deferred to a separate owner-led naming session, R-05).
 Repository: pixel375/thetower; main branch.
 Reference: [MASTER_CONCEPT.md](MASTER_CONCEPT.md) contains the original variation 2 and proposed additions, not final requirements.
 
@@ -493,6 +493,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **R-04 — Phased international localization before release (APPROVED):** Owner's modified option E, explicitly keep development English-only initially and expand to other languages before commercial release. Follow Q-11's localization-ready architecture from the first implementation pass, but do not maintain parallel translations during initial development or delay core gameplay work for translation. Once the English gameplay text, terminology, Help documentation and interfaces are sufficiently stable, prepare and quality-check additional languages before release. Option E's priority candidates are English, German, Russian, Simplified Chinese, Spanish and Brazilian Portuguese; other candidates may be added depending on workload, demand, translation quality and font/layout readiness. Working interpretation: retain these as planning priorities rather than a guaranteed six-language launch commitment, because the owner emphasized timing rather than confirming a final language list. Confirm actual supported languages before commercial release; provide consistent translations of interfaces, descriptions, Help, warnings and store materials for each advertised supported language, with accurate Steam language-support declarations. Test text expansion, font coverage, locale formatting, controller/handheld usability, missing translation fallback and terminology consistency (Q-10, Q-11). Do not claim voice localization or commit to additional voice production. Subsequent language additions and corrections are free updates (R-01). The exact final list, translation process, review resources, budget and pre-release localization milestone remain open; no paid translation services, localization implementation or store publication authorized.
 
+**R-05 — Private development codename and deferred commercial naming (APPROVED):** Owner's modified option E. Retain The Tower as the private working codename throughout development, including the existing pixel375/thetower repository and internal documentation. It is not the approved commercial title and has not been commercially cleared. The owner intends to conduct a separate research and naming-planning session later; defer candidate generation, name selection, trademark/storefront/search discoverability research and branding decisions to that session. Do not rename the repository or interrupt gameplay development for naming work, and do not use the working codename as a finalized public marketing identity without approval. Working interpretation: keep displayed application title, store-facing metadata, branding assets and localized title strings configurable separately from stable internal content IDs, save identities and backend identifiers so a later name change does not require gameplay rewrites or invalidate progression. Conduct appropriate name clearance and obtain owner approval before public branding or store publication; no claim that any candidate is available, legally cleared or exclusive. The timing of the separate naming session, commercial name, subtitle, logo, domain and trademark strategy remain open. No naming research, registration, public branding or implementation authorized.
+
 Other commercial strategy decisions pending.
 ### S. Prototype and development roadmap
 Pending.
@@ -704,6 +706,7 @@ Pending.
 | R-02 | 2026-12-01 | APPROVED | Modified C: USD $14.99 provisional base-price target, potentially lower depending on development quality; target 30–40% discounts during eligible Steam sales. |
 | R-03 | 2026-12-01 | APPROVED | Modified E: free unlimited-time progression-limited demo with eligible save transfer, starter commander only, no other collectibles/keys, T2 upgrade ceiling, limited buildings/simple towers and clearly marked full-game-only content. |
 | R-04 | 2026-12-01 | APPROVED | Modified E: English-only initial development with localization-ready architecture; expand to reviewed additional languages before release, final language list pending. |
+| R-05 | 2026-12-01 | APPROVED | Modified E: retain The Tower as private development codename; defer commercial name research, branding and clearance to a separate session. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -711,4 +714,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** R-05 — decide the commercial title and branding strategy, including name clearance before release.
+**Next action:** R-06 — decide the scope of optional Steam platform features at commercial release.
