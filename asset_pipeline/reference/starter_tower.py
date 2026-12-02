@@ -164,6 +164,7 @@ def measure(tower, aim):
     minp=Vector((1e6,)*3); maxp=Vector((-1e6,)*3)
     radius=0.0
     triangles=0
+    rotating_objects=set(aim.children_recursive)
     for frame in range(1,26):
         scene.frame_set(frame)
         deps=bpy.context.evaluated_depsgraph_get()
@@ -174,7 +175,7 @@ def measure(tower, aim):
                 if frame==1:
                     mesh.calc_loop_triangles()
                     triangles+=len(mesh.loop_triangles)
-                rotating = aim in obj.parent_recursive
+                rotating = obj in rotating_objects
                 for v in mesh.vertices:
                     p=e.matrix_world @ v.co
                     for k in range(3):
