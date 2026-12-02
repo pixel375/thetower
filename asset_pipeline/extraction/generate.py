@@ -1,173 +1,317 @@
-"""REF-02 one-tile extraction reference studies, original art only."""
+"""REF-02 R2: sculpted early mechanical extraction units and authored state loops."""
 import argparse
 import json
 import math
 from pathlib import Path
 import sys
 import bpy
+import bmesh
 from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"reference"))
 from starter_tower import Tower, render_previews
 
+CLIPS=("Idle","Work","Blocked")
+END=91
+
 class Facility(Tower):
-    def __init__(self, kind):
+    def __init__(self,kind):
         super().__init__(kind)
-        self.root.name="REF02_"+kind
+        self.root.name="REF02_R2_"+kind
         self.kind=kind
+        self.controls=[]
 
-    def base(self):
-        self.box("Rounded stone pad",(0,0,.055),(.94,.94,.11),"stone",bevel=.03)
-        self.box("Stone cap",(0,0,.115),(.89,.89,.045),"stone_edge",bevel=.012)
+    def mesh(self,name,verts,faces,mat,parent=None,smooth=True):
+        data=bpy.data.meshes.new(name)
+        data.from_pydata(verts,[],faces)
+        data.update()
+        bm=bmesh.new()
+        bm.from_mesh(data)
+        bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+        bm.to_mesh(data); bm.free()
+        o=bpy.data.objects.new(name,data)
+        bpy.context.collection.objects.link(o)
+        self.finish(o,name,(0,0,0),mat,parent,0)
+        for face in data.polygons:
+            face.use_smooth=smooth
+        return o
 
-    def roof(self, center, width, depth):
-        x,y,z=center
-        # Two broad sloping panels with softened eaves and a ridge.
-        for side in (-1,1):
-            o=self.box("Sloping timber canopy",(x+side*width*.24,y,z),(.55*width,depth,.055),"wood_light",bevel=.016)
-            o.rotation_euler.y=side*.36
-        self.box("Roof ridge",(x,y,z+.094),(.075,depth,.055),"wood_dark",bevel=.012)
+    def rings(self,name,rings,mat,parent=None,smooth=True):
+        n=len(rings[0])
+        verts=[v for ring in rings for v in ring]
+        faces=[tuple(reversed(range(n))),tuple(range((len(rings)-1)*n,len(rings)*n))]
+        for i in range(len(rings)-1):
+            for j in range(n):
+                k=(j+1)%n
+                faces.append((i*n+j,i*n+k,(i+1)*n+k,(i+1)*n+j))
+        return self.mesh(name,verts,faces,mat,parent,smooth)
 
-    def log(self, x,y,z,length,radius):
-        self.cylinder("Harvested timber",(x,y,z),radius,length,"wood_dark",axis=(0,1,0),sides=20,bevel=.008)
-        for side in (-1,1):
-            self.cylinder("Cut end grain",(x,y+side*(length/2+.002),z),radius*.84,.009,"wood_light",axis=(0,1,0),sides=20,bevel=0)
-            self.cylinder("Heartwood",(x,y+side*(length/2+.007),z),radius*.40,.004,"wood",axis=(0,1,0),sides=12,bevel=0)
+    def sweep(self,name,points,mat,parent=None,axis="Y",sides=10):
+        # Continuous variable-width elliptical cross-section along a shaped spine.
+        # points: x,y,z,half-width,half-depth. Avoid snapped-together beam segments.
+        rings=[]
+        for i,(x,y,z,w,d) in enumerate(points):
+            before=Vector(points[max(0,i-1)][:3])
+            after=Vector(points[min(len(points)-1,i+1)][:3])
+            tangent=(after-before).normalized()
+            side=Vector((0,1,0) if axis=="Y" else (1,0,0))
+            normal=side.cross(tangent).normalized()
+            center=Vector((x,y,z))
+            rings.append([tuple(center+normal*(w*math.cos(math.tau*j/sides))+side*(d*math.sin(math.tau*j/sides))) for j in range(sides)])
+        return self.rings(name,rings,mat,parent)
 
-    def stone(self,name,loc,size,phase):
-        # Rounded irregular rock with varied rings, no copied texture or primitive faceting.
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=1)
+    def plinth(self,kind):
+        # Scaled irregular rounded rectangle with sloped lip, not a large square block.
+        rings=[]
+        for z,scale in [(0,.87),(.021,.98),(.075,1),(.102,.94),(.116,.86)]:
+            ring=[]
+            for j in range(32):
+                a=math.tau*j/32
+                x=math.copysign(abs(math.cos(a))**.54,math.cos(a))
+                y=math.copysign(abs(math.sin(a))**.54,math.sin(a))
+                wobble=1+.018*math.sin(3*a)+.012*math.cos(5*a)
+                ring.append((.459*x*scale*wobble,.446*y*scale*wobble,z))
+            rings.append(ring)
+        self.rings("Sculpted beveled work yard",rings,"stone")
+        self.box("Inset worn work surface",(0,0,.112),(.70,.70,.023),"stone_edge",bevel=.009)
+
+    def rock(self,name,loc,radii,phase,mat="stone"):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=10,radius=1)
         o=bpy.context.object
         for v in o.data.vertices:
-            v.co *= 1+.09*math.sin(v.co.x*7+phase)*math.cos(v.co.y*5+v.co.z*3)
-            v.co.x*=size[0]
-            v.co.y*=size[1]
-            v.co.z*=size[2]
-        self.finish(o,name,loc,"stone",self.root,0)
-        for p in o.data.polygons:
-            p.use_smooth=True
+            co=v.co
+            shape=1+.13*math.sin(co.x*5+co.z*3+phase)*math.cos(co.y*4-phase)+.035*math.sin(co.z*9)
+            co.x*=radii[0]*shape; co.y*=radii[1]*shape; co.z*=radii[2]*shape
+        self.finish(o,name,loc,mat,self.root,0)
+        for face in o.data.polygons: face.use_smooth=True
+        return o
+
+    def log(self,name,x,y,z,length,radius,parent):
+        rings=[]
+        for k,t in enumerate((0,.06,.35,.70,.94,1)):
+            ring=[]
+            for j in range(16):
+                a=math.tau*j/16
+                rr=radius*(1-.10*t)*(1+.055*math.sin(5*a+1.1*t))
+                ring.append((x+rr*math.cos(a)+.013*math.sin(t*math.pi),
+                             y+(t-.5)*length,z+rr*math.sin(a)))
+            rings.append(ring)
+        self.rings(name,rings,"wood_dark",parent)
+        for side in (-1,1):
+            yy=y+side*(length/2+.003)
+            self.cylinder("Cut timber face",(x,yy,z),radius*.82,.009,"wood_light",parent,axis=(0,1,0),sides=16,bevel=0)
+            self.cylinder("Heartwood ring",(x,yy+side*.005,z),radius*.44,.004,"wood",parent,axis=(0,1,0),sides=12,bevel=0)
+
+    def torus(self,name,loc,major,minor,mat,parent=None,axis="Y"):
+        bpy.ops.mesh.primitive_torus_add(major_segments=24,minor_segments=8,major_radius=major,minor_radius=minor)
+        o=bpy.context.object
+        self.finish(o,name,loc,mat,parent,0)
+        if axis=="Y": o.rotation_euler.x=math.pi/2
+        elif axis=="X": o.rotation_euler.y=math.pi/2
+        for face in o.data.polygons: face.use_smooth=True
+        return o
+
+    def pivot(self,name,loc,parent=None):
+        o=self.empty(name,loc,parent or self.root)
+        self.controls.append(o)
+        return o
 
     def lumber(self):
-        self.base()
-        # Half-open forestry shed with visible log handling, not a sawmill.
-        for x in (-.32,.08):
-            for y in (-.30,.28):
-                self.box("Canopy post",(x,y,.43),(.087,.087,.62),"wood",bevel=.014)
-        for y in (-.30,.28):
-            self.beam("Gable tie",(-.36,y,.70),(.12,y,.70),.085,.075,"wood_dark")
-        self.box("Backboard",(-.13,-.315,.42),(.43,.065,.48),"wood",bevel=.02)
-        self.roof((-.12,-.015,.775),.51,.70)
-        for y in (-.24,.24):
-            self.beam("Log cradle",(.15,y,.17),(.40,y,.23),.062,.065,"wood_dark")
-        self.log(.23,.06,.205,.49,.07)
-        self.log(.37,.06,.205,.49,.065)
-        self.log(.30,.04,.326,.43,.066)
-        # Compact winch with rope drum and rotating handle.
-        self.box("Winch stand",(-.13,.19,.25),(.24,.21,.26),"wood_dark",bevel=.021)
-        self.box("Winch bearing",(-.13,.19,.395),(.25,.17,.09),"teal",bevel=.016)
-        pivot=self.empty("work_pivot",(-.13,.22,.445),self.root)
-        self.cylinder("Rope drum",(0,0,0),.083,.14,"rope",pivot,axis=(0,1,0),sides=24)
+        self.plinth("lumber")
+        # A single graceful timber portal carries the winch and the log-loading bay.
+        # Continuous sweep gives a carved, tapered silhouette in place of posts + roof.
+        for y in (-.24,.025):
+            pts=[(-.34,y,.14,.064,.066),(-.35,y,.29,.070,.066),(-.32,y,.48,.063,.065),
+                 (-.25,y,.66,.062,.06),(-.14,y,.78,.065,.06),(0,y,.815,.065,.06),
+                 (.14,y,.78,.065,.06),(.25,y,.66,.062,.06),(.32,y,.48,.063,.065),
+                 (.35,y,.29,.070,.066),(.34,y,.14,.064,.066)]
+            self.sweep("Continuous laminated timber portal",pts,"wood",sides=12)
+        # Shaped cap and diagonal braces tie both arches together.
+        for x,z in [(-.245,.66),(0,.815),(.245,.66)]:
+            self.beam("Portal tie",(x,-.29,z),(x,.078,z),.075,.075,"wood_dark",bevel=.014)
+        for x in (-.33,.33):
+            self.sweep("Curved outrigger",[(x,.29,.15,.046,.043),(x,.20,.26,.049,.043),(x,.085,.43,.055,.045),(x,.025,.57,.054,.045)],"wood_dark",axis="X")
+            self.box("Fitted iron foot",(x,.025,.145),(.145,.15,.07),"metal",bevel=.014)
+        # Crown saddle with sculpted silhouette, color accent visible from above.
+        self.sweep("Curved teal crown",[(-.22,-.11,.746,.023,.15),(-.12,-.11,.845,.025,.15),
+             (0,-.11,.875,.027,.15),(.12,-.11,.845,.025,.15),(.22,-.11,.746,.023,.15)],"teal",sides=10)
+        self.cylinder("Winch axle",(-.245,.035,.46),.045,.24,"metal",axis=(0,1,0),sides=20)
+        drum=self.pivot("work_pivot",(-.245,.075,.46))
+        self.cylinder("Wound rope barrel",(0,0,0),.086,.14,"rope",drum,axis=(0,1,0),sides=24)
         for y in (-.082,.082):
-            self.cylinder("Winch flange",(0,y,0),.105,.027,"metal",pivot,axis=(0,1,0),sides=24)
-        self.beam("Crank arm",(0,.106,0),(.11,.106,0),.042,.036,"metal",pivot)
-        self.cylinder("Crank grip",(.11,.15,0),.035,.075,"wood_light",pivot,axis=(0,1,0),sides=16)
-        # Visible stationary line guide; no actual logistics or resource depletion.
-        self.empty("work_anchor",(-.13,.22,.445),self.root)
-        return pivot
+            self.torus("Rounded drum rim",(0,y,0),.099,.016,"metal",drum)
+        self.torus("Hand wheel",(0,.112,0),.116,.018,"wood_dark",drum)
+        for a in (0,math.tau/3,2*math.tau/3):
+            self.beam("Wheel spoke",(0,.112,0),(.103*math.cos(a),.112,.103*math.sin(a)),.024,.024,"wood_light",drum,bevel=.005)
+        self.cylinder("Offset crank grip",(.100,.145,0),.025,.070,"wood_light",drum,axis=(0,1,0),sides=12,bevel=.004)
+        self.cylinder("Crown pulley",(0,-.04,.715),.072,.055,"metal",axis=(1,0,0),sides=24)
+        # Hanging hook with visible line, articulated sway and a log sled on fitted rails.
+        hook=self.pivot("hook_sway",(0,.005,.715))
+        self.cylinder("Suspended rope",(0,0,-.145),.012,.29,"rope",hook,sides=10,bevel=0)
+        self.sweep("Forged open hook",[(0,0,-.274,.022,.025),(0,0,-.325,.023,.024),
+            (.022,0,-.347,.024,.023),(.055,0,-.335,.019,.021),(.065,0,-.302,.013,.016)],"metal",hook,sides=10)
+        for x in (-.025,.27):
+            self.sweep("Shaped sled runner",[(x,-.34,.155,.029,.028),(x,-.24,.145,.032,.03),
+                (x,.18,.145,.032,.03),(x,.32,.164,.029,.028)],"wood_dark",axis="X")
+        sled=self.pivot("log_sled",(.125,.045,.197))
+        for y in (-.16,.16):
+            self.sweep("U-shaped log cradle",[(-.156,y,.025,.026,.036),(-.12,y,-.035,.025,.036),
+                (0,y,-.050,.024,.036),(.12,y,-.035,.025,.036),(.156,y,.025,.026,.036)],"wood",sled)
+        self.log("Tapered harvested log",-.068,0,.035,.47,.073,sled)
+        self.log("Second harvested log",.070,-.018,.032,.44,.068,sled)
+        self.log("Top timber",.004,-.027,.143,.38,.063,sled)
+        self.empty("work_anchor",(.125,.10,.36),self.root)
+        return drum,hook,sled
 
     def quarry(self):
-        self.base()
-        # Low masonry sorting pad, reinforced timber derrick, visible rock load.
-        for x in (-.32,.32):
-            self.box("Quarry wall",(x,-.20,.225),(.15,.46,.20),"stone",bevel=.024)
-            self.box("Wall coping",(x,-.20,.335),(.17,.47,.055),"stone_edge",bevel=.014)
-        for x,y,z,s in [(-.25,.19,.22,(.12,.11,.10)),(-.10,.31,.225,(.13,.10,.11)),
-                         (-.28,.33,.26,(.09,.09,.08)),(.06,.29,.205,(.09,.09,.09))]:
-            self.stone("Sorted rough stone",(x,y,z),s,x*17+y*3)
-        for x in (-.25,.25):
-            self.beam("Derrick leg",(x,-.31,.14),(x,-.15,.67),.09,.09,"wood",bevel=.017)
-            self.beam("Derrick rear brace",(x,.10,.15),(x,-.15,.60),.075,.075,"wood_dark")
-        self.box("Crosshead",(0,-.15,.675),(.60,.13,.12),"wood_dark",bevel=.018)
-        self.cylinder("Hinge pin",(0,-.15,.69),.046,.37,"metal",axis=(1,0,0),sides=20)
-        pivot=self.empty("work_pivot",(0,-.15,.69),self.root)
-        self.beam("Rock breaker lever",(0,-.13,0),(0,.40,0),.108,.105,"wood",pivot,bevel=.018)
-        self.box("Stone hammer head",(0,.37,-.085),(.18,.16,.16),"stone_edge",pivot,bevel=.028)
-        self.box("Hammer iron shoe",(0,.37,-.165),(.15,.13,.035),"metal",pivot,bevel=.007)
-        self.box("Lever counterweight",(0,-.12,.065),(.15,.14,.14),"stone",pivot,bevel=.027)
-        self.box("Sorting tray",(.22,.20,.165),(.32,.32,.07),"wood_dark",bevel=.016)
-        for x in (.07,.37):
-            self.box("Tray side",(x,.20,.22),(.038,.32,.12),"wood_light",bevel=.008)
-        self.stone("Stone at work point",(0,.23,.22),(.11,.105,.095),2)
-        self.empty("work_anchor",(0,.23,.32),self.root)
-        return pivot
+        self.plinth("quarry")
+        # Rounded carved rock face forms the rear mass; crusher structure rises from it.
+        self.rock("Main carved outcrop",(-.23,-.19,.30),(.20,.21,.23),2)
+        self.rock("Rear outcrop shoulder",(.13,-.24,.27),(.23,.15,.18),4,"stone_edge")
+        self.rock("Low flank rock",(-.32,.05,.20),(.108,.14,.12),8)
+        self.rock("Right foundation rock",(.29,-.05,.19),(.13,.13,.11),1)
+        # Two swept buttresses converge into a shaped stamp-mill crown.
+        for x in (-.245,.245):
+            self.sweep("Curved stamp-mill buttress",[(x,-.15,.14,.070,.065),(x,-.15,.30,.067,.063),
+                (x*.87,-.12,.48,.063,.06),(x*.78,-.04,.67,.057,.055),
+                (x*.72,.015,.84,.052,.054)],"wood_dark",sides=12)
+        self.sweep("Shaped crown arch",[(-.24,.015,.72,.061,.068),(-.17,.015,.83,.061,.068),
+             (0,.015,.89,.063,.074),(.17,.015,.83,.061,.068),(.24,.015,.72,.061,.068)],"wood",sides=12)
+        self.sweep("Teal crown strap",[(-.18,.025,.833,.026,.077),(0,.025,.921,.028,.081),
+            (.18,.025,.833,.026,.077)],"teal",sides=10)
+        # Vertical ram: paired guides and a shaped forged cap around the sliding shaft.
+        for x in (-.12,.12):
+            self.cylinder("Polished guide rail",(x,.06,.57),.023,.47,"metal",sides=16,bevel=.004)
+        self.box("Guide collar",(0,.06,.705),(.30,.125,.085),"teal",bevel=.018)
+        ram=self.pivot("work_pivot",(0,.06,.49))
+        self.cylinder("Stamp ram shaft",(0,0,.12),.037,.33,"metal",ram,sides=20)
+        self.rings("Forged tapered crusher head",[
+             [(r*math.cos(math.tau*j/12),r*math.sin(math.tau*j/12),z) for j in range(12)]
+             for z,r in [(-.083,.082),(-.067,.105),(-.015,.122),(.038,.098),(.071,.057)]
+        ],"metal",ram)
+        self.cylinder("Hammer iron shoe",(0,0,-.087),.080,.015,"stone_edge",ram,sides=16,bevel=.004)
+        pulley=self.pivot("pulley_drive",(0,-.085,.765))
+        self.torus("Counterweight drive wheel",(0,0,0),.092,.017,"wood_light",pulley,axis="X")
+        for a in (0,math.tau/3,2*math.tau/3):
+            self.beam("Drive spoke",(0,0,0),(0,.085*math.cos(a),.085*math.sin(a)),.021,.021,"metal",pulley,bevel=.004)
+        weight=self.pivot("counterweight",(.31,-.12,.48))
+        self.cylinder("Weight cord",(0,0,.09),.009,.19,"rope",weight,sides=8,bevel=0)
+        self.rings("Rounded counterweight",[
+            [(r*math.cos(math.tau*j/12),r*math.sin(math.tau*j/12),z) for j in range(12)]
+            for z,r in [(-.10,.050),(-.075,.067),(.015,.067),(.04,.046)]
+        ],"stone_edge",weight)
+        # Connected anvil and scoop-like sloping chute, formed as one custom mesh.
+        self.rock("Stone at stamp point",(0,.06,.209),(.104,.105,.081),7,"stone")
+        self.rings("Curved stone chute",[
+          [(-w,y,z),(-w,y,z+.070),(-w*.77,y,z+.026),(w*.77,y,z+.026),(w,y,z+.070),(w,y,z),(0,y,z-.027)]
+          for y,z,w in [(.10,.19,.12),(.20,.175,.135),(.30,.135,.15),(.40,.108,.155)]
+        ],"wood",smooth=False)
+        for x,y,z,rr,phase in [(-.16,.33,.17,.067,1),(.14,.32,.17,.065,3),(.01,.37,.157,.048,5),(-.11,.26,.19,.052,9)]:
+            self.rock("Sorted broken stone",(x,y,z),(rr,rr*.85,rr*.8),phase)
+        self.empty("work_anchor",(0,.06,.29),self.root)
+        return ram,pulley,weight
+
+    def animate(self,controls):
+        # Independent authored action for each controlled transform in each state.
+        # Named NLA tracks merge per-state channels across objects in glTF.
+        if self.kind=="lumber":
+            # rotation Y for drum, rotation X for hook, local Y translation for sled.
+            specs=[
+                ("rotation_euler",1,{"Idle":[(1,0),(31,.06),(61,-.035),(END,0)],
+                  "Work":[(1,0),(12,.18),(32,1.65),(49,3.2),(67,4.8),(82,math.tau-.12),(END,math.tau)],
+                  "Blocked":[(1,.18),(14,.30),(24,.18),(END,.18)]}),
+                ("rotation_euler",0,{"Idle":[(1,0),(23,.07),(46,0),(69,-.07),(END,0)],
+                  "Work":[(1,0),(20,-.10),(42,.16),(64,-.08),(END,0)],
+                  "Blocked":[(1,.11),(15,.15),(32,.11),(END,.11)]}),
+                ("location",1,{"Idle":[(1,0),(46,.004),(END,0)],
+                  "Work":[(1,0),(12,-.012),(39,.060),(56,.060),(76,-.010),(END,0)],
+                  "Blocked":[(1,.039),(14,.049),(25,.039),(END,.039)]})
+            ]
+        else:
+            specs=[
+                ("location",2,{"Idle":[(1,0),(31,.009),(61,.002),(END,0)],
+                  "Work":[(1,0),(22,.055),(34,.055),(40,-.105),(43,-.098),(48,-.105),(64,-.005),(END,0)],
+                  "Blocked":[(1,-.065),(12,-.073),(20,-.065),(END,-.065)]}),
+                ("rotation_euler",0,{"Idle":[(1,0),(24,.045),(69,-.045),(END,0)],
+                  "Work":[(1,0),(22,.55),(34,.55),(40,-.75),(48,-.70),(65,.06),(END,0)],
+                  "Blocked":[(1,-.44),(12,-.49),(21,-.44),(END,-.44)]}),
+                ("location",2,{"Idle":[(1,0),(45,.014),(END,0)],
+                  "Work":[(1,0),(22,-.045),(34,-.045),(40,.095),(48,.092),(65,.006),(END,0)],
+                  "Blocked":[(1,.060),(12,.064),(21,.060),(END,.060)]})
+            ]
+        for obj,(path,axis,states) in zip(controls,specs):
+            baseline=getattr(obj,path)[axis]
+            obj.animation_data_create()
+            for name in CLIPS:
+                for frame,value in states[name]:
+                    getattr(obj,path)[axis]=baseline+value
+                    obj.keyframe_insert(data_path=path,index=axis,frame=frame)
+                action=obj.animation_data.action
+                action.name=obj.name+"_"+name
+                obj.animation_data.action=None
+                track=obj.animation_data.nla_tracks.new()
+                track.name=name
+                strip=track.strips.new(name,1,action)
+                strip.blend_type="REPLACE"
+                strip.extrapolation="NOTHING"
+                track.mute=True
+            getattr(obj,path)[axis]=baseline
+
+    def choose_clip(self,name):
+        for obj in self.controls:
+            for track in obj.animation_data.nla_tracks:
+                track.mute=track.name!=name
+        bpy.context.scene.frame_set(1)
 
     def build_facility(self):
-        pivot=getattr(self,self.kind)()
+        controls=getattr(self,self.kind)()
         self.empty("selection_anchor",(0,0,0),self.root)
-        # One closed work cycle, use quarter steps for rotating drum to preserve
-        # rotation during glTF quaternion sampling. Idle/blocked are preview poses.
-        if self.kind=="lumber":
-            axis=1
-            keys=[(1,0),(16,math.pi/2),(31,math.pi),(46,3*math.pi/2),(61,math.tau)]
-        else:
-            axis=0
-            keys=[(1,0),(15,.22),(30,-.38),(40,-.35),(61,0)]
-        for frame,val in keys:
-            pivot.rotation_euler[axis]=val
-            pivot.keyframe_insert(data_path="rotation_euler",index=axis,frame=frame)
-        action=pivot.animation_data.action
-        action.name="Work"
-        # Blender 4.5 channelbag supports layered actions; the default eased
-        # interpolation is intentional for the lever and hand-driven crank.
-        return pivot
+        self.animate(controls)
 
 def measure(facility):
     scene=bpy.context.scene
     meshes=[o for o in scene.objects if o.type=="MESH"]
     lo=Vector((1e6,)*3); hi=Vector((-1e6,)*3)
     tris=0
-    for frame in range(1,62):
-        scene.frame_set(frame)
-        deps=bpy.context.evaluated_depsgraph_get()
-        for obj in meshes:
-            e=obj.evaluated_get(deps)
-            mesh=e.to_mesh()
-            try:
-                if frame==1:
-                    mesh.calc_loop_triangles()
-                    tris+=len(mesh.loop_triangles)
-                for v in mesh.vertices:
-                    p=e.matrix_world@v.co
-                    for k in range(3):
-                        lo[k]=min(lo[k],p[k]); hi[k]=max(hi[k],p[k])
-            finally:
-                e.to_mesh_clear()
-    scene.frame_set(1)
-    assert abs(lo.z)<.002 and max(abs(lo.x),abs(lo.y),abs(hi.x),abs(hi.y))<=.5, (lo,hi)
+    for name in CLIPS:
+        facility.choose_clip(name)
+        for frame in range(1,END+1):
+            scene.frame_set(frame)
+            deps=bpy.context.evaluated_depsgraph_get()
+            for obj in meshes:
+                e=obj.evaluated_get(deps); mesh=e.to_mesh()
+                try:
+                    if name=="Idle" and frame==1:
+                        mesh.calc_loop_triangles()
+                        tris+=len(mesh.loop_triangles)
+                    for v in mesh.vertices:
+                        p=e.matrix_world@v.co
+                        for k in range(3):
+                            lo[k]=min(lo[k],p[k]); hi[k]=max(hi[k],p[k])
+                finally:
+                    e.to_mesh_clear()
+    facility.choose_clip("Idle")
+    assert abs(lo.z)<.002 and max(abs(lo.x),abs(lo.y),abs(hi.x),abs(hi.y))<=.5,(lo,hi)
     assert .55 <= hi.z <= 1.15,(lo,hi)
-    return {"gameplay_id":facility.kind,"footprint_tiles":[1,1],"tile_model_units":1.0,
+    return {"gameplay_id":facility.kind,"art_revision":2,"footprint_tiles":[1,1],"tile_model_units":1.0,
             "bounds_min":list(lo),"bounds_max":list(hi),"triangles":tris,"mesh_objects":len(meshes),
-            "material_count":len(facility.materials),"clip":"Work","status":"CANDIDATE",
-            "provenance":"original geometry and packed REF01 style textures",
-            "work_state_preview":"Work loop; Idle rest; Blocked stationary mid-cycle"}
+            "material_count":len(facility.materials),"clips":list(CLIPS),"status":"CANDIDATE",
+            "provenance":"original sculpted sweep/ring geometry and packed REF01 style textures",
+            "work_state_preview":"three independent authored loops; work and idle coupled mechanism motion; loaded blocked pose"}
 
-def compact(facility,pivot):
-    # Preserve editable individual parts in source .blend; consolidate exported
-    # static/moving pieces by parent and material, leaving named sockets intact.
-    for parent in (facility.root,pivot):
+def compact(facility):
+    for parent in [facility.root]+facility.controls:
         groups={}
         for obj in list(parent.children):
             if obj.type=="MESH":
                 groups.setdefault(obj.data.materials[0].name,[]).append(obj)
         for mat,objects in groups.items():
             bpy.ops.object.select_all(action="DESELECT")
-            for o in objects:
-                o.select_set(True)
+            for o in objects: o.select_set(True)
             bpy.context.view_layer.objects.active=objects[0]
             bpy.ops.object.convert(target="MESH")
-            if len(objects)>1:
-                bpy.ops.object.join()
-            bpy.context.object.name=("Static_" if parent==facility.root else "Work_")+mat
+            if len(objects)>1: bpy.ops.object.join()
+            bpy.context.object.name=parent.name+"_"+mat
     bpy.ops.object.select_all(action="DESELECT")
 
 def main():
@@ -179,19 +323,23 @@ def main():
     scene=bpy.context.scene
     scene.render.fps=30
     scene.frame_start=1
-    scene.frame_end=61
+    scene.frame_end=END
     facility=Facility(args.kind)
-    pivot=facility.build_facility()
+    facility.build_facility()
     report=measure(facility)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(args.output.with_suffix(".blend")))
     source_meshes=report["mesh_objects"]
-    compact(facility,pivot)
+    compact(facility)
     report=measure(facility)
     report["source_mesh_objects"]=source_meshes
+    for obj in facility.controls:
+        for track in obj.animation_data.nla_tracks: track.mute=False
     result=bpy.ops.export_scene.gltf(filepath=str(args.output),export_format="GLB",
-        export_yup=True,export_apply=True,export_animations=True,export_cameras=False,export_lights=False)
+        export_yup=True,export_apply=True,export_animations=True,export_animation_mode="NLA_TRACKS",
+        export_cameras=False,export_lights=False)
     assert "FINISHED" in result
+    facility.choose_clip("Idle")
     args.output.with_suffix(".json").write_text(json.dumps(report,indent=2)+"\n")
     render_previews(args.output.parent/args.output.stem)
     print("REF02_MODEL_OK",json.dumps(report))
