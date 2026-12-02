@@ -1,6 +1,6 @@
 # M01 — Foundation quality-control and entry gates
 
-Working review after successful pass 12 native matrix jobs; pass 13 CI pending. Not milestone acceptance.
+Working review after pass 13 partial CI (Linux tool installation rate-limited); pass 14 CI fix pending. Not milestone acceptance.
 
 | Subpass | Verified evidence | Remaining work |
 | --- | --- | --- |
@@ -34,3 +34,9 @@ Pass 13: fix report truncation risk by generating consent-gated JSON before file
 2. REV-06: recommended permit each civilization to retain its own suspended expedition, but only one running at any time; the suspended civilization cannot manage its settlement until resume/withdraw, and its participating loadout remains locked against ordinary transfer. Another independent civilization may play; no reward rerolls or duplication. Alternative: one unfinished expedition account-wide, requiring resume/withdraw before another begins. Neither choice has been implemented or approved here.
 
 M02 preparation may document provisional data and scenarios without implementing policy-dependent gameplay. Formal milestone transition requires owner resolution and acceptance under current roadmap. Do not spend more passes on synthetic backend expansion; M09 retains actual provenance and hosting validation.
+
+Pass 13 at 37bf1a5630c919ab439539319124ac0aa91814ad, run 46827976943: 6,199 C# assertions on both platforms, benchmark checksum d9ee7db1845951d9 on each; Linux PHP parity, SQLite 18 and MariaDB 18 checks passed. Windows editor/export/startup and 194-file audit passed, zero build warnings/errors. Linux failed at unauthenticated GitHub release metadata API rate limit before Godot installation; no Linux native build/export acceptance for this revision. Aggregate report job succeeded in recording the failed matrix.
+
+Pass 14 removes unauthenticated release metadata API lookup from native CI. Direct official release URLs with mandatory pinned SHA-256 hashes for Linux/Windows editors and .NET templates, obtained from official godot-builds 4.7.2-stable release metadata. Bounded three attempts with timeout and partial file cleanup, no unverified download accepted. No additional jobs, cache storage, paid runners or game code changes. New CI pending. Existing actions/checkout and setup-dotnet v4 runner Node.js deprecation warning remains a separate maintenance item; not the failure cause.
+
+See [M02 settlement entry preparation](M02_SETTLEMENT_ENTRY.md). Next: verify the pass 14 native CI fix, resolve REV-04/Q-07 and REV-06 with owner, complete foundation acceptance, then implement M02.01 from the settlement entry plan. No unapproved gameplay policy assumed.
