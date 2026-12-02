@@ -59,12 +59,16 @@ func _run() -> void:
 			var rest_positions: Array[Vector3] = []
 			var rest_rotations: Array[Quaternion] = []
 			var movements: Array[float] = []
+			var stroke_min: float = controls[0].position.y
+			var stroke_max: float = stroke_min
 			for control in controls:
 				rest_positions.append(control.position)
 				rest_rotations.append(control.quaternion)
 				movements.append(0.0)
 			for frame in range(91):
 				player.seek(clip.length*float(frame)/90.0,true)
+				stroke_min = minf(stroke_min,controls[0].position.y)
+				stroke_max = maxf(stroke_max,controls[0].position.y)
 				for i in range(controls.size()):
 					var motion := rest_positions[i].distance_to(controls[i].position)+rest_rotations[i].angle_to(controls[i].quaternion)
 					movements[i] = maxf(movements[i],motion)
@@ -81,7 +85,7 @@ func _run() -> void:
 				if seam > 0.02 or movements[i] < 0.002:
 					_fail("motion or loop seam "+filename+" "+clip_name+" "+str(movements))
 					return
-			if clip_name=="Work" and movements[0] < (0.5 if lumber else 0.12):
+			if clip_name=="Work" and ((lumber and movements[0] < 0.5) or (not lumber and stroke_max-stroke_min < 0.145)):
 				_fail("insufficient active stroke "+filename)
 				return
 			print("REF02_STATE_OK ",filename," ",clip_name," motion=",movements)
