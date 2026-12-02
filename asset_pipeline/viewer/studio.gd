@@ -120,7 +120,9 @@ func _ready() -> void:
 	for opt in [source,family,style,compare_style,technology,lod,stress]:
 		opt.item_selected.connect(func(_index): _rebuild())
 	comparison.toggled.connect(func(_on): _rebuild())
-	camera_angle.item_selected.connect(func(index): elevation = 50.0 + index*10.0; _update_cameras())
+	camera_angle.item_selected.connect(func(index):
+		elevation = 50.0 + index*10.0
+		_update_cameras())
 	orbit.toggled.connect(func(_on): _update_cameras())
 	shadow.toggled.connect(func(_on): _update_cameras())
 	ground.toggled.connect(func(_on): _update_cameras())
@@ -256,11 +258,16 @@ func _load_glb(path: String) -> Node3D:
 		error_text = "Invalid GLB JSON."
 		return null
 	for key in ["buffers","images"]:
-		for item in data.get(key,[]):
+		var entries: Variant = data.get(key,[])
+		if not entries is Array:
+			error_text = "Invalid GLB table."
+			return null
+		for item in entries:
 			if not item is Dictionary or item.has("uri"):
 				error_text = "External or data URI rejected; use embedded GLB."
 				return null
-	if data.get("nodes",[]).size() > 2000:
+	var nodes: Variant = data.get("nodes",[])
+	if not nodes is Array or nodes.size() > 2000:
 		error_text = "Model exceeds preview node limit."
 		return null
 	var doc := GLTFDocument.new()
@@ -268,7 +275,7 @@ func _load_glb(path: String) -> Node3D:
 	if doc.append_from_buffer(bytes,"",state) != OK:
 		error_text = "Godot GLB import failed."
 		return null
-	var scene := doc.generate_scene(state)
+	var scene: Node = doc.generate_scene(state)
 	if not scene is Node3D:
 		if scene != null:
 			scene.free()
@@ -324,7 +331,7 @@ func _rebuild() -> void:
 func _build_concepts(view: Dictionary, candidate: int) -> void:
 	var maker := Concepts.new()
 	var model: Node3D = maker.build(family.selected,candidate,technology.selected,lod.selected)
-	var count := [1,25,100][stress.selected] as int
+	var count: int = [1,25,100][stress.selected]
 	var cols := int(sqrt(float(count)))
 	for i in range(count):
 		var instance: Node3D = model if i == 0 else model.duplicate() as Node3D
@@ -343,21 +350,25 @@ func _collect(view: Dictionary, node: Node) -> void:
 			continue
 		if current is AnimationPlayer:
 			view.players.append(current)
-		if current is Node3D and current.name == "Moving":
+		if not imported and current is Node3D and current.name == "Moving":
 			view.moving.append(current)
 		if current is MeshInstance3D and current.mesh != null:
 			var mesh: Mesh = current.mesh
 			view.stats.meshes += 1
 			view.stats.surfaces += mesh.get_surface_count()
 			var bounds: AABB = current.global_transform * current.get_aabb()
-			view.stats.bounds = bounds if view.stats.bounds == null else (view.stats.bounds as AABB).merge(bounds)
+			if view.stats.bounds == null:
+				view.stats.bounds = bounds
+			else:
+				var previous: AABB = view.stats.bounds
+				view.stats.bounds = previous.merge(bounds)
 			for j in range(mesh.get_surface_count()):
 				var arr := mesh.surface_get_arrays(j)
 				if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_VERTEX] != null:
 					var indices: Variant = arr[Mesh.ARRAY_INDEX]
 					var vertices: Variant = arr[Mesh.ARRAY_VERTEX]
 					var elements: int = indices.size() if indices != null and indices.size() > 0 else vertices.size()
-					if mesh is PrimitiveMesh or mesh.surface_get_primitive_type(j) == Mesh.PRIMITIVE_TRIANGLES:
+					if mesh is PrimitiveMesh or (mesh is ArrayMesh and mesh.surface_get_primitive_type(j) == Mesh.PRIMITIVE_TRIANGLES):
 						view.stats.triangles += int(elements / 3)
 				var material: Material = current.get_active_material(j)
 				if material != null:
@@ -379,6 +390,7 @@ func _update_cameras() -> void:
 		var azimuth := deg_to_rad(yaw)
 		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch))*65.0
 		camera.look_at(target,Vector3.UP)
+		camera.current = true
 		camera.size = size
 		view.sun.shadow_enabled = shadow.button_pressed
 		view.floor.visible = ground.button_pressed
@@ -400,7 +412,7 @@ func _viewport_input(event: InputEvent) -> void:
 			_set_zoom(zoom/1.12)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_set_zoom(zoom*1.12)
-	if event is InputEventMouseMotion and orbit.button_pressed and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	if event is InputEventMouseMotion and orbit.button_pressed and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 		yaw += event.relative.x*0.35
 		_update_cameras()
 
