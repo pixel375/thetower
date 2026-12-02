@@ -1423,6 +1423,37 @@ public partial class Main : Control
                 GD.PushError("Single free commander deployment smoke failed.");GetTree().Quit(1);return;
             }
             expedition.ActivateReturnControl();expedition.ActivateReturnControl();
+            // Actual rendered wave intelligence: mixed flight, deploy/sell advice,
+            // active remaining counts, and removal of the next-wave label at final.
+            var airSmokeWaves=new System.Collections.Generic.List<ExpeditionEncounter>();
+            for(int i=0;i<10;i++) airSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"winged-scout"),new(12,"guard")}));
+            airSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));
+            var airSmokePlan=new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.StarterTierTwo.Enemies.Values,airSmokeWaves);
+            var airView=new ExpeditionView();
+            airView.ConfigureDefenseSmoke(airSmokePlan,BattleTowerCatalog.AntiAir.Id);
+            world.SetWorldInteraction(false);
+            AddChild(airView);
+            if(!airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
+                !airView.CompositionText.Contains(Tr("expedition.enemy_winged")+" × 1") ||
+                airView.PlaceTower(new BattlefieldPoint(2000,4500),BattleTowerCatalog.AntiAir.Id)!=TowerPlacementResult.Allowed ||
+                airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
+                !airView.SellTower(airView.Run.Towers[0].Id) ||
+                !airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
+                !airView.StartWave())
+            {
+                GD.PushError("Mixed wave intelligence or air defense advice smoke failed.");
+                GetTree().Quit(1);return;
+            }
+            airView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            if(!airView.CompositionText.Contains(Tr("expedition.remaining")) ||
+                !airView.CompositionText.Contains(Tr("expedition.next_wave")) ||
+                !airView.CompositionText.Contains(Tr("expedition.enemy_guard")+" × 1"))
+            {
+                GD.PushError("Active wave intelligence smoke failed.");
+                GetTree().Quit(1);return;
+            }
+            RemoveChild(airView);airView.QueueFree();
+            world.SetWorldInteraction(true);
             var shieldSmokeWaves = new System.Collections.Generic.List<ExpeditionEncounter>();
             for (int i=0;i<10;i++) shieldSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"guard")}));
             shieldSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));
@@ -1462,7 +1493,9 @@ public partial class Main : Control
                 shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
             }
             if(!shieldView.StartWave() || shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(200))!=2 ||
-                !shieldView.BossBarVisible || shieldView.Run.EncounterIndex!=10)
+                !shieldView.BossBarVisible || shieldView.Run.EncounterIndex!=10 ||
+                !shieldView.CompositionText.Contains(Tr("expedition.remaining")) ||
+                shieldView.CompositionText.Contains(Tr("expedition.next_wave")))
             {
                 GD.PushError("Final boss master health bar smoke failed.");
                 GetTree().Quit(1);

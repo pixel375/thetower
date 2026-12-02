@@ -93,6 +93,7 @@ public partial class ExpeditionView : Control
     public bool IsReady => camera != null && RenderedSegments == Run.Plan.Route.Points.Count - 1;
     public string HealthText => health.Text;
     public string WaveText => wave.Text;
+    public string CompositionText => composition.Text;
     public bool CanStart => !start.Disabled;
     public bool HasCurrentCamera => camera.Current;
 
@@ -158,7 +159,7 @@ public partial class ExpeditionView : Control
         rows.AddChild(notice);
         status = new Label();
         rows.AddChild(status);
-        composition = new Label();
+        composition = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(250,0) };
         rows.AddChild(composition);
         rewardSummary=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart, CustomMinimumSize=new Vector2(250,0) };
         rows.AddChild(rewardSummary);
@@ -226,15 +227,19 @@ public partial class ExpeditionView : Control
         var buildButtons=new HBoxContainer();
         constructionButtons.AddChild(buildButtons);
         towerChoice = new Button { Text = string.Format(Tr("expedition.tower_starter"), BattleTowerCatalog.Starter.Cost), ToggleMode = true };
+        towerChoice.TooltipText=Tr("expedition.starter_role");
         towerChoice.Pressed += () => SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Starter.Id);
         buildButtons.AddChild(towerChoice);
         ballistaChoice=new Button {Text=string.Format(Tr("expedition.tower_ballista"),BattleTowerCatalog.Ballista.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.Ballista.Id)};
+        ballistaChoice.TooltipText=Tr("expedition.ballista_info");
         ballistaChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Ballista.Id,BattleTowerCatalog.Ballista.Id);
         buildButtons.AddChild(ballistaChoice);
         slowingChoice=new Button {Text=string.Format(Tr("expedition.tower_slowing"),BattleTowerCatalog.Slowing.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.Slowing.Id)};
+        slowingChoice.TooltipText=Tr("expedition.slowing_info");
         slowingChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Slowing.Id,BattleTowerCatalog.Slowing.Id);
         buildButtons.AddChild(slowingChoice);
         antiAirChoice=new Button {Text=string.Format(Tr("expedition.tower_anti_air"),BattleTowerCatalog.AntiAir.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id)};
+        antiAirChoice.TooltipText=Tr("expedition.anti_air_info");
         antiAirChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.AntiAir.Id,BattleTowerCatalog.AntiAir.Id);
         buildButtons.AddChild(antiAirChoice);
         commanderChoice=new Button { Text=Tr("expedition.commander_free"),ToggleMode=true,Visible=Run.HasStarterCommander };
@@ -696,13 +701,28 @@ public partial class ExpeditionView : Control
             ExpeditionPhase.Preparation=>Tr("expedition.preparation"),
             _=>Run.Speed==0?Tr("expedition.paused"):Tr("expedition.active")
         };
-        int upcoming=Run.EncounterIndex+(Run.Phase==ExpeditionPhase.Active?1:0);
         composition.Text="";
-        if((Run.Phase is ExpeditionPhase.Preparation or ExpeditionPhase.Active) && upcoming<Run.Plan.Encounters.Count)
+        if(!Run.IsTerminal)
         {
-            composition.Text=Tr("expedition.upcoming")+"\n"+string.Join("\n",
-                Run.Plan.Encounters[upcoming].Spawns.GroupBy(s=>s.EnemyId,StringComparer.Ordinal)
-                    .OrderBy(g=>g.Key,StringComparer.Ordinal).Select(g=>EnemyName(g.Key)+" × "+g.Count()));
+            string[] remaining=encounter.Spawns.Skip(Run.Spawned).Select(s=>s.EnemyId)
+                .Concat(Run.ActiveEnemies.Select(e=>e.TypeId)).ToArray();
+            string Describe(IEnumerable<string> ids)
+            {
+                var groups=ids.GroupBy(id=>id,StringComparer.Ordinal).OrderBy(g=>g.Key,StringComparer.Ordinal)
+                    .Select(g=>EnemyName(g.Key)+" × "+g.Count()).ToArray();
+                return groups.Length==0?Tr("expedition.no_remaining"):string.Join(" · ",groups);
+            }
+            bool activeWave=Run.Phase==ExpeditionPhase.Active;
+            composition.Text=Tr(activeWave?"expedition.remaining":"expedition.upcoming")+"\n"+Describe(remaining);
+            var next=activeWave && Run.EncounterIndex+1<Run.Plan.Encounters.Count
+                ?Run.Plan.Encounters[Run.EncounterIndex+1].Spawns.Select(s=>s.EnemyId).ToArray():Array.Empty<string>();
+            if(next.Length>0) composition.Text+="\n"+Tr("expedition.next_wave")+"\n"+Describe(next);
+            bool flight=remaining.Concat(next).Any(id=>Run.Plan.Enemies[id].Movement!=EnemyMovement.Ground);
+            bool deployedAir=Run.Towers.Any(t=>BattleTowerCatalog.Find(t.TypeId)?.TargetsAir==true);
+            if(flight && !deployedAir)
+                composition.Text+="\n"+Tr(Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id)
+                    || Run.HasTowerInLoadout(BattleTowerCatalog.DualPurpose.Id)
+                    ?"expedition.air_deploy_advice":"expedition.air_research_advice");
         }
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
         bool terminal=Run.IsTerminal;

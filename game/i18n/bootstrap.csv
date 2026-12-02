@@ -248,3 +248,9 @@ expedition.anti_air_info,"Flying targets only · upgrade research pending"
 expedition.air_coverage,"Flight routes: green clear · red obstructed"
 expedition.enemy_winged,"Winged scout"
 expedition.enemy_swift,"Swift flier"
+expedition.remaining,Current wave remaining
+expedition.next_wave,Next wave
+expedition.no_remaining,None
+expedition.air_deploy_advice,Flying enemies: deploy air defense
+expedition.air_research_advice,Flying enemies: no air-capable tower in loadout
+expedition.starter_role,General ground attack · research upgrades in settlement
