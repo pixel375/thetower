@@ -1,2 +1,50 @@
-# thetower
-The Tower
+# The Tower — internal development
+
+Development codename; not the commercial title or a public release. M01.01 technical bootstrap only. The opening screen confirms engine startup; it is not playable gameplay. Public repository visibility does not grant an open-source license.
+
+## Toolchain
+
+- Godot **4.7.2 stable .NET edition**, from https://godotengine.org/download/archive/4.7.2-stable/ (not the standard GDScript-only editor).
+- .NET **10 SDK**, x64, from https://dotnet.microsoft.com/download/dotnet/10.0 . The repository global.json permits serviced SDK feature bands within .NET 10.
+- Git, Bash on Linux/SteamOS, PowerShell on Windows. Install matching .NET export templates via Godot's export template manager when exporting locally.
+- No sudo or system modifications required by the project scripts. On SteamOS use user-installed tools and keep both Godot and its bundled GodotSharp directory together.
+
+## SteamOS / Linux
+
+Clone once:
+
+```bash
+git clone https://github.com/pixel375/thetower.git
+cd thetower
+export GODOT_BIN="/absolute/path/to/Godot_v4.7.2-stable_mono_linux.x86_64"
+bash scripts/dev.sh run
+```
+
+For future updates, from the repository and with GODOT_BIN available:
+
+```bash
+bash scripts/dev.sh update
+```
+
+This fast-forward pulls main, imports, builds and runs without discarding changes. Other modes: smoke, export. Export goes to dist/linux and requires matching templates. Ensure the .NET SDK is on PATH. Do not run an unreviewed downloaded shell script.
+
+## Windows (PowerShell)
+
+```powershell
+git clone https://github.com/pixel375/thetower.git
+cd thetower
+$env:GODOT_BIN = 'C:\Tools\Godot\Godot_v4.7.2-stable_mono_win64_console.exe'
+./scripts/dev.ps1 -Mode run
+```
+
+Set the real editor console path; use modes update, smoke or export as required. Export goes to dist/windows. If local script policy blocks execution, follow your system's approved PowerShell policy rather than disabling security globally.
+
+## Project layout
+
+- game/: Godot project, C# bootstrap scene and native export presets.
+- scripts/: non-destructive local build/run helpers.
+- .github/workflows/native-build.yml: standard hosted Linux and Windows CI, editor startup and exported startup checks. No public artifact upload, larger runner or release publication.
+- THIRD_PARTY.md: dependency/license provenance.
+- GAME_PLAN.md: authoritative design; BLUEPRINT_REVIEW.md: decisions/risks; DEVELOPMENT_ROADMAP.md: milestones; TODO.md: progress and actual verification evidence.
+
+CI is configured; successful run evidence is not yet recorded. See https://github.com/pixel375/thetower/actions and TODO.md. Do not treat the bootstrap as a release. No production credentials or real inventory service.
