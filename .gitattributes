@@ -1,0 +1,14 @@
+# Keep content fingerprints and shell scripts stable across Windows/Linux checkouts.
+* text=auto
+*.json text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sln text eol=lf
+*.godot text eol=lf
+*.tscn text eol=lf
+*.cfg text eol=lf
+*.csv text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
