@@ -92,3 +92,52 @@ def apply_palette(materials):
     for im in list(bpy.data.images):
         if im.users==0 and im.name.startswith(("REF01_","SETTLEMENT_R3_")):
             bpy.data.images.remove(im)
+
+
+def integrated_foundation(model,kind):
+    """One continuous slab with a softly rounded shoulder and material zoning.
+    No separate square cap or coplanar inset. Structural heights stay unchanged.
+    """
+    tower=kind in ("A","B")
+    rx,ry,top=(.508,.508,.19) if tower else (.456,.445,.14)
+    # Contextual outline: built masonry for HQ/tower, asymmetric compact yards
+    # for the extraction and warehouse. Keep all outlines inside their tile.
+    exponent=.47 if kind in ("hq","A","B") else (.72 if kind=="quarry" else .59)
+    phase={"A":.0,"B":.7,"lumber":1.6,"quarry":2.4,"hq":.3,"warehouse":1.1}.get(kind,0)
+    count=32
+    rings=[]
+    for z,scale in [(0,.88),(top*.15,.98),(top*.49,1),(top*.79,.98),(top,.91)]:
+        ring=[]
+        for j in range(count):
+            a=math.tau*j/count
+            x=math.copysign(abs(math.cos(a))**exponent,math.cos(a))
+            y=math.copysign(abs(math.sin(a))**exponent,math.sin(a))
+            wobble=1+.018*math.sin(3*a+phase)+.009*math.cos(5*a-phase)
+            ring.append((rx*x*scale*wobble,ry*y*scale*wobble,z))
+        rings.append(ring)
+    verts=[v for ring in rings for v in ring]
+    faces=[tuple(reversed(range(count)))]
+    for i in range(len(rings)-1):
+        for j in range(count):
+            k=(j+1)%count
+            faces.append((i*count+j,i*count+k,(i+1)*count+k,(i+1)*count+j))
+    faces.append(tuple(range((len(rings)-1)*count,len(rings)*count)))
+    mesh=bpy.data.meshes.new("Integrated "+kind+" foundation")
+    mesh.from_pydata(verts,[],faces); mesh.update()
+    obj=bpy.data.objects.new("Integrated "+kind+" foundation",mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.parent=model.root
+    mat="stone" if kind!="lumber" and kind!="warehouse" else "earth"
+    mesh.materials.append(model.materials[mat])
+    cap="stone_edge" if kind=="hq" else ("earth" if kind in ("lumber","warehouse") else "stone")
+    mesh.materials.append(model.materials[cap])
+    uv=mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        poly.use_smooth=len(poly.vertices)==4
+        if poly.index==len(mesh.polygons)-1:
+            poly.material_index=1
+        for li in poly.loop_indices:
+            v=mesh.vertices[mesh.loops[li].vertex_index].co
+            # Consistent world-scale planar UV avoids abrupt cap stretching.
+            uv.data[li].uv=(v.x/(2*rx)+.5,v.y/(2*ry)+.5)
+    return obj
