@@ -1,11 +1,11 @@
 # The Tower — Development roadmap
 
-Status: PLANNING ONLY — no implementation authorized. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
-The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. All passes NOT STARTED. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
+Status: DEVELOPMENT AUTHORIZED — M01.01 IN PROGRESS; CI verification pending. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01.01 in progress; other passes not started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
 
-1. Before M01: obtain explicit owner authorization, observe accepted public-repository policy (REV-01), clarify Q-07 practical acceptance and record the security feasibility direction. Other open choices are stage-gated (review register); no need to finalize all content numbers before prototype.
+1. Owner authorization obtained. Observe accepted public-repository policy (REV-01); clarify Q-07 practical acceptance and record the security feasibility direction before affected architectural commitments. Other open choices are stage-gated (review register); no need to finalize all content numbers before prototype.
 2. Work on main for internal prototyping in the owner-approved public repository; do not treat this as a public release. Owner decision (post-review): retain public repository visibility for now to conserve GitHub Actions compute allowance; use standard free GitHub-hosted runners, avoid paid/larger runners and unnecessary artifact retention. Revisit visibility before sensitive or production-ready material is committed. Public development source and history are accessible to others; this is not permission for public marketing, publication of builds, open-source licensing, or disclosure of credentials, signing keys, production secrets or private user data. Keep secrets outside the repository and workflow logs. No spending authorized. GitHub billing reference: https://docs.github.com/en/billing/concepts/product-billing/github-actions. Review previous pass and dependencies; select next bounded pass; implement only approved behavior; test and correct; commit; verify readback and actual test evidence; update TODO and roadmap. Do not report tests that were not run. Keep source, build and test references reproducible.
 3. Every pass includes relevant regression, content validation, save/data-integrity, security boundary, accessible UI/Help and performance checks as applicable. Preserve local ordinary offline play. Use isolated mock trusted service before real authority gates; no real collectible issuance or public collectible testing without M09 readiness.
 4. Every milestone ends with consolidated QC, outstanding blockers and owner hands-on acceptance at major playable milestones (M04, integrated alpha/beta and release). Critical defects block progression; minor known issues require explicit acceptance if carried forward.
@@ -36,11 +36,11 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.01 — Repository, toolchain and repeatable native builds
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — bootstrap committed; CI verification pending
 - Dependencies: Authorization
 - Primary decision IDs: Q-01, Q-02, Q-12, S-02
 - Deliverable and acceptance evidence: Pin Godot .NET and SDK; document repository structure, dependency/asset licenses, SteamOS pull/build/run, Linux/Windows export and CI cost limits; test clean builds and report failures.
-- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+- Evidence: Bootstrap source and workflow committed at 2054006748e12bbf30aa53b2b3bd826d9bc1a986; all 11 new files read back. Godot 4.7.2 .NET editor + Godot.NET.Sdk 4.7.2 selected; .NET 10 SDK feature-band roll-forward allows serviced SDK patches, not a bit-for-bit reproducible toolchain. GL Compatibility renderer is a provisional startup choice, not the final Q-03 visual decision. No actual native builds verified yet: current execution environment lacks Godot and dotnet; GitHub combined status returned no statuses, and the available workflow-run lookup is PR-only. CI is configured, not proven successful. Review Actions run/logs and fix any failures before closing M01.01; no change to security/provenance or suspended-run requirements.
 
 #### M01.02 — Independent deterministic core and content contracts
 
@@ -450,4 +450,4 @@ Conditional: Steam Community Market and Trading Cards, competitive online leader
 
 ## Completion tracking
 
-All 45 passes and all 13 milestones NOT STARTED. A–S interview finished; design documentation review is not implementation completion. Next action: owner review and authorization; then M01.01.
+M01 and M01.01 IN PROGRESS; remaining 44 passes and 12 milestones not started. Next action: verify M01.01 native builds and smoke tests, fix regressions, then continue M01.02 subject to remaining architecture gates.
