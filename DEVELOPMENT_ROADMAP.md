@@ -70,7 +70,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.04 — Trusted reward feasibility spike (no production deployment)
 
-- Status: PREPARATION ONLY — local PHP primitive parity measured; full replay and hosting feasibility unverified.
+- Status: PREPARATION ONLY — primitive/synthetic replay, mock concurrency and SQLite verified; PHP/MariaDB pending; real gameplay/hosting unverified.
 - Dependencies: M01.02–03
 - Primary decision IDs: Q-06
 - Deliverable and acceptance evidence: Assess independently validated start-state provenance and eligible sessions, PHP/MariaDB verifier parity or permitted portable runtime, request budget, concurrency and provider limits; document measured or untested evidence, options and go/no-go. REV-02/03/04/05. No paid infrastructure.
@@ -484,3 +484,13 @@ Pass 9 verified at 3af2bf0dbc8e808fc1be5f6ecd34fc5b2599bf3c, Actions run 4682560
 Development pass 10: isolated Python standard-library SQLite transaction experiment at tools/verification-spike/sql_spike.py, using only synthetic preverified inputs and disposable temporary database. Database primary/unique constraints bind request and opportunity per actor; revision compare-and-update plus receipt insert in one transaction; full synchronous setting, prepared statements, connection reopen and process termination before/after commit. 16 competing requests and 16 identical retries are launched via independent subprocesses (up to 8 concurrently). Local Python 3.13.5 / SQLite 3.46.1: two full runs passed 18 checks each; py_compile passed. Initial connection context/explicit close conflict was fixed before successful runs. Added Linux CI execution; new CI pending. This is a generic transaction mechanics experiment, not a replay-to-SQL integration, MariaDB schema, actual authentication, production receipt or real issuance. Local filesystem process termination is not power-loss proof. SQLite chosen as available dependency-free development fixture, not as the game's backend or a replacement for MariaDB.
 
 Next: verify pass 10 CI, consolidate the M01 technical feasibility evidence and remaining decision gates; investigate actual MariaDB/PHP transaction semantics in isolated CI or local tooling before real hosting. Representative workload, provenance, Q-07 and REV-02–06 remain unresolved; no new infrastructure or spending authorized.
+
+### M01 development pass 11 evidence
+
+Pass 10 verified at 75dfc8c1256a8f6adc33767fca1ab331a39247db, Actions run 46826156226: 6,181 C# assertions on both platforms, zero warnings/errors, native editor/export/startup and aggregate status passed; Linux PHP primitive/replay parity and SQLite process recovery (18 checks, SQLite 3.45.1) passed.
+
+Pass 11 adds a CLI-only PHP PDO/InnoDB fixture with actor-row locking, unique receipt/opportunity constraints, conditional revision update, transactional receipt insertion, disconnect before/after commit, exact/conflicting retry, stale/unknown session rejection, eight competing and eight identical subprocess requests, and direct unique-constraint check. Linux CI uses a disposable MariaDB 11.8 container on a random loopback-only port, creates only fixture tables, masks ephemeral passwords and removes the container on exit. Floating 11.8 patch tag is a feasibility choice; actual version logged. Local environment has PHP but lacks MariaDB, Docker and PDO MySQL; new test execution pending. Synthetic preverified inputs only; no real authentication, gameplay, hosting, power-loss proof, production authority or spending.
+
+After CI validation prioritize M01.05 sanitized diagnostics and milestone QC rather than speculative backend implementation. M01.02 practical integrity criterion and M01.03 suspension policy require owner decision before affected architecture. Real gameplay verification, provider capacity and production authority remain unproven. M02 entry remains gated by M01 acceptance.
+
+See [M01 foundation QC and entry gates](docs/M01_QUALITY_CONTROL.md).

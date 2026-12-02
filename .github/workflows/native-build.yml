@@ -50,6 +50,37 @@ jobs:
         if: matrix.platform == 'linux'
         shell: bash
         run: python3 tools/verification-spike/sql_spike.py
+      - name: Disposable MariaDB and PHP PDO transaction experiment
+        if: matrix.platform == 'linux'
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          php -l tools/verification-spike/mariadb_spike.php
+          php -r 'if (!extension_loaded("pdo_mysql")) { fwrite(STDERR, "pdo_mysql unavailable\n"); exit(1); }'
+          name="tower-fixture-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          password="$(openssl rand -hex 24)"
+          root_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "::add-mask::$root_password"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run --rm -d --name "$name" \
+            -e MARIADB_ROOT_PASSWORD="$root_password" \
+            -e MARIADB_DATABASE=tower_spike \
+            -e MARIADB_USER=tower_fixture \
+            -e MARIADB_PASSWORD="$password" \
+            -p 127.0.0.1::3306 mariadb:11.8 >/dev/null
+          ready=0
+          for i in $(seq 1 60); do
+            if docker exec "$name" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; then
+              ready=1; break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          port="$(docker port "$name" 3306/tcp | awk -F: 'NR==1{print $NF}')"
+          TOWER_DISPOSABLE_DB=1 TOWER_SQL_PORT="$port" TOWER_SQL_PASSWORD="$password" \
+            php tools/verification-spike/mariadb_spike.php
       - name: Install matching official Godot .NET editor and templates
         shell: pwsh
         run: |
