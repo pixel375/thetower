@@ -171,4 +171,70 @@ var left = new DeterministicFrame<long>(0, afterIndustry.Streams);
 var right = new DeterministicFrame<long>(0, combatOnly.Streams.DrawBelow("test.industry", 1000).Streams);
 Equal(Hash(left), Hash(right), "canonical stream map ordering");
 
+
+// Isolated local snapshot tests; all files live in a disposable test directory.
+var scope = Guid.Parse("99fa9ed6-4189-4c43-b94c-b342a706c581");
+var wrongScope = Guid.Parse("ed8e040e-3b59-4741-ae36-9b2b93760492");
+string snapshotDir = Path.Combine(Path.GetTempPath(), "tower-checks-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var store = new LocalSnapshotStore(snapshotDir, scope);
+    Equal(true, store.Read().Origin == SnapshotOrigin.Missing, "new local store");
+    File.WriteAllBytes(Path.Combine(snapshotDir, "stage-abandoned.tmp"), new byte[] { 99 });
+    Equal(true, store.Read().Origin == SnapshotOrigin.Missing, "uncommitted stage ignored");
+    byte[] firstPayload = { 1, 2, 3 };
+    var saved1 = store.Commit(null, firstPayload);
+    firstPayload[0] = 99;
+    Equal(1L, saved1.Revision, "first revision");
+    Equal(new string('0', 64), saved1.ParentFingerprint, "root ancestry");
+    Equal(true, saved1.CopyPayload().SequenceEqual(new byte[] { 1, 2, 3 }), "copy input bytes");
+    byte[] mutableCopy = saved1.CopyPayload();
+    mutableCopy[0] = 99;
+    Equal((byte)1, saved1.CopyPayload()[0], "copy output bytes");
+    Equal(saved1.Fingerprint, store.Read().Snapshot!.Fingerprint, "read saved revision");
+    Throws<InvalidOperationException>(() => store.Commit(null, new byte[] { 4 }), "reject second initialization");
+    var saved2 = store.Commit(saved1.Fingerprint, new byte[] { 4 });
+    Equal(2L, saved2.Revision, "second revision");
+    Equal(saved1.Fingerprint, saved2.ParentFingerprint, "parent revision link");
+    Throws<InvalidOperationException>(() => store.Commit(saved1.Fingerprint, new byte[] { 5 }), "reject stale revision");
+    Equal(saved2.Fingerprint, store.Read().Snapshot!.Fingerprint, "stale write unchanged");
+    var saved3 = store.Commit(saved2.Fingerprint, new byte[] { 5, 6 });
+    Equal(3L, saved3.Revision, "third revision");
+    Equal(saved2.Fingerprint, saved3.ParentFingerprint, "second parent link");
+
+    string primaryPath = Path.Combine(snapshotDir, "current.snapshot");
+    string backupPath = Path.Combine(snapshotDir, "previous.snapshot");
+    byte[] primaryBytes = File.ReadAllBytes(primaryPath);
+    byte[] backupBytes = File.ReadAllBytes(backupPath);
+    Equal(saved2.Fingerprint, LocalSnapshot.Decode(backupBytes, scope).Fingerprint, "previous revision rotated");
+    Throws<InvalidOperationException>(() => LocalSnapshot.Decode(primaryBytes, wrongScope), "reject wrong scope");
+    Throws<InvalidOperationException>(() => new LocalSnapshotStore(snapshotDir, wrongScope).Read(), "wrong scope no fallback");
+    Throws<FormatException>(() => LocalSnapshot.Decode(primaryBytes.AsSpan(0, primaryBytes.Length - 1), scope), "truncated snapshot");
+    var incompatible = (byte[])primaryBytes.Clone();
+    incompatible[8] = 2;
+    File.WriteAllBytes(primaryPath, incompatible);
+    Throws<NotSupportedException>(() => store.Read(), "future format no fallback");
+    File.WriteAllBytes(primaryPath, primaryBytes);
+    var corrupt = (byte[])primaryBytes.Clone();
+    corrupt[72] ^= 0xff;
+    File.WriteAllBytes(primaryPath, corrupt);
+    var recovered = store.Read();
+    Equal(true, recovered.Origin == SnapshotOrigin.RecoveryBackup, "corrupt primary recovers previous");
+    Equal(saved2.Fingerprint, recovered.Snapshot!.Fingerprint, "recovery revision");
+    Throws<InvalidOperationException>(() => store.Commit(saved2.Fingerprint, new byte[] { 7 }), "recovery must reconcile before writing");
+    Equal(true, File.ReadAllBytes(primaryPath).SequenceEqual(corrupt), "failed write preserves corrupt evidence");
+    File.Delete(primaryPath);
+    Equal(true, store.Read().Origin == SnapshotOrigin.RecoveryBackup, "missing primary recovery");
+    Throws<InvalidOperationException>(() => store.Commit(null, new byte[] { 8 }), "cannot recreate over backup");
+    File.WriteAllBytes(primaryPath, corrupt);
+    File.Delete(backupPath);
+    Throws<FormatException>(() => store.Read(), "corruption without backup fails");
+    Throws<FormatException>(() => store.Commit(null, new byte[] { 9 }), "no new save over corrupt primary");
+    Equal(true, File.Exists(Path.Combine(snapshotDir, "stage-abandoned.tmp")), "unrelated staged evidence preserved");
+}
+finally
+{
+    if (Directory.Exists(snapshotDir)) Directory.Delete(snapshotDir, recursive: true);
+}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
