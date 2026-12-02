@@ -23,6 +23,8 @@ public sealed class ExpeditionRun
     public ExpeditionPhase Phase { get; private set; } = ExpeditionPhase.Preparation;
     public bool IsTerminal => Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed or ExpeditionPhase.Withdrawn;
     public bool RewardPreviewEnabled { get; }
+    public bool HasStarterCommander { get; }
+    public bool CanPlaceCommander => HasStarterCommander && Phase==ExpeditionPhase.Preparation && CompletedEncounters==0 && !towers.Any(t=>t.TypeId==StarterCommander.Id);
     public PreviewRewards BankedRewards { get; private set; }
     public PreviewRewards AtRiskRewards { get; private set; }
     public PreviewRewards CompletionRewards { get; private set; }
@@ -52,7 +54,7 @@ public sealed class ExpeditionRun
 
     public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100, IEnumerable<string>? selectedLoadout = null,
         IReadOnlyDictionary<string, TowerTiers>? permanentTierSnapshot = null,
-        HeadquartersCombatSnapshot? headquarters = null, bool previewRewards = false)
+        HeadquartersCombatSnapshot? headquarters = null, bool previewRewards = false, bool starterCommander = false)
     {
         Plan = plan ?? throw new ArgumentNullException(nameof(plan));
         if (maximumHealth <= 0 || (headquarters != null && maximumHealth != 100))
@@ -60,6 +62,7 @@ public sealed class ExpeditionRun
         Headquarters = headquarters ?? HeadquartersCombatSnapshot.Legacy(maximumHealth);
         Health = MaximumHealth;
         RewardPreviewEnabled=previewRewards;
+        HasStarterCommander=starterCommander;
         // A captured coin modifier must not invalidate the authored run coin bound.
         long maximumCoins=BattleTowerCatalog.PreviewStartingCoins;
         foreach (var encounter in Plan.Encounters)
@@ -73,11 +76,13 @@ public sealed class ExpeditionRun
             }
         }
         loadout = new HashSet<string>(selectedLoadout ?? new[] { BattleTowerCatalog.Starter.Id }, StringComparer.Ordinal);
+        if(loadout.Contains(StarterCommander.Id)) throw new ArgumentException("Commander is separate from ordinary loadout.");
+        if(starterCommander) loadout.Add(StarterCommander.Id);
         if (loadout.Any(id => BattleTowerCatalog.Find(id) == null)) throw new ArgumentException("Unknown tower in preview loadout.");
         if (permanentTierSnapshot != null)
             foreach (var pair in permanentTierSnapshot)
             {
-                if (!loadout.Contains(pair.Key) || !pair.Value.IsValidUnlock)
+                if (!loadout.Contains(pair.Key) || pair.Key==StarterCommander.Id || !pair.Value.IsValidUnlock)
                     throw new ArgumentException("Invalid captured tower tier eligibility.", nameof(permanentTierSnapshot));
                 unlockedTiers.Add(pair.Key, pair.Value);
             }
@@ -89,6 +94,11 @@ public sealed class ExpeditionRun
         var def = BattleTowerCatalog.Find(typeId);
         if (def == null) return TowerPlacementResult.UnknownTower;
         if (!loadout.Contains(typeId)) return TowerPlacementResult.NotInLoadout;
+        if(typeId==StarterCommander.Id)
+        {
+            if(towers.Any(t=>t.TypeId==typeId)) return TowerPlacementResult.CommanderAlreadyPlaced;
+            if(!CanPlaceCommander) return TowerPlacementResult.CommanderPlacementClosed;
+        }
         int half = def.HalfWidth;
         if (point.X < half || point.X > 24000 - half || point.Z < half || point.Z > 16000 - half)
             return TowerPlacementResult.OutsideMap;
@@ -156,6 +166,7 @@ public sealed class ExpeditionRun
         if (IsTerminal) return false;
         int index = towers.FindIndex(t => t.Id == id);
         if (index < 0) return false;
+        if(towers[index].TypeId==StarterCommander.Id) return false;
         // Refund uses the captured permanent HQ modifier, floor and no relocation.
         int next = checked(Coins + Headquarters.Refund(towers[index].InvestedCoins));
         towers.RemoveAt(index);
@@ -317,7 +328,7 @@ public sealed class ExpeditionRun
                 towers[i] = tower;
                 if (tower.CooldownTicks > 0) continue;
             }
-            var stats = TowerCombat.Stats(tower.Tiers, Headquarters);
+            var stats = TowerCombat.Stats(tower.Tiers, Headquarters,tower.TypeId);
             var enemy = TowerCombat.SelectTarget(Plan.Route, tower.Position, stats.Range, tower.Priority, active, Plan, BattleTowerCatalog.Find(tower.TypeId)!);
             if (enemy == null) continue;
             var definition = Plan.Enemies[enemy.TypeId];

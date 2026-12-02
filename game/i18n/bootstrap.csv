@@ -30,7 +30,7 @@ settlement.research,Research
 settlement.commanders,Commanders
 settlement.hq_info,Headquarters · Level {0}
 settlement.research_info,Tower Research Center
-settlement.commanders_info,Commanders Center · Management coming later.
+settlement.commanders_info,Commanders Center
 settlement.inventory,Inventory
 settlement.inventory_title,Starting inventory
 settlement.raw_materials,Raw materials
@@ -212,3 +212,11 @@ expedition.access_hq,"Requires HQ {0} · Current {1}"
 expedition.access_pending,"Content not yet available"
 expedition.connected_tier,"Expedition L1T{0}"
 expedition.access_replay,"Completed · Replay · HQ {1}/{0}"
+settlement.starter_commander,"Starter commander"
+settlement.commander_mining,"Mining HQ · +20% extraction work"
+settlement.commander_available,"Available for expedition · +2 base damage"
+settlement.commander_fixed,"Civilization-bound · 0 mod slots · No trading or fusion"
+settlement.commander_release,"Release from HQ"
+settlement.commander_assign,"Assign to mining HQ"
+expedition.commander_assigned,"Release starter commander from mining HQ first"
+expedition.commander_free,"Commander · Free"

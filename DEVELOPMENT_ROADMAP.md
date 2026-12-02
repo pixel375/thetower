@@ -187,7 +187,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.01 — Connect the two gameplay systems
 
-- Status: IN PROGRESS — connected entry, bank, research and L1T2 verified on 5f339cef; authored campaign QC pending
+- Status: VERIFIED — authored connected campaign QC passed 46961628382 on 7272bb4f (10,047 assertions each platform)
 - Dependencies: M02/M03
 - Primary decision IDs: A-01, A-02, B-01, H-11, E-02, E-04, E-05, E-07
 - Deliverable and acceptance evidence: Separate screens, no settlement management while active/suspended, production continues, HQ level gates combat; prove both directional resource dependencies, earned-only currencies and non-passive XP; initial sources/sinks with no random tower unlock.
@@ -195,7 +195,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.02 — Starter commander, ordinary offline production and recovery
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — fixed starter role and deployment foundation; native CI pending
 - Dependencies: M04.01; M01.03
 - Primary decision IDs: J-01, J-11, P-02, F-05, B-06, O-11, O-12
 - Deliverable and acceptance evidence: Fixed identical starter zero mods and role exclusivity, one free deployment and no duplicate entitlement; offline catch-up, wave checkpoints, resume/quit and cloud-ready revisions; simulate crash, overcapacity, clock change, duplicate receipts and safe report.
@@ -756,3 +756,8 @@ Pass 2 SteamOS run 46959983240 on 8f2499b4 passed 9,884 assertions, native smoke
 ## M04.01 development pass 4 — authored campaign acceptance witness
 
 Run 46960626157 on 5f339cef verified both native platforms: 9,910 core assertions, smoke/export (194 files), SteamOS DB and cleanup, aggregate success. Added deterministic end-to-end campaign witness using actual owned L1T1/L1T2 authored plans, legitimate passive extraction, initial completed waves, paid branch research, paid HQ upgrades, ordinary placement and combat (no test damage or fabricated receipts). Asserts full victory, exact bank plus victory settlement, mini-boss and victory currencies, next-tier access, retained progress after replay withdrawal and duplicate receipt prevention. Ready/replay selector distinguishes previously completed tiers and displays current/required HQ; victory advancement also requires nonempty actual completion reward. No new balance values or external grant mechanisms. Full CI pending; do not mark M04.01 verified until witness passes. M04.02 next, with save/recovery and commander scope still open.
+
+
+## M04.02 development pass 1 — fixed starter commander
+
+M04.01 scoped acceptance: 46961628382 on 7272bb4f passed 10,047 assertions on each platform, full actual L1T1/L1T2 victories with earned resources, exact currencies and tier progression, native smoke/exports (194 files), SteamOS DB/cleanup and aggregate. Start M04.02 with one identical bound starter entitlement per civilization, zero mod slots, no collectible manipulation interfaces. Available/mining/expedition roles exclusive; mining assignment blocks expedition entry until released (only commander currently exists). Initial preparation allows one free distinct commander placement, no resale, ordinary loadout bypass or duplicate deployment. Prototype mining bonus one extra extraction work second every five assigned seconds, no manufacturing acceleration, passive XP or combat-time mining bonus; combat unit +2 base damage, no commander upgrade recipes yet. Both effects are provisional, not 50% multipliers. Commanders center assignment/release controls, expedition free commander button and distinct placeholder color; underlying guards and native smoke, real combat and mining regression cases. Durable save, offline elapsed-time reducer, suspension/recovery, multi-civilization, collectible economy, starter upgrade path decisions and full visual review remain pending. New CI pending.

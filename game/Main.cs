@@ -268,6 +268,10 @@ public partial class Main : Control
         column.AddChild(researchRecipe);
         var researchBuy=new Button { Text=Tr("settlement.research_buy"),Visible=false };
         column.AddChild(researchBuy);
+        var commanderInfo=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        column.AddChild(commanderInfo);
+        var commanderAssign=new Button { Visible=false };
+        column.AddChild(commanderAssign);
         var manageRow = new HBoxContainer();
         column.AddChild(manageRow);
         var move = new Button { Text = Tr("settlement.move"), Disabled = true };
@@ -334,6 +338,15 @@ public partial class Main : Control
             if(selectedHq && !hqTabs.Visible) hqTabs.CurrentTab=0;
             hqTabs.Visible=selectedHq;
             if(selectedHq) RefreshHeadquarters();
+            bool selectedCommander=!moving && world.SelectedManagement=="commanders";
+            commanderInfo.Visible=commanderAssign.Visible=selectedCommander;
+            if(selectedCommander)
+            {
+                bool mining=session.CommanderRole==StarterCommanderRole.Mining;
+                commanderInfo.Text=Tr("settlement.starter_commander")+"\n"+Tr(mining?"settlement.commander_mining":"settlement.commander_available")+"\n"+Tr("settlement.commander_fixed");
+                commanderAssign.Text=Tr(mining?"settlement.commander_release":"settlement.commander_assign");
+                commanderAssign.Disabled=session.ManagementLocked;
+            }
             bool selectedResearch=!moving && world.SelectedManagement=="tower-research";
             researchBranch.Visible=researchRecipe.Visible=researchBuy.Visible=selectedResearch;
             if(selectedResearch)
@@ -742,11 +755,18 @@ public partial class Main : Control
             expeditionAccess.Text=gate switch
             {
                 ExpeditionAccess.Allowed=>string.Format(tier<=session.HighestStarterVictory?Tr("expedition.access_replay"):Tr("expedition.access_ready"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
+                ExpeditionAccess.CommanderAssigned=>Tr("expedition.commander_assigned"),
                 ExpeditionAccess.PreviousVictory=>string.Format(Tr("expedition.access_previous"),tier-1),
                 ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
                 _=>Tr("expedition.access_pending")
             };
         }
+        commanderAssign.Pressed+=()=>
+        {
+            if(world.SelectedManagement!="commanders" || !commanderAssign.IsVisibleInTree()) return;
+            session.TryAssignStarterMining(session.CommanderRole!=StarterCommanderRole.Mining);
+            RefreshStock();RefreshExpeditionAccess();
+        };
         expeditionTier.ItemSelected+=_=>RefreshExpeditionAccess();
         RefreshExpeditionAccess();
         ExpeditionView? expedition = null;
@@ -820,7 +840,7 @@ public partial class Main : Control
             rotation = rotation && world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Allowed;
             world.SetFootprint(false);
             bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
-            centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center · Management coming later.";
+            centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center";
             world.InspectTile(new(3, 3));
             if (!cleanHud || title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
@@ -1006,6 +1026,18 @@ public partial class Main : Control
                 GD.PushError("Locked expedition entry bypass smoke failed.");GetTree().Quit(1);return;
             }
             expeditionTier.Select(0);RefreshExpeditionAccess();
+            commanders.EmitSignal(Button.SignalName.Pressed);
+            commanderAssign.EmitSignal(Button.SignalName.Pressed);
+            if(session.CommanderRole!=StarterCommanderRole.Mining || !expeditionButton.Disabled)
+            {
+                GD.PushError("Commander mining assignment smoke failed.");GetTree().Quit(1);return;
+            }
+            commanderAssign.EmitSignal(Button.SignalName.Pressed);
+            if(session.CommanderRole!=StarterCommanderRole.Available || expeditionButton.Disabled)
+            {
+                GD.PushError("Commander release smoke failed.");GetTree().Quit(1);return;
+            }
+            world.ClearInspection();center.Visible=false;RefreshManagement();
             string beforePreview = session.Fingerprint();
             expeditionButton.EmitSignal(Button.SignalName.Pressed);
             var battlefield = expedition;
@@ -1140,6 +1172,11 @@ public partial class Main : Control
             {
                 GD.PushError("Connected research-to-combat snapshot failed.");
                 GetTree().Quit(1);return;
+            }
+            if(expedition.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)!=TowerPlacementResult.Allowed || expedition.Run.Coins!=120 ||
+                expedition.PlaceTower(new BattlefieldPoint(4000,4500),StarterCommander.Id)!=TowerPlacementResult.CommanderAlreadyPlaced || expedition.SellTower(expedition.Run.Towers[0].Id))
+            {
+                GD.PushError("Single free commander deployment smoke failed.");GetTree().Quit(1);return;
             }
             expedition.ActivateReturnControl();expedition.ActivateReturnControl();
             var shieldSmokeWaves = new System.Collections.Generic.List<ExpeditionEncounter>();

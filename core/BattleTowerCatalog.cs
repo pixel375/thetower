@@ -1,6 +1,6 @@
 namespace Tower.Core;
 
-public enum TowerPlacementResult { Allowed, UnknownTower, NotInLoadout, OutsideMap, PathOrObstacle, Occupied, InsufficientCoins, RunEnded }
+public enum TowerPlacementResult { Allowed, UnknownTower, NotInLoadout, OutsideMap, PathOrObstacle, Occupied, InsufficientCoins, RunEnded, CommanderAlreadyPlaced, CommanderPlacementClosed }
 public sealed record BattleTowerDefinition(string Id, int HalfWidth, int Cost, bool TargetsGround = true, bool TargetsAir = false, bool Indirect = false, StatusKind Effect = StatusKind.None);
 public sealed record BattleTower(long Id, string TypeId, BattlefieldPoint Position, int InvestedCoins, TowerTiers Tiers = default,
     TargetPriority Priority = TargetPriority.First, int CooldownTicks = 0, long Kills = 0, long DamageDealt = 0, long CoinsEarned = 0);
@@ -12,13 +12,14 @@ public static class BattleTowerCatalog
     public const int PreviewStartingCoins = 120;
     public const int PathHalfWidth = 675;
     public static BattleTowerDefinition Starter { get; } = new("starter-projectile", 550, 30);
+    public static BattleTowerDefinition Commander { get; } = new(StarterCommander.Id,550,0);
 
     // Explicit test/preview catalog entry; not a permanent unlock or starter loadout grant.
     public static BattleTowerDefinition DualPurpose { get; } = new("preview-dual",550,40,true,true);
     public static BattleTowerDefinition BurnPreview { get; } = new("preview-burn",550,30,Effect:StatusKind.Burn);
     public static BattleTowerDefinition PoisonPreview { get; } = new("preview-poison",550,30,Effect:StatusKind.Poison);
     public static BattleTowerDefinition SlowPreview { get; } = new("preview-slow",550,30,Effect:StatusKind.Slow);
-    public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : id == DualPurpose.Id ? DualPurpose :
+    public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : id == Commander.Id ? Commander : id == DualPurpose.Id ? DualPurpose :
         id == BurnPreview.Id ? BurnPreview : id == PoisonPreview.Id ? PoisonPreview : id == SlowPreview.Id ? SlowPreview : null;
 
     // Integer coordinates and axis-aligned square footprints; touching edges is legal.

@@ -12,7 +12,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v10";
+    public const string RulesVersion = "settlement-industry-v11";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -36,16 +36,26 @@ public sealed class SettlementSession
     private int settledWaveCount;
     private bool settledVictory;
     public bool ManagementLocked => OwnedExpedition!=null;
+    private bool starterMiningAssigned;
+    private int starterMiningSeconds;
+    public StarterCommanderRole CommanderRole=>ManagementLocked?StarterCommanderRole.Expedition:
+        starterMiningAssigned?StarterCommanderRole.Mining:StarterCommanderRole.Available;
+    public bool TryAssignStarterMining(bool assigned)
+    {
+        if(ManagementLocked) return false;
+        starterMiningAssigned=assigned;
+        return true;
+    }
 
     public ExpeditionAccess CheckExpeditionAccess(int tier)=>
-        StarterExpeditions.Check(tier,HeadquartersLevel,HighestStarterVictory,ManagementLocked);
+        StarterExpeditions.Check(tier,HeadquartersLevel,HighestStarterVictory,ManagementLocked,starterMiningAssigned);
 
     public ExpeditionRun? BeginStarterExpedition(int tier=1)
     {
         if(CheckExpeditionAccess(tier)!=ExpeditionAccess.Allowed) return null;
         var run=new ExpeditionRun(StarterExpeditions.Plan(tier),
             permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=StarterUnlocks},
-            headquarters:CaptureCombatHeadquarters(),previewRewards:true);
+            headquarters:CaptureCombatHeadquarters(),previewRewards:true,starterCommander:true);
         settledWaveCount=0;
         settledVictory=false;
         OwnedExpeditionTier=tier;
@@ -203,28 +213,11 @@ public sealed class SettlementSession
     // not other resources; blocked batches do not accumulate an unlimited backlog.
     public long AdvanceOneSecond()
     {
-        long credited = 0;
-        for (int i = 0; i < buildings.Count; i++)
+        long credited = AdvanceExtractionSecond();
+        if(starterMiningAssigned && ++starterMiningSeconds==StarterCommander.MiningExtraWorkInterval)
         {
-            var building = buildings[i];
-            var def = Definition(building.TypeId);
-            if (!def.IsExtraction) continue;
-            int elapsed = building.ElapsedSeconds + 1;
-            if (elapsed >= def.IntervalSeconds)
-            {
-                var stock = Inventory.Get(def.ResourceId);
-                long remaining = Math.Max(0, stock.Capacity!.Value - stock.Quantity);
-                long units = Math.Min(remaining, SettlementProgression.ExtractionOutput(building.PurchasedNodes));
-                if (units > 0)
-                {
-                    var next = Inventory.TryBatch([], [new MaterialAmount(def.ResourceId, units)])!;
-                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + units) };
-                    Inventory = next;
-                    credited += units;
-                }
-                elapsed = 0;
-            }
-            buildings[i] = building with { ElapsedSeconds = elapsed };
+            starterMiningSeconds=0;
+            credited=checked(credited+AdvanceExtractionSecond());
         }
         // All extraction credits are available before manufacturing work in this second.
         // Collect equal-sized eligible whole-batch demands before committing any of them.
@@ -270,12 +263,41 @@ public sealed class SettlementSession
         return credited;
     }
 
+    private long AdvanceExtractionSecond()
+    {
+        long credited=0;
+        for(int i=0;i<buildings.Count;i++)
+        {
+            var building = buildings[i];
+            var def = Definition(building.TypeId);
+            if (!def.IsExtraction) continue;
+            int elapsed = building.ElapsedSeconds + 1;
+            if (elapsed >= def.IntervalSeconds)
+            {
+                var stock = Inventory.Get(def.ResourceId);
+                long remaining = Math.Max(0, stock.Capacity!.Value - stock.Quantity);
+                long units = Math.Min(remaining, SettlementProgression.ExtractionOutput(building.PurchasedNodes));
+                if (units > 0)
+                {
+                    var next = Inventory.TryBatch([], [new MaterialAmount(def.ResourceId, units)])!;
+                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + units) };
+                    Inventory = next;
+                    credited += units;
+                }
+                elapsed = 0;
+            }
+            buildings[i] = building with { ElapsedSeconds = elapsed };
+        }
+        return credited;
+    }
+
     // Reproducibility witness only: no signature, durable save or reward proof.
     public string Fingerprint() => CanonicalState.Digest(w =>
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
+        w.Int64(starterMiningAssigned?1:0); w.Int64(starterMiningSeconds);
         w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C);
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));
         w.Count(Inventory.Materials.Count);

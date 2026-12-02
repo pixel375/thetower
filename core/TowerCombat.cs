@@ -10,10 +10,10 @@ public readonly record struct TowerShot(long TowerId, long EnemyId, BattlefieldP
 /// No randomized attacks; optional plan supplies physical eligibility.</summary>
 public static class TowerCombat
 {
-    public static TowerCombatStats Stats(TowerTiers tiers, HeadquartersCombatSnapshot? headquarters = null)
+    public static TowerCombatStats Stats(TowerTiers tiers, HeadquartersCombatSnapshot? headquarters = null,string? towerTypeId=null)
     {
         if (!tiers.IsValidDeployment) throw new ArgumentException("Invalid deployment.");
-        int baseDamage=4+2*tiers.A, baseInterval=8-tiers.B;
+        int baseDamage=4+2*tiers.A+(towerTypeId==StarterCommander.Id?StarterCommander.CombatDamageBonus:0), baseInterval=8-tiers.B;
         return new(headquarters==null?baseDamage:HeadquartersCombatSnapshot.ApplyAdditivePercent(baseDamage,headquarters.DamageBonusPercent),
             headquarters==null?baseInterval:headquarters.AttackInterval(baseInterval),3600+400*tiers.C);
     }

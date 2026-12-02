@@ -1928,5 +1928,41 @@ Equal(2,campaign.HighestStarterVictory,"replay withdrawal cannot erase tier prog
 Equal(3L,campaign.Keys,"replay withdrawal no key");
 Equal(7L,campaign.Gems,"replay withdrawal no gem");
 
+// M04.02 fixed commander, mutually exclusive roles and one free initial deployment.
+var commanderSession=new SettlementSession();
+Equal(0,StarterCommander.ModSlots,"starter zero modification slots");
+Equal((int)StarterCommanderRole.Available,(int)commanderSession.CommanderRole,"one fixed starter available at creation");
+commanderSession.TryBuild("lumber",new(4,3));
+commanderSession.TryBuild("quarry",new(13,3));
+Equal(true,commanderSession.TryAssignStarterMining(true),"assign starter to mining HQ");
+Equal((int)StarterCommanderRole.Mining,(int)commanderSession.CommanderRole,"mining role selected");
+Equal((int)ExpeditionAccess.CommanderAssigned,(int)commanderSession.CheckExpeditionAccess(1),"mining commander cannot deploy simultaneously");
+Equal(true,commanderSession.BeginStarterExpedition()==null,"mining assignment blocks entry");
+for(int i=0;i<5;i++) commanderSession.AdvanceOneSecond();
+Equal(3L,commanderSession.Inventory.Get("wood").Quantity,"five seconds plus one extraction work");
+Equal(3L,commanderSession.Inventory.Get("stone").Quantity,"mining bonus independent resources");
+Equal(0L,commanderSession.Experience,"commander passive work no XP");
+Equal(true,commanderSession.TryAssignStarterMining(false),"release starter for combat");
+var commanderRun=commanderSession.BeginStarterExpedition()!;
+Equal((int)StarterCommanderRole.Expedition,(int)commanderSession.CommanderRole,"exclusive expedition role");
+Equal(false,commanderSession.TryAssignStarterMining(true),"no role changes during expedition");
+Equal(true,commanderRun.HasStarterCommander,"owned run captures fixed entitlement");
+Equal((int)TowerPlacementResult.PathOrObstacle,(int)commanderRun.TryPlaceTower(StarterCommander.Id,new(2000,3000)),"invalid placement does not consume entitlement");
+Equal((int)TowerPlacementResult.Allowed,(int)commanderRun.TryPlaceTower(StarterCommander.Id,new(2000,4500)),"commander free initial placement");
+Equal(120,commanderRun.Coins,"commander consumes no battle coins");
+Equal((int)TowerPlacementResult.CommanderAlreadyPlaced,(int)commanderRun.TryPlaceTower(StarterCommander.Id,new(4000,4500)),"only one commander per run");
+Equal(false,commanderRun.TrySellTower(1),"bound commander cannot be sold");
+Equal((int)TowerUpgradeResult.NotUnlocked,(int)commanderRun.TryUpgradeTower(1,0),"no invented commander upgrade entitlement");
+commanderRun.StartWave();commanderRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(6L,commanderRun.Towers.Single().DamageDealt,"commander combat damage applies");
+commanderRun.Withdraw();commanderSession.FinishExpedition();
+Equal((int)StarterCommanderRole.Available,(int)commanderSession.CommanderRole,"return releases expedition role");
+var nextCommanderRun=commanderSession.BeginStarterExpedition()!;
+nextCommanderRun.StartWave();
+Equal((int)TowerPlacementResult.CommanderPlacementClosed,(int)nextCommanderRun.TryPlaceTower(StarterCommander.Id,new(2000,4500)),"free commander only initial preparation");
+nextCommanderRun.Withdraw();commanderSession.FinishExpedition();
+Throws<ArgumentException>(()=>new ExpeditionRun(ExpeditionPlan.Starter,selectedLoadout:[StarterCommander.Id]),"commander cannot bypass ordinary loadout");
+Equal((int)TowerPlacementResult.NotInLoadout,(int)new ExpeditionRun(ExpeditionPlan.Starter).TryPlaceTower(StarterCommander.Id,new(2000,4500)),"unowned preview no commander");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

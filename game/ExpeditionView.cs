@@ -44,7 +44,8 @@ public partial class ExpeditionView : Control
     public double HeadquartersHealthValue=>headquartersHealth.Value;
     private Label bossTitle=null!;
     private Button back=null!;
-    private Button towerChoice = null!, sellTower = null!;
+    private Button towerChoice = null!, sellTower = null!, commanderChoice=null!;
+    private string placementType=BattleTowerCatalog.Starter.Id;
     private CheckButton snap = null!;
     private HBoxContainer constructionButtons = null!, upgradeButtons = null!;
     private Label selectedDetails = null!;
@@ -199,8 +200,11 @@ public partial class ExpeditionView : Control
         var buildButtons = constructionButtons = new HBoxContainer();
         buildRows.AddChild(buildButtons);
         towerChoice = new Button { Text = string.Format(Tr("expedition.tower_starter"), BattleTowerCatalog.Starter.Cost), ToggleMode = true };
-        towerChoice.Pressed += () => SetPlacementMode(!placing);
+        towerChoice.Pressed += () => SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Starter.Id);
         buildButtons.AddChild(towerChoice);
+        commanderChoice=new Button { Text=Tr("expedition.commander_free"),ToggleMode=true,Visible=Run.HasStarterCommander };
+        commanderChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=StarterCommander.Id,StarterCommander.Id);
+        buildButtons.AddChild(commanderChoice);
         snap = new CheckButton { Text = Tr("expedition.snap") };
         snap.Toggled += _ => RefreshPlacement();
         buildButtons.AddChild(snap);
@@ -270,11 +274,13 @@ public partial class ExpeditionView : Control
         RefreshHud();
     }
 
-    public void SetPlacementMode(bool enabled)
+    public void SetPlacementMode(bool enabled,string? typeId=null)
     {
         placing = enabled;
+        placementType=typeId??BattleTowerCatalog.Starter.Id;
         selectedTower = null;
-        towerChoice.SetPressedNoSignal(enabled);
+        towerChoice.SetPressedNoSignal(enabled && placementType==BattleTowerCatalog.Starter.Id);
+        commanderChoice.SetPressedNoSignal(enabled && placementType==StarterCommander.Id);
         RefreshPlacement();
         RefreshHud();
     }
@@ -289,8 +295,9 @@ public partial class ExpeditionView : Control
             terrain.AddChild(root);
             towerNodes.Add(tower.Id, root);
             Box(root,new(0,.15f,0),new(1.1f,.3f,1.1f),new Color("#455960"));
-            Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color("#b4b7a8"));
+            Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color(tower.TypeId==StarterCommander.Id?"#c6a862":"#b4b7a8"));
             Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
+            if(tower.TypeId==StarterCommander.Id && placing) SetPlacementMode(false);
         }
         RefreshPlacement();
         RefreshHud();
@@ -301,6 +308,7 @@ public partial class ExpeditionView : Control
     {
         placing = false;
         towerChoice.SetPressedNoSignal(false);
+        commanderChoice.SetPressedNoSignal(false);
         selectedTower = Run.TowerAt(point)?.Id;
         RefreshPlacement();
         RefreshHud();
@@ -357,7 +365,7 @@ public partial class ExpeditionView : Control
             return;
         }
         var p = snap.ButtonPressed ? BattleTowerCatalog.Snap(cursorPoint!.Value) : cursorPoint!.Value;
-        var result = Run.CheckPlacement(BattleTowerCatalog.Starter.Id,p);
+        var result = Run.CheckPlacement(placementType,p);
         placementGhost.Position = ToWorld(p) + new Vector3(0,.12f,0);
         if(result==TowerPlacementResult.Allowed || result==TowerPlacementResult.InsufficientCoins)
             ShowCoverage(p,TowerCombat.Stats(default).Range);
@@ -492,7 +500,7 @@ public partial class ExpeditionView : Control
             cursorPoint = PointAt(left.Position);
             if (cursorPoint is BattlefieldPoint point)
             {
-                if (placing) PlaceTower(snap.ButtonPressed ? BattleTowerCatalog.Snap(point) : point);
+                if (placing) PlaceTower(snap.ButtonPressed ? BattleTowerCatalog.Snap(point) : point,placementType);
                 else
                 {
                     InspectTower(point);
@@ -609,9 +617,10 @@ public partial class ExpeditionView : Control
         pause.Disabled=terminal;
         auto.Disabled=terminal;
         towerChoice.Disabled=terminal;
+        commanderChoice.Disabled=!Run.CanPlaceCommander;
         var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
         bool showTower = selected != null && !terminal;
-        sellTower.Visible = showTower;
+        sellTower.Visible = showTower && selected?.TypeId!=StarterCommander.Id;
         selectedDetails.Visible = showTower;
         targeting.Visible = showTower;
         rangeRing.Visible = showTower;
@@ -621,8 +630,8 @@ public partial class ExpeditionView : Control
         if (showTower && selected != null)
         {
             sellTower.Text=string.Format(Tr("expedition.sell_refund"),Run.Headquarters.Refund(selected.InvestedCoins));
-            var stats=TowerCombat.Stats(selected.Tiers,Run.Headquarters);
-            selectedDetails.Text=string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C)
+            var stats=TowerCombat.Stats(selected.Tiers,Run.Headquarters,selected.TypeId);
+            selectedDetails.Text=(selected.TypeId==StarterCommander.Id?Tr("settlement.starter_commander"):string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C))
                 +"\n"+string.Format(Tr("expedition.combat_stats"),stats.Damage,stats.IntervalTicks/10.0,stats.Range/1000.0)
                 +"\n"+string.Format(Tr("expedition.kill_stats"),selected.Kills,selected.DamageDealt,selected.CoinsEarned);
             targeting.Select((int)selected.Priority);
