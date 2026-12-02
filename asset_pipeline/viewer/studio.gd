@@ -31,6 +31,9 @@ var view_a: Dictionary
 var view_b: Dictionary
 var pane_b: VBoxContainer
 var local_paths: Array[String] = []
+var catalog_count := 0
+var catalog_status := "Generated catalog not installed"
+var catalog_revision := ""
 var zoom := 6.5
 var yaw := 15.0
 var elevation := 60.0
@@ -63,7 +66,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.2")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.3")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -83,7 +86,7 @@ func _ready() -> void:
 	left_scroll.add_child(left)
 	_label(left,"CATALOG")
 	source = _option(left,"Source",["Built-in concepts"])
-	_button(left,"Refresh local GLBs",_refresh_files)
+	_button(left,"Refresh models",_refresh_files)
 	search_box = LineEdit.new()
 	search_box.placeholder_text = "Filter asset families"
 	left.add_child(search_box)
@@ -251,6 +254,7 @@ func _refresh_files() -> void:
 	source.clear()
 	source.add_item("Built-in concepts")
 	local_paths.clear()
+	_read_generated_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -258,12 +262,74 @@ func _refresh_files() -> void:
 		for filename in files:
 			if filename.get_extension().to_lower() == "glb" and local_paths.size() < 100:
 				local_paths.append(MODEL_DIR.path_join(filename))
-				source.add_item(filename)
+				source.add_item("Local · " + filename)
 	source.select(0)
 	for i in range(1,source.item_count):
 		if source.get_item_text(i) == selected:
 			source.select(i)
 	_rebuild()
+
+func _read_generated_catalog() -> void:
+	catalog_count = 0
+	catalog_revision = ""
+	catalog_status = "Generated catalog not installed"
+	var root_path := OS.get_environment("TOWER_CATALOG_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/catalog")
+	var pointer := root_path.path_join("current.json")
+	var file := FileAccess.open(pointer,FileAccess.READ)
+	if file == null:
+		return
+	if file.get_length() > 262144:
+		catalog_status = "Generated catalog manifest too large"
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	catalog_status = "Generated catalog invalid"
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var generation: Variant = parsed.get("generation")
+	var entries: Variant = parsed.get("models")
+	var revision: Variant = parsed.get("verified_revision")
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var filename_pattern := RegEx.new()
+	filename_pattern.compile("^[a-zA-Z0-9_-]+[.]glb$")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.is_empty() or entries.size() > 100:
+		return
+	var verified_paths: Array[String] = []
+	var verified_names: Array[String] = []
+	for entry in entries:
+		if not entry is Dictionary:
+			return
+		var filename: Variant = entry.get("file")
+		var checksum: Variant = entry.get("sha256")
+		if not filename is String or filename_pattern.search(filename) == null or not checksum is String or hex.search(checksum) == null:
+			return
+		if verified_names.has(filename):
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(filename)
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		verified_paths.append(path)
+		verified_names.append(filename)
+	for i in range(verified_paths.size()):
+		local_paths.append(verified_paths[i])
+		source.add_item("Generated · " + verified_names[i])
+	catalog_count = verified_paths.size()
+	catalog_revision = revision
+	catalog_status = "%d generated models · %s" % [catalog_count,catalog_revision.left(8)]
 
 func _clear(view: Dictionary) -> void:
 	var root: Node3D = view.root
@@ -620,7 +686,7 @@ func _update_info() -> void:
 	if pane_b.visible:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
-	status.text = error_text if not error_text.is_empty() else ("Local GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art • no gameplay data")
+	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status)
 
 func _export_report() -> void:
 	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
@@ -711,5 +777,17 @@ func _smoke() -> void:
 		push_error("Idle reset failed")
 		get_tree().quit(1)
 		return
+	if "--studio-catalog-smoke" in OS.get_cmdline_user_args():
+		if catalog_count != 16:
+			push_error("Generated catalog unavailable")
+			get_tree().quit(1)
+			return
+		source.select(1)
+		_rebuild()
+		if not imported or view_a.stats.meshes < 1 or clip.item_count < 2:
+			push_error("Studio generated model import failed")
+			get_tree().quit(1)
+			return
+		print("STUDIO_CATALOG_OK count=",catalog_count)
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
