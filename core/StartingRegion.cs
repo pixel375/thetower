@@ -2,7 +2,7 @@ namespace Tower.Core;
 
 public readonly record struct SettlementTile(int X, int Z);
 public readonly record struct SettlementDeposit(string Id, string ResourceId, SettlementTile Tile);
-public enum SettlementTerrain { Grass, Vegetation, Rock, Deposit, Headquarters }
+public enum SettlementTerrain { Grass, Vegetation, Rock, Deposit, Headquarters, ManagementCenter }
 public enum PlacementResult { Allowed, OutsidePreview, Unowned, Occupied, ProtectedDeposit, Unsuitable, NeedsClearing, InvalidFootprint }
 
 /// <summary>Versioned authored starting-region prototype. Dimensions, deposit positions and
@@ -10,9 +10,18 @@ public enum PlacementResult { Allowed, OutsidePreview, Unowned, Occupied, Protec
 public sealed class StartingRegion
 {
     public const int PlotSize = 16;
-    public const string Version = "settlement-region-v2";
+    public const string Version = "settlement-region-v3";
     public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
     private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
+    public static readonly SettlementTile TowerResearchOrigin = new(4, 7);
+    public static readonly SettlementTile CommandersOrigin = new(10, 7);
+    public string? ManagementBuildingAt(SettlementTile tile)
+    {
+        if (tile.X >= 7 && tile.X <= 8 && tile.Z >= 7 && tile.Z <= 8) return "hq";
+        if (tile.X >= 4 && tile.X <= 5 && tile.Z >= 7 && tile.Z <= 8) return "tower-research";
+        if (tile.X >= 10 && tile.X <= 11 && tile.Z >= 7 && tile.Z <= 8) return "commanders";
+        return null;
+    }
     public IReadOnlyList<SettlementDeposit> Deposits { get; } = Array.AsReadOnly(new[]
     {
         new SettlementDeposit("deposit.wood-1", "wood", new(3, 3)),
@@ -29,6 +38,10 @@ public sealed class StartingRegion
         for (int z = 7; z <= 8; z++)
             for (int x = 7; x <= 8; x++)
                 terrain.Add(new(x, z), SettlementTerrain.Headquarters);
+        foreach (var origin in new[] { TowerResearchOrigin, CommandersOrigin })
+            for (int z = origin.Z; z < origin.Z + 2; z++)
+                for (int x = origin.X; x < origin.X + 2; x++)
+                    terrain.Add(new(x, z), SettlementTerrain.ManagementCenter);
         foreach (var tile in new SettlementTile[] { new(1, 5), new(2, 5), new(5, 13), new(13, 7), new(14, 7) })
             terrain.Add(tile, SettlementTerrain.Vegetation);
         foreach (var tile in new SettlementTile[] { new(0, 14), new(0, 15), new(1, 15), new(14, 0), new(15, 0) })
@@ -96,7 +109,8 @@ public sealed class StartingRegion
             for (int x = origin.X; x <= endX; x++)
                 switch (TerrainAt(new(x, z)))
                 {
-                    case SettlementTerrain.Headquarters: return PlacementResult.Occupied;
+                    case SettlementTerrain.Headquarters:
+                    case SettlementTerrain.ManagementCenter: return PlacementResult.Occupied;
                     case SettlementTerrain.Deposit: return PlacementResult.ProtectedDeposit;
                     case SettlementTerrain.Rock: return PlacementResult.Unsuitable;
                     case SettlementTerrain.Vegetation: clearing = true; break;

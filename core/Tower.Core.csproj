@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../content/bootstrap.json" LogicalName="Tower.Core.Content.bootstrap.json" />
+    <EmbeddedResource Include="../content/settlement-start.json" LogicalName="Tower.Core.Content.settlement-start.json" />
   </ItemGroup>
 </Project>

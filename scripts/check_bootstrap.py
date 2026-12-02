@@ -40,7 +40,7 @@ def exported(platform):
         name = p.name.lower()
         require(p.suffix.lower() not in (".cs", ".csproj", ".sln", ".php", ".py", ".pdb"), "Forbidden development file: " + p.name)
         require(not any(x in name for x in ("tower.core.checks", "verification-spike", "mockrewardledger", "replayspike")), "Development fixture in export: " + p.name)
-        require(name != "bootstrap.json", "Loose bootstrap catalog")
+        require(name not in ("bootstrap.json", "settlement-start.json"), "Loose gameplay catalog")
     print(f"TOWER_BOOTSTRAP_EXPORT_OK platform={platform} files={len(files)}")
 
 if __name__ == "__main__":

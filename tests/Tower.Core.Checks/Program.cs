@@ -552,5 +552,55 @@ Equal(false, previewRegion.TryClearVegetation(new(1,5)), "repeat clearing reject
 Equal(false, beforeClear == previewRegion.Fingerprint(), "clearing affects fingerprint");
 Equal((int)SettlementTerrain.Vegetation, (int)new StartingRegion().TerrainAt(new(1,5)), "other region unchanged");
 
+// Preplaced management buildings and provisional starting inventory.
+var initialSettlement = new StartingRegion();
+foreach (var origin in new[] { StartingRegion.HeadquartersOrigin, StartingRegion.TowerResearchOrigin, StartingRegion.CommandersOrigin })
+    for (int dz = 0; dz < 2; dz++)
+        for (int dx = 0; dx < 2; dx++)
+        {
+            var tile = new SettlementTile(origin.X + dx, origin.Z + dz);
+            Equal((int)PlacementResult.Occupied, (int)initialSettlement.CheckPlacement(tile, 1, 1), "management footprint occupied");
+            Equal(false, initialSettlement.TryClearVegetation(tile), "management footprint protected");
+        }
+Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
+Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
+Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
+var startingStock = SettlementInventory.CreateNew();
+Equal(5, startingStock.Materials.Count, "starting catalog");
+Equal(4L, startingStock.Get("wood").Quantity, "starting wood");
+Equal(2L, startingStock.Get("stone").Quantity, "starting stone");
+Equal(0L, startingStock.Get("plank").Quantity, "no starting crafted stock");
+var rawWarehouse = startingStock.AddWarehouseCapacity(MaterialCategory.Raw, 5);
+Equal(17L, rawWarehouse.Get("wood").Capacity!.Value, "raw warehouse adds wood capacity");
+Equal(11L, rawWarehouse.Get("iron").Capacity!.Value, "raw warehouse adds iron capacity");
+Equal(4L, rawWarehouse.Get("plank").Capacity!.Value, "raw warehouse not crafted capacity");
+var craftedWarehouse = rawWarehouse.AddWarehouseCapacity(MaterialCategory.Crafted, 3);
+Equal(7L, craftedWarehouse.Get("plank").Capacity!.Value, "crafted warehouse capacity");
+Equal(17L, craftedWarehouse.Get("wood").Capacity!.Value, "crafted warehouse not raw capacity");
+var reduced = startingStock.WithCapacity("wood", 1);
+Equal(4L, reduced.Get("wood").Quantity, "overcapacity retained");
+Equal(true, reduced.TryBatch([], [new("wood", 1)]) is null, "blocked production above capacity");
+var consumed = reduced.TryBatch([new("wood", 3)], [])!;
+Equal(1L, consumed.Get("wood").Quantity, "overcapacity can consume");
+Equal(4L, reduced.Get("wood").Quantity, "immutable inventory");
+Equal(true, startingStock.TryBatch([new("wood", 5)], []) is null, "unaffordable rejected");
+Equal(true, startingStock.TryBatch([new("wood", 1)], [new("plank", 5)]) is null, "blocked output rejects entire batch");
+Equal(4L, startingStock.Get("wood").Quantity, "blocked output preserves inputs");
+var craft = startingStock.TryBatch([new("wood", 2)], [new("plank", 1)])!;
+Equal(2L, craft.Get("wood").Quantity, "crafted input cost");
+Equal(1L, craft.Get("plank").Quantity, "crafted output");
+Equal(4L, SettlementInventory.CreateNew().Get("wood").Quantity, "independent new civilizations");
+Throws<ArgumentException>(() => startingStock.TryBatch([new("wood", 1), new("wood", 1)], []), "duplicate costs rejected");
+Throws<ArgumentException>(() => startingStock.TryBatch([], [new("wood", -1)]), "negative output rejected");
+Throws<ArgumentException>(() => startingStock.Get("unknown"), "unknown material rejected");
+Throws<ArgumentException>(() => startingStock.WithCapacity("wood", -1), "negative capacity rejected");
+Throws<OverflowException>(() => startingStock.AddWarehouseCapacity(MaterialCategory.Raw, long.MaxValue), "warehouse overflow rejected");
+var expeditionFixture = SettlementInventory.ParseStarting("""{"version":"test-v1","materials":[{"id":"test-expedition","category":"expedition","stock":0,"capacity":null}]}""");
+Equal(true, expeditionFixture.Get("test-expedition").Capacity is null, "expedition capacity uncapped");
+Throws<InvalidOperationException>(() => expeditionFixture.TryBatch([], [new("test-expedition", 1)]), "ordinary production cannot mint expedition materials");
+Throws<ArgumentException>(() => expeditionFixture.WithCapacity("test-expedition", 2), "no expedition capacity override");
+Throws<FormatException>(() => SettlementInventory.ParseStarting("""{"version":"test-v1","version":"test-v2","materials":[]}"""), "duplicate manifest field");
+Throws<FormatException>(() => SettlementInventory.ParseStarting("""{"version":"test-v1","materials":[{"id":"wood","category":"raw","stock":3,"capacity":2}]}"""), "invalid starting stock");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

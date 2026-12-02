@@ -1,6 +1,6 @@
 # The Tower — Master implementation TODO
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 IN PROGRESS.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 IN PROGRESS.
 Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
 
 ## Current status and session handoff
@@ -13,7 +13,7 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [x] Explicit owner authorization to start development obtained.
 - [x] Practical Q-07 criterion confirmed (REV-04/A); production reward provenance/authority and hosting remain open.
 - [x] Resolve active/suspended civilization policy (REV-06/B); local guard verified at pass 16, integration later.
-- Current pass: M02.01 — pass 1 native matrix verified, pass 2 terrain/clearing/inspection CI pending.
+- Current pass: M02.02 — initial management buildings and inventory; CI pending.
 - Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. Pass 8 native CI passed (6,152 assertions each), including C#/PHP replay parity. Pass 9 mock transactions passed on both platforms (6,181 assertions each). Pass 11 PHP/MariaDB fixture passed. Pass 14 both native builds verified; pass 15 both native jobs and witness verified; pass 16 CI passed; M02.01 terrain preview started. No real backend or Steam integration.
 
 ## Decision/risk queue
@@ -768,3 +768,9 @@ Pass / status / commit SHA / completed decision IDs / exact tests and results / 
 - [x] M02.01 pass 1 at 4a35e34f9cf08bef8f59f6569719e6e6e51da5e5, Actions run 46835879557: both native matrix jobs succeeded, 6,270 C# assertions each (35 new), 24 settlement witness checks each, 18 keys, 194 exported files each, zero compiler warnings/errors, editor/export startup and Linux PHP/SQL checks passed. Aggregate success. Initial clean editor import logged missing generated translation before CSV import; later startup passed. Addressed in pass 2; not a zero-engine-error claim.
 - [x] M02.01 pass 2 adds deterministic visible neighboring terrain (eight unowned preview plots with stable ordinary deposit identities and sparse vegetation/rocks; fixed prototype seeds, no land purchases or richness/discovery), safe in-memory clearing of owned ordinary vegetation only, 1x1/2x1 footprint inspection with rotation and amber clearing feedback, resource-name inspection, middle-button camera drag, original low-poly tree meshes, and runtime translation registration after import. Clearing is explicitly a preview action with no cost, yield or persistence until inventory integration; not finalized balance. Added 40 core assertions (including loop cases), smoke exercises clearing and rotation on disposable scene state, no disk writes. New CI pending; no manual graphics or Deck verification.
 - [ ] Next: verify pass 2 CI and translation import/export, refine any failures, then start M02.02 preplaced management centers and initial resource inventory/capacity model. Preserve later land purchase/discovery, clearing cost and gameplay save requirements.
+
+### M02.02 development pass 1 handoff
+
+- [x] M02.01 pass 2 verified at 9272007c44661fd4641c961eb177766a6f14b749, Actions run 46836322535: native matrix and aggregate success, 6,310 C# assertions each, 24 witness checks each, 25 English keys, 194 export files per platform, zero compiler warnings/errors and no prior translation-loading error in inspected logs. Scoped terrain foundation accepted; graphical/Deck validation and later land expansion/clearing economy remain open.
+- [x] M02.02 pass 1: preplace HQ, Tower Research Center and Commanders Center with protected 2x2 footprints and shared physical selection/shortcut inspection; original distinguishable primitive meshes. Embedded starting-material manifest v1 (wood 4/12, stone 2/12, copper 0/6, iron 0/6, plank 0/4), same provisional values as starting-economy witness. Immutable shared inventory supports independent raw/crafted warehouse capacity, overcapacity retention, atomic ordinary batch debit/credit, validation and overflow rejection; uncapped expedition category tested with synthetic zero-stock fixture, no production mint or actual expedition catalog. Toggleable read-only inventory panel. No real construction, warehouse purchase, production, management menus, durable new-civilization entitlement or starter commander implemented. New CI pending; values/layout provisional.
+- [ ] Next: verify native CI and resolve regressions; finish M02.02 with starting catalog/recipe graph validation and initial civilization state, then begin M02.03 purchase/extraction. Preserve starter commander integration at appropriate milestone and no duplicate entitlement; no real trusted reward issuance.

@@ -1,4 +1,5 @@
 using Godot;
+using Tower.Core;
 
 namespace Tower.Game;
 
@@ -16,6 +17,7 @@ public partial class Main : Control
             TranslationServer.SetLocale("en");
 
         MouseFilter = MouseFilterEnum.Ignore;
+        var inventory = SettlementInventory.CreateNew();
         var world = new SettlementView();
         AddChild(world);
         var center = new PanelContainer { Position = new Vector2(16, 16) };
@@ -48,9 +50,55 @@ public partial class Main : Control
         column.AddChild(clear);
         var resource = new Label();
         column.AddChild(resource);
+        var management = new Label { Text = Tr("settlement.management_hint") };
+        column.AddChild(management);
+        var shortcuts = new HBoxContainer();
+        column.AddChild(shortcuts);
+        var hq = new Button { Text = Tr("settlement.hq") };
+        var research = new Button { Text = Tr("settlement.research") };
+        var commanders = new Button { Text = Tr("settlement.commanders") };
+        shortcuts.AddChild(hq); shortcuts.AddChild(research); shortcuts.AddChild(commanders);
+        hq.Pressed += () => world.InspectTile(StartingRegion.HeadquartersOrigin);
+        research.Pressed += () => world.InspectTile(StartingRegion.TowerResearchOrigin);
+        commanders.Pressed += () => world.InspectTile(StartingRegion.CommandersOrigin);
+        var inventoryButton = new Button { Text = Tr("settlement.inventory") };
+        column.AddChild(inventoryButton);
+        var stockPanel = new PanelContainer { Visible = false };
+        AddChild(stockPanel);
+        stockPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        stockPanel.Position = new Vector2(GetViewportRect().Size.X - 290, 16);
+        var stockRows = new VBoxContainer();
+        stockRows.AddThemeConstantOverride("separation", 8);
+        stockPanel.AddChild(stockRows);
+        stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
+        stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank" })
+        {
+            var stock = inventory.Get(id);
+            if (stock.Category == MaterialCategory.Crafted)
+                stockRows.AddChild(new Label { Text = Tr("settlement.crafted_materials") });
+            string name = id switch
+            {
+                "wood" => Tr("settlement.mat_wood"), "stone" => Tr("settlement.mat_stone"),
+                "copper" => Tr("settlement.mat_copper"), "iron" => Tr("settlement.mat_iron"),
+                _ => Tr("settlement.mat_plank")
+            };
+            var row = new HBoxContainer();
+            row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(104, 0) });
+            row.AddChild(new Label { Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) });
+            stockRows.AddChild(row);
+        }
+        inventoryButton.Pressed += () => stockPanel.Visible = !stockPanel.Visible;
         world.TileSelected += (_, result) =>
         {
             clear.Disabled = !world.CanClearSelected;
+            management.Text = world.SelectedManagement switch
+            {
+                "hq" => Tr("settlement.hq_info"),
+                "tower-research" => Tr("settlement.research_info"),
+                "commanders" => Tr("settlement.commanders_info"),
+                _ => Tr("settlement.management_hint")
+            };
             resource.Text = world.SelectedResource switch
             {
                 "wood" => Tr("settlement.resource_wood"),
@@ -109,10 +157,12 @@ public partial class Main : Control
             world.RotateFootprint();
             rotation = rotation && world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Allowed;
             world.SetFootprint(false);
+            bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center · Unlocks coming later.";
+            centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center · Management coming later.";
             world.InspectTile(new(3, 3));
             if (title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
-                explanation.Text != "Terrain preview · Construction coming next." || !world.IsReady || world.RenderedDeposits != 12 || english == null || !inspection || !rotation ||
+                explanation.Text != "Starting civilization · Construction coming next." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
                 resource.Text != "Wood deposit" || !clear.Disabled ||
                 instructions.Text != "WASD / arrows / middle drag: pan · Wheel: zoom" ||
                 reset.Text != "Reset camera" ||

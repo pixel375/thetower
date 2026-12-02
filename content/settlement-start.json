@@ -1,0 +1,35 @@
+{
+  "version": "settlement-materials-v1",
+  "materials": [
+    {
+      "id": "wood",
+      "category": "raw",
+      "stock": 4,
+      "capacity": 12
+    },
+    {
+      "id": "stone",
+      "category": "raw",
+      "stock": 2,
+      "capacity": 12
+    },
+    {
+      "id": "copper",
+      "category": "raw",
+      "stock": 0,
+      "capacity": 6
+    },
+    {
+      "id": "iron",
+      "category": "raw",
+      "stock": 0,
+      "capacity": 6
+    },
+    {
+      "id": "plank",
+      "category": "crafted",
+      "stock": 0,
+      "capacity": 4
+    }
+  ]
+}

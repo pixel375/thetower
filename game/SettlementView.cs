@@ -17,6 +17,8 @@ public partial class SettlementView : Node3D
     private bool rotated;
     public bool CanClearSelected => selected is SettlementTile tile && previewWidth == 1 &&
         StartingRegion.Owned(tile) && region.TerrainAt(tile) == SettlementTerrain.Vegetation;
+    public string? SelectedManagement => selected is SettlementTile tile ? region.ManagementBuildingAt(tile) : null;
+    public int RenderedManagementBuildings { get; private set; }
     public string? SelectedResource => selected is SettlementTile tile
         ? ResourceAt(tile) : null;
     private string? ResourceAt(SettlementTile tile)
@@ -28,7 +30,7 @@ public partial class SettlementView : Node3D
     private Vector3 focus = new(8, 0, 8);
     public event Action<SettlementTile, PlacementResult>? TileSelected;
     public int RenderedDeposits { get; private set; }
-    public bool IsReady => camera != null && highlight != null && RenderedDeposits == region.PreviewDeposits.Count;
+    public bool IsReady => camera != null && highlight != null && RenderedDeposits == region.PreviewDeposits.Count && RenderedManagementBuildings == 3;
 
     public override void _Ready()
     {
@@ -73,12 +75,34 @@ public partial class SettlementView : Node3D
         Box(new Vector3(8, .95f, 8), new Vector3(1.5f, 1.2f, 1.5f), new Color("#c3b49a"));
         Box(new Vector3(8, 1.64f, 8), new Vector3(1.7f, .2f, 1.7f), new Color("#435b75"));
         Box(new Vector3(8, 1.95f, 8), new Vector3(.7f, .45f, .7f), new Color("#7198b5"));
+        RenderedManagementBuildings = 1;
+        DrawCenter(StartingRegion.TowerResearchOrigin, new Color("#527d9b"), true);
+        DrawCenter(StartingRegion.CommandersOrigin, new Color("#99734d"), false);
         highlight = Box(new Vector3(0, .08f, 0), new Vector3(.9f, .07f, .9f), new Color("#82e5a0"));
         highlight.Visible = false;
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 24f };
         AddChild(camera);
         ResetCamera();
         camera.Current = true;
+    }
+
+    private void DrawCenter(SettlementTile origin, Color color, bool research)
+    {
+        var p = new Vector3(origin.X + 1, 0, origin.Z + 1);
+        Box(p + new Vector3(0, .15f, 0), new Vector3(1.96f, .3f, 1.96f), new Color("#384955"));
+        Box(p + new Vector3(0, .7f, 0), new Vector3(1.65f, .9f, 1.55f), new Color("#b3b9ae"));
+        Box(p + new Vector3(0, 1.2f, 0), new Vector3(1.8f, .18f, 1.75f), color);
+        if (research)
+        {
+            Box(p + new Vector3(0, 1.6f, 0), new Vector3(.18f, .65f, .18f), color);
+            Box(p + new Vector3(0, 1.95f, 0), new Vector3(.7f, .14f, .7f), color);
+        }
+        else
+        {
+            Box(p + new Vector3(-.46f, 1.5f, 0), new Vector3(.36f, .55f, .36f), color);
+            Box(p + new Vector3(.46f, 1.5f, 0), new Vector3(.36f, .55f, .36f), color);
+        }
+        RenderedManagementBuildings++;
     }
 
     public void ResetCamera()

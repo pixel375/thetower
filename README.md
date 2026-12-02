@@ -70,3 +70,5 @@ Pass 15 native matrix verified (6,199 assertions and 24 settlement witness check
 M01 foundation accepted at pass 16 (https://github.com/pixel375/thetower/actions/runs/46835265889); M02.01 begins with original 3D terrain preview, fixed HQ, protected deposits and placement inspection. WASD/arrows pan, wheel zoom, left click inspects tiles, Reset camera restores the initial view. No construction or mining yet; new CI pending.
 
 M02.01 pass 2 adds deterministic neighboring terrain, visible deposit inspection, 1x1/2x1 footprint preview and rotation, middle-button pan, and a temporary clearing preview (no cost/yield/save). New CI pending; no land purchase or construction yet.
+
+M02.01 pass 2 verified in run https://github.com/pixel375/thetower/actions/runs/46836322535 (6,310 checks per platform). M02.02 pass 1 introduces the preplaced management centers and a read-only starting inventory; no actual building purchases or production yet. New CI pending.

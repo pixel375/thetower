@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02.01 implementation started; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -91,7 +91,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.01 — Settlement terrain, grid and starting region
 
-- Status: IN PROGRESS — terrain and placement preview verified; pass 2 clearing and neighboring terrain CI pending.
+- Status: IN PROGRESS — terrain foundation verified; graphical/Deck and land economy follow-up retained.
 - Dependencies: M01
 - Primary decision IDs: D-01, D-02, D-05, D-06, D-07, D-10, Q-03
 - Deliverable and acceptance evidence: Initial authored region, stable plot/deposit identities, protected deposits, no depletion, fixed HQ, valid owned-tile placement, basic clearing only, fixed-angle 2.5D camera; compare original assets/readability with reference.
@@ -99,7 +99,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.02 — Starting civilization and material registry
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — preplaced centers and embedded inventory; CI pending.
 - Dependencies: M02.01
 - Primary decision IDs: E-01, E-10, E-12, F-10
 - Deliverable and acceptance evidence: HQ + Tower Research Center + Commanders Center preplaced; starter stock and capacity rules; raw vs crafted warehouses, uncapped expedition materials; validate starting progression graph and over-capacity retention.
@@ -552,3 +552,11 @@ M02.01 pass 1 at 4a35e34f9cf08bef8f59f6569719e6e6e51da5e5, Actions run 468358795
 M02.01 pass 2 adds deterministic visible neighboring terrain (eight unowned preview plots with stable ordinary deposit identities and sparse vegetation/rocks; fixed prototype seeds, no land purchases or richness/discovery), safe in-memory clearing of owned ordinary vegetation only, 1x1/2x1 footprint inspection with rotation and amber clearing feedback, resource-name inspection, middle-button camera drag, original low-poly tree meshes, and runtime translation registration after import. Clearing is explicitly a preview action with no cost, yield or persistence until inventory integration; not finalized balance. Added 40 core assertions (including loop cases), smoke exercises clearing and rotation on disposable scene state, no disk writes. New CI pending; no manual graphics or Deck verification.
 
 Next: verify pass 2 CI and translation import/export, refine any failures, then start M02.02 preplaced management centers and initial resource inventory/capacity model. Preserve later land purchase/discovery, clearing cost and gameplay save requirements.
+
+### M02.02 development pass 1 evidence
+
+M02.01 pass 2 verified at 9272007c44661fd4641c961eb177766a6f14b749, Actions run 46836322535: native matrix and aggregate success, 6,310 C# assertions each, 24 witness checks each, 25 English keys, 194 export files per platform, zero compiler warnings/errors and no prior translation-loading error in inspected logs. Scoped terrain foundation accepted; graphical/Deck validation and later land expansion/clearing economy remain open.
+
+M02.02 pass 1: preplace HQ, Tower Research Center and Commanders Center with protected 2x2 footprints and shared physical selection/shortcut inspection; original distinguishable primitive meshes. Embedded starting-material manifest v1 (wood 4/12, stone 2/12, copper 0/6, iron 0/6, plank 0/4), same provisional values as starting-economy witness. Immutable shared inventory supports independent raw/crafted warehouse capacity, overcapacity retention, atomic ordinary batch debit/credit, validation and overflow rejection; uncapped expedition category tested with synthetic zero-stock fixture, no production mint or actual expedition catalog. Toggleable read-only inventory panel. No real construction, warehouse purchase, production, management menus, durable new-civilization entitlement or starter commander implemented. New CI pending; values/layout provisional.
+
+Next: verify native CI and resolve regressions; finish M02.02 with starting catalog/recipe graph validation and initial civilization state, then begin M02.03 purchase/extraction. Preserve starter commander integration at appropriate milestone and no duplicate entitlement; no real trusted reward issuance.

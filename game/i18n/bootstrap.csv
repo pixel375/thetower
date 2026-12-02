@@ -1,7 +1,7 @@
 keys,en
 bootstrap.title,THE TOWER
 bootstrap.detail,Development build · Starting settlement
-bootstrap.not_playable,Terrain preview · Construction coming next.
+bootstrap.not_playable,Starting civilization · Construction coming next.
 bootstrap.exit,Exit
 bootstrap.diagnostics_info,Includes version and test data only. Replaces the previous local report.
 bootstrap.diagnostics_export,Export local diagnostic report
@@ -11,7 +11,7 @@ settlement.controls,WASD / arrows / middle drag: pan · Wheel: zoom
 settlement.select,Select a tile to inspect placement
 settlement.allowed,Available construction tile
 settlement.unowned,Unowned land
-settlement.occupied,Headquarters footprint
+settlement.occupied,Existing management building footprint
 settlement.deposit,Protected resource deposit
 settlement.rock,Unsuitable terrain
 settlement.vegetation,Vegetation must be cleared first
@@ -24,3 +24,19 @@ settlement.resource_wood,Wood deposit
 settlement.resource_stone,Stone deposit
 settlement.resource_copper,Copper deposit
 settlement.resource_iron,Iron deposit
+settlement.management_hint,Select a management building
+settlement.hq,HQ
+settlement.research,Research
+settlement.commanders,Commanders
+settlement.hq_info,Headquarters · Level 1
+settlement.research_info,Tower Research Center · Unlocks coming later.
+settlement.commanders_info,Commanders Center · Management coming later.
+settlement.inventory,Inventory
+settlement.inventory_title,Starting inventory
+settlement.raw_materials,Raw materials
+settlement.crafted_materials,Crafted materials
+settlement.mat_wood,Wood
+settlement.mat_stone,Stone
+settlement.mat_copper,Copper
+settlement.mat_iron,Iron
+settlement.mat_plank,Plank
