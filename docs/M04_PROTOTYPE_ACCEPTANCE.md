@@ -1,6 +1,6 @@
 # M04.03 — First playable prototype acceptance checklist
 
-Status: PREPARATION ONLY. M04.02 forced termination QC must pass before entering this section. Explicit owner acceptance is required before expanded gameplay.
+Status: IN PROGRESS. M04.02 scoped automated acceptance verified on a130d7e6 (46985082316), both native platforms, 10,223 assertions and successful actual forced termination recovery. Explicit owner acceptance is required before expanded gameplay.
 
 ## Automated acceptance evidence
 
@@ -21,3 +21,8 @@ Use the verified native build on SteamOS. Check:
 6. Judge early economy, combat pacing, provisional art, tower usefulness and overall enjoyment.
 
 Record observed issues separately from owner-approved design choices; do not treat a green build as approval. Scope decisions: current starter content is provisional, tower-specific tier unlock balancing remains open, assets branch integration is separate, and full Steam Cloud, multi-civilization, collectible trading and physical suspend/power-loss verification are outstanding. Do not silently expand or finalize these systems.
+
+
+## M04.03 development pass 1 — usability and camera controls
+
+M04.02 native acceptance run 46985082316 on a130d7e6 succeeded both platforms: 10,223 assertions, three-process persistence, actual externally forced termination and recovery, export 194 files, SteamOS cleanup. Close scoped single-civilization prototype recovery; carry full cloud/multiple civilizations, OS suspend, power-loss durability and summary preferences as outstanding. Enter M04.03. Add shared camera-only gamepad right-stick analog pan with radial deadzone and shoulder zoom, no trigger/face-button remapping or pointer emulation; both settlement/expedition retain keyboard/mouse. Add contextual expedition Help, pause active combat when opened, explain rewards/safe exit and current provisional commander, update settlement Help. Hide unavailable branch upgrade controls when fixed commander selected but preserve back/deselect, use captured HQ/type for placement range. No content/economic changes or new tower unlock thresholds. Actual controller and screen layout require owner playtest; gamepad world interaction still depends on pointer/Steam Input. Native CI pending.

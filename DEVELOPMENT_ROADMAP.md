@@ -195,7 +195,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.02 — Starter commander, ordinary offline production and recovery
 
-- Status: IN PROGRESS — native restart/backup recovery verified; exact wave checkpoint and forced termination QC pending
+- Status: VERIFIED (current single-civilization prototype scope) — 46985082316 on a130d7e6, both native platforms, 10,223 assertions, native persistence and forced termination
 - Dependencies: M04.01; M01.03
 - Primary decision IDs: J-01, J-11, P-02, F-05, B-06, O-11, O-12
 - Deliverable and acceptance evidence: Fixed identical starter zero mods and role exclusivity, one free deployment and no duplicate entitlement; offline catch-up, wave checkpoints, resume/quit and cloud-ready revisions; simulate crash, overcapacity, clock change, duplicate receipts and safe report.
@@ -203,7 +203,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.03 — First playable prototype acceptance
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — controls, contextual Help and prototype usability pass
 - Dependencies: M04.01–02
 - Primary decision IDs: S-01, S-03, O-05, O-06
 - Deliverable and acceptance evidence: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.
@@ -796,3 +796,8 @@ Run 46980858034 on 355e902 passed both platforms (10,210 core assertions, native
 ## M04.02 development pass 8 — forced termination handshake correction
 
 Run 46982274102 on 9403cff7 passed 10,223 core assertions and all three normal persistence launches on both platforms, but failed the new forced termination handshake: neither runner observed the Godot log marker while the paused process remained alive. Log buffering is a likely cause, not proven by the old diagnostics. Replace polling buffered log with explicit flushed CreateNew readiness file, exact disposable QA ID/basename and absolute path from runner environment; kill only the launched fixture process after a matching signal, preserve useful console and engine log tails on failure, clean readiness file. No gameplay changes or personal save modifications. M04.02 remains open until native forced termination passes. Begin preparation of M04.03 owner acceptance checklist without advancing the milestone gate.
+
+
+## M04.03 development pass 1 — usability and camera controls
+
+M04.02 native acceptance run 46985082316 on a130d7e6 succeeded both platforms: 10,223 assertions, three-process persistence, actual externally forced termination and recovery, export 194 files, SteamOS cleanup. Close scoped single-civilization prototype recovery; carry full cloud/multiple civilizations, OS suspend, power-loss durability and summary preferences as outstanding. Enter M04.03. Add shared camera-only gamepad right-stick analog pan with radial deadzone and shoulder zoom, no trigger/face-button remapping or pointer emulation; both settlement/expedition retain keyboard/mouse. Add contextual expedition Help, pause active combat when opened, explain rewards/safe exit and current provisional commander, update settlement Help. Hide unavailable branch upgrade controls when fixed commander selected but preserve back/deselect, use captured HQ/type for placement range. No content/economic changes or new tower unlock thresholds. Actual controller and screen layout require owner playtest; gamepad world interaction still depends on pointer/Steam Input. Native CI pending.

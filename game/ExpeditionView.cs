@@ -72,6 +72,7 @@ public partial class ExpeditionView : Control
     public void ActivateReturnControl()=>back.EmitSignal(Button.SignalName.Pressed);
     private readonly Dictionary<int, Button> branchButtons = new();
     public bool UpgradeControlsVisible => upgradeButtons.Visible;
+    public int VisibleBranchControls=>branchButtons.Values.Count(b=>b.Visible);
     private MeshInstance3D placementGhost = null!;
     private bool placing;
     private long? selectedTower;
@@ -182,6 +183,17 @@ public partial class ExpeditionView : Control
         var fit = new Button { Text = Tr("expedition.fit_map") };
         fit.Pressed += FitMap;
         rows.AddChild(fit);
+        var battleHelp=new Button {Text=Tr("settlement.help")};
+        rows.AddChild(battleHelp);
+        var helpDialog=new AcceptDialog {Title=Tr("settlement.help")};
+        AddChild(helpDialog);
+        battleHelp.Pressed+=()=>
+        {
+            if(Run.Phase==ExpeditionPhase.Active) SetSpeed(0);
+            helpDialog.DialogText=Tr("expedition.help_controls")+"\n\n"+
+                Tr("settlement.help_gamepad")+"\n\n"+Tr("expedition.help_combat")+"\n\n"+Tr("expedition.help_rewards");
+            helpDialog.PopupCentered(new Vector2I(640,360));
+        };
         back = new Button { Text = Tr("expedition.return") };
         back.Pressed += () =>
         {
@@ -394,7 +406,7 @@ public partial class ExpeditionView : Control
         var result = Run.CheckPlacement(placementType,p);
         placementGhost.Position = ToWorld(p) + new Vector3(0,.12f,0);
         if(result==TowerPlacementResult.Allowed || result==TowerPlacementResult.InsufficientCoins)
-            ShowCoverage(p,TowerCombat.Stats(default).Range);
+            ShowCoverage(p,TowerCombat.Stats(default,Run.Headquarters,placementType).Range);
         else HideCoverage();
         placementGhost.MaterialOverride = new StandardMaterial3D { AlbedoColor = result == TowerPlacementResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475") };
         placementStatus.Text = result switch
@@ -500,7 +512,12 @@ public partial class ExpeditionView : Control
         if(Input.IsPhysicalKeyPressed(Key.D)||(arrows&&Input.IsPhysicalKeyPressed(Key.Right))) x++;
         if(Input.IsPhysicalKeyPressed(Key.W)||(arrows&&Input.IsPhysicalKeyPressed(Key.Up))) z--;
         if(Input.IsPhysicalKeyPressed(Key.S)||(arrows&&Input.IsPhysicalKeyPressed(Key.Down))) z++;
-        if(x!=0||z!=0) Pan(new Vector2(x,z).Normalized()*camera.Size*(float)delta*.65f);
+        var keyboard=new Vector2(x,z);
+        if(keyboard.LengthSquared()>1) keyboard=keyboard.Normalized();
+        var axis=keyboard+CameraGamepad.Pan();
+        if(axis.LengthSquared()>1) axis=axis.Normalized();
+        camera.Size=Math.Clamp(camera.Size*CameraGamepad.ZoomFactor(delta),9f,42f);
+        if(axis!=Vector2.Zero) Pan(axis*camera.Size*(float)delta*.65f);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -657,6 +674,7 @@ public partial class ExpeditionView : Control
         {
             sellTower.Text=string.Format(Tr("expedition.sell_refund"),Run.Headquarters.Refund(selected.InvestedCoins));
             var stats=TowerCombat.Stats(selected.Tiers,Run.Headquarters,selected.TypeId);
+            bool fixedCommander=selected.TypeId==StarterCommander.Id;
             selectedDetails.Text=(selected.TypeId==StarterCommander.Id?Tr("settlement.starter_commander"):string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C))
                 +"\n"+string.Format(Tr("expedition.combat_stats"),stats.Damage,stats.IntervalTicks/10.0,stats.Range/1000.0)
                 +"\n"+string.Format(Tr("expedition.kill_stats"),selected.Kills,selected.DamageDealt,selected.CoinsEarned);
@@ -665,8 +683,10 @@ public partial class ExpeditionView : Control
             rangeRing.Scale=new Vector3(stats.Range/1000f,.6f,stats.Range/1000f);
             ShowCoverage(selected.Position,stats.Range);
             selectedDetails.Text+="\n"+Tr("expedition.ground_coverage");
+            if(fixedCommander) selectedDetails.Text+="\n"+Tr("expedition.commander_fixed_combat");
             foreach (var pair in branchButtons)
             {
+                pair.Value.Visible=!fixedCommander;
                 int branch=pair.Key;
                 int tier=selected.Tiers.At(branch);
                 var result=Run.CheckTowerUpgrade(selected.Id,branch);

@@ -275,10 +275,15 @@ public partial class SettlementView : Node3D
         if (Input.IsPhysicalKeyPressed(Key.D) || (arrows && Input.IsPhysicalKeyPressed(Key.Right))) x++;
         if (Input.IsPhysicalKeyPressed(Key.W) || (arrows && Input.IsPhysicalKeyPressed(Key.Up))) z--;
         if (Input.IsPhysicalKeyPressed(Key.S) || (arrows && Input.IsPhysicalKeyPressed(Key.Down))) z++;
-        if (x == 0 && z == 0) return;
+        var keyboard=new Vector2(x,z);
+        if(keyboard.LengthSquared()>1) keyboard=keyboard.Normalized();
+        var axis=keyboard+CameraGamepad.Pan();
+        if(axis.LengthSquared()>1) axis=axis.Normalized();
+        camera.Size=Math.Clamp(camera.Size*CameraGamepad.ZoomFactor(delta),8f,44f);
+        if(axis==Vector2.Zero) return;
         var right = camera.GlobalTransform.Basis.X; right.Y = 0;
         var back = camera.GlobalTransform.Basis.Z; back.Y = 0;
-        var move = (right.Normalized() * x + back.Normalized() * z).Normalized();
+        var move = right.Normalized() * axis.X + back.Normalized() * axis.Y;
         focus += move * (float)delta * camera.Size * .65f;
         focus.X = Math.Clamp(focus.X, -8f, 24f); focus.Z = Math.Clamp(focus.Z, -8f, 24f);
         PositionCamera();

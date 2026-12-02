@@ -778,7 +778,7 @@ public partial class Main : Control
         AddChild(helpDialog);
         help.Pressed += () =>
         {
-            helpDialog.DialogText = Tr("settlement.help_controls") + "\n\n" + Tr("settlement.help_build") +
+            helpDialog.DialogText = Tr("settlement.help_controls") + "\n\n" + Tr("settlement.help_gamepad") + "\n\n" + Tr("settlement.help_build") +
                 "\n\n" + Tr("settlement.help_inventory") + "\n\n" + Tr("settlement.help_manufacturing");
             helpDialog.PopupCentered(new Vector2I(640, 420));
         };
