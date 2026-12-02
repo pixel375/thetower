@@ -1,0 +1,15 @@
+# REF-04 — Machine scout and environment
+Owner said “Its okay for now. Proceed to the next one” after global REF-01–03 revision. Treat this as provisional acceptance of the current visual direction for continuation, not final model selection, full A01-G or approval to integrate. All earlier snapshots retained.
+
+## Contracts and choices
+Live main StartingRegion.cs defines Grass, Vegetation (clearable), Rock (unsuitable), Deposit (protected), Headquarters and ManagementCenter; four starting deposits wood/stone/copper/iron. Asset scale is one normalized tile per terrain/deposit; natural features have no separate plinth. Gameplay owns clearing, placement, yield, collision, ownership and protected status. BattleTowerCatalog.PathHalfWidth=675 mm; straight path sample is illustrative and not an authoritative collision width. Earlier M03 documentation describes scout as a ground enemy; exact enemy dimensions not verified, so machine scout is concept-only, no production gameplay ID binding. No new enemies, waves or game rule changes.
+
+## Nine original models
+- scout: rounded blue-gray mechanical rover, warm metal trim, visor and antenna; four independent rolling wheel pivots, subtle idle chassis motion and stronger in-place Move cycle. No root translation, attack/hit/defeat or flight clips yet.
+- grass/path: flush unit-sized surface, restrained broad grass blades and compacted earth strip. Straight path only, no corners/intersections, no heightfield; illustrative scene not actual map.
+- vegetation and rock: clearable clustered trees and distinct solid rock obstacle.
+- wood, stone, copper, iron: protected deposit visual studies. Wood grove, exposed stone, copper-toned embedded ore and cool iron-toned ore. Distinct material/geometry identity, no extraction machinery on deposit.
+- Shared R4 palette; additional muted natural colors. Static objects intentionally static. All have editable Blender source, GLBs, five PNGs, compact exported mesh groups and independent immutable local catalog.
+- Studio v0.10 loads nine actual models and optional 7x5 mixed world review with prior HQ, raw warehouse, both extraction buildings, starter tower, all four deposits, two scouts, vegetation, obstacle and continuous straight path. Layout is illustrative, not gameplay level/save. Shared scale, selectable camera and clip; mixed Idle preview, choose Move for scout wheel loop (no actual movement along path). Mixed scene assembled in Studio, not separate exported GLB.
+- Validate nine meshes, no external URIs, correct static/animated clip sets, imported bounds, scout body and wheel motion/loop seam, five local PNGs per model, exact hashes, cache reuse and actual mixed scene instantiation. Headless checks not rendered pixel quality or FPS.
+Native run 46988854550 initially queued; final viewer commit b80f3584 aligns path tiles and lowers preview floor. No visual acceptance, runtime mapping or graphical performance certification. Next REF-05 additive technology and icon/color-vision review after owner feedback.
