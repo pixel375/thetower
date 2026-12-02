@@ -109,4 +109,64 @@ Throws<OverflowException>(() => overflowCursor.CompleteTick(), "tick overflow");
 Equal(long.MaxValue, overflowCursor.CompletedTicks, "tick overflow atomic");
 Equal(false, overflowCursor.CanAccept(new OrderedCommand<int>(long.MaxValue, long.MaxValue, 1)), "sequence overflow rejected");
 
+
+// Immutable transition fixtures: counters are test data, not gameplay mechanics.
+var streams = new RandomStreams(123);
+Equal(0x1591E17AF19D2263UL, streams.InitialState("test.combat"), "stream derivation golden");
+var combatOnly = streams.DrawBelow("test.combat", 1000);
+var otherFirst = streams.DrawBelow("test.industry", 1000);
+var afterIndustry = otherFirst.Streams.DrawBelow("test.combat", 1000);
+Equal(combatOnly.Value, afterIndustry.Value, "independent stream draw");
+Equal(combatOnly.Streams.States["test.combat"], afterIndustry.Streams.States["test.combat"], "independent stream state");
+Equal(0, streams.States.Count, "original stream bank immutable");
+Equal(1, combatOnly.Streams.States.Count, "only used stream recorded");
+Throws<ArgumentOutOfRangeException>(() => streams.DrawBelow("test.combat", 0), "invalid bound");
+Throws<ArgumentException>(() => streams.DrawBelow("BAD", 2), "invalid stream id");
+
+Equal("dc9fa0fe27033c59b6c94d6c3de5ff125a3b3b0ce9ad338d9c06fe3ca4b4d0a3",
+    CanonicalState.Digest(w => { w.Id("tower.test.v1"); w.Int64(-7); w.UInt64(9);
+        w.Count(2); w.Id("a"); w.Id("b"); }), "canonical binary golden");
+Throws<ArgumentOutOfRangeException>(() => CanonicalState.Digest(w => w.Count(-1)), "negative collection size");
+
+var initialFrame = new DeterministicFrame<long>(0, streams);
+Transition<long> Add(long value, RandomStreams bank, long amount)
+    => new(checked(value + amount), bank);
+Transition<long> Roll(long value, RandomStreams bank)
+{
+    var draw = bank.DrawBelow("test.combat", 100);
+    return new(checked(value + (long)draw.Value), draw.Streams);
+}
+string Hash(DeterministicFrame<long> frame, string schema = "test-state-v1")
+    => frame.Fingerprint(embedded, schema, (w, v) => w.Int64(v));
+
+var firstFrame = initialFrame.Apply(new OrderedCommand<long>(0, 0, 3), Add);
+var secondFrame = firstFrame.Apply(new OrderedCommand<long>(0, 1, 7), Add);
+Equal(10L, secondFrame.State, "ordered paused state");
+Equal(0L, secondFrame.CompletedTicks, "paused transition retains tick");
+Equal(2L, secondFrame.NextSequence, "sequence advances");
+Equal(0L, initialFrame.State, "original frame unchanged");
+string beforeFailure = Hash(secondFrame);
+Throws<InvalidOperationException>(() => secondFrame.Apply(new OrderedCommand<long>(0, 1, 2), Add), "duplicate state transition rejected");
+Throws<OverflowException>(() => secondFrame.Apply(new OrderedCommand<long>(0, 2, long.MaxValue), Add), "reducer overflow");
+Throws<InvalidOperationException>(() => secondFrame.Advance((v, bank) =>
+{
+    _ = bank.DrawBelow("test.combat", 100);
+    throw new InvalidOperationException("fixture failure after RNG draw");
+}), "failed tick with RNG draw");
+Equal(beforeFailure, Hash(secondFrame), "failed transitions preserve state, cursor and RNG");
+Equal(0, secondFrame.Streams.States.Count, "no RNG consumed on failure");
+var advanced = secondFrame.Advance(Roll);
+var replayed = new DeterministicFrame<long>(0, new RandomStreams(123))
+    .Apply(new OrderedCommand<long>(0, 0, 3), Add)
+    .Apply(new OrderedCommand<long>(0, 1, 7), Add).Advance(Roll);
+Equal(Hash(advanced), Hash(replayed), "deterministic replay fingerprint");
+Equal(1L, advanced.CompletedTicks, "successful tick advances");
+Equal(2L, advanced.NextSequence, "tick retains sequence");
+Equal(false, Hash(advanced) == Hash(secondFrame), "changed tick/state changes hash");
+Equal(false, Hash(advanced) == Hash(advanced, "test-state-v2"), "schema version in hash");
+// Same streams used in different orders: their canonical order is ordinal.
+var left = new DeterministicFrame<long>(0, afterIndustry.Streams);
+var right = new DeterministicFrame<long>(0, combatOnly.Streams.DrawBelow("test.industry", 1000).Streams);
+Equal(Hash(left), Hash(right), "canonical stream map ordering");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
