@@ -41,7 +41,33 @@ class Building(Facility):
         rings=[]
         for y,scale in [(cy-depth/2,.97),(cy-depth/2+.022,1),(cy+depth/2-.022,1),(cy+depth/2,.97)]:
             rings.append([(cx+(x-cx)*scale,y,zz) for x,zz in profile])
-        self.rings(name,rings,mat,smooth=False)
+        under="roof_dark" if mat=="teal" else "clay"
+        self.rings(name,rings,under,smooth=False)
+        # Broad, overlapping hand-laid roof shakes. Each course follows the
+        # curved gable and has a slight rounded leading edge. Model real broad
+        # material divisions rather than painting many thin parallel lines.
+        for side in (-1,1):
+            for row in range(3):
+                t0=row/3; t1=min(1,(row+1)/3+.035)
+                offset=.010+.006*(2-row)
+                for col in range(3):
+                    y0=cy-depth*.48+depth*.96*col/3
+                    y1=cy-depth*.48+depth*.96*(col+1)/3-.009
+                    cross=[]
+                    for yy in (y0,y0+.008,y1-.008,y1):
+                        pts=[]
+                        for k in range(5):
+                            t=t0+(t1-t0)*k/4
+                            xx=cx+side*width*.5*t
+                            zz=z+rise*(1-t**1.35)+offset
+                            pts.append((xx,yy,zz))
+                        pts += [(xx,yy,zz-.012) for xx,yy,zz in reversed(pts)]
+                        cross.append(pts)
+                    if mat=="teal":
+                        tile_mat=["roof","roof_light","roof","roof_dark"][(row*7+col*3+(1 if side==1 else 0))%4]
+                    else:
+                        tile_mat="clay_light" if (row+col)%3==0 else "clay"
+                    self.rings(name+" broad shake",cross,tile_mat,smooth=False)
         self.sweep(name+" front fascia",[(x,cy+depth/2,zz-.014,.023,.018) for x,zz in profile[:17]],"wood_dark",sides=8)
         self.sweep(name+" rear fascia",[(x,cy-depth/2,zz-.014,.019,.016) for x,zz in profile[:17]],"wood_dark",sides=8)
         self.beam("Ridge cap",(cx,cy-depth*.49,z+rise+.012),(cx,cy+depth*.49,z+rise+.012),.045,.035,"wood_light",bevel=.012)
@@ -171,10 +197,10 @@ def measure(model):
     scene.frame_set(1)
     assert abs(lo.z)<.002 and max(abs(lo.x),abs(lo.y),abs(hi.x),abs(hi.y))<=model.tiles*.5,(lo,hi)
     assert .6 <= hi.z <= (2.90 if model.tiles==2 else 1.15),(lo,hi)
-    return {"gameplay_id":model.kind,"art_revision":1,"footprint_tiles":[model.tiles]*2,
+    return {"gameplay_id":model.kind,"art_revision":2,"footprint_tiles":[model.tiles]*2,
             "tile_model_units":1.0,"bounds_min":list(lo),"bounds_max":list(hi),"triangles":tri,
             "mesh_objects":len(meshes),"material_count":len(model.materials),"clips":["Idle"],"status":"CANDIDATE",
-            "provenance":"original sculpted geometry and settlement R3 color/normal textures"}
+            "provenance":"original sculpted geometry and clean R4 paint, shaped roofs and integrated foundation"}
 
 def main():
     p=argparse.ArgumentParser()
