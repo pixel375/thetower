@@ -7,7 +7,7 @@ public readonly record struct TowerShot(long TowerId, long EnemyId, BattlefieldP
 
 /// <summary>Provisional physical combat for the isolated starter preview.
 /// Distances are integer millimetres; priorities resolve ties by stable enemy id.
-/// No randomized attacks or status effects; optional plan supplies physical eligibility.</summary>
+/// No randomized attacks; optional plan supplies physical eligibility.</summary>
 public static class TowerCombat
 {
     public static TowerCombatStats Stats(TowerTiers tiers)

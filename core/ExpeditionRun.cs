@@ -1,7 +1,7 @@
 namespace Tower.Core;
 
 public enum ExpeditionPhase { Preparation, Active, Completed, Failed }
-public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Distance, int Shield = 0, int RegenerationTicks = 0);
+public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Distance, int Shield = 0, int RegenerationTicks = 0, EnemyEffects Effects = default);
 
 /// <summary>Fixed-tick battlefield preview. No permanent reward issuance, XP,
 /// player entitlement or persistence. ApplyDamage remains a test reducer seam,
@@ -197,6 +197,37 @@ public sealed class ExpeditionRun
         return (int)(((long)health * maximumDamage + maximumHealth - 1) / maximumHealth);
     }
 
+    // Status pulses are resolved before movement, after the scheduled regeneration tick.
+    // Existing effects survive a sale; earned coins remain run-local, but a sold tower
+    // no longer has a displayed instance to receive attribution.
+    private bool ResolveStatusPulse(long enemyId, StatusEffect effect)
+    {
+        if (!effect.Active || effect.PulseTicks != 1) return false;
+        int index=active.FindIndex(e=>e.Id==enemyId);
+        if(index<0) return true;
+        var enemy=active[index];
+        var def=Plan.Enemies[enemy.TypeId];
+        var hit=EnemyDefense.ResolvePhysical(effect.Magnitude,0,enemy.Health,enemy.Shield);
+        bool killed=hit.HealthDamage==enemy.Health;
+        int earned=killed?def.KillCoins:0;
+        int nextCoins=checked(Coins+earned);
+        int source=towers.FindIndex(t=>t.Id==effect.SourceId);
+        if(source>=0)
+        {
+            var tower=towers[source];
+            towers[source]=tower with { DamageDealt=checked(tower.DamageDealt+hit.TotalDamage),
+                Kills=checked(tower.Kills+(killed?1:0)), CoinsEarned=checked(tower.CoinsEarned+earned) };
+        }
+        if(killed)
+        {
+            if(def.FinalBoss) finalBossDefeated=true;
+            active.RemoveAt(index);
+        }
+        else active[index]=enemy with {Health=enemy.Health-hit.HealthDamage,Shield=enemy.Shield-hit.ShieldDamage};
+        Coins=nextCoins;
+        return killed;
+    }
+
     private void ResolveTowerAttacks()
     {
         for (int i = 0; i < towers.Count; i++)
@@ -230,7 +261,12 @@ public sealed class ExpeditionRun
                 if (definition.FinalBoss) finalBossDefeated = true;
                 active.RemoveAt(index);
             }
-            else active[index] = enemy with { Health = enemy.Health - hit.HealthDamage, Shield = enemy.Shield - hit.ShieldDamage };
+            else
+            {
+                var kind=BattleTowerCatalog.Find(tower.TypeId)!.Effect;
+                var effects=enemy.Effects.Apply(kind,tower.Id,kind==StatusKind.Slow?30:2,30);
+                active[index] = enemy with { Health = enemy.Health - hit.HealthDamage, Shield = enemy.Shield - hit.ShieldDamage, Effects=effects };
+            }
             Coins = nextCoins;
             towers[i] = nextTower;
             // Bounded visual-only tail; discarding VFX never discards simulation work.
@@ -255,8 +291,13 @@ public sealed class ExpeditionRun
             var enemy = active[i];
             var def = Plan.Enemies[enemy.TypeId];
             enemy = EnemyDefense.Regenerate(enemy, def);
+            active[i]=enemy;
+            if(ResolveStatusPulse(enemy.Id,enemy.Effects.Burn) || ResolveStatusPulse(enemy.Id,enemy.Effects.Poison)) continue;
+            enemy=active[i];
+            int movement=enemy.Effects.Movement(def.MovementPerTick);
+            enemy=enemy with {Effects=enemy.Effects.Tick()};
             int routeLength=BattlefieldGeometry.TravelLength(Plan.Route,def.Movement);
-            int distance = (int)Math.Min((long)routeLength, (long)enemy.Distance + def.MovementPerTick);
+            int distance = (int)Math.Min((long)routeLength, (long)enemy.Distance + movement);
             if (distance < routeLength)
             {
                 active[i++] = enemy with { Distance = distance };
