@@ -1,0 +1,46 @@
+# SteamOS development runner
+
+## Owner-approved SteamOS-first development policy — 2026-12-02
+
+- Prefer the registered runner labels `[self-hosted, Linux, X64]` for all compatible game and asset development, compilation, exports and automated tests. SteamOS is Arch-based; use Bash, Python 3, user-local tools and rootless Podman, not Ubuntu apt, sudo, or read-only system partition modifications.
+- Native Windows compilation/export/executable smoke stays on a Windows GitHub-hosted runner unless a compatible Windows runner becomes available. Linux hosted fallback is exceptional: only confirmed offline/unavailable or incompatible self-hosted execution. Use the native workflow manual `hosted_linux` input or temporary repository variable `TOWER_HOSTED_LINUX=true`; reset the variable after recovery. The ordinary token cannot query repository runner administration, and queued jobs do not automatically fail over. Do not treat an actual game test failure as a reason to bypass SteamOS.
+- Hosted status-only reporting remains isolated from the personal runner's read-only token. It is a small control-plane job, not a Linux development/build job.
+- Repository is currently public. Never run pull_request/pull_request_target, arbitrary forks or unreviewed branches on the persistent personal runner. Trusted main and the separately maintained assets/development branch only. Prefer private visibility or an isolated dedicated runner account/machine; do not change repository visibility without owner approval. No secrets, production DBs, signing credentials or elevated host privileges.
+- Reuse the existing asset toolchain in `~/Applications/TowerToolchain` and `~/tower-build-cache`. Maintain separate fast-forward-only managed gameplay and asset checkouts; never overwrite personal work or auto-prune unrelated data. Keep gameplay on main and asset work on assets/development until explicitly integrated. See this document. This is a development-infrastructure revision, not a gameplay decision or modification of A–S decision IDs.
+
+
+## Known verification before gameplay migration
+
+Asset-branch diagnostic run 46933485984 and SteamOS toolchain setup run 46933762255 succeeded. The latter validated Blender/GLB generation, Studio smoke, .NET build, deterministic game checks and native Linux executable against gameplay snapshot bad3c6972900b8e476662c5fd6ded8069d87aff6. This is not proof of the new main workflow, PHP container or workspace synchronization.
+
+## Persistent locations and bootstrap
+
+`scripts/steamos-provision.sh` is the reviewed asset installer copied from asset commit 6d0916bb643bcad311340013ca6e6dd03652a397. It reuses checksum-verified pinned Godot .NET 4.7.2 and matching templates, a manifest-pinned .NET 10 SDK, installed Blender 4.5.1 and standard Godot 4.7.2. It does not install SteamOS system packages. Python, Git, curl, archives, checksums, flock, timeout, FFmpeg, OpenSSL and rootless Podman must be usable by the runner account. No dependency on PowerShell or Docker for SteamOS.
+ 
+- `~/Applications/TowerToolchain/environment.sh`: source for local development.
+- `~/tower-build-cache/workspaces/gameplay`: managed main checkout.
+- `~/tower-build-cache/workspaces/assets`: managed assets/development checkout.
+- `~/tower-build-cache/nuget`, `dotnet-cli`, asset caches: persistent.
+- Rootless Podman storage: locally cached PHP 8.3 CLI/PDO image and MariaDB 11.8 image; disposable database in an isolated pod, no published ports or real data.
+- Runner temp: per-job isolated Godot XDG state, removed at job completion. No local game saves used.
+
+Run from a trusted main checkout:
+```bash
+bash scripts/steamos-runner-setup.sh
+source ~/Applications/TowerToolchain/environment.sh
+dotnet --version
+python3 scripts/check_bootstrap.py
+dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
+bash scripts/steamos-db-checks.sh
+export XDG_DATA_HOME="$HOME/Applications/TowerToolchain/xdg-data"
+bash scripts/dev.sh smoke
+bash scripts/dev.sh export
+```
+
+If main is queued and the machine is offline, cancel the queued workflow and dispatch Native build and smoke test on main with hosted_linux checked. A temporary TOWER_HOSTED_LINUX=true repository variable applies to pushes as well; remove it once SteamOS returns. The workflow does not automatically query runner state or silently retry failed tests on another OS. GitHub runner administration requires separate privileges. No such token added.
+
+## Maintenance and verification
+
+No automatic cleanup of personal files, no sudo/pacman/apt, no unreviewed network scripts or force-reset. A dirty managed mirror stops synchronization rather than discarding work. A new toolchain version requires updating both provisioning copies and checksum pins. Host OS updates can require rechecking Podman/user tool availability. Runner labels are generic; if more Linux hosts are added, use a dedicated SteamOS label. The repository is public: GitHub recommends against persistent self-hosted runners for public repositories. Trusted-event guards reduce but do not eliminate risk.
+
+Acceptance: main workflow success on SteamOS, successful rootless PHP and MariaDB parity/recovery tests, verified main and assets checkout revisions, native Linux export execution, Windows native build and aggregate commit status. Record run ID and actual results before claiming success.

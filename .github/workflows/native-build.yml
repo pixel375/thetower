@@ -13,6 +13,11 @@ on:
       - '.gitattributes'
       - '.github/workflows/native-build.yml'
   workflow_dispatch:
+    inputs:
+      hosted_linux:
+        description: 'Use hosted Linux only when SteamOS runner is offline or incompatible'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -24,29 +29,50 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
+          - runner: ${{ (inputs.hosted_linux || vars.TOWER_HOSTED_LINUX == 'true') && '["ubuntu-24.04"]' || '["self-hosted","Linux","X64"]' }}
             platform: linux
-          - os: windows-2022
+          - runner: '["windows-2022"]'
             platform: windows
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/main'
+    runs-on: ${{ fromJSON(matrix.runner) }}
+    timeout-minutes: 40
     env:
       GODOT_VERSION: '4.7.2'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: SteamOS toolchain, isolated CI directories and workspace sync
+        if: matrix.platform == 'linux' && runner.environment == 'self-hosted'
+        shell: bash
+        run: bash scripts/steamos-runner-setup.sh
       - uses: actions/setup-dotnet@v4
+        if: runner.environment != 'self-hosted'
         with:
           dotnet-version: '10.0.x'
-      - name: Bootstrap localization and project boundary checks
+      - name: Bootstrap and settlement entry checks (SteamOS)
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          python3 scripts/check_bootstrap.py
+          python3 tests/settlement_entry_checks.py
+      - name: Bootstrap localization and project boundary checks (hosted)
+        if: runner.environment != 'self-hosted'
         shell: pwsh
         run: python scripts/check_bootstrap.py
-      - name: Provisional settlement entry witness (development only)
+      - name: Provisional settlement entry witness (hosted)
+        if: runner.environment != 'self-hosted'
         shell: pwsh
         run: python tests/settlement_entry_checks.py
       - name: Deterministic core regression checks
         run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
-      - name: PHP deterministic primitive parity (development only)
-        if: matrix.platform == 'linux'
+      - name: PHP and MariaDB disposable checks (SteamOS rootless Podman)
+        if: matrix.platform == 'linux' && runner.environment == 'self-hosted'
+        shell: bash
+        timeout-minutes: 15
+        run: bash scripts/steamos-db-checks.sh
+      - name: PHP deterministic primitive parity (hosted fallback)
+        if: matrix.platform == 'linux' && runner.environment != 'self-hosted'
         shell: bash
         run: |
           php -v
@@ -56,8 +82,8 @@ jobs:
         if: matrix.platform == 'linux'
         shell: bash
         run: python3 tools/verification-spike/sql_spike.py
-      - name: Disposable MariaDB and PHP PDO transaction experiment
-        if: matrix.platform == 'linux'
+      - name: Disposable MariaDB and PHP PDO transaction experiment (hosted fallback)
+        if: matrix.platform == 'linux' && runner.environment != 'self-hosted'
         shell: bash
         timeout-minutes: 8
         run: |
@@ -96,7 +122,8 @@ jobs:
           port="$(docker port "$name" 3306/tcp | awk -F: 'NR==1{print $NF}')"
           TOWER_DISPOSABLE_DB=1 TOWER_SQL_PORT="$port" TOWER_SQL_PASSWORD="$password" \
             php tools/verification-spike/mariadb_spike.php
-      - name: Install matching official Godot .NET editor and templates
+      - name: Install matching official Godot .NET editor and templates (hosted)
+        if: runner.environment != 'self-hosted'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -174,9 +201,21 @@ jobs:
           $process = Start-Process (Resolve-Path 'dist/windows/TheTower.exe').Path -ArgumentList "--headless --log-file `"$log`" --quit-after 120 -- --smoke-test" -PassThru
           if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Export smoke test timed out.' }
           if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'TOWER_BOOTSTRAP_SMOKE_OK' -Quiet)) { throw 'Export smoke test failed.' }
-      - name: Inspect exported file boundary
+      - name: Inspect exported file boundary (SteamOS)
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: python3 scripts/check_bootstrap.py linux
+      - name: Inspect exported file boundary (hosted)
+        if: runner.environment != 'self-hosted'
         shell: pwsh
         run: python scripts/check_bootstrap.py ${{ matrix.platform }}
+      - name: Remove disposable SteamOS CI user data
+        if: always() && runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          if [[ -n "${TOWER_CI_XDG_ROOT:-}" && "$TOWER_CI_XDG_ROOT" == "$RUNNER_TEMP"/tower-ci.* ]]; then
+            rm -rf -- "$TOWER_CI_XDG_ROOT"
+          fi
       # No artifact upload or release publication: public repository policy.
 
   report-status:

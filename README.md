@@ -49,7 +49,7 @@ Set the real editor console path; use modes update, smoke or export as required.
 - docs/TRUSTED_VERIFICATION_SPIKE.md and tools/verification-spike/parity.php: internal PHP CLI feasibility experiment, no server/API or actual reward issuance.
 - tests/Tower.Core.Checks/: dependency-free regression console. Run `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release` from the repo root. No external test package required.
 - scripts/: non-destructive local build/run helpers.
-- .github/workflows/native-build.yml: standard hosted Linux and Windows CI, editor startup and exported startup checks. Aggregate CI result is posted to the tested commit as tower/native-validation when the report job runs. No public artifact upload, larger runner or release publication.
+- .github/workflows/native-build.yml: SteamOS-first Linux and hosted Windows CI (hosted Linux fallback only), editor startup and exported startup checks. Aggregate CI result is posted to the tested commit as tower/native-validation when the report job runs. No public artifact upload, larger runner or release publication.
 - THIRD_PARTY.md: dependency/license provenance.
 - GAME_PLAN.md: authoritative design; BLUEPRINT_REVIEW.md: decisions/risks; DEVELOPMENT_ROADMAP.md: milestones; TODO.md: progress and actual verification evidence.
 
@@ -102,3 +102,12 @@ M03.01 pass 2 verified at 91848282f16d75a9c9d45de10f93d9e41e5557bb, Actions run 
 M03.02 starts preview-only tower placement, collision checks and run-local coin transactions. No attacks or permanent progression yet. New CI pending; tower tier balancing remains open.
 
 M03.03 pass 1 adds actual preview tower attacks, targeting preferences, damage/range/speed upgrades, kill coins and visual attack cues. No permanent rewards or final tower progression balance. Latest CI pending.
+
+
+## Owner-approved SteamOS-first development policy — 2026-12-02
+
+- Prefer the registered runner labels `[self-hosted, Linux, X64]` for all compatible game and asset development, compilation, exports and automated tests. SteamOS is Arch-based; use Bash, Python 3, user-local tools and rootless Podman, not Ubuntu apt, sudo, or read-only system partition modifications.
+- Native Windows compilation/export/executable smoke stays on a Windows GitHub-hosted runner unless a compatible Windows runner becomes available. Linux hosted fallback is exceptional: only confirmed offline/unavailable or incompatible self-hosted execution. Use the native workflow manual `hosted_linux` input or temporary repository variable `TOWER_HOSTED_LINUX=true`; reset the variable after recovery. The ordinary token cannot query repository runner administration, and queued jobs do not automatically fail over. Do not treat an actual game test failure as a reason to bypass SteamOS.
+- Hosted status-only reporting remains isolated from the personal runner's read-only token. It is a small control-plane job, not a Linux development/build job.
+- Repository is currently public. Never run pull_request/pull_request_target, arbitrary forks or unreviewed branches on the persistent personal runner. Trusted main and the separately maintained assets/development branch only. Prefer private visibility or an isolated dedicated runner account/machine; do not change repository visibility without owner approval. No secrets, production DBs, signing credentials or elevated host privileges.
+- Reuse the existing asset toolchain in `~/Applications/TowerToolchain` and `~/tower-build-cache`. Maintain separate fast-forward-only managed gameplay and asset checkouts; never overwrite personal work or auto-prune unrelated data. Keep gameplay on main and asset work on assets/development until explicitly integrated. See [docs/STEAMOS_RUNNER.md](docs/STEAMOS_RUNNER.md). This is a development-infrastructure revision, not a gameplay decision or modification of A–S decision IDs.
