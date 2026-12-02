@@ -1,0 +1,46 @@
+name: Exploratory Blender export
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/blender/**'
+      - '.github/workflows/asset-blender.yml'
+permissions:
+  contents: read
+concurrency:
+  group: asset-blender-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Python sources
+        run: python3 -m py_compile asset_pipeline/blender/build.py asset_pipeline/blender/generate.py
+      - name: Install runner Blender for exploratory smoke
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+      - name: Generate actual animated GLBs (all families/styles/technology)
+        run: |
+          python3 asset_pipeline/blender/build.py --output "$RUNNER_TEMP/asset-models"
+          test "$(find "$RUNNER_TEMP/asset-models" -name '*.glb' | wc -l)" -eq 16
+          test "$(find "$RUNNER_TEMP/blender-source" -name '*.blend' | wc -l)" -eq 16
+  report:
+    if: always()
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Record export result on exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.generate.result }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=assets/blender-export -f description="Exploratory Blender export: $RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
