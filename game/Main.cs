@@ -822,6 +822,22 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            if (battlefield.PlaceTower(new BattlefieldPoint(3000,4500)) != TowerPlacementResult.Allowed)
+            {
+                GD.PushError("Combat tower placement smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.InspectTower(new BattlefieldPoint(3000,4500));
+            battlefield.SetSpeed(1);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
+                battlefield.Run.Towers[0].DamageDealt != 4 || battlefield.VisibleShots != 1 ||
+                battlefield.Run.ActiveEnemies[0].Health != 8)
+            {
+                GD.PushError("Actual tower attack or visual shot smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
             CloseExpedition();
             if (expedition != null || !world.WorldInteractionEnabled || !world.HasCurrentCamera ||
                 !hud.Visible || session.Fingerprint() != beforePreview)

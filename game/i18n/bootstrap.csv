@@ -115,7 +115,7 @@ settlement.benefit_output,+1 unit per production cycle
 settlement.move_ready,Valid destination · confirm move
 expedition.open_preview,Expedition preview
 expedition.preview_title,Battlefield preview
-expedition.preview_notice,Development only · Test tier access · No attacks or rewards
+expedition.preview_notice,Development only · Test tier access · No permanent rewards
 expedition.health,HQ {0} / {1}
 expedition.wave,Wave {0} / 10
 expedition.final,Final encounter
@@ -150,11 +150,18 @@ expedition.place_outside,Outside battlefield
 expedition.place_unavailable,Construction unavailable
 expedition.back_build,Back to build
 expedition.tower_progress,Starter tower · {0}–{1}–{2}
-expedition.branch_a,Branch A
-expedition.branch_b,Branch B
-expedition.branch_c,Branch C
+expedition.branch_a,Damage
+expedition.branch_b,Speed
+expedition.branch_c,Range
 expedition.next_tier,T{0} · {1} coins
 expedition.crosspath_limit,Only one primary branch and one secondary up to tier 2
 expedition.tier_not_unlocked,Tier not permanently unlocked
 expedition.tier_max,Maximum tier reached
-expedition.preview_upgrade,Preview tier purchase · Combat effects not connected
+expedition.preview_upgrade,Preview tier purchase
+expedition.target_first,First
+expedition.target_last,Last
+expedition.target_strongest,Strongest
+expedition.target_weakest,Weakest
+expedition.target_closest,Closest
+expedition.combat_stats,Damage {0} · Every {1:0.0}s · Range {2:0.0}m
+expedition.kill_stats,Kills {0} · Damage dealt {1} · Coins earned {2}

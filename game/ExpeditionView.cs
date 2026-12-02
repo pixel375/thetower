@@ -21,6 +21,11 @@ public partial class ExpeditionView : Control
     private CheckButton snap = null!;
     private HBoxContainer constructionButtons = null!, upgradeButtons = null!;
     private Label selectedDetails = null!;
+    private OptionButton targeting = null!;
+    private MeshInstance3D rangeRing = null!;
+    private readonly List<MeshInstance3D> shotTracers = new();
+    private double shotVisibleSeconds;
+    public int VisibleShots => shotTracers.Count(n=>n.Visible);
     private readonly Dictionary<int, Button> branchButtons = new();
     public bool UpgradeControlsVisible => upgradeButtons.Visible;
     private MeshInstance3D placementGhost = null!;
@@ -147,6 +152,14 @@ public partial class ExpeditionView : Control
         upgradeButtons.AddChild(deselect);
         selectedDetails = new Label { Visible = false };
         rows.AddChild(selectedDetails);
+        targeting = new OptionButton { Visible = false };
+        targeting.AddItem(Tr("expedition.target_first"));
+        targeting.AddItem(Tr("expedition.target_last"));
+        targeting.AddItem(Tr("expedition.target_strongest"));
+        targeting.AddItem(Tr("expedition.target_weakest"));
+        targeting.AddItem(Tr("expedition.target_closest"));
+        targeting.ItemSelected += index => { if (selectedTower is long id) Run.TrySetTargetPriority(id,(TargetPriority)index); };
+        rows.AddChild(targeting);
         sellTower = new Button { Text = Tr("expedition.sell_tower"), Visible = false };
         sellTower.Pressed += () => { if (selectedTower is long id) SellTower(id); };
         rows.AddChild(sellTower);
@@ -154,6 +167,20 @@ public partial class ExpeditionView : Control
         buildRows.AddChild(placementStatus);
         placementGhost = Box(terrain, Vector3.Zero, new Vector3(1.1f,.09f,1.1f), new Color("#82e5a0"));
         placementGhost.Visible = false;
+        rangeRing = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius=.98f, OuterRadius=1.02f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor=new Color("#b9dc91"), ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded },
+            Visible=false
+        };
+        terrain.AddChild(rangeRing);
+        // Reuse a bounded visual pool; simulation never waits for VFX.
+        for(int i=0;i<24;i++)
+        {
+            var tracer=Box(terrain,Vector3.Zero,new(.06f,.06f,1),new Color("#ffdb75"));
+            tracer.Visible=false;
+            shotTracers.Add(tracer);
+        }
         RefreshHud();
     }
 
@@ -296,6 +323,7 @@ public partial class ExpeditionView : Control
         if (ticks != 0)
         {
             SyncEnemies();
+            ShowShots();
             RefreshPlacement();
             RefreshHud();
         }
@@ -304,6 +332,11 @@ public partial class ExpeditionView : Control
 
     public override void _Process(double delta)
     {
+        if(shotVisibleSeconds>0)
+        {
+            shotVisibleSeconds-=delta;
+            if(shotVisibleSeconds<=0) foreach(var tracer in shotTracers) tracer.Visible=false;
+        }
         AdvancePreview(TimeSpan.FromSeconds(delta));
         var focused = GetViewport().GuiGetFocusOwner();
         if (focused is LineEdit || focused is TextEdit) return;
@@ -373,6 +406,26 @@ public partial class ExpeditionView : Control
         camera.LookAt(focus,Vector3.Up);
     }
 
+    private void ShowShots()
+    {
+        if(Run.RecentShots.Count==0) return;
+        foreach(var tracer in shotTracers) tracer.Visible=false;
+        int index=0;
+        foreach(var shot in Run.RecentShots.TakeLast(shotTracers.Count))
+        {
+            var a=ToWorld(shot.Origin)+new Vector3(0,1.1f,0);
+            var b=ToWorld(shot.Target)+new Vector3(0,.55f,0);
+            var delta=b-a;
+            if(delta.LengthSquared()<.0001f) continue;
+            var tracer=shotTracers[index++];
+            tracer.Position=(a+b)*.5f;
+            tracer.Scale=new Vector3(1,1,delta.Length());
+            tracer.LookAt(b,Vector3.Up);
+            tracer.Visible=true;
+        }
+        shotVisibleSeconds=.12;
+    }
+
     private void RefreshHud()
     {
         health.Text=string.Format(Tr("expedition.health"),Run.Health,Run.MaximumHealth);
@@ -401,13 +454,21 @@ public partial class ExpeditionView : Control
         bool showTower = selected != null && !terminal;
         sellTower.Visible = showTower;
         selectedDetails.Visible = showTower;
+        targeting.Visible = showTower;
+        rangeRing.Visible = showTower;
         upgradeButtons.Visible = showTower;
         constructionButtons.Visible = !showTower;
         placementStatus.Visible = !showTower;
         if (showTower && selected != null)
         {
             sellTower.Text=string.Format(Tr("expedition.sell_refund"),selected.InvestedCoins/2);
-            selectedDetails.Text=string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C);
+            var stats=TowerCombat.Stats(selected.Tiers);
+            selectedDetails.Text=string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C)
+                +"\n"+string.Format(Tr("expedition.combat_stats"),stats.Damage,stats.IntervalTicks/10.0,stats.Range/1000.0)
+                +"\n"+string.Format(Tr("expedition.kill_stats"),selected.Kills,selected.DamageDealt,selected.CoinsEarned);
+            targeting.Select((int)selected.Priority);
+            rangeRing.Position=ToWorld(selected.Position)+new Vector3(0,.14f,0);
+            rangeRing.Scale=new Vector3(stats.Range/1000f,.6f,stats.Range/1000f);
             foreach (var pair in branchButtons)
             {
                 int branch=pair.Key;

@@ -1148,5 +1148,21 @@ Equal(string.Join(";",attackSpeed1.ActiveEnemies),string.Join(";",attackSpeed4.A
 Equal(attackSpeed1.Towers[0],attackSpeed4.Towers[0],"attack speed equivalence tower stats");
 Equal(attackSpeed1.Coins,attackSpeed4.Coins,"attack speed equivalence coins");
 
+// Actual boss attack fixture: all ordinary kills pay coins, final boss does not.
+var rewardFixtureEncounters = Enumerable.Range(0,10)
+    .Select(_=>new ExpeditionEncounter(false,[new(0,"fixture-unit")]))
+    .Append(new ExpeditionEncounter(true,[new(0,"fixture-unit"),new(1,"fixture-boss")]));
+var rewardFixturePlan = new ExpeditionPlan(BattlefieldRoute.Starter,
+    [new("fixture-unit",4,100,1,false,2),new("fixture-boss",4,100,1,true,0)],rewardFixtureEncounters);
+var rewardFixtureRun = new ExpeditionRun(rewardFixturePlan);
+rewardFixtureRun.TryPlaceTower(starterTower,new(2000,4500));
+rewardFixtureRun.SetAuto(true); rewardFixtureRun.StartWave();
+for(int i=0;i<2000 && rewardFixtureRun.Phase==ExpeditionPhase.Active;i++)
+    rewardFixtureRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal((int)ExpeditionPhase.Completed,(int)rewardFixtureRun.Phase,"actual tower final boss victory fixture");
+Equal(12L,rewardFixtureRun.Towers[0].Kills,"all fixture units and boss killed");
+Equal(22L,rewardFixtureRun.Towers[0].CoinsEarned,"no final boss coins in actual attack");
+Equal(112,rewardFixtureRun.Coins,"exact full-run kill coin conservation");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

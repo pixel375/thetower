@@ -100,3 +100,5 @@ M03.01 pass 2 introduces a disposable battlefield preview accessible from the se
 M03.01 pass 2 verified at 91848282f16d75a9c9d45de10f93d9e41e5557bb, Actions run 46854813995: both native jobs and aggregate success, 8,321 assertions per platform, 136 English keys, 24 entry witness checks, 194 export files each, zero compiler warnings/errors, native battlefield transition and movement smoke, PHP/SQLite/MariaDB checks.
 
 M03.02 starts preview-only tower placement, collision checks and run-local coin transactions. No attacks or permanent progression yet. New CI pending; tower tier balancing remains open.
+
+M03.03 pass 1 adds actual preview tower attacks, targeting preferences, damage/range/speed upgrades, kill coins and visual attack cues. No permanent rewards or final tower progression balance. Latest CI pending.

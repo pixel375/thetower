@@ -78,7 +78,7 @@ public sealed class ExpeditionEncounter
 /// <summary>Starter level-one tier-one fixed content. Values are illustrative, not final balance.</summary>
 public sealed class ExpeditionPlan
 {
-    public const string Version = "starter-expedition-v1";
+    public const string Version = "starter-expedition-v2";
     public BattlefieldRoute Route { get; }
     public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
