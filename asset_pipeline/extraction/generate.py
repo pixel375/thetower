@@ -10,6 +10,8 @@ from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"reference"))
 from starter_tower import Tower, render_previews
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"style"))
+from settlement import apply_palette
 
 CLIPS=("Idle","Work","Blocked")
 END=91
@@ -17,7 +19,8 @@ END=91
 class Facility(Tower):
     def __init__(self,kind):
         super().__init__(kind)
-        self.root.name="REF02_R2_"+kind
+        apply_palette(self.materials)
+        self.root.name="REF02_R3_"+kind
         self.kind=kind
         self.controls=[]
 
@@ -44,7 +47,18 @@ class Facility(Tower):
             for j in range(n):
                 k=(j+1)%n
                 faces.append((i*n+j,i*n+k,(i+1)*n+k,(i+1)*n+j))
-        return self.mesh(name,verts,faces,mat,parent,smooth)
+        o=self.mesh(name,verts,faces,mat,parent,smooth)
+        if mat.startswith(("wood","stone")):
+            uv=o.data.uv_layers.active
+            for poly in o.data.polygons:
+                indices=[o.data.loops[li].vertex_index for li in poly.loop_indices]
+                if len(indices)!=4 or len({k//n for k in indices})!=2:
+                    continue
+                seam=any(k%n==0 for k in indices) and any(k%n==n-1 for k in indices)
+                for li,k in zip(poly.loop_indices,indices):
+                    u=(n if seam and k%n==0 else k%n)/n
+                    uv.data[li].uv=(u,k//n/max(1,len(rings)-1))
+        return o
 
     def sweep(self,name,points,mat,parent=None,axis="Y",sides=10):
         # Continuous variable-width elliptical cross-section along a shaped spine.
@@ -293,10 +307,10 @@ def measure(facility):
     facility.choose_clip("Idle")
     assert abs(lo.z)<.002 and max(abs(lo.x),abs(lo.y),abs(hi.x),abs(hi.y))<=.5,(lo,hi)
     assert .55 <= hi.z <= 1.15,(lo,hi)
-    return {"gameplay_id":facility.kind,"art_revision":2,"footprint_tiles":[1,1],"tile_model_units":1.0,
+    return {"gameplay_id":facility.kind,"art_revision":3,"footprint_tiles":[1,1],"tile_model_units":1.0,
             "bounds_min":list(lo),"bounds_max":list(hi),"triangles":tris,"mesh_objects":len(meshes),
             "material_count":len(facility.materials),"clips":list(CLIPS),"status":"CANDIDATE",
-            "provenance":"original sculpted sweep/ring geometry and packed REF01 style textures",
+            "provenance":"original sculpted sweep/ring geometry and stronger R3 color and tangent normal maps",
             "work_state_preview":"three independent authored loops; work and idle coupled mechanism motion; loaded blocked pose"}
 
 def compact(facility):
