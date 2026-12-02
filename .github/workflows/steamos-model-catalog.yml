@@ -1,0 +1,63 @@
+name: SteamOS generated model catalog
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/blender/**'
+      - 'asset_pipeline/viewer/**'
+      - '.github/workflows/steamos-model-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-model-catalog
+  cancel-in-progress: false
+jobs:
+  catalog:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Generate and validate local catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-catalog.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data"
+          export XDG_CONFIG_HOME="$work/config"
+          export XDG_CACHE_HOME="$work/cache"
+          export GODOT_BIN="$GODOT_STUDIO_BIN"
+          export TOWER_CATALOG_ROOT="$TOWER_BUILD_CACHE/catalog"
+          python3 asset_pipeline/blender/catalog.py --root "$TOWER_CATALOG_ROOT" --revision "$GITHUB_SHA"
+          python3 asset_pipeline/blender/catalog.py --root "$TOWER_CATALOG_ROOT" --revision "$GITHUB_SHA" | tee "$work/reuse.log"
+          grep -F CATALOG_CACHE_HIT "$work/reuse.log"
+          timeout 120 "$GODOT_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          timeout 120 "$GODOT_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-catalog-smoke 2>&1 | tee "$work/studio.log"
+          grep -F 'STUDIO_CATALOG_OK count=16' "$work/studio.log"
+          grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$work/studio.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio.log"; then exit 1; fi
+          echo TOWER_CATALOG_SYNC_OK
+          du -sh "$TOWER_CATALOG_ROOT"
+  report:
+    if: always() && github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    needs: catalog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Record catalog status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.catalog.result }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=assets/steamos-catalog -f description="Local catalog: $RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
