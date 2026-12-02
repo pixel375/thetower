@@ -457,7 +457,10 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section P complete — P-01 through P-12 approved.** Conditional marketplace, competition and multiplayer details remain deferred; implementation and service architecture are pending technical planning.
 ### Q. Technical design
-Pending.
+
+**Q-01 — Game engine and primary technology (APPROVED):** Option E, Godot 4 with hybrid architecture. Use C# as the primary language for core gameplay rules, combat and industrial simulation, economy, progression and other complex systems; use C# or GDScript for Godot presentation, interface, animation and input where appropriate. Native C++/GDExtension optimization is optional and justified only by measured performance bottlenecks, not a default dependency. Keep core simulation and rules independent of Godot scene/rendering and UI concerns as far as practical, with clear testable interfaces for persistence, content definitions, and trusted collectible-service integration (P-01–P-12). Working interpretation: prefer C# for shared core logic and introduce GDScript only where it simplifies presentation, avoiding duplicated business logic or unnecessary cross-language coupling. Preserve approved angled top-down 2.5D perspective and hybrid mouse/keyboard/controller goals (C-01, D-01, O-05); rendering implementation, target platforms, exact Godot/.NET versions, dependency choices, backend technology, authoritative verification architecture, development tooling and performance targets remain open. Benchmark actual Steam Deck performance and verify platform exports and integration compatibility in the prototype before claiming release readiness. Godot choice does not imply automatic Steamworks, Steam Cloud or Steam Market compatibility; verify each independently. No gameplay or infrastructure implementation authorized.
+
+Other technical design decisions pending.
 ### R. Commercial strategy
 Pending.
 ### S. Prototype and development roadmap
@@ -654,6 +657,7 @@ Pending.
 | P-10 | 2026-12-01 | APPROVED | Modified E: disable restricted offline expansion rewards, warn before purchase, preserve unused one-time opportunities for independently verified online discovery. |
 | P-11 | 2026-12-01 | APPROVED | E: offline ordinary commander use, assignments, upgrades and previews; online-only permanent item mutation, ownership transfers, recycling, key operations and civilization deletion. |
 | P-12 | 2026-12-01 | APPROVED | E: simulated internal prototype service, real trusted service before public testing, mandatory production readiness at commercial release, isolated test inventories; marketplace remains optional. |
+| Q-01 | 2026-12-01 | APPROVED | E: Godot 4 hybrid, C# core, C#/GDScript presentation, native C++ only for measured optimization; independent testable simulation. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -661,4 +665,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** Q-01 — decide the game engine and primary gameplay development technology.
+**Next action:** Q-02 — decide target platforms, development priorities and commercial release platform requirements.
