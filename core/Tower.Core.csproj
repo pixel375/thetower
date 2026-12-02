@@ -6,4 +6,7 @@
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../content/bootstrap.json" LogicalName="Tower.Core.Content.bootstrap.json" />
+  </ItemGroup>
 </Project>
