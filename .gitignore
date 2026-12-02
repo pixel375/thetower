@@ -17,3 +17,6 @@ obj/
 *.p12
 *.pem
 *.key
+
+# Generated translations are rebuilt from committed CSV source.
+/game/i18n/*.translation
