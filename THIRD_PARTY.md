@@ -1,0 +1,3 @@
+# Third-party dependency and asset register
+
+Development bootstrap: Godot Engine 4.7.2 .NET edition (MIT; https://godotengine.org/license/); Godot.NET.Sdk 4.7.2 (https://www.nuget.org/packages/Godot.NET.Sdk/4.7.2); .NET 10 SDK/runtime (https://github.com/dotnet/runtime/blob/main/LICENSE.TXT). Preserve the engine and bundled third-party notices with eventual distributions; verify actual exported runtime notices before release. No third-party artwork, music, fonts or Steam SDK added. The bootstrap uses Godot's built-in controls and font. No license for the game's original source or art is granted by this register or public repository visibility. Add provenance, terms, version and required notices for every later dependency/asset.
