@@ -165,3 +165,4 @@ expedition.target_weakest,Weakest
 expedition.target_closest,Closest
 expedition.combat_stats,Damage {0} · Every {1:0.0}s · Range {2:0.0}m
 expedition.kill_stats,Kills {0} · Damage dealt {1} · Coins earned {2}
+expedition.ground_coverage,Ground path: green clear · red obstructed

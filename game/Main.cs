@@ -772,7 +772,7 @@ public partial class Main : Control
                 world.WorldInteractionEnabled || hud.Visible || !battlefield.CanStart ||
                 battlefield.HealthText != "HQ 100 / 100" || battlefield.WaveText != "Wave 1 / 10" ||
                 !battlefield.StartWave() || battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
-                battlefield.RenderedEnemies != 1)
+                battlefield.RenderedEnemies != 1 || battlefield.RenderedObstacles != 1)
             {
                 GD.PushError("Expedition screen entry or spawning smoke failed.");
                 GetTree().Quit(1);
@@ -809,7 +809,7 @@ public partial class Main : Control
             }
             battlefield.InspectTower(new BattlefieldPoint(3200,6000));
             long upgradedTower = battlefield.Run.Towers[0].Id;
-            if (!battlefield.UpgradeControlsVisible ||
+            if (!battlefield.UpgradeControlsVisible || battlefield.VisibleCoverageMarkers == 0 ||
                 battlefield.UpgradeTower(upgradedTower,0) != TowerUpgradeResult.Allowed ||
                 battlefield.CoinText != "Coins 85" ||
                 battlefield.Run.Towers[0].Tiers != new TowerTiers(1,0,0) ||

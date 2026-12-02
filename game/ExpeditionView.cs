@@ -28,6 +28,11 @@ public partial class ExpeditionView : Control
     private Label selectedDetails = null!;
     private OptionButton targeting = null!;
     private MeshInstance3D rangeRing = null!;
+    private readonly List<(BattlefieldPoint Point,MeshInstance3D Node)> coverageMarkers=new();
+    private StandardMaterial3D clearCoverage=null!, blockedCoverage=null!;
+    private (BattlefieldPoint Point,int Range)? coverageKey;
+    public int RenderedObstacles { get; private set; }
+    public int VisibleCoverageMarkers => coverageMarkers.Count(m=>m.Node.Visible);
     private readonly List<MeshInstance3D> shotTracers = new();
     private double shotVisibleSeconds;
     public int VisibleShots => shotTracers.Count(n=>n.Visible);
@@ -77,6 +82,12 @@ public partial class ExpeditionView : Control
         Box(terrain,end+new Vector3(0,.25f,0),new(2.3f,.5f,2.3f),new Color("#344a59"));
         Box(terrain,end+new Vector3(0,1,0),new(1.8f,1.5f,1.8f),new Color("#aab6b7"));
         Box(terrain,end+new Vector3(0,1.85f,0),new(2,.2f,2),new Color("#49677c"));
+        foreach(var obstacle in Run.Plan.Obstacles)
+        {
+            float height=obstacle.Height/1000f, width=obstacle.HalfWidth*2/1000f;
+            Box(terrain,ToWorld(obstacle.Center)+new Vector3(0,height*.5f,0),new(width,height,width),new Color("#778078"));
+            RenderedObstacles++;
+        }
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal };
         terrain.AddChild(camera);
         FitMap();
@@ -179,6 +190,15 @@ public partial class ExpeditionView : Control
             Visible=false
         };
         terrain.AddChild(rangeRing);
+        clearCoverage=new StandardMaterial3D { AlbedoColor=new Color("#95d181"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
+        blockedCoverage=new StandardMaterial3D { AlbedoColor=new Color("#dd8269"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
+        for(int distance=0;distance<=Run.Plan.Route.Length;distance+=500)
+        {
+            var point=Run.Plan.Route.PositionAt(distance);
+            var marker=Box(terrain,ToWorld(point)+new Vector3(0,.14f,0),new(.23f,.035f,.23f),new Color("#95d181"));
+            marker.Visible=false;
+            coverageMarkers.Add((point,marker));
+        }
         // Reuse a bounded visual pool; simulation never waits for VFX.
         for(int i=0;i<24;i++)
         {
@@ -271,12 +291,16 @@ public partial class ExpeditionView : Control
         placementGhost.Visible = placing && cursorPoint != null && Run.Phase is not (ExpeditionPhase.Completed or ExpeditionPhase.Failed);
         if (!placementGhost.Visible)
         {
+            if(selectedTower==null) HideCoverage();
             placementStatus.Text = placing ? Tr("expedition.place_hint") : Tr("expedition.select_tower");
             return;
         }
         var p = snap.ButtonPressed ? BattleTowerCatalog.Snap(cursorPoint!.Value) : cursorPoint!.Value;
         var result = Run.CheckPlacement(BattleTowerCatalog.Starter.Id,p);
         placementGhost.Position = ToWorld(p) + new Vector3(0,.12f,0);
+        if(result==TowerPlacementResult.Allowed || result==TowerPlacementResult.InsufficientCoins)
+            ShowCoverage(p,TowerCombat.Stats(default).Range);
+        else HideCoverage();
         placementGhost.MaterialOverride = new StandardMaterial3D { AlbedoColor = result == TowerPlacementResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475") };
         placementStatus.Text = result switch
         {
@@ -287,6 +311,26 @@ public partial class ExpeditionView : Control
             TowerPlacementResult.OutsideMap => Tr("expedition.place_outside"),
             _ => Tr("expedition.place_unavailable")
         };
+    }
+
+    private void HideCoverage()
+    {
+        if(coverageKey==null) return;
+        foreach(var marker in coverageMarkers) marker.Node.Visible=false;
+        coverageKey=null;
+    }
+
+    private void ShowCoverage(BattlefieldPoint point,int range)
+    {
+        if(coverageKey==(point,range)) return;
+        coverageKey=(point,range);
+        foreach(var marker in coverageMarkers)
+        {
+            marker.Node.Visible=TowerCombat.SquaredDistance(point,marker.Point)<=(long)range*range;
+            if(marker.Node.Visible)
+                marker.Node.MaterialOverride=BattlefieldGeometry.HasLineOfSight(point,BattlefieldGeometry.TowerAttackHeight,
+                    marker.Point,BattlefieldGeometry.EnemyHeight(EnemyMovement.Ground),Run.Plan.Obstacles)?clearCoverage:blockedCoverage;
+        }
     }
 
     private PanelContainer Panel(LayoutPreset anchor,float left,float top,float right,float bottom)
@@ -419,7 +463,7 @@ public partial class ExpeditionView : Control
         foreach(var shot in Run.RecentShots.TakeLast(shotTracers.Count))
         {
             var a=ToWorld(shot.Origin)+new Vector3(0,1.1f,0);
-            var b=ToWorld(shot.Target)+new Vector3(0,.55f,0);
+            var b=ToWorld(shot.Target)+new Vector3(0,shot.TargetHeight/1000f,0);
             var delta=b-a;
             if(delta.LengthSquared()<.0001f) continue;
             var tracer=shotTracers[index++];
@@ -474,6 +518,8 @@ public partial class ExpeditionView : Control
             targeting.Select((int)selected.Priority);
             rangeRing.Position=ToWorld(selected.Position)+new Vector3(0,.14f,0);
             rangeRing.Scale=new Vector3(stats.Range/1000f,.6f,stats.Range/1000f);
+            ShowCoverage(selected.Position,stats.Range);
+            selectedDetails.Text+="\n"+Tr("expedition.ground_coverage");
             foreach (var pair in branchButtons)
             {
                 int branch=pair.Key;
@@ -492,6 +538,7 @@ public partial class ExpeditionView : Control
                 };
             }
         }
+        if(!showTower && (!placing || terminal)) HideCoverage();
         pause.Text=Run.Speed==0?Tr("expedition.resume"):Tr("expedition.pause");
         foreach(var pair in speedButtons)
         {
@@ -542,7 +589,8 @@ public partial class ExpeditionView : Control
                 visual=(root,bar,shieldBar);
                 enemies.Add(enemy.Id,visual);
             }
-            visual.Root.Position=ToWorld(Run.Plan.Route.PositionAt(enemy.Distance));
+            visual.Root.Position=ToWorld(BattlefieldGeometry.PositionAt(Run.Plan.Route,def.Movement,enemy.Distance)) +
+                new Vector3(0,def.Movement==EnemyMovement.Ground?0:2.5f,0);
             visual.HealthBar.Scale=new Vector3((float)enemy.Health/def.Health,1,1);
             if(visual.ShieldBar!=null)
             {

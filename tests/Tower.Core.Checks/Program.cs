@@ -1245,9 +1245,9 @@ Equal(1L,TowerCombat.SelectTarget(airPlan.Route,new(2000,4500),3600,TargetPriori
 Equal(2L,TowerCombat.SelectTarget(airPlan.Route,new(2000,4500),3600,TargetPriority.First,[onlyAdvanced],airPlan,BattleTowerCatalog.DualPurpose)!.Id,"advanced air eligible");
 var obstacleWaves=Enumerable.Range(0,10).Select(_=>new ExpeditionEncounter(false,[new(0,"scout")]))
     .Append(new ExpeditionEncounter(true,[new(0,"scout"),new(1,"final-guardian")]));
-var obstaclePlan=new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.Starter.Enemies.Values,obstacleWaves,[new(new(3000,4500),1200,2200)]);
+var obstaclePlan=new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.Starter.Enemies.Values,obstacleWaves,[new(new(3000,5000),1000,2200)]);
 var blockedRun=new ExpeditionRun(obstaclePlan);
-Equal((int)TowerPlacementResult.PathOrObstacle,(int)blockedRun.CheckPlacement(starterTower,new(3000,4500)),"obstacle placement blocked");
+Equal((int)TowerPlacementResult.PathOrObstacle,(int)blockedRun.CheckPlacement(starterTower,new(3000,5000)),"obstacle placement blocked");
 blockedRun.TryPlaceTower(starterTower,new(3000,6500)); blockedRun.StartWave();
 blockedRun.AdvanceHost(TimeSpan.FromMilliseconds(700));
 Equal(0L,blockedRun.Towers[0].DamageDealt,"direct attacks blocked in actual tick");
