@@ -160,6 +160,8 @@ var replayed = new DeterministicFrame<long>(0, new RandomStreams(123))
     .Apply(new OrderedCommand<long>(0, 0, 3), Add)
     .Apply(new OrderedCommand<long>(0, 1, 7), Add).Advance(Roll);
 Equal(Hash(advanced), Hash(replayed), "deterministic replay fingerprint");
+Equal(88L, advanced.State, "replay counter golden");
+Equal("7241ec2359f533b49b38b56bf7fb62f5e829532db6a631703a47a96d7024b33b", Hash(advanced), "replay fingerprint golden");
 Equal(1L, advanced.CompletedTicks, "successful tick advances");
 Equal(2L, advanced.NextSequence, "tick retains sequence");
 Equal(false, Hash(advanced) == Hash(secondFrame), "changed tick/state changes hash");
