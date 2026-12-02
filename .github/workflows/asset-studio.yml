@@ -1,0 +1,62 @@
+name: Asset Studio validation
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/viewer/**'
+      - '.github/workflows/asset-studio.yml'
+permissions:
+  contents: read
+concurrency:
+  group: asset-studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify launcher syntax
+        run: bash -n asset_pipeline/viewer/run.sh
+      - name: Download pinned Godot editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_mono_linux_x86_64.zip
+          curl --fail --location --retry 3 --retry-delay 3 --connect-timeout 15 --max-time 150 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/$archive" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/asset-godot"
+          bin="$(find "$RUNNER_TEMP/asset-godot" -type f -name 'Godot_v4.7.2-stable_mono_linux.x86_64' -print -quit)"
+          test -n "$bin"
+          chmod +x "$bin"
+          echo "GODOT_BIN=$bin" >> "$GITHUB_ENV"
+      - name: Isolated headless studio startup and concept smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/studio-data"
+          mkdir -p "$XDG_DATA_HOME"
+          timeout 90 "$GODOT_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$RUNNER_TEMP/studio-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$RUNNER_TEMP/studio-import.log"; then exit 1; fi
+          timeout 90 bash asset_pipeline/viewer/run.sh smoke 2>&1 | tee "$RUNNER_TEMP/studio-smoke.log"
+          grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$RUNNER_TEMP/studio-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$RUNNER_TEMP/studio-smoke.log"; then exit 1; fi
+  report:
+    if: always()
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Record exact commit result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.smoke.result }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=assets/studio-smoke -f description="Asset Studio headless smoke: $RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
