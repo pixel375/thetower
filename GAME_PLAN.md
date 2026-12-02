@@ -430,7 +430,10 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **Section O complete — O-01 through O-12 approved.**
 ### P. Collectibles and optional online
-Pending; Steam Market and PvP remain conditional possibilities.
+
+**P-01 — Collectible ownership across civilizations (APPROVED):** Option E, separate civilization inventories with shared account-wide collectible storage. Ordinary progression (player XP, HQ, buildings, land, industrial and expedition resources, gems, keys, tower unlocks, statistics and expedition state) remains civilization-specific (O-11). Eligible individual commanders and unused modifications may move between a civilization and shared account-wide storage, then into another civilization, without creating a copy. Commander identity, rarity, intrinsic rolls and permanently fused modifications move with the same item instance (J-02, J-06, J-07); permanent commander path unlocks remain civilization-specific progression, not a transferable collectible property. Whether original local unlocks are retained when that same commander returns to its original civilization remains open. External sale/trade continues to reset the recipient's permanent path unlocks (J-06, J-07). Preserve assignment and suspended expedition restrictions; working interpretation: only unassigned, unused items may be transferred, and an item in shared storage cannot provide active bonuses. Transfers must be atomic and preserve unique ownership; no duplicate simultaneous assignment, stale-save resurrection, repeatable starter-chest export exploit or duplicate item creation across devices. Exact transfer eligibility, starter-chest restrictions, unopened chest transferability, deletion handling, offline transfer behavior, account identity and authoritative inventory architecture remain open; resolve these before authorizing marketable item issuance or real trading. Account-wide storage is an approved design goal, not proof that local saves or Steam Cloud provide secure marketplace ownership. Steam Market integration and PvP remain conditional, with no platform approval assumed. Prototype names, rarity colors and item examples were illustrative. No implementation authorized.
+
+Other collectible and online decisions pending.
 ### Q. Technical design
 Pending.
 ### R. Commercial strategy
@@ -617,6 +620,7 @@ Pending.
 | O-10 | 2026-12-01 | APPROVED | E: comprehensive categorized persistent settings for display, performance, audio, controls, accessibility and gameplay presentation. |
 | O-11 | 2026-12-01 | APPROVED | Modified E: multiple independent civilizations, automatic saves/recovery, main menu and essential Steam Cloud synchronization at release. |
 | O-12 | 2026-12-01 | APPROVED | E: compact automatic offline summary with expandable actual production details and configurable popup; no manual reward claim. |
+| P-01 | 2026-12-01 | APPROVED | E: civilization-specific progression and inventories with shared storage for eligible commanders and unused modifications; fused mods travel with commander. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -624,4 +628,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** P-01 — decide collectible ownership boundaries and the relationship between civilization-local progression and potentially tradeable items.
+**Next action:** P-02 — decide starter commander entitlement and collectible transfer eligibility to prevent repeated new-civilization farming.
