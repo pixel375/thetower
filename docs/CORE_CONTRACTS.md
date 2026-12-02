@@ -1,6 +1,6 @@
 # M01.02 — Preliminary simulation/content contracts
 
-Status: reversible prototype work; no final save/wire schema, gameplay statistics, release-integrity acceptance, or trusted-service architecture approved. Native compilation must be verified before closing M01.01/M01.02.
+Status: reversible prototype work; no final save/wire schema, gameplay statistics, release-integrity acceptance, or trusted-service architecture approved. Native compilation and earlier prototype fixtures passed on Linux and Windows at 2c8f449 (run 46819203614); M01.01 bootstrap acceptance complete. New work and remaining M01.02 requirements still require verification.
 
 - Stable content keys are lowercase ASCII, compared ordinally, separate from display/translation keys. The current grammar is a technical proposal and can be revised before durable saves. Do not reuse retired IDs for different content.
 - `content/bootstrap.json` is development source, outside the Godot project; it contains no gameplay definitions yet. MSBuild embeds the source in Tower.Core, and normal loading reads the assembly resource, not a loose game-directory file. The validator checks exact required fields, duplicate/unknown fields, schema version, IDs, positive integer quantities, duplicate IDs/material entries and recipe resource references. Recipe graph feasibility, HQ gates, storage, actual balance catalogs, semantic validation and generator/manifest inspection are later work. No external gameplay content loader is exposed in the bootstrap UI.
