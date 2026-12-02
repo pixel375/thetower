@@ -64,3 +64,5 @@ Pass 12 native matrix passed (6,189 assertions per platform, run https://github.
 Pass 13 core checks passed on both platforms (6,199 each); Windows native passed, Linux Godot metadata request was rate-limited (run https://github.com/pixel375/thetower/actions/runs/46827976943). Pass 14 uses direct official Godot 4.7.2 downloads with pinned SHA-256 and bounded retries; new CI pending. See [M02 entry plan](docs/M02_SETTLEMENT_ENTRY.md).
 
 Pass 14 fixed the Linux download failure and both platforms passed 6,199 assertions (https://github.com/pixel375/thetower/actions/runs/46828412481). Pass 15 adds the provisional development-only settlement entry witness (`python tests/settlement_entry_checks.py`, 24 local checks); new CI pending. No playable settlement yet.
+
+Pass 15 native matrix verified (6,199 assertions and 24 settlement witness checks per platform; https://github.com/pixel375/thetower/actions/runs/46829028326). Pass 16 records owner decisions REV-04/A and REV-06/B and adds local activity policy guard; new CI pending. M02 terrain next after scoped M01 acceptance.

@@ -1,6 +1,6 @@
 # M02 — Settlement entry preparation
 
-Status: planning only, no M02 implementation or acceptance. Canonical requirements remain GAME_PLAN.md and DEVELOPMENT_ROADMAP.md. REV-04/Q-07 and REV-06 still require explicit owner resolution. Last successful full native baseline is pass 14; pinned downloads resolved the pass 13 failure.
+Status: planning only, no M02 implementation or acceptance. Canonical requirements remain GAME_PLAN.md and DEVELOPMENT_ROADMAP.md. REV-04/A and REV-06/B owner-approved; pass 16 CI and scoped M01 exit pending. Last successful full native baseline is pass 15.
 
 ## First playable scope and sequencing
 
@@ -23,10 +23,16 @@ Status: planning only, no M02 implementation or acceptance. Canonical requiremen
 
 ## Scope boundary
 
-Do not close M01 or start policy-dependent settlement saves before owner decisions and required acceptance. Prototype values must be marked provisional, versioned and tested. This planning document is not a new gameplay specification. No further synthetic backend work needed before actual reducers exist; production verification and hosting remain M09 gates.
+Owner decisions are recorded; verify pass 16 before closing M01. Actual policy-dependent save integration remains later work. Prototype values must be marked provisional, versioned and tested. This planning document is not a new gameplay specification. No further synthetic backend work needed before actual reducers exist; production verification and hosting remain M09 gates.
 
 ## Constructive progression witness
 
 Pass 15 adds tests/settlement_entry_checks.py, a standalone development-only constructive starting-economy witness, and executes it on the existing native matrix. Local Python execution passed 24 checks and a 12-step witness. Provisional synthetic resources, capacities, costs and explicit action batches exercise initial affordability across multiple facilities, required deposits, HQ and facility prerequisites, duplicate fixture construction, missing goal, storage blocking, no consumption on rejected output and over-capacity consumption. This validates one supplied path, not a general solver, terrain placement test, production clock, proof of all real starting configurations, or finalized gameplay balance. Test file only, outside the game project; no changes to runtime, save/online policy or approved decisions. New CI pending.
 
 Run `python tests/settlement_entry_checks.py`. A successful witness must fund both foundational facilities before assuming production, obtain candidate raw resources, fund the workshop and complete the first crafted output with available capacity. Fixture goals and values are explicitly provisional; the actual M02 catalog, physical placement and timing must be validated again once implemented.
+
+## Entry handoff
+
+Pass 15 verified at 27c9969a731b375ad34206ed65790ad6d61fe088, Actions run 46829028326: both native jobs and aggregate success, 6,199 C# assertions each, 24 starting-economy witness checks each, 8 English keys, 194 exported files per platform, zero compiler warnings/errors, Linux PHP parity/replay and SQLite/MariaDB 18 checks each.
+
+Next: verify pass 16 CI, formally record scoped M01 exit if green, and implement M02.01 starting terrain/grid/HQ placement with provisional data and original 2.5D visuals. Reconcile remaining requirements before their affected features, not as a reason to block unrelated terrain work.

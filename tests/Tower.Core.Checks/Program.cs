@@ -446,5 +446,56 @@ finally
     System.IO.Directory.Delete(diagnosticDirectory, recursive: true);
 }
 
+// REV-06/B owner-approved local activity restrictions; no reward/save mutation.
+var civA = Guid.Parse("00000000-0000-0000-0000-000000000001");
+var civB = Guid.Parse("00000000-0000-0000-0000-000000000002");
+var civC = Guid.Parse("00000000-0000-0000-0000-000000000003");
+var activityEntries = new Dictionary<Guid, ExpeditionActivity> { [civA] = ExpeditionActivity.None, [civB] = ExpeditionActivity.None, [civC] = ExpeditionActivity.None };
+var idlePolicy = new CivilizationActivityPolicy(activityEntries);
+Equal(true, idlePolicy.CanSwitch, "idle switch");
+Equal(true, idlePolicy.CanManage(civA), "idle management");
+Equal(false, idlePolicy.IsParticipatingLoadoutLocked(civA), "idle loadout policy");
+var activeA = idlePolicy.Start(civA);
+Equal(true, activeA.HasRunning, "running expedition");
+Equal(false, activeA.CanSwitch, "running switch blocked");
+Equal(false, activeA.CanManage(civA), "active civilization locked");
+Equal(false, activeA.CanManage(civB), "other civilization locked during active combat");
+Equal(true, activeA.IsParticipatingLoadoutLocked(civA), "running loadout locked");
+Throws<InvalidOperationException>(() => activeA.Start(civB), "second running rejected");
+Throws<InvalidOperationException>(() => activeA.Start(civA), "duplicate start rejected");
+Throws<InvalidOperationException>(() => activeA.Resume(civA), "running cannot resume");
+Equal(true, idlePolicy.CanManage(civA), "immutable original policy");
+var suspendedA = activeA.Suspend(civA);
+Equal(true, suspendedA.CanSwitch, "suspension permits switching");
+Equal(false, suspendedA.HasRunning, "no running expedition");
+Equal(false, suspendedA.CanManage(civA), "suspended settlement locked");
+Equal(true, suspendedA.CanManage(civB), "independent settlement permitted");
+Equal(true, suspendedA.IsParticipatingLoadoutLocked(civA), "suspended loadout locked");
+Throws<InvalidOperationException>(() => suspendedA.Start(civA), "cannot replace suspended run");
+Throws<InvalidOperationException>(() => suspendedA.Complete(civA), "suspended completion rejected");
+var activeB = suspendedA.Start(civB);
+Throws<InvalidOperationException>(() => activeB.Resume(civA), "cannot resume while another runs");
+Throws<InvalidOperationException>(() => activeB.Withdraw(civA), "cannot switch to withdraw during combat");
+var twoSuspended = activeB.Suspend(civB);
+Equal(true, twoSuspended.CanSwitch, "two suspended allowed");
+Equal((int)ExpeditionActivity.Suspended, (int)twoSuspended.Get(civA), "first suspension retained");
+Equal((int)ExpeditionActivity.Suspended, (int)twoSuspended.Get(civB), "second suspension retained");
+Equal(true, twoSuspended.CanManage(civC), "third civilization playable");
+var resumedA = twoSuspended.Resume(civA);
+var completedA = resumedA.Complete(civA);
+Equal(true, completedA.CanManage(civA), "completion unlocks management");
+Equal(false, completedA.CanManage(civB), "other suspension remains locked");
+Equal(false, completedA.IsParticipatingLoadoutLocked(civA), "completion unlocks participating loadout policy");
+var withdrawnB = completedA.Withdraw(civB);
+Equal(true, withdrawnB.CanManage(civB), "withdraw unlocks management");
+Throws<InvalidOperationException>(() => withdrawnB.Withdraw(civB), "duplicate withdrawal rejected");
+Throws<ArgumentException>(() => idlePolicy.Get(Guid.Empty), "unknown civilization rejected");
+Throws<ArgumentException>(() => new CivilizationActivityPolicy(new[] { KeyValuePair.Create(civA, ExpeditionActivity.Running), KeyValuePair.Create(civB, ExpeditionActivity.Running) }), "invalid two-running snapshot");
+Throws<ArgumentException>(() => new CivilizationActivityPolicy(new[] { KeyValuePair.Create(civA, ExpeditionActivity.None), KeyValuePair.Create(civA, ExpeditionActivity.Suspended) }), "duplicate civilization");
+Throws<ArgumentException>(() => new CivilizationActivityPolicy(new[] { KeyValuePair.Create(Guid.Empty, ExpeditionActivity.None) }), "empty civilization ID");
+Throws<ArgumentException>(() => new CivilizationActivityPolicy(new[] { KeyValuePair.Create(civA, (ExpeditionActivity)99) }), "invalid activity value");
+activityEntries[civA] = ExpeditionActivity.Running;
+Equal(true, idlePolicy.CanManage(civA), "input map copied");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
