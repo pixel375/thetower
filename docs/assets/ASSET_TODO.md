@@ -191,3 +191,9 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] Add 16 synthetic positive/negative regression cases and integrate them with actual native inventory/ledger checks. Native run 46995581802 / job 143873940993 passed all 16 cases and actual 19-asset audit/ledger.
 - [x] Verified immutable snapshot 495d0b1c611c1574a11b001d089fc371e877a3e9db8e8c629dd2b4ff7130f49f, 19 assets, zero individual approval events, release_ready=false.
 - [ ] Next per-asset caching, unified recipe metadata, Studio performance lab/LOD and expanded settlement prototype batch; final approval and handoff remain gated. No main edits.
+
+## REF-05 R2 — major upgrade redesign
+- [x] Record owner rejection of cosmetic-only progression and revise MB-06 interpretation: family identity, not immutable geometry.
+- [x] Rebuild mechanical/industrial tower and lumber structures with prominent silhouette, architectural and material changes; preserve placement bounds and existing state clips/sockets.
+- [x] Screen actual adjacent-stage 32/64 px renders using silhouette XOR and grayscale tonal delta, including earlier starter models. Record baseline generation hashes; require minimum 64px differences before publication. Human gameplay-distance review remains mandatory.
+- [ ] Verify native run 46996670666, publication, motion and Studio comparison; refresh review inventory after successful generation. Resume A02/A03 after correction. No final approval or main edits.
