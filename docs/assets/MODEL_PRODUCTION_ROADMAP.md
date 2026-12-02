@@ -31,3 +31,6 @@ Owner accepted exact REF-01 revision 2 appearance for the first-version style ba
 
 ## REF-02 R3 and REF-03 — delivered reference candidates
 Owner approved continuing immediately after stronger material revision, not final acceptance. REF-02 R3: vivid palette, 512px authored color and normal maps, continuous UVs, retained R2 geometry and six clips. Run 46982239441 passed. REF-03 HQ (2x2) and raw warehouse (1x1) same shared palette, animated idle, distinct architecture and compact mesh exports. Native run 46982738347 passed both. REF03_LANDMARKS.md records exact hashes. Next REF-04 machine scout/environment, followed by REF-05 technology/icon review. Full A01-G remains open; no automatic production integration.
+
+## REF-04 continuation — 2026-12-02
+Owner confirmed global REF-01–03 cleanup is acceptable for now and requested next reference batch. This is provisional review acceptance for progression, not exact revision approval for game integration. REF-04 covers a concept-only ground machine scout, flush grass/path, vegetation and rock obstacle, wood/stone/copper/iron deposit visuals, and same-scale mixed-world review composed from actual local assets. See REF04_ENVIRONMENT.md. REF-05 is next: controlled additive technology studies and thumbnail/color-readability review; full A01-G and approval ledger remain open.
