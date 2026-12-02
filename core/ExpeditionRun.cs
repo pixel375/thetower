@@ -7,7 +7,7 @@ public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Dis
 /// player entitlement or persistence. ApplyDamage remains a test reducer seam,
 /// never a player-facing action or source of attributed kill coins. Test damage
 /// bypasses defenses; tower attacks exclusively use the physical defense reducer.</summary>
-public sealed class ExpeditionRun
+public sealed partial class ExpeditionRun
 {
     public const int TicksPerSecond = 10;
     public ExpeditionPlan Plan { get; }

@@ -1,18 +1,18 @@
 namespace Tower.Core;
 
-/// <summary>Versioned, local-only settlement snapshot. Active expedition
-/// checkpoint state is intentionally not yet supported.</summary>
+/// <summary>Versioned local settlement snapshot with optional owned expedition.</summary>
 public sealed record SettlementSaveState(string Rules,string RegionVersion,string InventoryVersion,
     long Experience,long Keys,long Gems,int HeadquartersLevel,HeadquartersCombatTiers CombatTiers,
     TowerTiers StarterUnlocks,int HighestStarterVictory,bool StarterMiningAssigned,int StarterMiningSeconds,
     long NextId,long LastWorkshopServed,ExtractionBuilding[] Buildings,SettlementTile[] ClearedTiles,
-    Dictionary<string,long> Quantities);
+    Dictionary<string,long> Quantities,OwnedExpeditionCheckpoint? Expedition);
 
 public sealed partial class SettlementSession
 {
     internal SettlementSaveState CaptureSaveState()
     {
-        if(ManagementLocked) throw new InvalidOperationException("Active expedition requires a combined checkpoint.");
+        // Bank completed receipts before capturing both sides in one generation.
+        SyncExpeditionRewards();
         var original=new StartingRegion();
         var cleared=new List<SettlementTile>();
         for(int z=0;z<StartingRegion.PlotSize;z++)
@@ -25,7 +25,8 @@ public sealed partial class SettlementSession
         return new(RulesVersion,StartingRegion.Version,Inventory.Version,Experience,Keys,Gems,HeadquartersLevel,
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
-            Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal));
+            Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
+            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint()));
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -95,6 +96,23 @@ public sealed partial class SettlementSession
         s.StarterUnlocks=state.StarterUnlocks;s.HighestStarterVictory=state.HighestStarterVictory;
         s.starterMiningAssigned=state.StarterMiningAssigned;s.starterMiningSeconds=state.StarterMiningSeconds;
         s.nextId=state.NextId;s.lastWorkshopServed=state.LastWorkshopServed;
+        if(state.Expedition is { } owned)
+        {
+            if(state.StarterMiningAssigned || owned.Tier is <1 or >2 ||
+                owned.Tier>state.HighestStarterVictory+1 || owned.Run==null)
+                throw new FormatException("Invalid owned expedition.");
+            var restored=ExpeditionRun.RestoreCheckpoint(StarterExpeditions.Plan(owned.Tier),
+                s.CaptureCombatHeadquarters(),s.StarterUnlocks,owned.Run);
+            bool victory=restored.Phase==ExpeditionPhase.Completed;
+            var total=restored.BankedRewards+restored.CompletionRewards;
+            if(owned.SettledWaveCount!=restored.WaveReceipts.Count || owned.SettledVictory!=victory ||
+                (victory && state.HighestStarterVictory<owned.Tier) ||
+                state.Experience<total.Xp || state.Keys<total.Keys || state.Gems<total.Gems ||
+                s.Inventory.Get("gold").Quantity<total.Resources)
+                throw new FormatException("Inconsistent owned reward settlement.");
+            s.OwnedExpedition=restored;s.OwnedExpeditionTier=owned.Tier;
+            s.settledWaveCount=owned.SettledWaveCount;s.settledVictory=owned.SettledVictory;
+        }
         return s;
     }
 }

@@ -2049,9 +2049,6 @@ try
     Equal(0L,new OfflineProductionClock(afterCatchup.AnchorUtc).CatchUp(afterCatchup.Session,offlineAnchor.AddSeconds(9)).ElapsedSeconds,"reopening same timestamp cannot duplicate production");
     Throws<InvalidOperationException>(()=>store.Save(saved,offlineAnchor,1),"stale save rejected");
     Throws<InvalidOperationException>(()=>store.Save(saved,offlineAnchor,2),"clock rollback save rejected");
-    var ongoing=new SettlementSession();
-    ongoing.BeginStarterExpedition();
-    Throws<InvalidOperationException>(()=>store.Save(ongoing,offlineAnchor.AddSeconds(9),2),"active run cannot be silently discarded");
     Equal(2L,store.Load()!.Revision,"rejected save preserves primary");
     File.WriteAllText(savePath,"corrupt");
     var recovered=store.Load()!;
@@ -2067,6 +2064,55 @@ try
     var progressStore=new SettlementSaveStore(Path.Combine(saveDir,"progress.json"));
     Equal(1L,progressStore.Save(campaign,offlineAnchor,0),"save earned campaign");
     Equal(campaign.Fingerprint(),progressStore.Load()!.Session.Fingerprint(),"earned research HQ currencies and victories restore");
+    // Combined checkpoint: completed bank, active wave and fractional time.
+    var battleStore=new SettlementSaveStore(Path.Combine(saveDir,"battle.json"));
+    var live=OfflineFixture(false);
+    var battle=live.BeginStarterExpedition()!;
+    Equal((int)TowerPlacementResult.Allowed,(int)battle.TryPlaceTower(StarterCommander.Id,new(2000,4500)),"checkpoint free commander");
+    Equal((int)TowerPlacementResult.Allowed,(int)battle.TryPlaceTower(starterTower,new(4000,1500)),"checkpoint ordinary tower");
+    battle.StartWave();battle.AdvanceHost(TimeSpan.FromSeconds(30));
+    Equal(1,battle.WaveReceipts.Count,"checkpoint first wave complete");
+    battle.StartWave();battle.AdvanceHost(TimeSpan.FromMilliseconds(1375));
+    Equal((int)ExpeditionPhase.Active,(int)battle.Phase,"checkpoint mid-wave active");
+    Equal(1L,battleStore.Save(live,offlineAnchor,0),"combined save revision");
+    Equal(20L,live.Inventory.Get("gold").Quantity,"save synchronizes unbanked completed receipt");
+    var savedBattle=battleStore.Load()!;
+    var restoredBattle=savedBattle.Session.OwnedExpedition!;
+    Equal(true,savedBattle.Session.ManagementLocked,"restored expedition locks management");
+    Equal((int)StarterCommanderRole.Expedition,(int)savedBattle.Session.CommanderRole,"restored commander role");
+    Equal(false,savedBattle.Session.SyncExpeditionRewards(),"restored receipt cannot double credit");
+    Equal(battle.EncounterTick,restoredBattle.EncounterTick,"checkpoint active tick");
+    Equal(battle.Spawned,restoredBattle.Spawned,"checkpoint spawn cursor");
+    Equal(battle.Coins,restoredBattle.Coins,"checkpoint coins");
+    Equal(battle.Health,restoredBattle.Health,"checkpoint HQ health");
+    Equal(true,battle.Towers.SequenceEqual(restoredBattle.Towers),"checkpoint exact towers");
+    Equal(true,battle.ActiveEnemies.SequenceEqual(restoredBattle.ActiveEnemies),"checkpoint exact enemies");
+    Equal((int)TowerPlacementResult.CommanderAlreadyPlaced,(int)restoredBattle.TryPlaceTower(StarterCommander.Id,new(6000,4500)),"restored commander cannot deploy twice");
+    int resumeTick=restoredBattle.EncounterTick;
+    var resumeClock=new OfflineProductionClock(savedBattle.AnchorUtc);
+    resumeClock.CatchUp(savedBattle.Session,offlineAnchor.AddHours(8));
+    Equal(resumeTick,restoredBattle.EncounterTick,"offline restored battle remains frozen");
+    foreach(int ms in new[]{25,100,975,30000})
+    {
+        Equal(battle.AdvanceHost(TimeSpan.FromMilliseconds(ms)),restoredBattle.AdvanceHost(TimeSpan.FromMilliseconds(ms)),"resume same tick budget");
+        Equal(battle.EncounterTick,restoredBattle.EncounterTick,"resume deterministic encounter tick");
+        Equal(battle.Coins,restoredBattle.Coins,"resume deterministic coins");
+        Equal(battle.Health,restoredBattle.Health,"resume deterministic health");
+        Equal(true,battle.Towers.SequenceEqual(restoredBattle.Towers),"resume deterministic tower state");
+        Equal(true,battle.ActiveEnemies.SequenceEqual(restoredBattle.ActiveEnemies),"resume deterministic enemies");
+    }
+    live.SyncExpeditionRewards();savedBattle.Session.SyncExpeditionRewards();
+    Equal(live.Inventory.Get("gold").Quantity,savedBattle.Session.Inventory.Get("gold").Quantity,"resumed bank exact");
+    Equal(live.Experience,savedBattle.Session.Experience,"resumed XP exact");
+    restoredBattle.Withdraw();
+    Equal(2L,battleStore.Save(savedBattle.Session,resumeClock.AnchorUtc,1),"terminal unreturned save");
+    var terminal=battleStore.Load()!;
+    Equal((int)ExpeditionPhase.Withdrawn,(int)terminal.Session.OwnedExpedition!.Phase,"terminal state restores");
+    Equal(false,terminal.Session.SyncExpeditionRewards(),"terminal cannot double settle");
+    Equal(true,terminal.Session.FinishExpedition(),"terminal return restores management");
+    Equal(3L,battleStore.Save(terminal.Session,resumeClock.AnchorUtc,2),"settlement-only revision after return");
+    Equal(false,battleStore.Load()!.Session.ManagementLocked,"returned expedition stays detached");
+
 }
 finally { if(Directory.Exists(saveDir)) Directory.Delete(saveDir,true); }
 
