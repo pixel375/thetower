@@ -2,6 +2,10 @@
 import argparse
 import json
 import math
+import random
+import struct
+import tempfile
+import zlib
 import sys
 from pathlib import Path
 import bpy
@@ -13,6 +17,43 @@ def rgb(hexcode):
         v = int(v, 16) / 255
         return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
     return tuple(convert(hexcode[i:i+2]) for i in (0, 2, 4)) + (1,)
+
+def surface_image(key, hexcode):
+    """Original low-contrast painted material; packed PNG, no external assets."""
+    size = 256
+    base = tuple(int(hexcode[i:i+2],16) for i in (0,2,4))
+    rng = random.Random("tower-ref01-v2-"+key)
+    phases = [rng.uniform(0,math.tau) for _ in range(6)]
+    wood = key.startswith("wood")
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        v = y/size
+        for x in range(size):
+            u = x/size
+            if wood:
+                warp=.025*math.sin(math.tau*v+phases[0])+.013*math.sin(2*math.tau*v+phases[1])
+                grain=(.50*math.sin(math.tau*7*(u+warp)+phases[2])
+                      +.30*math.sin(math.tau*19*(u+warp)+phases[3])
+                      +.20*math.sin(math.tau*31*(u+warp)+phases[4]))
+                shade=1+.047*grain+.018*math.sin(math.tau*(u+v)+phases[5])
+            else:
+                shade=1+.035*math.sin(math.tau*(3*u+2*v)+phases[0])*math.cos(math.tau*(2*u-3*v)+phases[1])
+                shade+=.022*math.sin(math.tau*(11*u+7*v)+phases[2])*math.cos(math.tau*(9*u-13*v)+phases[3])
+            for c in base:
+                rows.append(max(0,min(255,round(c*shade))))
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(rows,9))+chunk(b"IEND",b"")
+    with tempfile.TemporaryDirectory(prefix="tower-texture-") as temp:
+        path=Path(temp)/(key+".png")
+        path.write_bytes(png)
+        image=bpy.data.images.load(str(path),check_existing=False)
+        image.name="REF01_"+key+"_256"
+        image.colorspace_settings.name="sRGB"
+        image.pack()
+        image.filepath="//"+key+".png"
+    return image
 
 class Tower:
     def __init__(self, variant):
@@ -30,6 +71,12 @@ class Tower:
             bsdf.inputs["Base Color"].default_value = m.diffuse_color
             bsdf.inputs["Roughness"].default_value = roughness
             bsdf.inputs["Metallic"].default_value = metal
+            if key.startswith("wood") or key.startswith("stone"):
+                node=m.node_tree.nodes.new("ShaderNodeTexImage")
+                node.image=surface_image(key,color)
+                node.interpolation="Linear"
+                node.extension="REPEAT"
+                m.node_tree.links.new(node.outputs["Color"],bsdf.inputs["Base Color"])
             self.materials[key] = m
         self.root = self.empty("REF01_Starter_" + variant, (0,0,0), None)
 
@@ -40,18 +87,38 @@ class Tower:
         o.location = loc
         return o
 
+    def map_surface(self, o, mat):
+        # Align grain along the longest local dimension of a timber member.
+        if not (mat.startswith("wood") or mat.startswith("stone")):
+            return
+        mesh=o.data
+        uv=mesh.uv_layers.active or mesh.uv_layers.new(name="UVMap")
+        dims=[max(v.co[i] for v in mesh.vertices)-min(v.co[i] for v in mesh.vertices) for i in range(3)]
+        long_axis=max(range(3),key=lambda i:dims[i])
+        for poly in mesh.polygons:
+            normal_axis=max(range(3),key=lambda i:abs(poly.normal[i]))
+            axes=[i for i in range(3) if i!=normal_axis]
+            v_axis=long_axis if long_axis in axes else max(axes,key=lambda i:dims[i])
+            u_axis=next(i for i in axes if i!=v_axis)
+            for li in poly.loop_indices:
+                co=mesh.vertices[mesh.loops[li].vertex_index].co
+                uv.data[li].uv=(co[u_axis]*2.7+.5,co[v_axis]*1.7+.5)
+
     def finish(self, o, name, loc, mat, parent, bevel):
         o.name = name
         o.parent = parent if parent is not None else self.root
         o.location = loc
         o.data.materials.append(self.materials[mat])
+        self.map_surface(o,mat)
         if bevel:
             m = o.modifiers.new("Soft edges", "BEVEL")
             m.width = bevel
-            m.segments = 1
+            m.segments = 3 if bevel >= .018 else 2
             m.limit_method = "ANGLE"
             n = o.modifiers.new("Weighted face normals", "WEIGHTED_NORMAL")
             n.keep_sharp = True
+            for poly in o.data.polygons:
+                poly.use_smooth = True
         return o
 
     def box(self, name, loc, size, mat, parent=None, bevel=.012):
@@ -62,9 +129,13 @@ class Tower:
         return self.finish(o, name, loc, mat, parent, min(bevel, min(size)*.22))
 
     def cylinder(self, name, loc, radius, depth, mat, parent=None, axis=(0,0,1), sides=12, bevel=.006):
+        sides=max(sides,20) if bevel else sides
         bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=radius, depth=depth)
         o = self.finish(bpy.context.object, name, loc, mat, parent, min(bevel,depth*.2,radius*.2))
         o.rotation_euler = Vector(axis).to_track_quat("Z","Y").to_euler()
+        for poly in o.data.polygons:
+            if len(poly.vertices)==4:
+                poly.use_smooth=True
         return o
 
     def beam(self, name, a, b, width, depth, mat, parent=None, bevel=.01):
@@ -79,17 +150,20 @@ class Tower:
 
     def limb(self, side, parent):
         # One tapered continuous bent wooden limb; not a stack of cylinders.
-        pts = [(0,.12,.066),(.19,.145,.050),(.34,.105,.033),(.43,.17,.020)]
+        pts = [(0,.12,.068),(.065,.135,.064),(.13,.148,.060),(.19,.15,.054),
+               (.25,.135,.048),(.30,.116,.041),(.35,.114,.034),(.40,.143,.027),(.43,.17,.021)]
         vertices = []
-        for i,(x,y,w) in enumerate(pts):
-            for z in (.155,.211):
-                for dy in (-w/2,w/2):
-                    vertices.append((side*x,y+dy,z))
-        faces = [(0,2,3,1),(12,13,15,14)]
-        for i in range(3):
-            a=i*4; q=a+4
-            faces += [(a,q,q+1,a+1),(a+2,a+3,q+3,q+2),
-                      (a,a+2,q+2,q),(a+1,q+1,q+3,a+3)]
+        rings=8
+        for x,y,w in pts:
+            for j in range(rings):
+                a=math.tau*j/rings
+                vertices.append((side*x,y+w*.5*math.cos(a),.183+(.022+.065*w)*math.sin(a)))
+        faces = [tuple(reversed(range(rings))),tuple(range((len(pts)-1)*rings,len(pts)*rings))]
+        for i in range(len(pts)-1):
+            a=i*rings; q=a+rings
+            for j in range(rings):
+                k=(j+1)%rings
+                faces.append((a+j,a+k,q+k,q+j))
         if side == -1:
             faces = [tuple(reversed(f)) for f in faces]
         mesh = bpy.data.meshes.new("Bent limb mesh")
@@ -102,18 +176,29 @@ class Tower:
         bm.free()
         o = bpy.data.objects.new("Bow limb",mesh)
         bpy.context.collection.objects.link(o)
-        self.finish(o,"Bow limb",(0,0,0),"wood_light",parent,.006)
+        self.finish(o,"Bow limb",(0,0,0),"wood_light",parent,0)
+        for poly in mesh.polygons:
+            poly.use_smooth=True
         return o
 
     def build(self):
         self.box("Chamfered stone footing",(0,0,.075),(1.04,1.04,.15),"stone",bevel=.035)
-        self.box("Stone cap",(0,0,.157),(.92,.92,.065),"stone_edge",bevel=.018)
+        self.box("Stone cap",(0,0,.157),(.92,.92,.065),"stone_edge",bevel=.022)
+        # Shallow rounded masonry blocks frame the foundation without extending it.
+        for x in (-.35,0,.35):
+            for y in (-.474,.474):
+                self.box("Foundation masonry",(x,y,.108),(.31,.075,.105),"stone",bevel=.016)
+        for x in (-.474,.474):
+            self.box("Foundation side block",(x,0,.108),(.075,.31,.105),"stone",bevel=.016)
         if self.variant == "A":
             # Open timber trestle: readable negative space and tapered legs.
             for x in (-1,1):
                 for y in (-1,1):
                     self.beam("Splayed timber leg",(x*.34,y*.34,.17),(x*.29,y*.29,.85),
                               .135,.135,"wood",bevel=.018)
+            for x in (-.34,.34):
+                for y in (-.34,.34):
+                    self.box("Timber foot shoe",(x,y,.215),(.17,.17,.11),"wood_dark",bevel=.016)
             for y in (-.29,.29):
                 self.beam("Diagonal brace",(-.29,y,.27),(.29,y,.73),.085,.085,"wood_dark")
             for x in (-.29,.29):
@@ -127,11 +212,21 @@ class Tower:
                     self.box("Corner upright",(x,y,.47),(.115,.115,.61),"wood_dark",bevel=.013)
             self.box("Inset access panel",(0,-.327,.45),(.28,.035,.36),"wood_light",bevel=.014)
             self.box("Panel latch",(.085,-.355,.46),(.055,.025,.042),"metal")
+            for x in (-.21,.21):
+                for y in (-.322,.322):
+                    self.box("Housing plank seam",(x,y,.46),(.014,.012,.40),"wood_dark",bevel=.003)
+            for y in (-.22,.22):
+                for x in (-.322,.322):
+                    self.box("Side panel seam",(x,y,.46),(.012,.014,.40),"wood_dark",bevel=.003)
             self.box("Reinforcement belt",(0,0,.71),(.78,.78,.085),"teal",bevel=.012)
             self.box("Deck fascia",(0,0,.83),(.86,.86,.13),"wood_dark",bevel=.025)
         for i in range(4):
             self.box("Deck board",(-.312+i*.208,0,.916),(.199,.83,.052),
                      "wood" if i%2==0 else "wood_light",bevel=.007)
+        # Pegs and curved edge details read as construction rather than noise.
+        for x in (-.30,.30):
+            for y in (-.32,.32):
+                self.cylinder("Deck peg",(x,y,.944),.022,.012,"wood_dark",sides=12,bevel=0)
         # Low side rails leave a clear view of the active launcher.
         for x in (-.37,.37):
             self.box("Deck edge",(x,0,.955),(.075,.84,.075),"wood_dark",bevel=.012)
@@ -143,6 +238,9 @@ class Tower:
         self.box("Stock top",(0,-.025,.185),(.115,.51,.055),"wood_light",recoil)
         self.box("Iron nose collar",(0,.21,.15),(.18,.09,.15),"metal",recoil)
         self.box("Rear guide",(0,-.235,.20),(.19,.09,.09),"teal",recoil)
+        for x in (-.105,.105):
+            self.cylinder("Tension axle",(x,-.19,.125),.059,.045,"metal",recoil,axis=(1,0,0),sides=24)
+            self.cylinder("Axle cap",(x*1.24,-.19,.125),.035,.025,"wood_light",recoil,axis=(1,0,0),sides=16)
         for side in (-1,1):
             self.limb(side,recoil)
             self.rope("Tension string",(side*.43,.17,.183),(0,-.17,.183),.008,recoil)
@@ -152,9 +250,11 @@ class Tower:
         # Rendered bolt is a short loaded guide; actual projectile belongs to gameplay.
         self.cylinder("Loaded shaft",(0,.035,.226),.016,.42,"wood_light",recoil,axis=(0,1,0),sides=8,bevel=0)
         self.box("Bolt tip",(0,.26,.226),(.048,.055,.035),"metal",recoil,bevel=.005)
-        for frame,offset in [(1,0),(4,-.038),(9,.012),(16,0),(25,0)]:
+        for frame,offset,tilt in [(1,0,0),(3,.008,0),(5,-.055,-.055),(8,-.028,-.022),(12,.012,.018),(17,-.004,-.005),(25,0,0)]:
             recoil.location.y = offset
+            recoil.rotation_euler.x = tilt
             recoil.keyframe_insert(data_path="location",frame=frame)
+            recoil.keyframe_insert(data_path="rotation_euler",frame=frame)
         recoil.animation_data.action.name = "Attack"
         return aim
 
@@ -193,13 +293,13 @@ def measure(tower, aim):
             "triangles":triangles,"mesh_objects":len(meshes),"material_count":len(tower.materials),
             "sockets":["aim_pivot","muzzle_01","selection_anchor"],"clip":"Attack",
             "validation":"all integer keyframe interval samples, all-yaw radial envelope",
-            "status":"CANDIDATE","provenance":"original procedural geometry; no third-party mesh or texture"}
+            "status":"CANDIDATE","art_revision":2,"embedded_texture_roles":5,"provenance":"original procedural geometry and packed painted textures; no third-party mesh or texture"}
 
 def render_previews(output):
     scene=bpy.context.scene
     scene.render.engine="CYCLES"
     scene.cycles.device="CPU"
-    scene.cycles.samples=12
+    scene.cycles.samples=24
     scene.cycles.use_denoising=True
     scene.render.threads_mode="FIXED"
     scene.render.threads=6
