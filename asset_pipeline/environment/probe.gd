@@ -1,6 +1,7 @@
 extends SceneTree
 
 func _initialize() -> void:
+	create_timer(25.0).timeout.connect(func(): _fail("REF04 probe watchdog: validation did not finish"))
 	call_deferred("_run")
 
 func _fail(message: String) -> void:
@@ -44,14 +45,19 @@ func _run() -> void:
 			if player==null or body==null or selection==null or hit==null or selection.global_position.length()>.002:
 				_fail("missing scout animation or anchors")
 				return
-		var states: Array[String] = ["Idle","Move"] if kind=="scout" else ["Static"]
-		for mode in states:
+		var states: Array[String] = []
+		if kind=="scout":
+			states.append("Idle")
+			states.append("Move")
+		else:
+			states.append("Static")
+		for mode: String in states:
 			var frames := 1
 			var rest_y := 0.0
 			var motion := 0.0
 			var wheel_rest: Array[Quaternion] = []
 			var wheel_motion: Array[float] = [0.0,0.0,0.0,0.0]
-			var duration := 0.0
+			var duration: float = 0.0
 			if player!=null:
 				player.play(mode)
 				player.seek(0,true)
@@ -67,8 +73,9 @@ func _run() -> void:
 				for mesh: MeshInstance3D in meshes:
 					for surface in range(mesh.mesh.get_surface_count()):
 						var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+						var transform: Transform3D = mesh.global_transform
 						for v in vertices:
-							var pos: Vector3 = mesh.global_transform*v
+							var pos: Vector3 = transform*v
 							if absf(pos.x)>.502 or absf(pos.z)>.502 or pos.y<-.036 or pos.y>1.001:
 								_fail("bounds "+kind+" "+mode+" "+str(pos))
 								return
