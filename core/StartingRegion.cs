@@ -1,0 +1,90 @@
+namespace Tower.Core;
+
+public readonly record struct SettlementTile(int X, int Z);
+public readonly record struct SettlementDeposit(string Id, string ResourceId, SettlementTile Tile);
+public enum SettlementTerrain { Grass, Vegetation, Rock, Deposit, Headquarters }
+public enum PlacementResult { Allowed, OutsidePreview, Unowned, Occupied, ProtectedDeposit, Unsuitable, NeedsClearing, InvalidFootprint }
+
+/// <summary>Versioned authored starting-region prototype. Dimensions, deposit positions and
+/// footprint limits are provisional; no economy, land purchase or permanent save schema.</summary>
+public sealed class StartingRegion
+{
+    public const int PlotSize = 16;
+    public const string Version = "settlement-region-v1";
+    public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
+    private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
+    public IReadOnlyList<SettlementDeposit> Deposits { get; } = Array.AsReadOnly(new[]
+    {
+        new SettlementDeposit("deposit.wood-1", "wood", new(3, 3)),
+        new SettlementDeposit("deposit.stone-1", "stone", new(12, 3)),
+        new SettlementDeposit("deposit.copper-1", "copper", new(3, 12)),
+        new SettlementDeposit("deposit.iron-1", "iron", new(12, 12))
+    });
+
+    public StartingRegion()
+    {
+        foreach (var deposit in Deposits) terrain.Add(deposit.Tile, SettlementTerrain.Deposit);
+        for (int z = 7; z <= 8; z++)
+            for (int x = 7; x <= 8; x++)
+                terrain.Add(new(x, z), SettlementTerrain.Headquarters);
+        foreach (var tile in new SettlementTile[] { new(1, 5), new(2, 5), new(5, 13), new(13, 7), new(14, 7) })
+            terrain.Add(tile, SettlementTerrain.Vegetation);
+        foreach (var tile in new SettlementTile[] { new(0, 14), new(0, 15), new(1, 15), new(14, 0), new(15, 0) })
+            terrain.Add(tile, SettlementTerrain.Rock);
+    }
+
+    public static bool InPreview(SettlementTile tile) =>
+        tile.X >= -PlotSize && tile.X < 2 * PlotSize && tile.Z >= -PlotSize && tile.Z < 2 * PlotSize;
+    public static bool Owned(SettlementTile tile) =>
+        tile.X >= 0 && tile.X < PlotSize && tile.Z >= 0 && tile.Z < PlotSize;
+
+    public static SettlementTile PlotOf(SettlementTile tile) =>
+        new(FloorPlot(tile.X), FloorPlot(tile.Z));
+
+    private static int FloorPlot(int coordinate) =>
+        coordinate / PlotSize - (coordinate % PlotSize < 0 ? 1 : 0);
+
+    public SettlementTerrain TerrainAt(SettlementTile tile)
+    {
+        if (!InPreview(tile)) throw new ArgumentOutOfRangeException(nameof(tile));
+        return terrain.TryGetValue(tile, out var kind) ? kind : SettlementTerrain.Grass;
+    }
+
+    public PlacementResult CheckPlacement(SettlementTile origin, int width, int depth, bool rotated = false)
+    {
+        if (width is < 1 or > PlotSize || depth is < 1 or > PlotSize)
+            return PlacementResult.InvalidFootprint;
+        if (rotated) (width, depth) = (depth, width);
+        // Long arithmetic prevents wrapping invalid extreme origins into owned land.
+        long endX = (long)origin.X + width - 1, endZ = (long)origin.Z + depth - 1;
+        if (!InPreview(origin) || endX >= 2 * PlotSize || endZ >= 2 * PlotSize)
+            return PlacementResult.OutsidePreview;
+        if (!Owned(origin) || endX >= PlotSize || endZ >= PlotSize)
+            return PlacementResult.Unowned;
+        bool clearing = false;
+        for (int z = origin.Z; z <= endZ; z++)
+            for (int x = origin.X; x <= endX; x++)
+                switch (TerrainAt(new(x, z)))
+                {
+                    case SettlementTerrain.Headquarters: return PlacementResult.Occupied;
+                    case SettlementTerrain.Deposit: return PlacementResult.ProtectedDeposit;
+                    case SettlementTerrain.Rock: return PlacementResult.Unsuitable;
+                    case SettlementTerrain.Vegetation: clearing = true; break;
+                }
+        return clearing ? PlacementResult.NeedsClearing : PlacementResult.Allowed;
+    }
+
+    public string Fingerprint() => CanonicalState.Digest(w =>
+    {
+        w.Id(Version); w.Count(PlotSize);
+        for (int z = 0; z < PlotSize; z++)
+            for (int x = 0; x < PlotSize; x++)
+                w.Int64((int)TerrainAt(new(x, z)));
+        w.Count(Deposits.Count);
+        foreach (var deposit in Deposits.OrderBy(d => d.Id, StringComparer.Ordinal))
+        {
+            w.Id(deposit.Id); w.Id(deposit.ResourceId);
+            w.Int64(deposit.Tile.X); w.Int64(deposit.Tile.Z);
+        }
+    });
+}

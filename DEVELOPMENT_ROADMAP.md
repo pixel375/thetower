@@ -1,7 +1,7 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 final acceptance pending pass 16 CI; M02.01 next. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
-The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01.01 bootstrap acceptance verified; M01.02 prototype work in progress, M01.03 local preparation and M01.04 preliminary feasibility preparation; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02.01 implementation started; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
 
@@ -46,7 +46,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.02 — Independent deterministic core and content contracts
 
-- Status: IN PROGRESS — existing prototype fixtures verified; final architecture/acceptance pending.
+- Status: COMPLETE — scoped foundation contracts and owner criterion verified; gameplay/release gates remain.
 - Dependencies: M01.01
 - Primary decision IDs: Q-04, Q-07, Q-11
 - Deliverable and acceptance evidence: Define versioned IDs, schemas, ordered commands, RNG streams, fixed numeric conventions, packaged-release content boundary and localization keys; repeat fixtures across platforms; no loose gameplay overrides or shipping developer tools.
@@ -58,7 +58,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.03 — Persistence, authority interfaces and save model
 
-- Status: PREPARATION ONLY — initial and expanded snapshot/repair/conflict tests verified; dependency and architecture gates remain open.
+- Status: COMPLETE — scoped persistence foundation and activity guard verified; gameplay integration remains M04/later.
 - Dependencies: M01.02
 - Primary decision IDs: Q-05
 - Deliverable and acceptance evidence: Define civilization identity, revision ancestry, atomic local snapshots, transactions, checkpoint and cloud boundaries, ownership references, tombstones and clock policy; crash/retry fixtures and explicit multi-civilization suspension decision REV-06.
@@ -70,7 +70,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.04 — Trusted reward feasibility spike (no production deployment)
 
-- Status: PREPARATION ONLY — primitive/synthetic replay, mock concurrency and SQLite verified; PHP/MariaDB verified on CI; real gameplay/hosting unverified.
+- Status: COMPLETE — preliminary feasibility evidence recorded; production authority/hosting NO-GO until M09 verification.
 - Dependencies: M01.02–03
 - Primary decision IDs: Q-06
 - Deliverable and acceptance evidence: Assess independently validated start-state provenance and eligible sessions, PHP/MariaDB verifier parity or permitted portable runtime, request budget, concurrency and provider limits; document measured or untested evidence, options and go/no-go. REV-02/03/04/05. No paid infrastructure.
@@ -79,7 +79,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.05 — Regression harness, diagnostics and milestone QC
 
-- Status: PREPARATION ONLY — diagnostics, export audit, replacement and benchmark verified on both platforms in pass 14; formal acceptance pending.
+- Status: COMPLETE — foundation diagnostic, benchmark and regression harness verified at pass 16; gameplay metrics and release checks later.
 - Dependencies: M01.01–04
 - Primary decision IDs: Q-10
 - Deliverable and acceptance evidence: Unit/integration/headless simulation harness, deterministic fixtures, consent-based sanitized JSON diagnostics, test isolation, benchmark instrumentation and automated validation; demonstrate reproducible tests.
@@ -91,7 +91,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.01 — Settlement terrain, grid and starting region
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — initial terrain and placement preview, CI pending.
 - Dependencies: M01
 - Primary decision IDs: D-01, D-02, D-05, D-06, D-07, D-10, Q-03
 - Deliverable and acceptance evidence: Initial authored region, stable plot/deposit identities, protected deposits, no depletion, fixed HQ, valid owned-tile placement, basic clearing only, fixed-angle 2.5D camera; compare original assets/readability with reference.
@@ -461,7 +461,7 @@ Conditional: Steam Community Market and Trading Cards, competitive online leader
 
 ## Completion tracking
 
-M01 final acceptance review: owner decisions confirmed; pass 16 CI pending; M02.01 next. See latest evidence below; no later milestone accepted.
+M01 accepted at pass 16; M02.01 in progress. See latest evidence below; no later milestone accepted.
 
 ### M01 development pass 8 evidence
 
@@ -536,3 +536,11 @@ Pass 16 records explicit owner approvals REV-04/A and REV-06/B in the authoritat
 M01 foundation exit review: authorization, clean native builds, deterministic content/command primitives, local snapshot/recovery and documented identity/authority boundaries, opt-in diagnostics, regression/benchmark harness and measured synthetic PHP/SQL feasibility are evidenced at the prior baseline. Owner decisions now recorded. Pass 16 policy guard requires CI before closing M01 and entering M02. M01 acceptance is scoped to prototype foundations, not full Q-05/Q-06/Q-07/Q-10/Q-11 release requirements. Production provenance/host capacity/authority remain REV-02/03/05 at M09; actual checkpoint/cloud/offline clock/payload integration M04 and later; Deck/manual testing and final package/tamper audits later. No restricted issuance.
 
 Next: verify pass 16 CI, formally record scoped M01 exit if green, and implement M02.01 starting terrain/grid/HQ placement with provisional data and original 2.5D visuals. Reconcile remaining requirements before their affected features, not as a reason to block unrelated terrain work.
+
+### M02.01 development pass 1 evidence
+
+M01 accepted at 6740e5fb3efa674e62b7f35859111c7b011737de, Actions run 46835265889: 6,235 C# assertions per platform (including 36 activity-policy assertions), 24 settlement witness checks each, 8 English keys, 194 loose export files per platform, zero compiler warnings/errors, native editor/export/startup and aggregate success, Linux PHP parity and SQLite/MariaDB 18 checks each. REV-04/A and REV-06/B owner approved. Scope is foundation only: actual gameplay persistence, cloud/clock/reward settlement, production authority/hosting, Deck hardware and commercial security gates remain later.
+
+M02.01 development pass 1 begins: pure authored StartingRegion with provisional 16x16 owned central plot, eight neighboring unowned preview plots, fixed 2x2 HQ, four stable non-depleting deposit identities, vegetation/rock restrictions, footprint rotation and overflow-safe placement checks; original primitive-mesh Godot 3D terrain, orthographic fixed-angle camera, keyboard pan, wheel zoom, reset, click tile inspection and localized result feedback. No construction purchase, actual clearing, extraction, land expansion or saves yet; neighboring plots are flat placeholders, no procedural generation yet. Added 33 C# assertions and extended smoke to check scene/deposit creation and localization. CI pending; no manual graphical verification in current environment. Dimensions, positions, colors and camera settings provisional.
+
+Next: verify M02.01 pass 1 CI and fix any regressions; refine terrain visibility, camera/selection and protected-resource placement, add clearing/placement state only within approved mechanics, and prepare M02.02 starting inventory and management centers. No production deployment or spending.

@@ -497,5 +497,34 @@ Throws<ArgumentException>(() => new CivilizationActivityPolicy(new[] { KeyValueP
 activityEntries[civA] = ExpeditionActivity.Running;
 Equal(true, idlePolicy.CanManage(civA), "input map copied");
 
+// Authored starting terrain and placement validation (provisional M02.01).
+var startingRegion = new StartingRegion();
+Equal(4, startingRegion.Deposits.Count, "essential deposits");
+Equal(4, startingRegion.Deposits.Select(d => d.ResourceId).Distinct().Count(), "distinct resource types");
+Equal(4, startingRegion.Deposits.Select(d => d.Id).Distinct().Count(), "distinct deposit identities");
+Equal(startingRegion.Fingerprint(), new StartingRegion().Fingerprint(), "stable authored terrain");
+foreach (var deposit in startingRegion.Deposits)
+{
+    Equal(true, StartingRegion.Owned(deposit.Tile), "starting deposit owned");
+    Equal((int)SettlementTerrain.Deposit, (int)startingRegion.TerrainAt(deposit.Tile), "deposit terrain");
+    Equal((int)PlacementResult.ProtectedDeposit, (int)startingRegion.CheckPlacement(deposit.Tile, 1, 1), "deposit protected");
+    Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement(new(deposit.Tile.X + 1, deposit.Tile.Z), 1, 1), "adjacent buildable tile");
+}
+Equal(new SettlementTile(-1,-1), StartingRegion.PlotOf(new(-1,-16)), "negative plot floor");
+Equal(new SettlementTile(-2,1), StartingRegion.PlotOf(new(-17,16)), "negative plot boundary");
+Equal(new SettlementTile(0,0), StartingRegion.PlotOf(new(15,15)), "central plot");
+Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement(new(5,5), 2, 2), "valid footprint");
+Equal((int)PlacementResult.Occupied, (int)startingRegion.CheckPlacement(new(6,7), 2, 1), "HQ overlap");
+Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement(new(6,7), 2, 1, true), "rotated footprint avoids HQ");
+Equal((int)PlacementResult.NeedsClearing, (int)startingRegion.CheckPlacement(new(1,5), 1, 1), "basic vegetation clearing needed");
+Equal((int)PlacementResult.Unsuitable, (int)startingRegion.CheckPlacement(new(0,14), 1, 1), "major rock unsuitable");
+Equal((int)PlacementResult.Unowned, (int)startingRegion.CheckPlacement(new(15,5), 2, 1), "cross-plot footprint rejected");
+Equal((int)PlacementResult.Unowned, (int)startingRegion.CheckPlacement(new(-1,5), 1, 1), "unowned negative plot");
+Equal((int)PlacementResult.OutsidePreview, (int)startingRegion.CheckPlacement(new(31,5), 2, 1), "preview boundary");
+Equal((int)PlacementResult.OutsidePreview, (int)startingRegion.CheckPlacement(new(int.MaxValue,5), 2, 1), "extreme origin rejected");
+Equal((int)PlacementResult.InvalidFootprint, (int)startingRegion.CheckPlacement(new(5,5), 0, 1), "zero footprint rejected");
+Equal((int)PlacementResult.InvalidFootprint, (int)startingRegion.CheckPlacement(new(5,5), 17, 1), "oversized footprint rejected");
+Throws<ArgumentOutOfRangeException>(() => startingRegion.TerrainAt(new(-17,0)), "outside terrain rejected");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

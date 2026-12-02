@@ -1,6 +1,6 @@
 # M02 — Settlement entry preparation
 
-Status: planning only, no M02 implementation or acceptance. Canonical requirements remain GAME_PLAN.md and DEVELOPMENT_ROADMAP.md. REV-04/A and REV-06/B owner-approved; pass 16 CI and scoped M01 exit pending. Last successful full native baseline is pass 15.
+Status: M02.01 in progress; first terrain preview committed, CI pending. Canonical requirements remain GAME_PLAN.md and DEVELOPMENT_ROADMAP.md. REV-04/A and REV-06/B owner-approved; pass 16 CI successful; scoped M01 exit accepted. Last successful full native baseline is pass 16.
 
 ## First playable scope and sequencing
 
@@ -36,3 +36,9 @@ Run `python tests/settlement_entry_checks.py`. A successful witness must fund bo
 Pass 15 verified at 27c9969a731b375ad34206ed65790ad6d61fe088, Actions run 46829028326: both native jobs and aggregate success, 6,199 C# assertions each, 24 starting-economy witness checks each, 8 English keys, 194 exported files per platform, zero compiler warnings/errors, Linux PHP parity/replay and SQLite/MariaDB 18 checks each.
 
 Next: verify pass 16 CI, formally record scoped M01 exit if green, and implement M02.01 starting terrain/grid/HQ placement with provisional data and original 2.5D visuals. Reconcile remaining requirements before their affected features, not as a reason to block unrelated terrain work.
+
+## M02.01 development pass 1
+
+M02.01 development pass 1 begins: pure authored StartingRegion with provisional 16x16 owned central plot, eight neighboring unowned preview plots, fixed 2x2 HQ, four stable non-depleting deposit identities, vegetation/rock restrictions, footprint rotation and overflow-safe placement checks; original primitive-mesh Godot 3D terrain, orthographic fixed-angle camera, keyboard pan, wheel zoom, reset, click tile inspection and localized result feedback. No construction purchase, actual clearing, extraction, land expansion or saves yet; neighboring plots are flat placeholders, no procedural generation yet. Added 33 C# assertions and extended smoke to check scene/deposit creation and localization. CI pending; no manual graphical verification in current environment. Dimensions, positions, colors and camera settings provisional.
+
+Next: verify M02.01 pass 1 CI and fix any regressions; refine terrain visibility, camera/selection and protected-resource placement, add clearing/placement state only within approved mechanics, and prepare M02.02 starting inventory and management centers. No production deployment or spending.

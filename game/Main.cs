@@ -2,7 +2,7 @@ using Godot;
 
 namespace Tower.Game;
 
-/// <summary>Development bootstrap. No gameplay state or reward logic.</summary>
+/// <summary>First settlement terrain preview and local diagnostic controls.</summary>
 public partial class Main : Control
 {
     public override void _Ready()
@@ -11,22 +11,44 @@ public partial class Main : Control
         if (smoke)
             TranslationServer.SetLocale("en");
 
-        var center = new CenterContainer();
+        MouseFilter = MouseFilterEnum.Ignore;
+        var world = new SettlementView();
+        AddChild(world);
+        var center = new PanelContainer { Position = new Vector2(16, 16) };
         AddChild(center);
-        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var column = new VBoxContainer();
         column.Alignment = BoxContainer.AlignmentMode.Center;
         column.AddThemeConstantOverride("separation", 12);
         center.AddChild(column);
 
         var title = new Label { Text = Tr("bootstrap.title"), HorizontalAlignment = HorizontalAlignment.Center };
-        title.AddThemeFontSizeOverride("font_size", 44);
+        title.AddThemeFontSizeOverride("font_size", 28);
         column.AddChild(title);
         var detail = new Label { Text = Tr("bootstrap.detail"), HorizontalAlignment = HorizontalAlignment.Center };
         detail.AddThemeFontSizeOverride("font_size", 18);
         column.AddChild(detail);
         var explanation = new Label { Text = Tr("bootstrap.not_playable"), HorizontalAlignment = HorizontalAlignment.Center };
         column.AddChild(explanation);
+        var instructions = new Label { Text = Tr("settlement.controls") };
+        column.AddChild(instructions);
+        var selection = new Label { Text = Tr("settlement.select") };
+        column.AddChild(selection);
+        world.TileSelected += (_, result) =>
+        {
+            selection.Text = result switch
+            {
+                Tower.Core.PlacementResult.Allowed => Tr("settlement.allowed"),
+                Tower.Core.PlacementResult.Unowned => Tr("settlement.unowned"),
+                Tower.Core.PlacementResult.Occupied => Tr("settlement.occupied"),
+                Tower.Core.PlacementResult.ProtectedDeposit => Tr("settlement.deposit"),
+                Tower.Core.PlacementResult.Unsuitable => Tr("settlement.rock"),
+                Tower.Core.PlacementResult.NeedsClearing => Tr("settlement.vegetation"),
+                _ => Tr("settlement.outside")
+            };
+        };
+        var reset = new Button { Text = Tr("settlement.reset_camera") };
+        reset.Pressed += world.ResetCamera;
+        column.AddChild(reset);
         var privacy = new Label { Text = Tr("bootstrap.diagnostics_info"), HorizontalAlignment = HorizontalAlignment.Center };
         column.AddChild(privacy);
         var diagnostics = new Button { Text = Tr("bootstrap.diagnostics_export") };
@@ -57,8 +79,10 @@ public partial class Main : Control
         {
             var random = new Tower.Core.DeterministicRandom(0);
             if (title.Text != "THE TOWER" || exit.Text != "Exit" ||
-                detail.Text != "Development build · Technical foundation" ||
-                explanation.Text != "Gameplay is not implemented yet." ||
+                detail.Text != "Development build · Starting settlement" ||
+                explanation.Text != "Terrain preview · Construction coming next." || !world.IsReady || world.RenderedDeposits != 4 ||
+                instructions.Text != "WASD / arrows: pan · Wheel: zoom" ||
+                reset.Text != "Reset camera" ||
                 random.NextUInt64() != 0xE220A8397B1DCDAFUL ||
                 Tower.Core.PrototypeContent.LoadEmbedded().ContentVersion != "bootstrap-v1" ||
                 diagnostics.Text != "Export local diagnostic report" ||

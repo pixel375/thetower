@@ -60,3 +60,9 @@ Pass 16 records explicit owner approvals REV-04/A and REV-06/B in the authoritat
 M01 foundation exit review: authorization, clean native builds, deterministic content/command primitives, local snapshot/recovery and documented identity/authority boundaries, opt-in diagnostics, regression/benchmark harness and measured synthetic PHP/SQL feasibility are evidenced at the prior baseline. Owner decisions now recorded. Pass 16 policy guard requires CI before closing M01 and entering M02. M01 acceptance is scoped to prototype foundations, not full Q-05/Q-06/Q-07/Q-10/Q-11 release requirements. Production provenance/host capacity/authority remain REV-02/03/05 at M09; actual checkpoint/cloud/offline clock/payload integration M04 and later; Deck/manual testing and final package/tamper audits later. No restricted issuance.
 
 Next: verify pass 16 CI, formally record scoped M01 exit if green, and implement M02.01 starting terrain/grid/HQ placement with provisional data and original 2.5D visuals. Reconcile remaining requirements before their affected features, not as a reason to block unrelated terrain work.
+
+## Scoped foundation acceptance — M02 entry
+
+M01 accepted at 6740e5fb3efa674e62b7f35859111c7b011737de, Actions run 46835265889: 6,235 C# assertions per platform (including 36 activity-policy assertions), 24 settlement witness checks each, 8 English keys, 194 loose export files per platform, zero compiler warnings/errors, native editor/export/startup and aggregate success, Linux PHP parity and SQLite/MariaDB 18 checks each. REV-04/A and REV-06/B owner approved. Scope is foundation only: actual gameplay persistence, cloud/clock/reward settlement, production authority/hosting, Deck hardware and commercial security gates remain later.
+
+M01 exit accepted for the technical foundation scope. Preserve later gate requirements; this does not certify full blueprint compliance or release readiness.

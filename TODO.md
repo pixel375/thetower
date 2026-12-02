@@ -1,6 +1,6 @@
 # The Tower — Master implementation TODO
 
-Status: DEVELOPMENT AUTHORIZED — M01 final acceptance pending pass 16 CI; M02.01 next.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 IN PROGRESS.
 Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
 
 ## Current status and session handoff
@@ -12,9 +12,9 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [x] Repository visibility decision (REV-01): retain public for now to conserve Actions allowance.
 - [x] Explicit owner authorization to start development obtained.
 - [x] Practical Q-07 criterion confirmed (REV-04/A); production reward provenance/authority and hosting remain open.
-- [x] Resolve active/suspended civilization policy (REV-06/B); implementation verification pending.
-- Current pass: M01 final QC; pass 16 policy guard awaiting CI; M02.01 next.
-- Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. Pass 8 native CI passed (6,152 assertions each), including C#/PHP replay parity. Pass 9 mock transactions passed on both platforms (6,181 assertions each). Pass 11 PHP/MariaDB fixture passed. Pass 14 both native builds verified; pass 15 both native jobs and witness verified; pass 16 CI pending. No real backend, Steam integration or gameplay systems implemented.
+- [x] Resolve active/suspended civilization policy (REV-06/B); local guard verified at pass 16, integration later.
+- Current pass: M02.01 — terrain/grid starting region, CI pending.
+- Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. Pass 8 native CI passed (6,152 assertions each), including C#/PHP replay parity. Pass 9 mock transactions passed on both platforms (6,181 assertions each). Pass 11 PHP/MariaDB fixture passed. Pass 14 both native builds verified; pass 15 both native jobs and witness verified; pass 16 CI passed; M02.01 terrain preview started. No real backend or Steam integration.
 
 ## Decision/risk queue
 
@@ -127,7 +127,7 @@ Dependencies: M01.01–04. Acceptance: Unit/integration/headless simulation harn
 - [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
 - Evidence: pending.
 
-- [ ] M01 consolidated QC and acceptance: Owner authorizes implementation; clean checkout builds on supported Linux/Windows; tests run; schemas and service boundaries documented; security/hosting spike results recorded (not assumed solved).
+- [x] M01 consolidated QC and acceptance (foundation scope; see pass 16 evidence): Owner authorizes implementation; clean checkout builds on supported Linux/Windows; tests run; schemas and service boundaries documented; security/hosting spike results recorded (not assumed solved).
 
 ### M02 — Playable settlement
 
@@ -756,3 +756,9 @@ Pass / status / commit SHA / completed decision IDs / exact tests and results / 
 - [x] Pass 16 records explicit owner approvals REV-04/A and REV-06/B in the authoritative blueprint, risk register and current tracking. Adds an immutable, local-only civilization activity policy guard with 36 regression assertions: multiple suspended civilizations, only one running, no switching/settlement management during combat, suspended civilization management and participating loadout locks, resume/withdraw/complete transitions and invalid restored activity rejection. It is not yet wired into a game, durable session lease, save payload or reward settlement; caller must coordinate state, checkpoints and authority. No cross-device security claim. New CI pending.
 - [ ] M01 foundation exit review: authorization, clean native builds, deterministic content/command primitives, local snapshot/recovery and documented identity/authority boundaries, opt-in diagnostics, regression/benchmark harness and measured synthetic PHP/SQL feasibility are evidenced at the prior baseline. Owner decisions now recorded. Pass 16 policy guard requires CI before closing M01 and entering M02. M01 acceptance is scoped to prototype foundations, not full Q-05/Q-06/Q-07/Q-10/Q-11 release requirements. Production provenance/host capacity/authority remain REV-02/03/05 at M09; actual checkpoint/cloud/offline clock/payload integration M04 and later; Deck/manual testing and final package/tamper audits later. No restricted issuance.
 - [ ] Next: verify pass 16 CI, formally record scoped M01 exit if green, and implement M02.01 starting terrain/grid/HQ placement with provisional data and original 2.5D visuals. Reconcile remaining requirements before their affected features, not as a reason to block unrelated terrain work.
+
+### M02.01 development pass 1 handoff
+
+- [x] M01 accepted at 6740e5fb3efa674e62b7f35859111c7b011737de, Actions run 46835265889: 6,235 C# assertions per platform (including 36 activity-policy assertions), 24 settlement witness checks each, 8 English keys, 194 loose export files per platform, zero compiler warnings/errors, native editor/export/startup and aggregate success, Linux PHP parity and SQLite/MariaDB 18 checks each. REV-04/A and REV-06/B owner approved. Scope is foundation only: actual gameplay persistence, cloud/clock/reward settlement, production authority/hosting, Deck hardware and commercial security gates remain later.
+- [x] M02.01 development pass 1 begins: pure authored StartingRegion with provisional 16x16 owned central plot, eight neighboring unowned preview plots, fixed 2x2 HQ, four stable non-depleting deposit identities, vegetation/rock restrictions, footprint rotation and overflow-safe placement checks; original primitive-mesh Godot 3D terrain, orthographic fixed-angle camera, keyboard pan, wheel zoom, reset, click tile inspection and localized result feedback. No construction purchase, actual clearing, extraction, land expansion or saves yet; neighboring plots are flat placeholders, no procedural generation yet. Added 33 C# assertions and extended smoke to check scene/deposit creation and localization. CI pending; no manual graphical verification in current environment. Dimensions, positions, colors and camera settings provisional.
+- [ ] Next: verify M02.01 pass 1 CI and fix any regressions; refine terrain visibility, camera/selection and protected-resource placement, add clearing/placement state only within approved mechanics, and prepare M02.02 starting inventory and management centers. No production deployment or spending.
