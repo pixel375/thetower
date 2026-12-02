@@ -605,6 +605,8 @@ func _world_add(parent: Node3D, source_index: int, position: Vector3, label_text
 	model.name = label_text
 	parent.add_child(model)
 	model.position = position
+	if label_text.begins_with("Scout"):
+		model.rotation.y = PI*0.5
 	return true
 
 func _build_world_review() -> Node3D:
@@ -624,6 +626,8 @@ func _build_world_review() -> Node3D:
 			var tile := templates[1 if z==1 else 0].duplicate() as Node3D
 			stage.add_child(tile)
 			tile.position = Vector3(x,0,z)
+			if z==1:
+				tile.rotation.y = PI*0.5
 	for template in templates: template.free()
 	var layout: Array = [
 		[landmark_start,Vector3(-1.5,.008,-.5),"HQ"],
@@ -895,6 +899,7 @@ func _update_cameras() -> void:
 		env.environment.ambient_light_energy = [0.58,0.72,0.48][lighting.selected]
 		sun.shadow_enabled = shadow.button_pressed
 		view.floor.visible = ground.button_pressed
+		view.floor.position.y = -0.075 if active_mixed or active_environment else -0.06
 
 func _set_zoom(value: float) -> void:
 	zoom = clampf(value,2.0,24.0)
