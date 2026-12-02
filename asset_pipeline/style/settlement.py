@@ -1,4 +1,4 @@
-"""Settlement palette R3: authored tileable color and tangent normal maps."""
+"""R4 clean painted settlement materials. Geometry provides relief, no normal maps."""
 import math
 import struct
 import tempfile
@@ -7,12 +7,15 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-# Stronger warm/cool separation, rich wood and slate, bright painted accents.
+# Warm natural wood, warm-gray masonry, muted blue-green painted accents.
 PALETTE={
-    "wood":("C98536",.76,0), "wood_light":("F0BC65",.70,0),
-    "wood_dark":("77401E",.82,0), "stone":("738A98",.87,0),
-    "stone_edge":("B6C2C6",.79,0), "metal":("344C59",.47,.40),
-    "teal":("168F97",.57,.10), "rope":("E8C78C",.90,0),
+    "wood":("B77940",.82,0), "wood_light":("DEAF71",.80,0),
+    "wood_dark":("794C32",.86,0), "stone":("87918D",.90,0),
+    "stone_edge":("B4B3A4",.88,0), "metal":("495B60",.62,.20),
+    "teal":("397C80",.78,.02), "rope":("D4BB89",.90,0),
+    "earth":("A58B60",.94,0), "roof":("3B797D",.84,0),
+    "roof_light":("538D8D",.84,0), "roof_dark":("326568",.86,0),
+    "clay":("A6684A",.89,0), "clay_light":("BE8058",.88,0),
 }
 SIZE=512
 TEXTURED=tuple(k for k in PALETTE if k.startswith(("wood","stone")))
@@ -34,47 +37,42 @@ def packed_png(name, pixels, colorspace):
         im.filepath="//"+name+".png"
     return im
 
-def maps(key,color):
-    u,v=np.meshgrid(np.arange(SIZE,dtype=np.float64)/SIZE,np.arange(SIZE,dtype=np.float64)/SIZE)
-    rng=np.random.default_rng(101+list(PALETTE).index(key))
-    tau=math.tau
-    p=rng.uniform(0,tau,10)
-    if key.startswith("wood"):
-        # Flowing broad grain, smaller growth lines and knots, all periodic.
-        warp=.041*np.sin(tau*v+p[0])+.018*np.sin(tau*2*v+p[1])
-        for x,y in ((.26,.32),(.78,.71)):
-            du=np.sin(tau*(u-x))/tau
-            dv=np.sin(tau*(v-y))/tau
-            warp+=.065*np.exp(-((du/.075)**2+(dv/.16)**2))*np.tanh(du/.025)
-        wave=tau*(6*(u+warp))
-        grain=np.sin(wave+p[2])
-        fine=np.sin(tau*23*(u+warp*.85)+p[3])
-        grooves=np.maximum(0,np.cos(wave+p[4]))**12
-        color_field=.13*grain+.05*fine-.13*grooves+.05*np.sin(tau*(u+2*v)+p[5])
-        height=.70*grain+.22*fine-.7*grooves
-    else:
-        # Broad mineral patches, fine grain, strata and irregular hairline seams.
-        large=np.sin(tau*(3*u+v)+p[0])*np.cos(tau*(u-3*v)+p[1])
-        small=np.sin(tau*(13*u+7*v)+p[2])*np.cos(tau*(9*u-11*v)+p[3])
-        fleck=np.sin(tau*(37*u+19*v)+p[4])*np.cos(tau*(17*u-29*v)+p[5])
-        vein=np.maximum(0,np.cos(tau*(3*v+1.2*np.sin(tau*u+p[6])*.10)))**18
-        color_field=.19*large+.09*small+.035*fleck-.085*vein
-        height=.65*large+.28*small+.08*fleck-.5*vein
+def paint_field(rng, nx, ny):
+    """Periodic cubic-interpolated random paint patches, no repeated wave bands."""
+    grid=rng.uniform(-1,1,(ny,nx))
+    x=np.arange(SIZE)*nx/SIZE
+    y=np.arange(SIZE)*ny/SIZE
+    ix=np.floor(x).astype(int); iy=np.floor(y).astype(int)
+    fx=x-ix; fy=y-iy
+    fx=fx*fx*(3-2*fx); fy=fy*fy*(3-2*fy)
+    a=grid[iy[:,None]%ny,ix[None,:]%nx]*(1-fx)+grid[iy[:,None]%ny,(ix[None,:]+1)%nx]*fx
+    b=grid[(iy[:,None]+1)%ny,ix[None,:]%nx]*(1-fx)+grid[(iy[:,None]+1)%ny,(ix[None,:]+1)%nx]*fx
+    return a*(1-fy[:,None])+b*fy[:,None]
+
+def painted_map(key,color):
+    rng=np.random.default_rng(410+list(PALETTE).index(key))
+    wood=key.startswith("wood")
+    # Broad irregular pigment masses. Wood has only a slight elongated bias;
+    # no sine-wave grain, fine grooves, noisy height or tiled stripe pattern.
+    broad=paint_field(rng,5 if wood else 4,3 if wood else 4)
+    medium=paint_field(rng,9 if wood else 8,6 if wood else 8)
+    field=.12*broad+.047*medium
     base=np.array([int(color[i:i+2],16) for i in (0,2,4)])
-    tint=np.array([1.06,1,.90] if key.startswith("wood") else [.87,1,1.09])
-    rgb=np.clip(base[None,None,:]*(1+color_field[:,:,None]*tint),0,255).astype(np.uint8)
-    dx=(np.roll(height,-1,axis=1)-np.roll(height,1,axis=1))*1.15
-    dy=(np.roll(height,-1,axis=0)-np.roll(height,1,axis=0))*1.15
-    normal=np.stack((-dx,dy,np.ones_like(dx)),axis=-1)
-    normal/=np.linalg.norm(normal,axis=-1,keepdims=True)
-    normal=np.rint((normal*.5+.5)*255).astype(np.uint8)
-    assert float(rgb.std(axis=(0,1)).mean())>6
-    assert float(normal[:,:,:2].std())>3
-    return packed_png("SETTLEMENT_R3_"+key+"_color",rgb,"sRGB"),packed_png("SETTLEMENT_R3_"+key+"_normal",normal,"Non-Color")
+    tint=np.array([.85,1,1.13] if wood else [1.05,1,.90])
+    pixels=np.clip(base[None,None,:]*(1+field[:,:,None]*tint),0,255).astype(np.uint8)
+    # Guard against accidental high frequency noise or flat replacement.
+    assert 1.0 < float(pixels.std(axis=(0,1)).mean()) < 22
+    assert float(np.abs(np.diff(pixels.astype(float),axis=1)).mean())<1.1
+    assert float(np.abs(np.diff(pixels.astype(float),axis=0)).mean())<1.1
+    return packed_png("SETTLEMENT_R4_"+key+"_paint",pixels,"sRGB")
 
 def apply_palette(materials):
     from starter_tower import rgb
     for key,(color,roughness,metallic) in PALETTE.items():
+        if key not in materials:
+            m=bpy.data.materials.new(key)
+            m.use_nodes=True
+            materials[key]=m
         m=materials[key]
         m.diffuse_color=rgb(color)
         nodes=m.node_tree.nodes
@@ -87,18 +85,10 @@ def apply_palette(materials):
         bsdf.inputs["Roughness"].default_value=roughness
         bsdf.inputs["Metallic"].default_value=metallic
         if key in TEXTURED:
-            col,norm=maps(key,color)
-            for im,socket in ((col,"Base Color"),(norm,"Normal")):
-                tex=nodes.new("ShaderNodeTexImage");tex.image=im
-                tex.interpolation="Linear";tex.extension="REPEAT"
-                if socket=="Normal":
-                    nm=nodes.new("ShaderNodeNormalMap")
-                    nm.inputs["Strength"].default_value=.65
-                    links.new(tex.outputs["Color"],nm.inputs["Color"])
-                    links.new(nm.outputs["Normal"],bsdf.inputs[socket])
-                else:
-                    links.new(tex.outputs["Color"],bsdf.inputs[socket])
-    # Remove unused low-contrast images left from the original shared constructor.
+            tex=nodes.new("ShaderNodeTexImage")
+            tex.image=painted_map(key,color)
+            tex.interpolation="Linear";tex.extension="REPEAT"
+            links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
     for im in list(bpy.data.images):
-        if im.users==0 and im.name.startswith("REF01_"):
+        if im.users==0 and im.name.startswith(("REF01_","SETTLEMENT_R3_")):
             bpy.data.images.remove(im)
