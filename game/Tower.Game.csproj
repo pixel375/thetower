@@ -7,4 +7,7 @@
     <AssemblyName>Tower.Game</AssemblyName>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../core/Tower.Core.csproj" />
+  </ItemGroup>
 </Project>
