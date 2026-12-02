@@ -2023,5 +2023,52 @@ Equal(true,offlineBattle.ManagementLocked,"offline cannot release owned run");
 Equal(0L,offlineBattle.Experience,"offline battle grants no XP");
 frozenBattle.Withdraw();offlineBattle.FinishExpedition();
 
+// M04.02 local settlement save roundtrip, revision/clock conflicts,
+// corrupt primary recovery and atomic offline anchor persistence.
+string saveDir=Path.Combine(Path.GetTempPath(),"tower-save-check-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var savePath=Path.Combine(saveDir,"civilization.json");
+    var store=new SettlementSaveStore(savePath);
+    Equal(true,store.Load()==null,"missing save no fabricated progress");
+    var saved=OfflineFixture(true);
+    saved.TryClear(new(1,5));
+    saved.AdvanceOneSecond();
+    long revision=store.Save(saved,offlineAnchor,0);
+    Equal(1L,revision,"first save revision");
+    var loaded=store.Load()!;
+    Equal(saved.Fingerprint(),loaded.Session.Fingerprint(),"settlement exact durable roundtrip");
+    Equal(offlineAnchor,loaded.AnchorUtc,"offline anchor persisted with inventory");
+    Equal(false,loaded.RecoveredFromBackup,"normal primary load");
+    var restoreClock=new OfflineProductionClock(loaded.AnchorUtc);
+    restoreClock.CatchUp(loaded.Session,offlineAnchor.AddSeconds(9));
+    revision=store.Save(loaded.Session,restoreClock.AnchorUtc,revision);
+    Equal(2L,revision,"offline accrual committed as next revision");
+    var afterCatchup=store.Load()!;
+    Equal(loaded.Session.Fingerprint(),afterCatchup.Session.Fingerprint(),"offline result persisted");
+    Equal(0L,new OfflineProductionClock(afterCatchup.AnchorUtc).CatchUp(afterCatchup.Session,offlineAnchor.AddSeconds(9)).ElapsedSeconds,"reopening same timestamp cannot duplicate production");
+    Throws<InvalidOperationException>(()=>store.Save(saved,offlineAnchor,1),"stale save rejected");
+    Throws<InvalidOperationException>(()=>store.Save(saved,offlineAnchor,2),"clock rollback save rejected");
+    var ongoing=new SettlementSession();
+    ongoing.BeginStarterExpedition();
+    Throws<InvalidOperationException>(()=>store.Save(ongoing,offlineAnchor.AddSeconds(9),2),"active run cannot be silently discarded");
+    Equal(2L,store.Load()!.Revision,"rejected save preserves primary");
+    File.WriteAllText(savePath,"corrupt");
+    var recovered=store.Load()!;
+    Equal(true,recovered.RecoveredFromBackup,"corrupt primary recovers previous valid revision");
+    Equal(1L,recovered.Revision,"backup revision");
+    Equal(saved.Fingerprint(),recovered.Session.Fingerprint(),"backup exact state");
+    Equal(2L,store.Save(recovered.Session,offlineAnchor.AddSeconds(10),recovered.Revision),"recovered state can save new generation");
+    Equal(false,store.Load()!.RecoveredFromBackup,"primary repaired");
+    File.WriteAllText(savePath,"broken");
+    File.WriteAllText(savePath+".bak","broken");
+    Throws<InvalidDataException>(()=>store.Load(),"both corrupt fail closed");
+    Throws<InvalidDataException>(()=>store.Save(saved,offlineAnchor,0),"cannot overwrite corrupt civilization");
+    var progressStore=new SettlementSaveStore(Path.Combine(saveDir,"progress.json"));
+    Equal(1L,progressStore.Save(campaign,offlineAnchor,0),"save earned campaign");
+    Equal(campaign.Fingerprint(),progressStore.Load()!.Session.Fingerprint(),"earned research HQ currencies and victories restore");
+}
+finally { if(Directory.Exists(saveDir)) Directory.Delete(saveDir,true); }
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

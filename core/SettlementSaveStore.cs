@@ -1,0 +1,116 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Tower.Core;
+
+public sealed record LoadedSettlement(long Revision,DateTimeOffset AnchorUtc,SettlementSession Session,bool RecoveredFromBackup);
+
+/// <summary>Local single-slot durable storage foundation. Revision and offline
+/// anchor are committed with the settlement in a checksummed payload. This
+/// is corruption detection, not authentication or server-side ownership proof.</summary>
+public sealed class SettlementSaveStore
+{
+    private const int Schema=1;
+    private const int MaxBytes=1_048_576;
+    private static readonly JsonSerializerOptions Json=new()
+    {
+        MaxDepth=24,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
+        RespectRequiredConstructorParameters=true
+    };
+    private sealed record Payload(int Schema,long Revision,DateTimeOffset AnchorUtc,SettlementSaveState State);
+    private sealed record Envelope(byte[] Payload,string Sha256);
+    private sealed record Candidate(byte[] Bytes,LoadedSettlement Loaded,string Digest);
+    private readonly string primary,backup,lockPath;
+    public SettlementSaveStore(string path)
+    {
+        primary=Path.GetFullPath(path);
+        backup=primary+".bak";lockPath=primary+".lock";
+    }
+
+    private FileStream Acquire()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(primary)!);
+        return new FileStream(lockPath,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+    }
+
+    public LoadedSettlement? Load()
+    {
+        using var guard=Acquire();
+        return Latest()?.Loaded;
+    }
+
+    private Candidate? Read(string path,bool recovered)
+    {
+        if(!File.Exists(path)) return null;
+        try
+        {
+            using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(file.Length<1 || file.Length>MaxBytes) return null;
+            byte[] bytes=new byte[(int)file.Length];
+            file.ReadExactly(bytes);
+            var envelope=JsonSerializer.Deserialize<Envelope>(bytes,Json);
+            if(envelope==null || envelope.Payload==null || envelope.Sha256==null) return null;
+            string digest=Convert.ToHexString(SHA256.HashData(envelope.Payload));
+            if(!string.Equals(digest,envelope.Sha256,StringComparison.Ordinal)) return null;
+            var payload=JsonSerializer.Deserialize<Payload>(envelope.Payload,Json);
+            if(payload==null || payload.State==null || payload.Revision<1 || payload.AnchorUtc.Offset!=TimeSpan.Zero) return null;
+            if(payload.Schema!=Schema) throw new NotSupportedException("Unsupported save schema.");
+            var session=SettlementSession.RestoreSaveState(payload.State);
+            return new(bytes,new(payload.Revision,payload.AnchorUtc,session,recovered),digest);
+        }
+        catch(Exception e) when(e is JsonException or FormatException or ArgumentException or OverflowException or EndOfStreamException)
+        { return null; }
+    }
+
+    private Candidate? Latest()
+    {
+        var a=Read(primary,false);
+        var b=Read(backup,true);
+        if(a==null && b==null)
+        {
+            if(File.Exists(primary)||File.Exists(backup)) throw new InvalidDataException("No valid settlement save or backup.");
+            return null;
+        }
+        if(a!=null && b!=null && a.Loaded.Revision==b.Loaded.Revision && a.Digest!=b.Digest)
+            throw new InvalidDataException("Conflicting settlement save revisions.");
+        return a!=null && (b==null || a.Loaded.Revision>=b.Loaded.Revision)?a:b;
+    }
+
+    public long Save(SettlementSession session,DateTimeOffset anchorUtc,long expectedRevision)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if(expectedRevision<0) throw new ArgumentOutOfRangeException(nameof(expectedRevision));
+        using var guard=Acquire();
+        var previous=Latest();
+        if((previous?.Loaded.Revision??0)!=expectedRevision) throw new InvalidOperationException("Stale settlement save revision.");
+        anchorUtc=anchorUtc.ToUniversalTime();
+        if(previous!=null && anchorUtc<previous.Loaded.AnchorUtc) throw new InvalidOperationException("Offline clock cannot rewind.");
+        var snapshot=session.CaptureSaveState();
+        _=SettlementSession.RestoreSaveState(snapshot);
+        long revision=checked(expectedRevision+1);
+        byte[] payload=JsonSerializer.SerializeToUtf8Bytes(new Payload(Schema,revision,anchorUtc,snapshot),Json);
+        byte[] bytes=JsonSerializer.SerializeToUtf8Bytes(new Envelope(payload,Convert.ToHexString(SHA256.HashData(payload))),Json);
+        if(bytes.Length>MaxBytes) throw new InvalidDataException("Settlement save exceeds format bound.");
+        // Preserve the last validated generation, even when the primary is
+        // corrupt. Each replacement uses a flushed temp file in the same directory.
+        if(previous!=null) Replace(backup,previous.Bytes);
+        Replace(primary,bytes);
+        return revision;
+    }
+
+    private static void Replace(string destination,byte[] bytes)
+    {
+        string temp=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                file.Write(bytes);
+                file.Flush(flushToDisk:true);
+            }
+            File.Move(temp,destination,overwrite:true);
+        }
+        finally { if(File.Exists(temp)) File.Delete(temp); }
+    }
+}

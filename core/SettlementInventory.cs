@@ -135,6 +135,16 @@ public sealed class SettlementInventory
             ? s with {Quantity=checked(s.Quantity+quantity)}:s));
     }
 
+    // Local save restoration only. Schema/category/capacity come from the
+    // authored inventory and restored warehouses, never arbitrary save grants.
+    internal SettlementInventory RestoreQuantities(IReadOnlyDictionary<string,long> quantities)
+    {
+        if(quantities.Count!=entries.Count || entries.Keys.Any(id=>!quantities.TryGetValue(id,out long value)||value<0))
+            throw new FormatException("Invalid saved inventory quantities.");
+        // Legitimate demolition can leave ordinary stock above capacity.
+        return new SettlementInventory(Version,entries.Values.Select(s=>s with {Quantity=quantities[s.Id]}));
+    }
+
     private SortedDictionary<string, long> ValidateAmounts(IEnumerable<MaterialAmount> amounts)
     {
         ArgumentNullException.ThrowIfNull(amounts);

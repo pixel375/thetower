@@ -10,7 +10,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
-public sealed class SettlementSession
+public sealed partial class SettlementSession
 {
     public const string RulesVersion = "settlement-industry-v11";
     public const int StartingExtractionLimit = 4;
