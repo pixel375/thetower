@@ -34,6 +34,11 @@ var local_paths: Array[String] = []
 var catalog_count := 0
 var catalog_status := "Generated catalog not installed"
 var catalog_revision := ""
+var reference_count := 0
+var reference_revision := ""
+var reference_start := -1
+var active_reference := false
+var reference_status := "REF-01 not installed"
 var zoom := 6.5
 var yaw := 15.0
 var elevation := 60.0
@@ -66,7 +71,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.3")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.4")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -97,7 +102,7 @@ func _ready() -> void:
 	style = _option(left,"Style A / primary",Concepts.STYLES)
 	technology = _option(left,"Technology vocabulary",Concepts.TECH)
 	lod = _option(left,"Geometry detail",["LOD 0 · full","LOD 1 · reduced","LOD 2 · simplified"])
-	comparison = _check(left,"Compare two styles",false)
+	comparison = _check(left,"Compare variants",false)
 	compare_style = _option(left,"Style B / comparison",Concepts.STYLES,1)
 	stress = _option(left,"Visual stress scene",["Single model","25 concepts","100 concepts"])
 	var center := HBoxContainer.new()
@@ -255,6 +260,7 @@ func _refresh_files() -> void:
 	source.add_item("Built-in concepts")
 	local_paths.clear()
 	_read_generated_catalog()
+	_read_reference_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -331,6 +337,66 @@ func _read_generated_catalog() -> void:
 	catalog_revision = revision
 	catalog_status = "%d generated models · %s" % [catalog_count,catalog_revision.left(8)]
 
+func _read_reference_catalog() -> void:
+	reference_count = 0
+	reference_start = -1
+	reference_revision = ""
+	reference_status = "REF-01 not installed"
+	var root_path := OS.get_environment("TOWER_REFERENCE_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/reference-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	reference_status = "REF-01 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != 2:
+		return
+	var paths: Array[String] = []
+	var names := ["ref01_starter_A.glb","ref01_starter_B.glb"]
+	for i in range(2):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	reference_start = source.item_count
+	local_paths.append_array(paths)
+	source.add_item("REF-01 A · Open timber trestle")
+	source.add_item("REF-01 B · Enclosed timber plinth")
+	reference_count = 2
+	reference_revision = revision
+	reference_status = "REF-01 · " + revision.left(8)
+
+func _is_reference() -> bool:
+	return reference_start > 0 and source.selected >= reference_start and source.selected < reference_start+reference_count
+
 func _clear(view: Dictionary) -> void:
 	var root: Node3D = view.root
 	for child in root.get_children():
@@ -392,13 +458,17 @@ func _rebuild() -> void:
 		return
 	rebuilding = true
 	imported = source.selected > 0
+	var now_reference := _is_reference()
+	if active_reference != now_reference:
+		zoom = 2.4 if now_reference else 6.5
+	active_reference = now_reference
 	time = 0.0
 	error_text = ""
-	pane_b.visible = comparison.button_pressed and not imported and stress.selected == 0
+	pane_b.visible = comparison.button_pressed and (active_reference or (not imported and stress.selected == 0))
 	view_b.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pane_b.visible else SubViewport.UPDATE_DISABLED
 	for opt in [family,style,technology,lod,stress,compare_style]:
 		opt.disabled = imported
-	comparison.disabled = imported or stress.selected != 0
+	comparison.disabled = not active_reference and (imported or stress.selected != 0)
 	compare_style.disabled = imported or not pane_b.visible
 	_clear(view_a)
 	_clear(view_b)
@@ -408,6 +478,13 @@ func _rebuild() -> void:
 			view_a.root.add_child(model)
 			_collect(view_a,model)
 		caption_a.text = source.get_item_text(source.selected)
+		if active_reference and pane_b.visible:
+			var other := reference_start + (1 if source.selected == reference_start else 0)
+			var second := _load_glb(local_paths[other-1])
+			if second != null:
+				view_b.root.add_child(second)
+				_collect(view_b,second)
+			caption_b.text = source.get_item_text(other)
 	else:
 		_build_concepts(view_a,style.selected)
 		caption_a.text = Concepts.STYLES[style.selected]
@@ -494,10 +571,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,1.1,0)
+		var target := Vector3(0,0.64 if active_reference else 1.1,0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -518,7 +595,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(6.5)
+	_set_zoom(2.4 if active_reference else 6.5)
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -584,7 +661,7 @@ func _toggle_pause() -> void:
 
 func _replay_action() -> void:
 	time = 0.0
-	for player in view_a.players:
+	for player in view_a.players + view_b.players:
 		if imported and clip.selected > 0:
 			var chosen := clip.get_item_text(clip.selected)
 			if player.has_animation(chosen):
@@ -650,7 +727,7 @@ func _rate() -> float:
 func _apply_clips() -> void:
 	if clip == null:
 		return
-	for player in view_a.players:
+	for player in view_a.players + view_b.players:
 		player.speed_scale = _rate()
 		if clip.selected <= 0:
 			player.stop()
@@ -686,7 +763,7 @@ func _update_info() -> void:
 	if pane_b.visible:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
-	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status)
+	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status)
 
 func _export_report() -> void:
 	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
@@ -789,5 +866,24 @@ func _smoke() -> void:
 			get_tree().quit(1)
 			return
 		print("STUDIO_CATALOG_OK count=",catalog_count)
+	if "--studio-reference-smoke" in OS.get_cmdline_user_args():
+		if reference_count != 2 or reference_start <= 0:
+			push_error("REF-01 catalog unavailable")
+			get_tree().quit(1)
+			return
+		source.select(reference_start)
+		comparison.set_pressed_no_signal(true)
+		_rebuild()
+		if not active_reference or not pane_b.visible or view_a.stats.meshes < 1 or view_b.stats.meshes < 1 or clip.item_count < 2:
+			push_error("REF-01 comparison failed")
+			get_tree().quit(1)
+			return
+		source.select(reference_start+1)
+		_rebuild()
+		if not pane_b.visible or view_a.stats.meshes < 1 or view_b.stats.meshes < 1:
+			push_error("REF-01 reverse comparison failed")
+			get_tree().quit(1)
+			return
+		print("STUDIO_REFERENCE_OK count=2")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
