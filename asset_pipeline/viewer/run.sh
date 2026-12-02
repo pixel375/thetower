@@ -21,6 +21,12 @@ else
 fi
 version="$("$bin" --version)"
 [[ "$version" == 4.7.2* ]] || { echo "Expected Godot 4.7.2, got $version."; exit 2; }
+if [[ "$mode" == run || "$mode" == window ]]; then
+  # Idempotent, exact-name cleanup on the actual desktop account, even if CI is queued.
+  if ! python3 "$here/../blender/retire_concepts.py"; then
+    echo "Legacy concept cleanup could not complete; reference and personal files retained." >&2
+  fi
+fi
 case "$mode" in
   run) exec "$bin" --path "$here" --fullscreen ;;
   window) exec "$bin" --path "$here" ;;
