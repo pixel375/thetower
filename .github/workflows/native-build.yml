@@ -5,6 +5,7 @@ on:
     paths:
       - 'game/**'
       - 'core/**'
+      - 'content/**'
       - 'tests/**'
       - 'scripts/**'
       - 'global.json'
