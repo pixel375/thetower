@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import struct
 import tempfile
+from glb import inspect, MAX_GLB
 
 CATALOGS={
  "reference-catalog":("ref01_starter_A","ref01_starter_B"),
@@ -55,7 +56,9 @@ def audit(root):
         require([m["file"] for m in manifest["models"]]==[n+".glb" for n in names],f"Wrong asset set {catalog}")
         for entry,name in zip(manifest["models"],names):
             glb=gen/"models"/entry["file"]
-            require(regular(root,glb).stat().st_size==entry["bytes"] and digest(root,glb)==entry["sha256"],f"GLB integrity {name}")
+            require(20<=regular(root,glb).stat().st_size==entry["bytes"]<=MAX_GLB and digest(root,glb)==entry["sha256"],f"GLB integrity {name}")
+            structural=inspect(glb.read_bytes())
+            require(set(structural["animations"])==set(entry["animations"]),f"Animation manifest mismatch {name}")
             source=gen/"source"/(name+".blend");report_path=gen/"source"/(name+".json")
             require(digest(root,source)==entry["source_sha256"]==entry["files"][".blend"],f"Source integrity {name}")
             require(digest(root,report_path)==entry["files"][".json"],f"Report integrity {name}")
@@ -70,7 +73,7 @@ def audit(root):
             rows.append({"asset_id":name,"catalog":catalog,"generation":key,"source_revision":manifest["built_revision"],
                 "verified_revision":pointer["verified_revision"],"glb_sha256":entry["sha256"],"source_sha256":entry["source_sha256"],
                 "triangles":report["triangles"],"mesh_objects":report["mesh_objects"],"animations":entry["animations"],
-                "preview_directory":str((gen/"previews"/name).relative_to(root)),"approval_status":"CANDIDATE_ONLY",
+                "structural":structural,"preview_directory":str((gen/"previews"/name).relative_to(root)),"approval_status":"CANDIDATE_ONLY",
                 "release_art_approval":False,"requires_pre_release_polish":True})
     return {"schema":1,"assets":rows,"release_ready":False}
 
@@ -95,7 +98,7 @@ def board(rows):
         if a["catalog"]=="evolution-catalog":
             for mode in ("gray","protan","deutan","tritan"):
                 icons+=f"<span>{esc(mode)}<div>{img('icon32_'+mode,32)} {img('icon64_'+mode,64)}</div></span>"
-        chunks.append(f"<tr><td>{esc(a['asset_id'])}<br><small>{esc(a['generation'][:12])}</small></td><td>{img('close',128)}</td><td><div class='icons'>{icons}</div></td><td>{a['triangles']:,} triangles / {a['mesh_objects']} meshes<br>{esc(', '.join(a['animations']) or 'Static')}<br><code>{esc(a['glb_sha256'][:16])}</code></td></tr>")
+        chunks.append(f"<tr><td>{esc(a['asset_id'])}<br><small>{esc(a['generation'][:12])}</small></td><td>{img('close',128)}</td><td><div class='icons'>{icons}</div></td><td>{a['triangles']:,} triangles / {a['mesh_objects']} meshes<br>{a['structural']['surfaces']} surfaces / {a['structural']['vertices']:,} exported vertices<br>{esc(', '.join(a['animations']) or 'Static')}<br><code>{esc(a['glb_sha256'][:16])}</code></td></tr>")
     chunks.append("</tbody></table></html>")
     return "\n".join(chunks)
 
