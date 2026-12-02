@@ -1487,5 +1487,36 @@ hqLethal.StartWave();hqLethal.AdvanceHost(TimeSpan.FromSeconds(10));
 Equal(0,hqLethal.Health,"HQ lethal breach cannot regenerate");
 Equal((int)ExpeditionPhase.Failed,(int)hqLethal.Phase,"HQ zero health terminal");
 
+// M03.04 settlement HQ purchase paths: stock and tiers commit atomically.
+var paidHq=new SettlementSession();
+var paidInitial=paidHq.Fingerprint();
+Equal((int)UpgradeResult.StartingAccess,(int)paidHq.TryUpgradeCombat(HeadquartersAttribute.MaximumHealth),"HQ cannot spend protected starter access");
+Equal(paidInitial,paidHq.Fingerprint(),"HQ reserve rejection atomic");
+Equal((int)UpgradeResult.UnknownAttribute,(int)paidHq.TryUpgradeCombat((HeadquartersAttribute)999),"HQ unknown attribute rejected");
+Equal(paidInitial,paidHq.Fingerprint(),"HQ unknown rejection atomic");
+Equal((int)BuildResult.Allowed,(int)paidHq.TryBuild("lumber",new(4,3)),"HQ test builds wood production");
+Equal((int)BuildResult.Allowed,(int)paidHq.TryBuild("quarry",new(13,3)),"HQ test builds stone production");
+Equal((int)UpgradeResult.InsufficientMaterials,(int)paidHq.CheckCombatUpgrade(HeadquartersAttribute.MaximumHealth),"HQ cannot buy with inadequate materials");
+for(int i=0;i<30;i++) paidHq.AdvanceOneSecond();
+var oldHqSnapshot=paidHq.CaptureCombatHeadquarters();
+long paidWood=paidHq.Inventory.Get("wood").Quantity,paidStone=paidHq.Inventory.Get("stone").Quantity;
+Equal((int)UpgradeResult.Allowed,(int)paidHq.TryUpgradeCombat(HeadquartersAttribute.MaximumHealth),"HQ paid health tier");
+Equal(paidWood-3,paidHq.Inventory.Get("wood").Quantity,"HQ exact wood debit");
+Equal(paidStone-2,paidHq.Inventory.Get("stone").Quantity,"HQ exact stone debit");
+Equal(1,paidHq.CombatTiers.MaximumHealth,"HQ paid independent tier");
+Equal(0,paidHq.CombatTiers.Regeneration,"HQ no unrelated tier");
+Equal(100,oldHqSnapshot.MaximumHealth,"HQ old captured snapshot immutable");
+Equal(110,paidHq.CaptureCombatHeadquarters().MaximumHealth,"HQ next run captures paid health");
+var afterPaidHq=paidHq.Fingerprint();
+Equal((int)UpgradeResult.HeadquartersTier,(int)paidHq.TryUpgradeCombat(HeadquartersAttribute.MaximumHealth),"HQ repeated purchase obeys HQ band");
+Equal(afterPaidHq,paidHq.Fingerprint(),"HQ tier rejection atomic");
+Equal((int)UpgradeResult.Allowed,(int)paidHq.TryUpgradeCombat(HeadquartersAttribute.EnemyCoins),"HQ second independent purchase at same price");
+Equal(1,paidHq.CombatTiers.EnemyCoins,"HQ independent coin tier");
+Equal(paidWood-6,paidHq.Inventory.Get("wood").Quantity,"HQ independent cost curve");
+Equal(25,paidHq.CaptureCombatHeadquarters().EnemyCoinBonusPercent,"HQ paid coin boost");
+Equal(4,HeadquartersCombatProgression.Cost(HeadquartersAttribute.MaximumHealth,2)!.Count,"HQ higher recipe includes crafted and mined materials");
+Equal((int)UpgradeResult.Allowed,(int)HeadquartersCombatProgression.CheckTier(new(1,0,0,0,0,0,0),11,HeadquartersAttribute.MaximumHealth),"HQ level eleven permits next paid tier");
+Equal((int)UpgradeResult.RecipeUnavailable,(int)HeadquartersCombatProgression.CheckTier(new(2,0,0,0,0,0,0),21,HeadquartersAttribute.MaximumHealth),"HQ unauthored recipe not an automatic grant");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

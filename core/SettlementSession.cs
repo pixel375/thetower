@@ -12,7 +12,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v7";
+    public const string RulesVersion = "settlement-industry-v8";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -26,8 +26,7 @@ public sealed class SettlementSession
     public int PlayerLevel => 1;
     public int HeadquartersLevel { get; private set; } = 1;
     public int MaximumUpgradeTier => SettlementProgression.MaximumTier(HeadquartersLevel);
-    // Independent permanent tier state belongs to the settlement; actual paid
-    // purchase commands and durable persistence are deliberately not granted yet.
+    // Independent paid tier state belongs to the settlement; durable save integration is pending.
     public HeadquartersCombatTiers CombatTiers { get; private set; }
     public HeadquartersCombatSnapshot CaptureCombatHeadquarters() => HeadquartersCombatSnapshot.Capture(HeadquartersLevel,CombatTiers);
 
@@ -349,6 +348,30 @@ public sealed class SettlementSession
         var next = Inventory.TryBatch(SettlementProgression.HeadquartersCost(HeadquartersLevel), [])!;
         HeadquartersLevel = checked(HeadquartersLevel + 1);
         Inventory = next;
+        return UpgradeResult.Allowed;
+    }
+
+    public UpgradeResult CheckCombatUpgrade(HeadquartersAttribute attribute)
+    {
+        var gate=HeadquartersCombatProgression.CheckTier(CombatTiers,HeadquartersLevel,attribute);
+        if(gate!=UpgradeResult.Allowed) return gate;
+        var cost=HeadquartersCombatProgression.Cost(attribute,CombatTiers.At(attribute)+1)!;
+        var next=Inventory.TryBatch(cost,[]);
+        if(next==null) return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+
+    public UpgradeResult TryUpgradeCombat(HeadquartersAttribute attribute)
+    {
+        var result=CheckCombatUpgrade(attribute);
+        if(result!=UpgradeResult.Allowed) return result;
+        int nextTier=CombatTiers.At(attribute)+1;
+        var next=Inventory.TryBatch(HeadquartersCombatProgression.Cost(attribute,nextTier)!,[])!;
+        var tiers=CombatTiers.With(attribute,nextTier);
+        // Validate derived stats before committing either stock or progression.
+        _=HeadquartersCombatSnapshot.Capture(HeadquartersLevel,tiers);
+        CombatTiers=tiers;
+        Inventory=next;
         return UpgradeResult.Allowed;
     }
 

@@ -166,3 +166,24 @@ expedition.target_closest,Closest
 expedition.combat_stats,Damage {0} · Every {1:0.0}s · Range {2:0.0}m
 expedition.kill_stats,Kills {0} · Damage dealt {1} · Coins earned {2}
 expedition.ground_coverage,Ground path: green clear · red obstructed
+settlement.hq_mining,"Mining"
+settlement.hq_combat,"Combat"
+settlement.hq_hp,"Maximum health"
+settlement.hq_regen,"Health regeneration"
+settlement.hq_damage,"Tower damage"
+settlement.hq_speed,"Tower attack speed"
+settlement.hq_yield,"Resource yield"
+settlement.hq_coins,"Enemy coin value"
+settlement.hq_refund,"Tower selling refund"
+settlement.hq_benefit_hp,"+10 HP"
+settlement.hq_benefit_regen,"+1 HP/sec"
+settlement.hq_benefit_percent5,"+5%"
+settlement.hq_benefit_refund,"+5 percentage points"
+settlement.hq_benefit_percent25,"+25%"
+settlement.hq_recipe_pending,"Next tier recipe not authored"
+settlement.hq_attribute_tier,"{0} · T{1} / T{2}"
+settlement.hq_combat_stats,"Combat stats: HP {0} · Regen {1}/sec
+Damage +{2}% · Speed +{3}%
+Resource yield +{4}% · Coins +{5}%
+Refund {6}%"
+settlement.hq_commander_only,"Gem and rare-drop bonuses are commander-only. Resource rewards are not enabled in this preview."

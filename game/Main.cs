@@ -1,5 +1,6 @@
 using Godot;
 using Tower.Core;
+using System.Linq;
 
 namespace Tower.Game;
 
@@ -169,6 +170,104 @@ public partial class Main : Control
         bool showUpgradeDetails = false;
         var upgrade = new Button { Text = Tr("settlement.upgrade"), Visible = false };
         column.AddChild(upgrade);
+        // HQ uses one shared contextual panel regardless of physical selection
+        // or the HQ shortcut. Mining and Combat are its two primary tabs.
+        var hqTabs=new TabContainer { Visible=false, CustomMinimumSize=new Vector2(320,315) };
+        column.AddChild(hqTabs);
+        var hqMining=new VBoxContainer();
+        hqTabs.AddChild(hqMining);
+        hqTabs.SetTabTitle(0,Tr("settlement.hq_mining"));
+        var hqMiningCost=new Label();
+        hqMining.AddChild(hqMiningCost);
+        var hqMiningBuy=new Button { Text=Tr("settlement.upgrade_hq") };
+        hqMining.AddChild(hqMiningBuy);
+        var hqMiningStats=new Label();
+        hqMining.AddChild(hqMiningStats);
+        var hqScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled };
+        hqTabs.AddChild(hqScroll);
+        hqTabs.SetTabTitle(1,Tr("settlement.hq_combat"));
+        var hqCombat=new VBoxContainer { SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };
+        hqScroll.AddChild(hqCombat);
+        var hqRows=new System.Collections.Generic.Dictionary<HeadquartersAttribute,(Label Detail,Button Buy)>();
+        string CombatName(HeadquartersAttribute a)=>a switch
+        {
+            HeadquartersAttribute.MaximumHealth=>Tr("settlement.hq_hp"),
+            HeadquartersAttribute.Regeneration=>Tr("settlement.hq_regen"),
+            HeadquartersAttribute.TowerDamage=>Tr("settlement.hq_damage"),
+            HeadquartersAttribute.TowerAttackSpeed=>Tr("settlement.hq_speed"),
+            HeadquartersAttribute.ResourceYield=>Tr("settlement.hq_yield"),
+            HeadquartersAttribute.EnemyCoins=>Tr("settlement.hq_coins"),
+            _=>Tr("settlement.hq_refund")
+        };
+        string CombatBenefit(HeadquartersAttribute a)=>a switch
+        {
+            HeadquartersAttribute.MaximumHealth=>Tr("settlement.hq_benefit_hp"),
+            HeadquartersAttribute.Regeneration=>Tr("settlement.hq_benefit_regen"),
+            HeadquartersAttribute.ResourceYield=>Tr("settlement.hq_benefit_percent5"),
+            HeadquartersAttribute.SellRefund=>Tr("settlement.hq_benefit_refund"),
+            _=>Tr("settlement.hq_benefit_percent25")
+        };
+        foreach(var attribute in System.Enum.GetValues<HeadquartersAttribute>())
+        {
+            var card=new VBoxContainer();
+            var label=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
+            var buy=new Button { Text=Tr("settlement.upgrade") };
+            card.AddChild(label);
+            card.AddChild(buy);
+            hqCombat.AddChild(card);
+            hqRows.Add(attribute,(label,buy));
+            var captured=attribute;
+            buy.Pressed+=()=>
+            {
+                if(world.SelectedManagement!="hq" || !hqTabs.Visible || hqTabs.CurrentTab!=1) return;
+                session.TryUpgradeCombat(captured);
+                RefreshStock();
+            };
+        }
+        var hqCombatStats=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        hqCombat.AddChild(hqCombatStats);
+        var hqExclusions=new Label { Text=Tr("settlement.hq_commander_only"), AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        hqCombat.AddChild(hqExclusions);
+        hqMiningBuy.Pressed+=()=>
+        {
+            if(world.SelectedManagement=="hq" && hqTabs.Visible && hqTabs.CurrentTab==0)
+                session.TryUpgradeHeadquarters();
+            RefreshStock();
+        };
+        string UpgradeStatus(UpgradeResult result)=>result switch
+        {
+            UpgradeResult.HeadquartersTier=>Tr("settlement.tier_locked"),
+            UpgradeResult.PlayerLevel=>Tr("settlement.player_level_locked"),
+            UpgradeResult.StartingAccess=>Tr("settlement.reserve_start"),
+            UpgradeResult.InsufficientMaterials=>Tr("settlement.build_unaffordable"),
+            UpgradeResult.RecipeUnavailable=>Tr("settlement.hq_recipe_pending"),
+            _=>""
+        };
+        string MaterialCost(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>string.Join(" · ",
+            amounts.Select(a=>$"{pinNames[a.Id]} {a.Quantity}"));
+        void RefreshHeadquarters()
+        {
+            hqMiningCost.Text=MaterialCost(SettlementProgression.HeadquartersCost(session.HeadquartersLevel));
+            var miningGate=session.CheckHeadquartersUpgrade();
+            hqMiningBuy.Disabled=miningGate!=UpgradeResult.Allowed;
+            hqMiningStats.Text=string.Format(Tr("settlement.hq_progress"),session.HeadquartersLevel,session.PlayerLevel,session.MaximumUpgradeTier)
+                +"\n"+UpgradeStatus(miningGate);
+            var snapshot=session.CaptureCombatHeadquarters();
+            foreach(var pair in hqRows)
+            {
+                var attribute=pair.Key;
+                int tier=session.CombatTiers.At(attribute);
+                var result=session.CheckCombatUpgrade(attribute);
+                var recipe=HeadquartersCombatProgression.Cost(attribute,tier+1);
+                pair.Value.Detail.Text=string.Format(Tr("settlement.hq_attribute_tier"),CombatName(attribute),tier,session.MaximumUpgradeTier)
+                    +"\n"+CombatBenefit(attribute)+(recipe==null?"":" · "+MaterialCost(recipe))
+                    +(result==UpgradeResult.Allowed?"":"\n"+UpgradeStatus(result));
+                pair.Value.Buy.Disabled=result!=UpgradeResult.Allowed;
+            }
+            hqCombatStats.Text=string.Format(Tr("settlement.hq_combat_stats"),snapshot.MaximumHealth,
+                snapshot.RegenerationPerSecond,snapshot.DamageBonusPercent,snapshot.AttackSpeedBonusPercent,
+                snapshot.ResourceYieldBonusPercent,snapshot.EnemyCoinBonusPercent,snapshot.SellRefundPercent);
+        }
         var manageRow = new HBoxContainer();
         column.AddChild(manageRow);
         var move = new Button { Text = Tr("settlement.move"), Disabled = true };
@@ -231,7 +330,11 @@ public partial class Main : Control
                 productionUnits.Visible = facility.Mode is ProductionMode.Quantity or ProductionMode.TargetInventory;
                 productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
             }
-            long? selectedUpgradeId = moving ? null : facility?.Id ?? (world.SelectedManagement == "hq" ? 0L : (long?)null);
+            bool selectedHq=!moving && world.SelectedManagement=="hq";
+            if(selectedHq && !hqTabs.Visible) hqTabs.CurrentTab=0;
+            hqTabs.Visible=selectedHq;
+            if(selectedHq) RefreshHeadquarters();
+            long? selectedUpgradeId = moving ? null : facility?.Id;
             if (upgradeInstance != selectedUpgradeId)
             {
                 upgradeInstance = selectedUpgradeId;
@@ -289,16 +392,7 @@ public partial class Main : Control
                     else if (result == UpgradeResult.InsufficientMaterials) upgradeDetails.Text += "\n" + Tr("settlement.build_unaffordable");
                 }
             }
-            else if (world.SelectedManagement == "hq")
-            {
-                upgrade.Text = Tr("settlement.upgrade_hq");
-                var costs = SettlementProgression.HeadquartersCost(session.HeadquartersLevel);
-                upgradeDetails.Text = string.Format(Tr("settlement.hq_progress"), session.HeadquartersLevel, session.PlayerLevel, session.MaximumUpgradeTier) +
-                    "\n" + string.Format(Tr("settlement.build_cost"), costs[0].Quantity, costs[1].Quantity);
-                var result = session.CheckHeadquartersUpgrade();
-                upgrade.Disabled = result != UpgradeResult.Allowed;
-                if (result == UpgradeResult.PlayerLevel) upgradeDetails.Text += "\n" + Tr("settlement.player_level_locked");
-            }
+
         }
         bool ApplyProduction()
         {
@@ -318,8 +412,7 @@ public partial class Main : Control
         };
         upgrade.Pressed += () =>
         {
-            if (world.SelectedManagement == "hq") session.TryUpgradeHeadquarters();
-            else world.UpgradeSelected();
+            if (world.SelectedManagement != "hq") world.UpgradeSelected();
             RefreshStock();
         };
         move.Pressed += () =>
@@ -756,6 +849,36 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            // Actual HQ selection and tab purchase signal, using mined stock only.
+            hq.EmitSignal(Button.SignalName.Pressed);
+            if(!hqTabs.Visible || hqTabs.CurrentTab!=0 || !hqMiningBuy.Disabled)
+            {
+                GD.PushError("HQ Mining tab or level gate smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            hqTabs.CurrentTab=1;
+            long hqWoodBefore=session.Inventory.Get("wood").Quantity;
+            long hqStoneBefore=session.Inventory.Get("stone").Quantity;
+            var yieldBuy=hqRows[HeadquartersAttribute.ResourceYield].Buy;
+            if(yieldBuy.Disabled)
+            {
+                GD.PushError("HQ Combat upgrade unexpectedly unavailable.");
+                GetTree().Quit(1);
+                return;
+            }
+            yieldBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.CombatTiers.ResourceYield!=1 || !yieldBuy.Disabled ||
+                session.Inventory.Get("wood").Quantity!=hqWoodBefore-3 ||
+                session.Inventory.Get("stone").Quantity!=hqStoneBefore-2)
+            {
+                GD.PushError("HQ paid combat upgrade or next-tier gate smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.ClearInspection();
+            center.Visible=false;
+            RefreshManagement();
             var packagedBattle = new ExpeditionRun(ExpeditionPlan.Starter);
             if (packagedBattle.Plan.Encounters.Count != 11 || !packagedBattle.StartWave() ||
                 packagedBattle.AdvanceHost(System.TimeSpan.FromMilliseconds(100)) != 1 ||
@@ -771,6 +894,7 @@ public partial class Main : Control
             var battlefield = expedition;
             if (battlefield == null || !battlefield.IsReady || !battlefield.HasCurrentCamera ||
                 world.WorldInteractionEnabled || hud.Visible || !battlefield.CanStart ||
+                battlefield.Run.Headquarters.ResourceYieldBonusPercent != 5 ||
                 battlefield.HealthText != "HQ 100 / 100" || battlefield.WaveText != "Wave 1 / 10" ||
                 !battlefield.StartWave() || battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
                 battlefield.RenderedEnemies != 1 || battlefield.RenderedObstacles != 1)

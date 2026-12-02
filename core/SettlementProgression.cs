@@ -1,6 +1,6 @@
 namespace Tower.Core;
 
-public enum UpgradeResult { Allowed, UnknownBuilding, Complete, HeadquartersTier, PlayerLevel, InsufficientMaterials, StartingAccess }
+public enum UpgradeResult { Allowed, UnknownBuilding, Complete, HeadquartersTier, PlayerLevel, InsufficientMaterials, StartingAccess, UnknownAttribute, RecipeUnavailable }
 
 /// <summary>Provisional individual two-node linear branch; actual nodes, costs and presentation
 /// can expand without introducing an independent purchased ordinary building level.</summary>
