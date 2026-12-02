@@ -40,7 +40,8 @@ public partial class Main : Control
             if (title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Technical foundation" ||
                 explanation.Text != "Gameplay is not implemented yet." ||
-                random.NextUInt64() != 0xE220A8397B1DCDAFUL)
+                random.NextUInt64() != 0xE220A8397B1DCDAFUL ||
+                Tower.Core.PrototypeContent.LoadEmbedded().ContentVersion != "bootstrap-v1")
             {
                 GD.PushError("Bootstrap localization or core assembly check failed.");
                 GetTree().Quit(1);
