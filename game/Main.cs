@@ -801,8 +801,21 @@ public partial class Main : Control
             if (battlefield.PlaceTower(new BattlefieldPoint(3200,6000)) != TowerPlacementResult.Allowed ||
                 battlefield.RenderedTowers != 1 || battlefield.CoinText != "Coins 90" ||
                 battlefield.PlaceTower(new BattlefieldPoint(3200,6000)) != TowerPlacementResult.Occupied ||
-                !battlefield.SellTower(battlefield.Run.Towers[0].Id) ||
-                battlefield.RenderedTowers != 0 || battlefield.CoinText != "Coins 105" ||
+                session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition tower placement smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.InspectTower(new BattlefieldPoint(3200,6000));
+            long upgradedTower = battlefield.Run.Towers[0].Id;
+            if (!battlefield.UpgradeControlsVisible ||
+                battlefield.UpgradeTower(upgradedTower,0) != TowerUpgradeResult.Allowed ||
+                battlefield.CoinText != "Coins 85" ||
+                battlefield.Run.Towers[0].Tiers != new TowerTiers(1,0,0) ||
+                !battlefield.SellTower(upgradedTower) ||
+                battlefield.UpgradeControlsVisible ||
+                battlefield.RenderedTowers != 0 || battlefield.CoinText != "Coins 102" ||
                 session.Fingerprint() != beforePreview)
             {
                 GD.PushError("Expedition placement, sale or inventory isolation smoke failed.");

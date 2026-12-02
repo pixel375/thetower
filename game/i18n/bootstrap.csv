@@ -115,7 +115,7 @@ settlement.benefit_output,+1 unit per production cycle
 settlement.move_ready,Valid destination · confirm move
 expedition.open_preview,Expedition preview
 expedition.preview_title,Battlefield preview
-expedition.preview_notice,Development only · Tower attacks and rewards not connected
+expedition.preview_notice,Development only · Test tier access · No attacks or rewards
 expedition.health,HQ {0} / {1}
 expedition.wave,Wave {0} / 10
 expedition.final,Final encounter
@@ -148,3 +148,13 @@ expedition.place_occupied,Tower footprint occupied
 expedition.place_path,Path or structure blocked
 expedition.place_outside,Outside battlefield
 expedition.place_unavailable,Construction unavailable
+expedition.back_build,Back to build
+expedition.tower_progress,Starter tower · {0}–{1}–{2}
+expedition.branch_a,Branch A
+expedition.branch_b,Branch B
+expedition.branch_c,Branch C
+expedition.next_tier,T{0} · {1} coins
+expedition.crosspath_limit,Only one primary branch and one secondary up to tier 2
+expedition.tier_not_unlocked,Tier not permanently unlocked
+expedition.tier_max,Maximum tier reached
+expedition.preview_upgrade,Preview tier purchase · Combat effects not connected

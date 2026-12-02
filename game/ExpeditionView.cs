@@ -10,13 +10,19 @@ namespace Tower.Game;
 /// No settlement stock, rewards, XP or persistent progression are connected.</summary>
 public partial class ExpeditionView : Control
 {
-    public ExpeditionRun Run { get; } = new(ExpeditionPlan.Starter);
+    // Disposable preview eligibility only; no actual civilization unlock.
+    public ExpeditionRun Run { get; } = new(ExpeditionPlan.Starter,
+        permanentTierSnapshot: new Dictionary<string,TowerTiers> { [BattleTowerCatalog.Starter.Id] = new(5,5,5) });
     public event Action? ReturnRequested;
     private Node3D terrain = null!;
     private Camera3D camera = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
     private Button towerChoice = null!, sellTower = null!;
     private CheckButton snap = null!;
+    private HBoxContainer constructionButtons = null!, upgradeButtons = null!;
+    private Label selectedDetails = null!;
+    private readonly Dictionary<int, Button> branchButtons = new();
+    public bool UpgradeControlsVisible => upgradeButtons.Visible;
     private MeshInstance3D placementGhost = null!;
     private bool placing;
     private long? selectedTower;
@@ -115,7 +121,7 @@ public partial class ExpeditionView : Control
         var buildPanel = Panel(LayoutPreset.CenterBottom,-260,-112,260,-16);
         var buildRows = new VBoxContainer();
         buildPanel.AddChild(buildRows);
-        var buildButtons = new HBoxContainer();
+        var buildButtons = constructionButtons = new HBoxContainer();
         buildRows.AddChild(buildButtons);
         towerChoice = new Button { Text = string.Format(Tr("expedition.tower_starter"), BattleTowerCatalog.Starter.Cost), ToggleMode = true };
         towerChoice.Pressed += () => SetPlacementMode(!placing);
@@ -126,6 +132,21 @@ public partial class ExpeditionView : Control
         var cancel = new Button { Text = Tr("expedition.cancel_placement") };
         cancel.Pressed += () => SetPlacementMode(false);
         buildButtons.AddChild(cancel);
+        upgradeButtons = new HBoxContainer { Visible = false };
+        buildRows.AddChild(upgradeButtons);
+        for (int i = 0; i < 3; i++)
+        {
+            int branch = i;
+            var button = new Button();
+            button.Pressed += () => { if (selectedTower is long id) UpgradeTower(id, branch); };
+            branchButtons.Add(branch, button);
+            upgradeButtons.AddChild(button);
+        }
+        var deselect = new Button { Text = Tr("expedition.back_build") };
+        deselect.Pressed += () => SetPlacementMode(false);
+        upgradeButtons.AddChild(deselect);
+        selectedDetails = new Label { Visible = false };
+        rows.AddChild(selectedDetails);
         sellTower = new Button { Text = Tr("expedition.sell_tower"), Visible = false };
         sellTower.Pressed += () => { if (selectedTower is long id) SellTower(id); };
         rows.AddChild(sellTower);
@@ -159,6 +180,30 @@ public partial class ExpeditionView : Control
             Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
         }
         RefreshPlacement();
+        RefreshHud();
+        return result;
+    }
+
+    public void InspectTower(BattlefieldPoint point)
+    {
+        placing = false;
+        towerChoice.SetPressedNoSignal(false);
+        selectedTower = Run.TowerAt(point)?.Id;
+        RefreshPlacement();
+        RefreshHud();
+    }
+
+    public TowerUpgradeResult UpgradeTower(long id, int branch)
+    {
+        var result = Run.TryUpgradeTower(id, branch);
+        if (result == TowerUpgradeResult.Allowed && towerNodes.TryGetValue(id, out var root))
+        {
+            var tower = Run.Towers.First(t => t.Id == id);
+            int tier = tower.Tiers.At(branch);
+            // Temporary visible tier markers, not final art or combat effects.
+            Color color = branch switch { 0 => new Color("#bd8660"), 1 => new Color("#7facca"), _ => new Color("#8fb87a") };
+            Box(root, new(-.38f+branch*.38f,.4f+tier*.13f,.47f), new(.26f,.1f,.12f),color);
+        }
         RefreshHud();
         return result;
     }
@@ -297,8 +342,7 @@ public partial class ExpeditionView : Control
                 if (placing) PlaceTower(snap.ButtonPressed ? BattleTowerCatalog.Snap(point) : point);
                 else
                 {
-                    selectedTower = Run.TowerAt(point)?.Id;
-                    RefreshHud();
+                    InspectTower(point);
                 }
             }
             GetViewport().SetInputAsHandled();
@@ -353,9 +397,35 @@ public partial class ExpeditionView : Control
         bool terminal=Run.Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed;
         pause.Disabled=terminal;
         towerChoice.Disabled=terminal;
-        sellTower.Visible=selectedTower != null && !terminal;
-        if (selectedTower is long id && Run.Towers.FirstOrDefault(t=>t.Id==id) is BattleTower selected)
+        var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
+        bool showTower = selected != null && !terminal;
+        sellTower.Visible = showTower;
+        selectedDetails.Visible = showTower;
+        upgradeButtons.Visible = showTower;
+        constructionButtons.Visible = !showTower;
+        placementStatus.Visible = !showTower;
+        if (showTower && selected != null)
+        {
             sellTower.Text=string.Format(Tr("expedition.sell_refund"),selected.InvestedCoins/2);
+            selectedDetails.Text=string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C);
+            foreach (var pair in branchButtons)
+            {
+                int branch=pair.Key;
+                int tier=selected.Tiers.At(branch);
+                var result=Run.CheckTowerUpgrade(selected.Id,branch);
+                string name=branch switch { 0=>Tr("expedition.branch_a"),1=>Tr("expedition.branch_b"),_=>Tr("expedition.branch_c") };
+                pair.Value.Text=tier==5?name+" · 5/5":name+" · "+string.Format(Tr("expedition.next_tier"),tier+1,TowerSpecialization.PreviewCost(tier+1));
+                pair.Value.Disabled=result!=TowerUpgradeResult.Allowed;
+                pair.Value.TooltipText=result switch
+                {
+                    TowerUpgradeResult.CrossPathLimit=>Tr("expedition.crosspath_limit"),
+                    TowerUpgradeResult.NotUnlocked=>Tr("expedition.tier_not_unlocked"),
+                    TowerUpgradeResult.MaximumTier=>Tr("expedition.tier_max"),
+                    TowerUpgradeResult.InsufficientCoins=>Tr("expedition.no_coins"),
+                    _=>Tr("expedition.preview_upgrade")
+                };
+            }
+        }
         pause.Text=Run.Speed==0?Tr("expedition.resume"):Tr("expedition.pause");
         foreach(var pair in speedButtons)
         {
