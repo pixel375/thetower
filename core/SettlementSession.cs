@@ -5,14 +5,14 @@ public sealed record ExtractionDefinition(string Id, string ResourceId, int Inte
     public bool IsManufacturing => Id == SettlementManufacturing.WorkshopId;
     public bool IsExtraction => WarehouseCategory is null && !IsManufacturing;
 }
-public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0);
+public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0);
 public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess }
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v4";
+    public const string RulesVersion = "settlement-industry-v5";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -120,10 +120,16 @@ public sealed class SettlementSession
                 if (work >= SettlementManufacturing.RequiredWork)
                 {
                     var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
-                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + 1) };
+                    building = building with
+                    {
+                        LifetimeOutput = checked(building.LifetimeOutput + 1),
+                        OrderUnits = building.Mode == ProductionMode.Quantity ? building.OrderUnits - 1 : building.OrderUnits
+                    };
                     Inventory = next;
                     credited++;
                     work -= SettlementManufacturing.RequiredWork;
+                    // Completed orders cannot bank spare work into a replacement order.
+                    if (building.Mode == ProductionMode.Quantity && building.OrderUnits == 0) work = 0;
                 }
                 buildings[i] = building with { ElapsedSeconds = work };
                 continue;
@@ -218,11 +224,26 @@ public sealed class SettlementSession
         return true;
     }
 
+    // Explicitly replace a production order; uncommitted work has no material value.
+    // Reapplying an unchanged setting is idempotent. No material transfers occur here.
+    public bool TrySetProductionMode(long id, ProductionMode mode, long units)
+    {
+        int index = buildings.FindIndex(b => b.Id == id);
+        if (index < 0 || !Definition(buildings[index].TypeId).IsManufacturing ||
+            !SettlementManufacturing.ValidOrder(mode, units)) return false;
+        var b = buildings[index];
+        if (b.Mode == mode && b.OrderUnits == units) return true;
+        buildings[index] = b with { Mode = mode, OrderUnits = units, ElapsedSeconds = 0 };
+        return true;
+    }
+
     public ManufacturingStatus CheckManufacturing(long id)
     {
         var building = buildings.FirstOrDefault(b => b.Id == id);
         if (building is null || !Definition(building.TypeId).IsManufacturing)
             throw new ArgumentException("Unknown manufacturing instance.", nameof(id));
+        var goal = SettlementManufacturing.CheckGoal(building.Mode, building.OrderUnits, Inventory.Get("plank").Quantity);
+        if (goal != ManufacturingStatus.Ready) return goal;
         var status = SettlementManufacturing.CheckMaterials(Inventory);
         if (status != ManufacturingStatus.Ready) return status;
         var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;

@@ -123,7 +123,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.05 — Basic manufacturing and input/storage conservation
 
-- Status: IN PROGRESS — continuous woodworking workshop; CI pending.
+- Status: IN PROGRESS — continuous woodworking verified; finite/target orders CI pending.
 - Dependencies: M02.02–04
 - Primary decision IDs: G-01, G-02, G-03
 - Deliverable and acceptance evidence: One active recipe/facility, continuous first then order/target modes, deterministic partial batches and output reservation; use early proportional allocation interface (G-09) and no required roads/power for primitive content.
@@ -592,3 +592,11 @@ Pass 6 verified at 20119bb09b9d696570964accd318d45302e803bf, Actions run 4684258
 Pass 7 / M02.05 initial manufacturing: compiled woodworking workshop (2 wood + 2 stone, HQ1, provisional one per HQ level, no deposit or power prerequisite), continuous plank recipe (2 wood -> 1 plank, 6 work units, +1 work/second per purchased upgrade node). Whole batches consume inputs and credit outputs atomically on completion; missing ingredients, full output and protected starting stock pause work without consuming materials or stockpiling blocked work. Workshop shares existing construction, relocation, demolition, upgrade and inventory lifecycle, independent HQ allowance and actual credited lifetime output. UI shows recipe, work progress and blocked state; added 32 regression assertions and native smoke. Single recipe and only one workshop at HQ1; order/target mode, proportional multi-facility allocation, input reservations for general competing recipes, durable saves/offline, additional recipes, final balance and manual visuals remain open. HQ tier and player-level integration remains gated on actual XP; no fabricated progression. CI pending.
 
 Next: verify pass 7 CI, fix regressions, implement quantity/target production modes with exact batch accounting and progress preservation; plan deterministic fair shared-input allocation before enabling multiple competing workshops. Then refine HUD and begin M04 persistence/integration only at roadmap gates.
+
+### M02.05 development pass 2 evidence
+
+Pass 7 verified at 19fd63dbc3d93f127ea7770eccd1d62fc525c22e, Actions run 46845791583: both native jobs and aggregate success; 6,503 C# assertions each, 24 witness checks, 82 English keys, 194 exported files per platform, zero compiler warnings/errors, native manufacturing startup smoke and Linux PHP/SQL checks.
+
+Pass 8 / M02.05 pass 2: per-workshop continuous, quantity order, inventory target and explicit pause/cancel modes; finite orders decrement only when whole output batches actually commit, target compares actual shared stock each tick, capacity and ingredient blocking preserve remaining work/order, relocation retains mode and progress. Explicit replacement resets uncommitted work without material loss; same unchanged mode/remaining amount is idempotent. Provisional numeric request bound 1..1,000,000 units. UI mode selector, quantity/target field and Apply order, live order/blocked/completion labels; drafts not overwritten by live inventory refresh. 45 new regression assertions and native finite-order smoke. Target consumption-resume checked in pure goal helper; no current plank consumer in live catalog. Single workshop at current HQ1; multi-facility proportional allocation and general reservations, recipe selection/catalog expansion, actual consumption of crafted inputs, durable saves/offline and manual graphical/Deck verification remain open. Pause cancels current order and unpaid progress, not a suspend/resume of an order. CI pending.
+
+Next: verify pass 8 CI, resolve regressions, finish scoped M02.05 single-workshop acceptance and prioritize M02.06 world-first compact HUD, construction and management interaction. Retain G-09 proportional allocation as required before enabling multiple workshops in playable progression; no need to fabricate XP or add unapproved recipes.

@@ -76,8 +76,17 @@ settlement.hq_progress,HQ {0} · Player {1} · T{2}
 settlement.player_level_locked,Increase player level to upgrade HQ
 settlement.reserve_start,Reserve materials for wood and stone production
 settlement.build_workshop,Woodworking workshop
-settlement.plank_recipe,Continuous: 2 wood → 1 plank
+settlement.plank_recipe,Recipe: 2 wood → 1 plank
 settlement.manufacturing_stats,Produced: {0} · Work: {1}/{2}
 settlement.manufacturing_inputs,Waiting for raw materials
 settlement.manufacturing_full,Output storage full
 settlement.manufacturing_active,Processing
+settlement.mode_continuous,Continuous
+settlement.mode_quantity,Quantity order
+settlement.mode_target,Target inventory
+settlement.mode_paused,Paused
+settlement.mode_apply,Apply order
+settlement.order_complete,Order complete
+settlement.target_reached,Target reached
+settlement.order_remaining,Order remaining: {0}
+settlement.order_target,Inventory target: {0}

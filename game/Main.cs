@@ -129,6 +129,20 @@ public partial class Main : Control
         };
         var stats = new Label();
         column.AddChild(stats);
+        var productionControls = new HBoxContainer { Visible = false };
+        column.AddChild(productionControls);
+        var productionChoice = new OptionButton();
+        productionChoice.AddItem(Tr("settlement.mode_continuous"));
+        productionChoice.AddItem(Tr("settlement.mode_quantity"));
+        productionChoice.AddItem(Tr("settlement.mode_target"));
+        productionChoice.AddItem(Tr("settlement.mode_paused"));
+        productionControls.AddChild(productionChoice);
+        var productionUnits = new SpinBox { MinValue = 1, MaxValue = SettlementManufacturing.MaximumRequestedUnits, Step = 1, Value = 1, CustomMinimumSize = new Vector2(90, 0), Visible = false };
+        productionControls.AddChild(productionUnits);
+        var applyProduction = new Button { Text = Tr("settlement.mode_apply") };
+        productionControls.AddChild(applyProduction);
+        long? editingWorkshop = null;
+        productionChoice.ItemSelected += index => productionUnits.Visible = index == 1 || index == 2;
         var upgradeDetails = new Label();
         column.AddChild(upgradeDetails);
         var upgrade = new Button { Text = Tr("settlement.upgrade"), Visible = false };
@@ -170,6 +184,17 @@ public partial class Main : Control
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
             upgradeDetails.Text = "";
+            bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
+            productionControls.Visible = workshopSelected;
+            // Do not overwrite the player's draft every time the live inventory refreshes.
+            if (!workshopSelected) editingWorkshop = null;
+            else if (facility != null && editingWorkshop != facility.Id)
+            {
+                editingWorkshop = facility.Id;
+                productionChoice.Select((int)facility.Mode);
+                productionUnits.Visible = facility.Mode is ProductionMode.Quantity or ProductionMode.TargetInventory;
+                productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
+            }
             upgrade.Visible = !moving && (facility != null || world.SelectedManagement == "hq");
             upgrade.Disabled = true;
             if (moving) stats.Text = Tr("settlement.move_hint");
@@ -184,9 +209,19 @@ public partial class Main : Control
                         ManufacturingStatus.MissingInputs => Tr("settlement.manufacturing_inputs"),
                         ManufacturingStatus.OutputFull => Tr("settlement.manufacturing_full"),
                         ManufacturingStatus.StartingAccess => Tr("settlement.reserve_start"),
+                        ManufacturingStatus.OrderComplete => Tr("settlement.order_complete"),
+                        ManufacturingStatus.TargetReached => Tr("settlement.target_reached"),
+                        ManufacturingStatus.Paused => Tr("settlement.mode_paused"),
                         _ => Tr("settlement.manufacturing_active")
                     };
-                    stats.Text = Tr("settlement.plank_recipe") + "\n" +
+                    string order = facility.Mode switch
+                    {
+                        ProductionMode.Quantity => string.Format(Tr("settlement.order_remaining"), facility.OrderUnits),
+                        ProductionMode.TargetInventory => string.Format(Tr("settlement.order_target"), facility.OrderUnits),
+                        ProductionMode.Paused => Tr("settlement.mode_paused"),
+                        _ => Tr("settlement.mode_continuous")
+                    };
+                    stats.Text = Tr("settlement.plank_recipe") + "\n" + order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, SettlementManufacturing.RequiredWork) +
                         "\n" + statusText;
                 }
@@ -218,6 +253,17 @@ public partial class Main : Control
                 if (result == UpgradeResult.PlayerLevel) upgradeDetails.Text += "\n" + Tr("settlement.player_level_locked");
             }
         }
+        bool ApplyProduction()
+        {
+            var facility = world.SelectedBuilding;
+            if (world.MovingBuildingId != null || facility == null || facility.Id != editingWorkshop) return false;
+            var mode = (ProductionMode)productionChoice.Selected;
+            long units = mode is ProductionMode.Quantity or ProductionMode.TargetInventory ? (long)productionUnits.Value : 0;
+            bool applied = session.TrySetProductionMode(facility.Id, mode, units);
+            if (applied) RefreshManagement();
+            return applied;
+        }
+        applyProduction.Pressed += () => ApplyProduction();
         upgrade.Pressed += () =>
         {
             if (world.SelectedManagement == "hq") session.TryUpgradeHeadquarters();
@@ -422,6 +468,20 @@ public partial class Main : Control
                 !stats.Text.Contains("plank", System.StringComparison.OrdinalIgnoreCase))
             {
                 GD.PushError("Settlement manufacturing smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            long smokeWorkshop = session.BuildingAt(new(6,5))!.Id;
+            long beforeOrder = session.Inventory.Get("plank").Quantity;
+            productionChoice.Select((int)ProductionMode.Quantity);
+            productionUnits.Value = 1;
+            bool configured = ApplyProduction();
+            for (int i = 0; i < 48; i++) world.AdvanceIndustrialSecond();
+            if (!configured || session.Inventory.Get("plank").Quantity != beforeOrder + 1 ||
+                session.CheckManufacturing(smokeWorkshop) != ManufacturingStatus.OrderComplete ||
+                !stats.Text.Contains("Order complete", System.StringComparison.Ordinal))
+            {
+                GD.PushError("Settlement quantity production smoke failed.");
                 GetTree().Quit(1);
                 return;
             }
