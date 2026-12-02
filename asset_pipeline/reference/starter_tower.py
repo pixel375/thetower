@@ -182,14 +182,12 @@ class Tower:
         return o
 
     def build(self):
-        self.box("Chamfered stone footing",(0,0,.075),(1.04,1.04,.15),"stone",bevel=.035)
-        self.box("Stone cap",(0,0,.157),(.92,.92,.065),"stone_edge",bevel=.022)
-        # Shallow rounded masonry blocks frame the foundation without extending it.
-        for x in (-.35,0,.35):
-            for y in (-.474,.474):
-                self.box("Foundation masonry",(x,y,.108),(.31,.075,.105),"stone",bevel=.016)
-        for x in (-.474,.474):
-            self.box("Foundation side block",(x,0,.108),(.075,.31,.105),"stone",bevel=.016)
+        from settlement import integrated_foundation
+        integrated_foundation(self,self.variant)
+        # Four stone sockets fitted to the footing, not a separate inset slab.
+        for x in (-.34,.34):
+            for y in (-.34,.34):
+                self.box("Fitted stone support", (x,y,.167),(.18,.18,.09),"stone_edge",bevel=.023)
         if self.variant == "A":
             # Open timber trestle: readable negative space and tapered legs.
             for x in (-1,1):
@@ -293,13 +291,13 @@ def measure(tower, aim):
             "triangles":triangles,"mesh_objects":len(meshes),"material_count":len(tower.materials),
             "sockets":["aim_pivot","muzzle_01","selection_anchor"],"clip":"Attack",
             "validation":"all integer keyframe interval samples, all-yaw radial envelope",
-            "status":"CANDIDATE","art_revision":2,"embedded_texture_roles":5,"provenance":"original procedural geometry and packed painted textures; no third-party mesh or texture"}
+            "status":"CANDIDATE","art_revision":3,"embedded_texture_roles":5,"provenance":"original geometry, integrated foundation and clean R4 painted materials; no third-party mesh or texture"}
 
 def render_previews(output):
     scene=bpy.context.scene
     scene.render.engine="CYCLES"
     scene.cycles.device="CPU"
-    scene.cycles.samples=24
+    scene.cycles.samples=32
     scene.cycles.use_denoising=True
     scene.render.threads_mode="FIXED"
     scene.render.threads=6
@@ -349,7 +347,10 @@ def main():
     scene.render.fps=30
     scene.frame_start=1
     scene.frame_end=25
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"style"))
+    from settlement import apply_palette
     tower=Tower(args.variant)
+    apply_palette(tower.materials)
     aim=tower.build()
     report=measure(tower,aim)
     args.output.parent.mkdir(parents=True,exist_ok=True)
