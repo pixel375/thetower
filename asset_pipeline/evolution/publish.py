@@ -15,6 +15,7 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"blender"))
 from catalog import atomic_json, digest, size_tree
+from readability import assess
 
 MODELS=tuple("ref05_"+k for k in ("tower-mechanical","tower-industrial","lumber-mechanical","lumber-industrial"))
 VIEWS={"close":512,"normal":384,"far":384,"icon64":64,"icon32":32}
@@ -59,7 +60,7 @@ def verify(target,key):
             check_png(p,pixels)
             assert digest(p)==entry["files"][view]
         report=json.loads((target/"source"/(name+".json")).read_text())
-        assert report["status"]=="CANDIDATE" and report["art_revision"]==1
+        assert report["status"]=="CANDIDATE" and report["art_revision"]==2
         assert report["kind"]==name.removeprefix("ref05_")
         half=.55 if name.startswith("ref05_tower") else .5
         assert report["half_width"]==half and max(abs(v) for v in report["bounds_min"][:2]+report["bounds_max"][:2])<=half
@@ -139,8 +140,11 @@ def main():
                     raise
                 print(result.stdout,flush=True);print(result.stderr,flush=True)
                 assert result.returncode==0 and "REF05_IMPORT_OK count=4" in result.stdout and "SCRIPT ERROR" not in result.stderr
+                atomic_json(batch/"readability.json",assess(batch,root.parent))
                 os.rename(batch,target)
             print("REF05_BUILT",key)
+        readability=assess(target,root.parent)
+        atomic_json(root/"readability-current.json",readability)
         atomic_json(root/"current.json",{"schema":1,"generation":key,"verified_revision":args.revision,"models":manifest["models"]})
         for e in manifest["models"]:
             print("REF05_REPORT",json.dumps(e["report"]), "GLB_SHA256",e["sha256"])
