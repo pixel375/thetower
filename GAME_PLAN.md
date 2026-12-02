@@ -406,6 +406,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **O-01 — Main settlement interface and navigation (APPROVED):** Modified option E, world-first hybrid navigation. The HQ, Tower Research Center and Commanders Center each open their respective management interface either by direct selection of the physical building or by a dedicated compact circular on-screen icon button; both entry points open the same interface (H-10, N-02, N-12). Ordinary buildings open their individual management menus only by selecting the corresponding physical building in the settlement, not through dedicated HUD shortcuts or a separate central building-management menu. Use compact, contextually placed global buttons for other systems: construction/build menu at bottom left, inventory and statistics buttons at top left, as the owner's preferred initial layout. Retain a convenient expedition entry point and unobtrusive access to settings/notifications; precise positions of these and the three management-center shortcuts remain open. Prioritize the interactive settlement world, avoid a large permanent sidebar or dashboard that obscures it, and open detailed panels only when requested. The prototype's bottom toolbar and resource display were illustrative and are not binding; the owner's specified corner-oriented button layout takes precedence. Exact icon artwork, panel geometry, button sizes, accessibility behavior, and responsive layout remain open. No implementation authorized.
 
+**O-02 — Resource display and inventory visibility (APPROVED):** Option E, customizable and collapsible resource tracking. Display player level, XP progression, gems and keys persistently in the settlement HUD. Players may pin or unpin selected industrial and expedition materials from their inventory to a compact collapsible HUD resource display; preserve pins and display preferences between sessions. Show current quantities and concise capacity indicators for tracked materials with storage limits; unlimited-storage categories must not misleadingly show a finite cap (E-10, F-10). Working interpretation: optional production-rate indicators may be toggled for applicable tracked materials; distinguish actual production or net inventory changes accurately and avoid implying passive production of expedition-only rewards. Keep the full inventory accessible through its top-left button (O-01), even when the resource display is collapsed. No requirement to permanently display every material. Exact maximum visible pins, overflow handling, initial pins, numeric formatting, rate definitions, HUD dimensions and inventory layout remain open. Prototype resources, quantities and visual styling are illustrative. No implementation authorized.
+
 Other player experience decisions pending.
 ### P. Collectibles and optional online
 Pending; Steam Market and PvP remain conditional possibilities.
@@ -584,6 +586,7 @@ Pending.
 | N-11 | 2026-12-01 | APPROVED | B: simple optional transportation connection bonuses; no mandatory logistics or additional general construction progression. |
 | N-12 | 2026-12-01 | APPROVED | B: management-only Tower Research Center and Commanders Center with automatic HQ-based visual progression. |
 | O-01 | 2026-12-01 | APPROVED | Modified E: direct building interactions; circular HUD shortcuts only for three main management buildings; build bottom left, inventory/stats top left. |
+| O-02 | 2026-12-01 | APPROVED | E: persistent currencies and XP, customizable pinned materials, collapsible resource bar and storage capacity indicators. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -591,4 +594,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** O-02 — decide settlement HUD resource visibility and inventory presentation.
+**Next action:** O-03 — decide individual building interaction and management panel presentation.
