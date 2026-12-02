@@ -62,7 +62,7 @@ public sealed class SettlementSession
         var sum=default(PreviewRewards);
         for(int i=settledWaveCount;i<run.WaveReceipts.Count;i++)
             sum+=run.WaveReceipts[i].Rewards;
-        bool victory=run.Phase==ExpeditionPhase.Completed && !settledVictory;
+        bool victory=run.Phase==ExpeditionPhase.Completed && !settledVictory && run.CompletionRewards!=default;
         if(victory) sum+=run.CompletionRewards;
         if(settledWaveCount==run.WaveReceipts.Count && !victory) return false;
         var inventory=Inventory.CreditExpeditionGold(sum.Resources);

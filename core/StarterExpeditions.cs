@@ -7,12 +7,13 @@ public enum ExpeditionAccess { Allowed, Unknown, HeadquartersLevel, PreviousVict
 /// development data, not a finalized level/tier balance table.</summary>
 public static class StarterExpeditions
 {
+    public const int RequiredHeadquartersLevel=1;
     public static ExpeditionAccess Check(int tier,int headquartersLevel,int highestVictory,bool active)
     {
         if(tier is <1 or >5) return ExpeditionAccess.Unknown;
         if(active) return ExpeditionAccess.ActiveRun;
         if(tier>2) return ExpeditionAccess.ContentPending;
-        if(headquartersLevel<1) return ExpeditionAccess.HeadquartersLevel;
+        if(headquartersLevel<RequiredHeadquartersLevel) return ExpeditionAccess.HeadquartersLevel;
         if(tier>highestVictory+1) return ExpeditionAccess.PreviousVictory;
         return ExpeditionAccess.Allowed;
     }

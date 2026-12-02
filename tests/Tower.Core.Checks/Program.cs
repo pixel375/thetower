@@ -1839,5 +1839,94 @@ Equal((int)TowerUpgradeResult.Allowed,(int)branchRun.TryUpgradeTower(1,1),"speed
 Equal((int)TowerUpgradeResult.CrossPathLimit,(int)branchRun.TryUpgradeTower(1,2),"permanent research does not bypass deployment crosspath");
 branchRun.Withdraw();linked.FinishExpedition();
 
+// M04.01 consolidated play witness using only owned authored expeditions,
+// legitimately mined stock, paid research and public tower actions. No test
+// damage, custom plans, injected resources or pre-granted tiers.
+var campaign=new SettlementSession();
+Equal((int)BuildResult.Allowed,(int)campaign.TryBuild("lumber",new(4,3)),"campaign lumber");
+Equal((int)BuildResult.Allowed,(int)campaign.TryBuild("quarry",new(13,3)),"campaign quarry");
+var seedRun=campaign.BeginStarterExpedition()!;
+for(int i=0;i<2;i++)
+{
+    Equal(true,seedRun.StartWave(),"campaign seed wave start");
+    seedRun.AdvanceHost(TimeSpan.FromSeconds(30));
+    Equal(true,campaign.SyncExpeditionRewards(),"campaign seed wave bank");
+}
+seedRun.Withdraw();campaign.FinishExpedition();
+Equal(40L,campaign.Inventory.Get("gold").Quantity,"campaign starting combat capital");
+for(int branch=0;branch<2;branch++)
+{
+    for(int i=0;i<30;i++) campaign.AdvanceOneSecond();
+    Equal((int)UpgradeResult.Allowed,(int)campaign.TryResearchStarter(branch),"campaign paid combat research");
+}
+for(int i=0;i<30;i++) campaign.AdvanceOneSecond();
+Equal((int)UpgradeResult.Allowed,(int)campaign.TryUpgradeHeadquarters(),"campaign earned HQ level");
+foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+    HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+{
+    for(int i=0;i<30;i++) campaign.AdvanceOneSecond();
+    Equal((int)UpgradeResult.Allowed,(int)campaign.TryUpgradeCombat(attribute),"campaign paid HQ attribute");
+}
+var campaignPositions=new BattlefieldPoint[]{
+    new(2000,4500),new(4000,1500),new(6000,4500),new(6500,8500),
+    new(9500,8500),new(9500,10500),new(12000,10500),new(14500,13500),
+    new(16500,10500),new(19500,9500),new(19500,5500),new(22000,5500),
+    new(22000,8500),new(10000,13500),new(4500,1500),new(2000,1500),
+    new(6000,1500),new(6500,6500)
+};
+ExpeditionRun PlayCampaign(int tier)
+{
+    var run=campaign.BeginStarterExpedition(tier)!;
+    int nextPosition=0;
+    while(!run.IsTerminal)
+    {
+        while(run.Coins>=BattleTowerCatalog.Starter.Cost && nextPosition<campaignPositions.Length)
+        {
+            // Some authored candidate positions may overlap an earlier tower;
+            // skip rejected placement without granting or consuming coins.
+            run.TryPlaceTower(starterTower,campaignPositions[nextPosition++]);
+        }
+        foreach(var tower in run.Towers.ToArray())
+            for(int branch=0;branch<2;branch++)
+                if(run.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                    run.TryUpgradeTower(tower.Id,branch);
+        Equal(true,run.StartWave(),"campaign authored wave starts");
+        run.AdvanceHost(TimeSpan.FromSeconds(100));
+        Equal(true,run.Phase!=ExpeditionPhase.Active,"campaign wave resolves within bound");
+        campaign.SyncExpeditionRewards();
+        Equal(false,campaign.SyncExpeditionRewards(),"campaign wave settlement idempotent");
+    }
+    return run;
+}
+long campaignGold=campaign.Inventory.Get("gold").Quantity,campaignXp=campaign.Experience;
+var campaignT1=PlayCampaign(1);
+Equal((int)ExpeditionPhase.Completed,(int)campaignT1.Phase,"authored L1T1 victory via actual combat");
+Equal(11,campaignT1.CompletedEncounters,"authored T1 complete");
+Equal(1,campaign.HighestStarterVictory,"actual owned victory advances tier");
+Equal(campaignGold+campaignT1.BankedRewards.Resources+campaignT1.CompletionRewards.Resources,campaign.Inventory.Get("gold").Quantity,"T1 bank plus victory gold exactly once");
+Equal(campaignXp+campaignT1.BankedRewards.Xp+campaignT1.CompletionRewards.Xp,campaign.Experience,"T1 bank plus victory XP exactly once");
+Equal(1L,campaign.Keys,"victory earned key");
+Equal(3L,campaign.Gems,"victory earned gems");
+Equal(true,campaign.FinishExpedition(),"return after T1 victory");
+Equal((int)ExpeditionAccess.Allowed,(int)campaign.CheckExpeditionAccess(2),"T2 access after actual T1 win");
+Equal((int)ExpeditionAccess.Allowed,(int)campaign.CheckExpeditionAccess(1),"T1 replay after win");
+long beforeT2Gold=campaign.Inventory.Get("gold").Quantity;
+long beforeT2Xp=campaign.Experience;
+var campaignT2=PlayCampaign(2);
+Equal((int)ExpeditionPhase.Completed,(int)campaignT2.Phase,"authored L1T2 victory via actual combat");
+Equal(22,campaignT2.CompletedEncounters,"authored T2 complete");
+Equal(2,campaign.HighestStarterVictory,"owned T2 victory advances progress");
+Equal(beforeT2Gold+campaignT2.BankedRewards.Resources+campaignT2.CompletionRewards.Resources,campaign.Inventory.Get("gold").Quantity,"T2 exact gold settlement");
+Equal(beforeT2Xp+campaignT2.BankedRewards.Xp+campaignT2.CompletionRewards.Xp,campaign.Experience,"T2 exact XP settlement");
+Equal(3L,campaign.Keys,"T1/T2 victory keys plus mini boss key");
+Equal(7L,campaign.Gems,"T1/T2 victory gems plus mini boss gem");
+Equal(true,campaign.FinishExpedition(),"return after T2 victory");
+Equal((int)ExpeditionAccess.ContentPending,(int)campaign.CheckExpeditionAccess(3),"T3 still content pending");
+var replayCampaign=campaign.BeginStarterExpedition(1)!;
+replayCampaign.Withdraw();campaign.FinishExpedition();
+Equal(2,campaign.HighestStarterVictory,"replay withdrawal cannot erase tier progress");
+Equal(3L,campaign.Keys,"replay withdrawal no key");
+Equal(7L,campaign.Gems,"replay withdrawal no gem");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

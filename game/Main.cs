@@ -741,9 +741,9 @@ public partial class Main : Control
             expeditionButton.Disabled=gate!=ExpeditionAccess.Allowed;
             expeditionAccess.Text=gate switch
             {
-                ExpeditionAccess.Allowed=>string.Format(Tr("expedition.access_ready"),session.HeadquartersLevel),
+                ExpeditionAccess.Allowed=>string.Format(tier<=session.HighestStarterVictory?Tr("expedition.access_replay"):Tr("expedition.access_ready"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
                 ExpeditionAccess.PreviousVictory=>string.Format(Tr("expedition.access_previous"),tier-1),
-                ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),1,session.HeadquartersLevel),
+                ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
                 _=>Tr("expedition.access_pending")
             };
         }
