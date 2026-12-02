@@ -90,3 +90,13 @@ Next bounded pass: A01.06/A02 reversible exploratory minimum pipeline, then gene
 - [ ] Expand style geometry and Blender output; built-in concepts are not the required A01.07 Blender comparison or final art.
 - [ ] Complete semantic catalog, search, imported LOD/texture/bone/socket validation, visual overlay and optimized stress profiling.
 - Evidence: source commits through 18c7cd440b7fbb24e8e2ab7c7a5ddbeaa3b9ddb8; source code only until CI/hardware evidence. Separate path-filtered Linux headless workflow planned in same pass. Do not mark A01-G/A02-G/A03-G accepted. Main remains independent. No exported app binary.
+
+## A03/A02 v0.2 — owner Deck feedback and next update
+Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, limited actions and unacceptable placeholder geometry. Baseline v0.1 headless passed at cb097c7c (run 46861750604).
+- [x] Remove raw controller axis polling and global hotkeys; use explicit focused GUI controls, viewport-only mouse wheel and optional right drag. Scrollable focus-following sidebars; family filter, Fit/rotate, three lighting choices.
+- [x] Add family-specific procedural action preview (tower attack/aim, extraction work/blocked, enemy move/attack/hit/defeat, collect and upgrade preview), replay/pause and visual effects. Imported clip restart and Work loop.
+- [x] Enhance built-in provisional meshes with curved segmented bow, ladder, braces, wheel teeth, rails, vents and other functional details. Still exploratory, not accepted production art.
+- [x] Add initial Blender 4.x Python generator and stdlib CLI, four styles × two families × two technology states; bevel modifiers, editable .blend, keyed attack/work, GLB export and structural validation; local output selectable in Studio. No automatic install or external upload. Exact Blender pin and full visual comparison pending.
+- [x] Isolated Blender CI workflow with no game workflow change; check actual status before accepting.
+- Godot source smoke passed at cdd1fd85 (run 46928774074), 926421ea (46928854367) and 16868572 (46929086628) with 420 configurations and attack/trigger-isolation fixture. Additional work/filter/idle regression at 3d594af5: []. Blender export workflow at f885eb29: []. Empty status means not confirmed, not pass. No physical Deck control retest or model screenshots from this environment.
+- Next: confirm latest CI/Blender export, owner recheck Deck input, improve animation fidelity and source/import comparison, generate actual richer artist-reviewed models across all seven families, iterate silhouettes and candidate geometries rather than only palettes. Art gate still open. No gameplay change.
