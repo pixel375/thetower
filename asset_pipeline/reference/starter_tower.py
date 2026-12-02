@@ -347,6 +347,7 @@ def main():
     scene.render.fps=30
     scene.frame_start=1
     scene.frame_end=25
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"style"))
     from settlement import apply_palette
     tower=Tower(args.variant)
