@@ -20,7 +20,7 @@ class Facility(Tower):
     def __init__(self,kind):
         super().__init__(kind)
         apply_palette(self.materials)
-        self.root.name="REF02_R3_"+kind
+        self.root.name="REF02_R4_"+kind
         self.kind=kind
         self.controls=[]
 
@@ -75,20 +75,19 @@ class Facility(Tower):
         return self.rings(name,rings,mat,parent)
 
     def plinth(self,kind):
-        # Scaled irregular rounded rectangle with sloped lip, not a large square block.
-        rings=[]
-        for z,scale in [(0,.87),(.021,.98),(.075,1),(.102,.94),(.116,.86)]:
-            ring=[]
-            for j in range(32):
-                a=math.tau*j/32
-                x=math.copysign(abs(math.cos(a))**.54,math.cos(a))
-                y=math.copysign(abs(math.sin(a))**.54,math.sin(a))
-                wobble=1+.018*math.sin(3*a)+.012*math.cos(5*a)
-                ring.append((.459*x*scale*wobble,.446*y*scale*wobble,z))
-            rings.append(ring)
-        self.rings("Sculpted beveled work yard",rings,"stone")
-        self.box("Inset worn work surface",(0,0,.112),(.70,.70,.023),"stone_edge",bevel=.009)
-
+        from settlement import integrated_foundation
+        integrated_foundation(self,kind)
+        # Grounded, irregular small stone details establish the material edge.
+        if kind=="lumber":
+            for x,y in [(-.35,.15),(.31,-.25),(-.19,-.34)]:
+                self.rock("Embedded yard stone",(x,y,.126),(.048,.037,.024),x*11,"stone")
+        elif kind=="quarry":
+            for x,y in [(-.36,.26),(.32,.26),(.26,-.33)]:
+                self.rock("Embedded quarry chips",(x,y,.135),(.046,.04,.027),x*9,"stone_edge")
+        elif kind=="warehouse":
+            for x,y in [(-.29,.32),(.30,-.29)]:
+                self.rock("Embedded yard stone",(x,y,.127),(.044,.038,.022),y*9,"stone")
+ 
     def rock(self,name,loc,radii,phase,mat="stone"):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=10,radius=1)
         o=bpy.context.object
@@ -307,10 +306,10 @@ def measure(facility):
     facility.choose_clip("Idle")
     assert abs(lo.z)<.002 and max(abs(lo.x),abs(lo.y),abs(hi.x),abs(hi.y))<=.5,(lo,hi)
     assert .55 <= hi.z <= 1.15,(lo,hi)
-    return {"gameplay_id":facility.kind,"art_revision":3,"footprint_tiles":[1,1],"tile_model_units":1.0,
+    return {"gameplay_id":facility.kind,"art_revision":4,"footprint_tiles":[1,1],"tile_model_units":1.0,
             "bounds_min":list(lo),"bounds_max":list(hi),"triangles":tris,"mesh_objects":len(meshes),
             "material_count":len(facility.materials),"clips":list(CLIPS),"status":"CANDIDATE",
-            "provenance":"original sculpted sweep/ring geometry and stronger R3 color and tangent normal maps",
+            "provenance":"original sculpted sweep/ring geometry and clean painted R4 color maps and integrated contextual foundation",
             "work_state_preview":"three independent authored loops; work and idle coupled mechanism motion; loaded blocked pose"}
 
 def compact(facility):
