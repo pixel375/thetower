@@ -129,9 +129,13 @@ def main():
                 (probe/"project.godot").write_text('config_version=5\n[application]\nconfig/name="Tower environment validation"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
                 shutil.copyfile(HERE/"probe.gd",probe/"probe.gd")
                 env=dict(os.environ,TOWER_ENVIRONMENT_MODELS=str(batch/"models"),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
-                result=subprocess.run([godot,"--headless","--path",str(probe),"--script","res://probe.gd"],
-                    env=env,capture_output=True,text=True,timeout=120)
-                print(result.stdout);print(result.stderr)
+                try:
+                    result=subprocess.run([godot,"--headless","--path",str(probe),"--script","res://probe.gd"],
+                        env=env,capture_output=True,text=True,timeout=45)
+                except subprocess.TimeoutExpired as exc:
+                    print("REF04_PROBE_TIMEOUT",exc.stdout,exc.stderr,flush=True)
+                    raise
+                print(result.stdout,flush=True);print(result.stderr,flush=True)
                 assert result.returncode==0 and "REF04_IMPORT_OK count=9" in result.stdout and "SCRIPT ERROR" not in result.stderr
                 os.rename(batch,target)
             print("REF04_BUILT",key)
