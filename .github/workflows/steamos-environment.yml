@@ -3,12 +3,12 @@ on:
   push:
     branches: [assets/development]
     paths:
-      - 'asset_pipeline/environments/**'
+      - 'asset_pipeline/environment/**'
       - 'asset_pipeline/extraction/generate.py'
       - 'asset_pipeline/reference/starter_tower.py'
       - 'asset_pipeline/style/**'
       - 'asset_pipeline/viewer/**'
-      - '.github/workflows/steamos-environments.yml'
+      - '.github/workflows/steamos-environment.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,8 +31,8 @@ jobs:
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           export TOWER_ENVIRONMENT_ROOT="$TOWER_BUILD_CACHE/environment-catalog"
-          python3 asset_pipeline/environments/publish.py --root "$TOWER_ENVIRONMENT_ROOT" --revision "$GITHUB_SHA"
-          python3 asset_pipeline/environments/publish.py --root "$TOWER_ENVIRONMENT_ROOT" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-environment-reuse.log"
+          python3 asset_pipeline/environment/publish.py --root "$TOWER_ENVIRONMENT_ROOT" --revision "$GITHUB_SHA"
+          python3 asset_pipeline/environment/publish.py --root "$TOWER_ENVIRONMENT_ROOT" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-environment-reuse.log"
           grep -F REF04_CACHE_HIT "$RUNNER_TEMP/tower-environment-reuse.log"
 
       - name: Verify actual reference comparison in Studio
