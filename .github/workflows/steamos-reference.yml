@@ -4,6 +4,7 @@ on:
     branches: [assets/development]
     paths:
       - 'asset_pipeline/reference/**'
+      - 'asset_pipeline/viewer/**'
       - '.github/workflows/steamos-reference.yml'
   workflow_dispatch:
 permissions:
@@ -30,6 +31,20 @@ jobs:
           python3 asset_pipeline/reference/publish.py --root "$TOWER_REFERENCE_ROOT" --revision "$GITHUB_SHA"
           python3 asset_pipeline/reference/publish.py --root "$TOWER_REFERENCE_ROOT" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-reference-reuse.log"
           grep -F REF01_CACHE_HIT "$RUNNER_TEMP/tower-reference-reuse.log"
+          python3 - "$TOWER_REFERENCE_ROOT" <<'PY'
+          import json, pathlib, struct, sys
+          root=pathlib.Path(sys.argv[1])
+          manifest=json.loads((root/"current.json").read_text())
+          for entry in manifest["models"]:
+              raw=(root/"generations"/manifest["generation"]/"models"/entry["file"]).read_bytes()
+              n=struct.unpack_from("<I",raw,12)[0]
+              gltf=json.loads(raw[20:20+n])
+              images=gltf.get("images",[])
+              assert len(images)==5 and all("bufferView" in i and "uri" not in i for i in images), images
+              textured=[m for m in gltf["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness",{})]
+              assert len(textured)==5
+              print("REF01_EMBEDDED_TEXTURES_OK",entry["file"],len(images))
+          PY
       - name: Verify actual reference comparison in Studio
         shell: bash
         run: |
@@ -44,7 +59,10 @@ jobs:
           export TOWER_CATALOG_ROOT="$TOWER_BUILD_CACHE/catalog"
           timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
-          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-reference-smoke 2>&1 | tee "$work/studio.log"
+          extra=()
+          if [ -d "$TOWER_REFERENCE_ROOT/generations/b55f5a37ea4299ee39523df98064973a24ca6edd83af791f4a5357f9a1b0757e" ]; then extra+=(--studio-original-smoke); fi
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-reference-smoke "${extra[@]}" 2>&1 | tee "$work/studio.log"
+          if [ "${#extra[@]}" -gt 0 ]; then grep -F STUDIO_ORIGINAL_COMPARISON_OK "$work/studio.log"; fi
           grep -F 'STUDIO_REFERENCE_OK count=2' "$work/studio.log"
           grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$work/studio.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio.log"; then exit 1; fi
