@@ -1,0 +1,11 @@
+# REF-03 — Headquarters and raw warehouse
+Status: CANDIDATE, source authored, native validation initially queued. Owner requested richer color and texture for REF-02 and immediate continuation to REF-03, without another review gate. This is permission to continue reference work, not final production approval.
+
+## Shared material direction
+Settlement palette R3 in asset_pipeline/style/settlement.py: warm timber, deeper brown, cool slate, bright teal, 512px periodic color and tangent-space normal maps for five textured materials. Stronger growth rings, knots, mineral variation and strata. Packed original textures; no third-party art. Continuous UVs on swept ring sides. REF-02 revision 3 generation 6de98679b0f0561578d9b31b4baa717f8778cdf081232e7c4ee8fc7c611b5978 verified in run 46982239441, GLB hashes lumber 63be537dbe4bae2e30458fc5d3dfbbf00466794dffeed7c73170663ab85bcf12, quarry 1c5e3444db6f20e36e5c5a47051022515a42e852f6164e7368369f60bad224df. Existing geometry and six authored loops unchanged. REF-01 accepted R2 snapshot not changed.
+
+## Landmark models
+- ref03_hq: civic hall with broad curved roof, sculpted entrance, windows, stone buttresses, central lantern tower, pennant and bell idle loops. Fixed HQ identity from StartingRegion.cs; 2x2 footprint. Proposed height up to 2.90 normalized tile units, scale mapping before integration.
+- ref03_raw-warehouse: raw storage building (not crafted warehouse variant), broad curved canopy, open loading bay, shaped supports, crates, timber and stone, hanging storage sign and loading hook idle loops. SettlementSession.cs raw-warehouse is 1x1. No invented production functionality.
+- Both share same palette, two independent animated controls per model, three-second authored Idle clip, editable .blend, compact grouped GLB. Selection and entry anchors. 91 sampled frames in Blender and Godot; imported vertex envelope, movement/seam checks and packed map validation. Studio v0.8 same-scale side-by-side comparison, automatic Idle looping. HQ isolated previews normalized for framing, not same physical scale as warehouse; Studio is the relative-scale reference. All outputs local, no gameplay changes.
+- Native run 46982738347 initially queued; confirm execution and exact hashes before claiming delivery. No visual or graphical performance certification.
