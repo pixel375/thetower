@@ -1770,7 +1770,7 @@ Equal(85,linkedNext.Coins,"research still requires temporary battle coins");
 linkedNext.Withdraw();linked.FinishExpedition();
 
 // M04.01 cap categories, background industry and repeated wave settlement.
-Equal(MaterialCategory.Expedition,linked.Inventory.Get("gold").Category,"gold distinct category");
+Equal((int)MaterialCategory.Expedition,(int)linked.Inventory.Get("gold").Category,"gold distinct category");
 Equal(true,linked.Inventory.Get("gold").Capacity is null,"gold has no industrial cap");
 Equal(true,linked.Inventory.Get("gold").Quantity>12,"gold can exceed raw storage capacity");
 var linkedWarehouse=linked.Inventory.AddWarehouseCapacity(MaterialCategory.Raw,12);
