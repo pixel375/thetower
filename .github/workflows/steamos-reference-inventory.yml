@@ -26,6 +26,9 @@ jobs:
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
-          python3 -m py_compile asset_pipeline/review/audit.py
+          python3 -m compileall -q asset_pipeline/review
+          python3 asset_pipeline/review/test_review.py
           python3 asset_pipeline/review/audit.py --root "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/tower-reference-audit.log"
           grep -F 'REFERENCE_INVENTORY_OK count=19 release_ready=false' "$RUNNER_TEMP/tower-reference-audit.log"
+          python3 asset_pipeline/review/ledger.py --root "$TOWER_BUILD_CACHE" snapshot | tee "$RUNNER_TEMP/tower-reference-ledger.log"
+          grep -F 'PROTOTYPE_LEDGER_OK count=19' "$RUNNER_TEMP/tower-reference-ledger.log"
