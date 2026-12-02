@@ -1,0 +1,31 @@
+name: SteamOS reference inventory audit
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/review/**'
+      - '.github/workflows/steamos-reference-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-reference-inventory
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate reference inventory and create local icon board
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 -m py_compile asset_pipeline/review/audit.py
+          python3 asset_pipeline/review/audit.py --root "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/tower-reference-audit.log"
+          grep -F 'REFERENCE_INVENTORY_OK count=19 release_ready=false' "$RUNNER_TEMP/tower-reference-audit.log"
