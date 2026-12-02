@@ -75,8 +75,10 @@ public sealed class PrototypeContent
                 throw new FormatException("Duplicate recipe ID: " + definition.Id);
         }
 
-        // Hash normalized UTF-8 text read by the loader (not a canonical state hash).
-        string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
+        // Normalize source line endings for cross-platform checkout compatibility.
+        // This is a source fingerprint, not a canonical state hash or attestation.
+        string normalized = json.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized))).ToLowerInvariant();
         return new PrototypeContent(rules, version, resources, recipes, digest);
     }
 
