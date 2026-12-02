@@ -1,0 +1,84 @@
+name: SteamOS extraction reference review
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/extraction/**'
+      - 'asset_pipeline/reference/starter_tower.py'
+      - 'asset_pipeline/viewer/**'
+      - '.github/workflows/steamos-extraction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-extraction
+  cancel-in-progress: false
+jobs:
+  reference:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Generate original reference models and render previews
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export TOWER_EXTRACTION_ROOT="$TOWER_BUILD_CACHE/extraction-catalog"
+          python3 asset_pipeline/extraction/publish.py --root "$TOWER_EXTRACTION_ROOT" --revision "$GITHUB_SHA"
+          python3 asset_pipeline/extraction/publish.py --root "$TOWER_EXTRACTION_ROOT" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-extraction-reuse.log"
+          grep -F REF02_CACHE_HIT "$RUNNER_TEMP/tower-extraction-reuse.log"
+          python3 - "$TOWER_EXTRACTION_ROOT" <<'PY'
+          import json, pathlib, struct, sys
+          root=pathlib.Path(sys.argv[1])
+          manifest=json.loads((root/"current.json").read_text())
+          for entry in manifest["models"]:
+              raw=(root/"generations"/manifest["generation"]/"models"/entry["file"]).read_bytes()
+              n=struct.unpack_from("<I",raw,12)[0]
+              gltf=json.loads(raw[20:20+n])
+              images=gltf.get("images",[])
+              assert len(images)==5 and all("bufferView" in i and "uri" not in i for i in images), images
+              textured=[m for m in gltf["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness",{})]
+              assert len(textured)==5
+              print("REF02_EMBEDDED_TEXTURES_OK",entry["file"],len(images))
+          PY
+      - name: Verify actual reference comparison in Studio
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-ref-studio.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data"
+          export XDG_CONFIG_HOME="$work/config"
+          export XDG_CACHE_HOME="$work/cache"
+          export TOWER_EXTRACTION_ROOT="$TOWER_BUILD_CACHE/extraction-catalog"
+          export TOWER_CATALOG_ROOT="$TOWER_BUILD_CACHE/catalog"
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-extraction-smoke 2>&1 | tee "$work/studio.log"
+          grep -F 'STUDIO_EXTRACTION_OK count=2 states=3' "$work/studio.log"
+          grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$work/studio.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio.log"; then exit 1; fi
+          echo REF02_REVIEW_PACKAGE_OK
+          du -sh "$TOWER_EXTRACTION_ROOT"
+  report:
+    if: always() && github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    needs: reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Record reference status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.reference.result }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=assets/ref02 -f description="REF-02 review package: $RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
