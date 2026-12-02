@@ -413,4 +413,38 @@ using (var diagnosticDoc = System.Text.Json.JsonDocument.Parse(diagnosticJson))
     Equal(0, report.GetProperty("recipeCount").GetInt32(), "bootstrap recipe count");
 }
 
+// Explicit consent and safe diagnostic replacement in a disposable directory.
+string diagnosticDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "tower-report-" + Guid.NewGuid().ToString("N"));
+System.IO.Directory.CreateDirectory(diagnosticDirectory);
+try
+{
+    string reportPath = System.IO.Path.Combine(diagnosticDirectory, DiagnosticReportWriter.FileName);
+    Throws<InvalidOperationException>(() => DiagnosticReportWriter.Write(diagnosticDirectory, false), "no consent cannot create report");
+    Equal(false, System.IO.File.Exists(reportPath), "no report without consent");
+    DiagnosticReportWriter.Write(diagnosticDirectory, true);
+    Equal(diagnosticJson, System.IO.File.ReadAllText(reportPath), "local report contents");
+    System.IO.File.WriteAllText(reportPath, "previous report");
+    Throws<InvalidOperationException>(() => DiagnosticReportWriter.Write(diagnosticDirectory, false), "no consent cannot overwrite report");
+    Equal("previous report", System.IO.File.ReadAllText(reportPath), "previous report preserved without consent");
+    DiagnosticReportWriter.Write(diagnosticDirectory, true);
+    Equal(diagnosticJson, System.IO.File.ReadAllText(reportPath), "replace report after explicit consent");
+    Equal(1, System.IO.Directory.GetFiles(diagnosticDirectory).Length, "no stage left on success");
+    System.IO.File.Delete(reportPath);
+    System.IO.Directory.CreateDirectory(reportPath);
+    string sentinel = System.IO.Path.Combine(reportPath, "sentinel");
+    System.IO.File.WriteAllText(sentinel, "preserve");
+    bool rejected = false;
+    try { DiagnosticReportWriter.Write(diagnosticDirectory, true); }
+    catch (IOException) { rejected = true; }
+    catch (UnauthorizedAccessException) { rejected = true; }
+    Equal(true, rejected, "blocked destination rejected");
+    Equal("preserve", System.IO.File.ReadAllText(sentinel), "blocked destination remains intact");
+    Equal(0, System.IO.Directory.GetFiles(diagnosticDirectory).Length, "no stage left on failed replacement");
+}
+finally
+{
+    System.IO.Directory.Delete(diagnosticDirectory, recursive: true);
+}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
+if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -38,16 +38,8 @@ public partial class Main : Control
             try
             {
                 // Pressing this disclosed, local-only action is explicit consent.
-                using var report = Godot.FileAccess.Open("user://tower-diagnostics.json", Godot.FileAccess.ModeFlags.Write);
-                if (report is null)
-                {
-                    reportStatus.Text = Tr("bootstrap.diagnostics_failed");
-                    return;
-                }
-                report.StoreString(Tower.Core.BootstrapDiagnostics.Create(true));
-                report.Flush();
-                reportStatus.Text = report.GetError() == Error.Ok
-                    ? Tr("bootstrap.diagnostics_saved") : Tr("bootstrap.diagnostics_failed");
+                Tower.Core.DiagnosticReportWriter.Write(ProjectSettings.GlobalizePath("user://"), true);
+                reportStatus.Text = Tr("bootstrap.diagnostics_saved");
             }
             catch (System.Exception)
             {

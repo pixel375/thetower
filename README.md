@@ -58,3 +58,5 @@ CI is configured, including the core regression console and a bootstrap smoke te
 Pass 11 adds disposable PHP/MariaDB CI and [M01 quality-control review](docs/M01_QUALITY_CONTROL.md). Compatibility test passed (18 checks, MariaDB 11.8.10, https://github.com/pixel375/thetower/actions/runs/46827143916); never deploy the fixture or use a real database.
 
 Pass 12 adds explicit local bootstrap diagnostics (`tower-diagnostics.json` in Godot user data; replaces previous report, no upload), localization checks and scoped export audit. New CI pending.
+
+Pass 12 native matrix passed (6,189 assertions per platform, run https://github.com/pixel375/thetower/actions/runs/46827598363). Pass 13 stages diagnostic reports before replacement and adds optional internal benchmark: `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark`. New CI pending; benchmark is not a gameplay performance claim.

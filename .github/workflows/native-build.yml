@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         run: python scripts/check_bootstrap.py
       - name: Deterministic core regression checks
-        run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release
+        run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
       - name: PHP deterministic primitive parity (development only)
         if: matrix.platform == 'linux'
         shell: bash

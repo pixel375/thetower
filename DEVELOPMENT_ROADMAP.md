@@ -79,7 +79,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.05 — Regression harness, diagnostics and milestone QC
 
-- Status: PREPARATION ONLY — initial diagnostics and export audit; CI pending.
+- Status: PREPARATION ONLY — initial diagnostics and export audit verified in both native matrix jobs; pass 13 improvements pending.
 - Dependencies: M01.01–04
 - Primary decision IDs: Q-10
 - Deliverable and acceptance evidence: Unit/integration/headless simulation harness, deterministic fixtures, consent-based sanitized JSON diagnostics, test isolation, benchmark instrumentation and automated validation; demonstrate reproducible tests.
@@ -502,3 +502,11 @@ Pass 11 verified at 6517963199af7f2d2642e8681bdc3884bbd82353, Actions run 468271
 Pass 12 begins M01.05 reversible preparation: allowlisted opt-in bootstrap JSON diagnostics with schema/game/content/rules versions, catalog counts/fingerprint and fixed RNG probe; local-only explicit button, disclosure and success/failure text. No account IDs, raw logs, device info, saves or uploads. Adds eight core assertions, English translation/source consistency checks, game reference audit, exported executable/PCK and loose development-file audit, and named resource absence checks in runtime smoke. Current fixed filename overwrites prior report; game version is provisional and guarded by source check. Full PCK inventory, user-driven UI test, diagnostic write failure simulation, gameplay metrics, benchmark harness, accessibility and commercial release checks remain open. New C# and native CI execution pending.
 
 Next: verify pass 12, address failures, finish bounded foundation QC and present concrete Q-07/REV-06 decisions before affected commitments. Do not expand speculative backend until gameplay reducers exist. No change to approved gameplay, no real reward issuance or spending.
+
+### M01 development pass 13 evidence
+
+Pass 12 source eabd0a2f360ce3f5a77f900d4e9de505cc15f617, Actions run 46827598363: both native matrix jobs completed successfully with 6,189 assertions per platform, eight English keys, 194 exported files inspected on each platform, zero build warnings/errors, editor/export startup, PHP parity, SQLite 18 checks and MariaDB 18 checks. Aggregate report completed successfully.
+
+Pass 13: fix report truncation risk by generating consent-gated JSON before filesystem work, staging with a unique same-directory file, flushing and replacing only when ready. Ten new disposable-directory regression assertions cover creation, no-consent behavior, overwrite, failed replacement and temporary cleanup. Add optional test-only reproducible 100,000-draw RNG benchmark (warmup, fixed seed, repeated checksum, elapsed times with no timing threshold), enabled in CI. No actual gameplay metrics, disk power-loss guarantee, full PCK inventory or commercial acceptance. New CI pending.
+
+Next: verify pass 13 CI and aggregate report; obtain owner decisions on Q-07 and REV-06; complete remaining M01 acceptance or identify precise follow-up. Prepare settlement entry requirements without committing unresolved save or security policy. No change to approved gameplay, no production deployment or spending.

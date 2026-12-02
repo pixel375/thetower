@@ -1,6 +1,6 @@
 # M01 — Foundation quality-control and entry gates
 
-Working review after verified pass 11; pass 12 diagnostics and export tests pending. Not milestone acceptance.
+Working review after successful pass 12 native matrix jobs; pass 13 CI pending. Not milestone acceptance.
 
 | Subpass | Verified evidence | Remaining work |
 | --- | --- | --- |
@@ -23,3 +23,14 @@ Complete M01 QC and unresolved prerequisite decisions first; then build settleme
 Pass 11 verified at 6517963199af7f2d2642e8681bdc3884bbd82353, Actions run 46827143916: 6,181 C# assertions per platform, zero warnings/errors, native startup/export, PHP parity, SQLite 18 checks and PHP/PDO MariaDB 18 checks on 11.8.10-MariaDB-ubu2404. Production host capacity and gameplay provenance are not established.
 
 Pass 12 begins M01.05 reversible preparation: allowlisted opt-in bootstrap JSON diagnostics with schema/game/content/rules versions, catalog counts/fingerprint and fixed RNG probe; local-only explicit button, disclosure and success/failure text. No account IDs, raw logs, device info, saves or uploads. Adds eight core assertions, English translation/source consistency checks, game reference audit, exported executable/PCK and loose development-file audit, and named resource absence checks in runtime smoke. Current fixed filename overwrites prior report; game version is provisional and guarded by source check. Full PCK inventory, user-driven UI test, diagnostic write failure simulation, gameplay metrics, benchmark harness, accessibility and commercial release checks remain open. New C# and native CI execution pending.
+
+Pass 12 source eabd0a2f360ce3f5a77f900d4e9de505cc15f617, Actions run 46827598363: both native matrix jobs completed successfully with 6,189 assertions per platform, eight English keys, 194 exported files inspected on each platform, zero build warnings/errors, editor/export startup, PHP parity, SQLite 18 checks and MariaDB 18 checks. Aggregate report completed successfully.
+
+Pass 13: fix report truncation risk by generating consent-gated JSON before filesystem work, staging with a unique same-directory file, flushing and replacing only when ready. Ten new disposable-directory regression assertions cover creation, no-consent behavior, overwrite, failed replacement and temporary cleanup. Add optional test-only reproducible 100,000-draw RNG benchmark (warmup, fixed seed, repeated checksum, elapsed times with no timing threshold), enabled in CI. No actual gameplay metrics, disk power-loss guarantee, full PCK inventory or commercial acceptance. New CI pending.
+
+## Concrete owner decisions still required
+
+1. Q-07 / REV-04: accept the practical security criterion already described in the approved blueprint (packaged non-editable gameplay definitions for normal use, no loose stat override, no local tamper-proof guarantee, no trusted reward without independent verification). Recommended: confirm this criterion. Alternative: require stronger local protection and revisit feasibility before final architecture. No condition waived.
+2. REV-06: recommended permit each civilization to retain its own suspended expedition, but only one running at any time; the suspended civilization cannot manage its settlement until resume/withdraw, and its participating loadout remains locked against ordinary transfer. Another independent civilization may play; no reward rerolls or duplication. Alternative: one unfinished expedition account-wide, requiring resume/withdraw before another begins. Neither choice has been implemented or approved here.
+
+M02 preparation may document provisional data and scenarios without implementing policy-dependent gameplay. Formal milestone transition requires owner resolution and acceptance under current roadmap. Do not spend more passes on synthetic backend expansion; M09 retains actual provenance and hosting validation.
