@@ -52,6 +52,8 @@ public partial class ExpeditionView : Control
     private int nextDamageLabel;
     public int VisibleDamageNumbers=>damageLabels.Count(n=>n.Visible);
     public bool BossBarVisible=>bossHealth.Visible;
+    public string RewardSummaryText=>rewardSummary.Text;
+    public void ActivateReturnControl()=>back.EmitSignal(Button.SignalName.Pressed);
     private readonly Dictionary<int, Button> branchButtons = new();
     public bool UpgradeControlsVisible => upgradeButtons.Visible;
     private MeshInstance3D placementGhost = null!;
@@ -62,6 +64,7 @@ public partial class ExpeditionView : Control
     public int RenderedTowers => towerNodes.Count;
     public string CoinText => coins.Text;
     private Button start = null!, pause = null!;
+    private CheckButton auto = null!;
     private readonly Dictionary<long, (Node3D Root, MeshInstance3D HealthBar, MeshInstance3D? ShieldBar)> enemies = new();
     private readonly Dictionary<(long Id,StatusKind Kind),MeshInstance3D> effectMarkers = new();
     private readonly Dictionary<int, Button> speedButtons = new();
@@ -142,7 +145,7 @@ public partial class ExpeditionView : Control
         start = new Button { Text = Tr("expedition.start_wave") };
         start.Pressed += () => StartWave();
         rows.AddChild(start);
-        var auto = new CheckButton { Text = Tr("expedition.auto") };
+        auto = new CheckButton { Text = Tr("expedition.auto") };
         auto.Toggled += enabled => { Run.SetAuto(enabled); RefreshHud(); };
         rows.AddChild(auto);
         var speeds = new HBoxContainer();
@@ -587,6 +590,7 @@ public partial class ExpeditionView : Control
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
         bool terminal=Run.IsTerminal;
         pause.Disabled=terminal;
+        auto.Disabled=terminal;
         towerChoice.Disabled=terminal;
         var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
         bool showTower = selected != null && !terminal;

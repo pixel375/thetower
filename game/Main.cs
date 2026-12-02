@@ -994,7 +994,17 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
-            CloseExpedition();
+            battlefield.ActivateReturnControl();
+            if(expedition!=battlefield || battlefield.Run.Phase!=ExpeditionPhase.Withdrawn ||
+                battlefield.Run.AtRiskRewards!=default || battlefield.CanStart ||
+                battlefield.VisibleDamageNumbers!=0 || !battlefield.RewardSummaryText.Contains("At risk: 0 resources",System.StringComparison.Ordinal) ||
+                session.Fingerprint()!=beforePreview)
+            {
+                GD.PushError("Expedition withdrawal summary or settlement isolation smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.ActivateReturnControl();
             if (expedition != null || !world.WorldInteractionEnabled || !world.HasCurrentCamera ||
                 !hud.Visible || session.Fingerprint() != beforePreview)
             {

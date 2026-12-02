@@ -1646,10 +1646,68 @@ damageWitness.AdvanceHost(TimeSpan.FromMilliseconds(100));
 Equal(1,damageWitness.RecentDamage.Count,"direct hit feedback");
 Equal(1,damageWitness.RecentDamage[0].Damage,"actual post-armor hit feedback");
 Equal(false,damageWitness.RecentDamage[0].StatusPulse,"direct feedback kind");
-damageWitness.SellTower(1);
+Equal(true,damageWitness.TrySellTower(1),"damage witness sale");
 damageWitness.AdvanceHost(TimeSpan.FromSeconds(1));
 Equal(true,damageWitness.RecentDamage.Any(d=>d.StatusPulse && d.Damage==2),"status pulse feedback survives sale");
 Equal(true,damageWitness.RecentDamage.Count<=256,"visual feedback bounded");
+
+// Consolidated M03.05 reward accounting: same full run under coarse
+// and fragmented automatic ticks, with the earlier manual witness as oracle.
+ExpeditionRun RewardReplay()
+{
+    var replay=new ExpeditionRun(bossPlan,headquarters:hqBoosted,previewRewards:true);
+    replay.TryPlaceTower(starterTower,new(2000,4500));
+    replay.SetAuto(true);
+    replay.StartWave();
+    return replay;
+}
+var rewardCoarse=RewardReplay();
+var rewardFine=RewardReplay();
+rewardCoarse.AdvanceHost(TimeSpan.FromSeconds(60));
+for(int frame=0;frame<240;frame++) rewardFine.AdvanceHost(TimeSpan.FromMilliseconds(250));
+Equal((int)ExpeditionPhase.Completed,(int)rewardCoarse.Phase,"reward auto coarse completed");
+Equal((int)rewardCoarse.Phase,(int)rewardFine.Phase,"reward replay terminal phase");
+Equal(bossBank.BankedRewards,rewardCoarse.BankedRewards,"manual vs auto bank conservation");
+Equal(rewardCoarse.BankedRewards,rewardFine.BankedRewards,"reward replay bank");
+Equal(rewardCoarse.CompletionRewards,rewardFine.CompletionRewards,"reward replay victory payout");
+Equal(rewardCoarse.Coins,rewardFine.Coins,"reward replay coin balance");
+Equal(rewardCoarse.Health,rewardFine.Health,"reward replay HQ health");
+Equal(true,rewardCoarse.WaveReceipts.SequenceEqual(rewardFine.WaveReceipts),"reward replay exact ordered receipts");
+Equal(default(PreviewRewards),rewardCoarse.AtRiskRewards,"completed run no pending wave reward");
+Equal(0L,rewardCoarse.AdvanceHost(TimeSpan.FromSeconds(60)),"completed run no future ticks");
+// A final boss kill alone is not victory. Withdrawal and a later lethal
+// accompanying breach must both discard the pending completion reward.
+var finalWithdraw=new ExpeditionRun(bossPlan,previewRewards:true);
+finalWithdraw.TryPlaceTower(starterTower,new(2000,4500));
+for(int i=0;i<21;i++){finalWithdraw.StartWave();finalWithdraw.AdvanceHost(TimeSpan.FromSeconds(4));}
+Equal(21,finalWithdraw.WaveReceipts.Count,"all prior encounters bank before final");
+finalWithdraw.StartWave();finalWithdraw.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(new PreviewRewards(40,20,1,3),finalWithdraw.PendingVictoryRewards,"final boss defeated but companion pending");
+var finalPriorBank=finalWithdraw.BankedRewards;
+int finalPriorCoins=finalWithdraw.WaveCoinsEarned;
+Equal(true,finalWithdraw.Withdraw(),"withdraw after final boss kill");
+Equal(default(PreviewRewards),finalWithdraw.PendingVictoryRewards,"withdraw clears pending final payout");
+Equal(default(PreviewRewards),finalWithdraw.CompletionRewards,"withdraw never grants victory");
+Equal(finalPriorBank,finalWithdraw.BankedRewards,"withdraw keeps all prior completed encounters");
+Equal(finalPriorCoins,finalWithdraw.WaveCoinsEarned,"withdraw no extra completion coin");
+Equal(false,finalWithdraw.TrySellTower(1),"terminal withdrawal rejects sale");
+Equal(false,finalWithdraw.TrySetTargetPriority(1,TargetPriority.Strongest),"terminal withdrawal rejects priority changes");
+var lateBreachWaves=bossWaves.ToArray();
+lateBreachWaves[21]=new(true,[new(0,"bank-final"),new(20,"lethal-companion")]);
+var lateBreachPlan=new ExpeditionPlan(BattlefieldRoute.Starter,
+    bossDefs.Append(new ExpeditionEnemyDefinition("lethal-companion",1,38000,200)),lateBreachWaves);
+var lateBreachRun=new ExpeditionRun(lateBreachPlan,previewRewards:true);
+lateBreachRun.TryPlaceTower(starterTower,new(2000,4500));
+for(int i=0;i<21;i++){lateBreachRun.StartWave();lateBreachRun.AdvanceHost(TimeSpan.FromSeconds(4));}
+lateBreachRun.StartWave();lateBreachRun.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(new PreviewRewards(40,20,1,3),lateBreachRun.PendingVictoryRewards,"lethal fixture earned at-risk final reward");
+lateBreachRun.AdvanceHost(TimeSpan.FromSeconds(2));
+Equal((int)ExpeditionPhase.Failed,(int)lateBreachRun.Phase,"companion can defeat HQ after boss kill");
+Equal(0,lateBreachRun.Health,"late breach lethal");
+Equal(default(PreviewRewards),lateBreachRun.PendingVictoryRewards,"failure clears pending final payout");
+Equal(default(PreviewRewards),lateBreachRun.CompletionRewards,"late failure no victory payout");
+Equal(finalPriorBank,lateBreachRun.BankedRewards,"late failure retains prior wave bank");
+Equal(21,lateBreachRun.WaveReceipts.Count,"late failure no extra receipt");
 
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -175,7 +175,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.05 — Boss encounters, standard reward settlement and HUD
 
-- Status: IN PROGRESS — standard boss sets and isolated reward preview implemented; CI pending
+- Status: IN PROGRESS — boss/reward foundation passed 46956324156; wave receipts and consolidated QC awaiting corrected native CI
 - Dependencies: M03.01–04
 - Primary decision IDs: L-06, L-07, L-08, L-09, L-10, L-11, B-02, B-03, O-09
 - Deliverable and acceptance evidence: Mandatory final boss defeat and encounter resolution, mini-boss breach survival, ordinary kill coins only, wave/encounter banking, final payout once, proper unfinished forfeiture, persistent top HUD and contextual bottom/sidebar; mock restricted eligibility only.
@@ -731,3 +731,8 @@ M03.04 scoped acceptance: run 46954310869 on d4645926 passed 9,734 assertions pe
 ## M03.05 development pass 14 — wave coin bonuses, receipts and damage feedback
 
 Pass 13 verified run 46956324156 on aadf57d3: both native platforms passed 9,763 assertions, smoke/export, SteamOS DB/cleanup and aggregate status. Add authored non-final encounter completion coin bonus (starter preview 5 per wave, explicitly provisional, no final encounter coin bonus); reward-enabled preview only, no new bonus in legacy isolated fixtures. Include bonuses in plan and captured modified coin capacity; record ordered immutable in-memory per-encounter preview receipts and cumulative wave coins, no durable or authoritative payout. Final pending victory reward visible at risk, cleared by terminal state. Direct test damage disabled entirely in reward-enabled runs. Added bounded damage feedback tail for actual direct and status damage and pooled 32 floating numbers (0.55s visual lifetime, no simulation effect); native smoke tests actual damage text visibility and final boss bar. Extra regression cases for receipt conservation, no early or duplicate bank, withdrawal/pause, authored overflow and test seam isolation. No permanent grant, rare roll, endless mode or final reward balance; new native CI and visual/controller review pending.
+
+
+## M03.05 development pass 15 — regression repair and milestone QC
+
+Run 46957457086 on f83809b2 failed both core-check compilations (CS1061) because the new damage feedback fixture called SellTower rather than TrySellTower. SteamOS setup and cleanup succeeded; native game validation was not reached. Corrected the test call and assert sale success. Added full 22-encounter reward replay (coarse vs fragmented auto and earlier manual bank oracle), ordered receipt equality, no post-terminal ticks, and final-boss defeat followed by withdrawal or lethal accompanying enemy breach, proving pending victory loot is discarded while the previous bank remains intact. Native smoke now uses the actual return button twice (withdrawal summary first, then settlement), checks at-risk zero, disabled wave start, cleared damage numbers, unchanged settlement fingerprint; auto control disabled in terminal state. No additional balance decisions. Full corrected native CI required before scoped M03 acceptance; permanent reward grants, XP, chest discovery, endless, finalized tower unlock balancing, durable saves and manual graphics/controller remain separate. M04 is not yet started.
