@@ -10,7 +10,7 @@ jobs:
   probe:
     if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, Linux, X64]
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Verify native tools and local cache
         shell: bash
@@ -33,9 +33,34 @@ jobs:
           godot="${GODOT_BIN:-$HOME/Applications/Godot/Godot_v4.7.2-stable_linux.x86_64}"
           if [ ! -x "$blender" ]; then blender="$(command -v blender || true)"; fi
           if [ ! -x "$godot" ]; then godot="$(command -v godot4 || command -v godot || true)"; fi
+          # The service does not read interactive .bashrc. Reuse the known
+          # local installation, or bootstrap the standard editor in HOME.
+          expected="$HOME/Applications/Godot/Godot_v4.7.2-stable_linux.x86_64"
+          if [ ! -x "$godot" ] && [ -x "$expected" ]; then godot="$expected"; fi
+          if [ ! -x "$godot" ]; then
+            echo "Installing standard Godot 4.7.2 in the runner user's home (no sudo)"
+            archive=Godot_v4.7.2-stable_linux.x86_64.zip
+            release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+            mkdir -p "$(dirname "$expected")"
+            (
+              cd "$work"
+              curl -fL --retry 3 --connect-timeout 15 --max-time 120 "$release/$archive" -o "$archive"
+              curl -fL --retry 3 --connect-timeout 15 --max-time 30 "$release/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+              awk -v file="$archive" '$2 == file || $2 == "*" file {print}' SHA512-SUMS.txt > godot.sha512
+              test "$(wc -l < godot.sha512)" -eq 1
+              sha512sum -c godot.sha512
+              unzip -q "$archive" "$(basename "$expected")"
+              chmod +x "$(basename "$expected")"
+              "./$(basename "$expected")" --version
+              install -m 0755 "$(basename "$expected")" "$expected.tmp"
+              mv -f "$expected.tmp" "$expected"
+            )
+            godot="$expected"
+            echo GODOT_INSTALLED_OK
+          fi
           failed=0
           if [ -n "$blender" ] && [ -x "$blender" ]; then
-            "$blender" --version | head -n 1
+            "$blender" --version
             export PROBE_GLB="$work/probe.glb"
             if timeout 90 "$blender" --background --factory-startup --python-exit-code 1 --python-expr 'import bpy, os; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_cube_add(); bpy.ops.export_scene.gltf(filepath=os.environ["PROBE_GLB"], export_format="GLB"); assert os.path.getsize(os.environ["PROBE_GLB"]) > 20' && test -s "$PROBE_GLB"; then
               echo BLENDER_GLB_OK
@@ -62,3 +87,19 @@ jobs:
             failed=1
           fi
           exit "$failed"
+  report:
+    if: always() && github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    needs: probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Record diagnostic result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.probe.result }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=assets/steamos-probe -f description="SteamOS diagnostic: $RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
