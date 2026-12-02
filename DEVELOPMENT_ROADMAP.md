@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02.01 implementation started; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -115,7 +115,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.04 — Building progression and management centers
 
-- Status: IN PROGRESS — initial individual nodes and HQ eligibility; CI pending.
+- Status: IN PROGRESS — initial individual nodes and HQ eligibility verified; full XP/combat attributes and expanded UI retained.
 - Dependencies: M02.03
 - Primary decision IDs: N-02, N-03, N-04, N-05, N-06, N-07, N-09, N-12, H-10
 - Deliverable and acceptance evidence: HQ <= player; ten-level upgrade tier bands; derived level 1 + purchased nodes; independent branches, HQ-only recipe/building availability, no center stat gate; resolve HQ tab presentation and show accurate next costs.
@@ -123,7 +123,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.05 — Basic manufacturing and input/storage conservation
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — continuous woodworking workshop; CI pending.
 - Dependencies: M02.02–04
 - Primary decision IDs: G-01, G-02, G-03
 - Deliverable and acceptance evidence: One active recipe/facility, continuous first then order/target modes, deterministic partial batches and output reservation; use early proportional allocation interface (G-09) and no required roads/power for primitive content.
@@ -584,3 +584,11 @@ Pass 5 verified at 3af11abaa6b5a001199a82ccae74e5709d30b75f, Actions run 4684057
 Pass 6 / M02.04 initial progression: provisional individual sequential T1/T2 upgrade nodes, derived ordinary level 1 + purchased nodes, HQ ten-level bands, linear extraction +1 unit per cycle per node, warehouse +4 capacity per eligible material per node; partial batch capped by remaining storage. Upgrades preserve identity/progress on relocation and refund floor(50%) of total actually invested materials on demolition, remove full upgraded warehouse capacity. Add HQ purchase/eligibility core and UI preview; player level remains 1 until real approved XP sources are implemented, no debug level grant. Reserve essential starting materials against construction/upgrade/demolition deadlocks. Selection upgrade button, next cost/level/lock feedback and small visual marker. Added regression checks and adapted native smoke for protected demolition. No finalized balance, no combat stats, no full HQ Mining/Combat tabs or multi-branch UI yet. CI pending; manual visuals not verified.
 
 Next: verify CI, address any regression, reconcile progression UI and actual capacity/production feedback, then implement first manufacturing recipe with real input/output conservation. Full player XP, HQ combat attributes, expanded branch content, save/offline and production gate follow-up remain.
+
+### M02.05 development pass 1 evidence
+
+Pass 6 verified at 20119bb09b9d696570964accd318d45302e803bf, Actions run 46842582974: both native jobs and aggregate success; 6,472 C# assertions each, 24 witness checks, 76 English keys, 194 exported files per platform, zero compiler warnings/errors, native startup/export and Linux PHP/SQL checks.
+
+Pass 7 / M02.05 initial manufacturing: compiled woodworking workshop (2 wood + 2 stone, HQ1, provisional one per HQ level, no deposit or power prerequisite), continuous plank recipe (2 wood -> 1 plank, 6 work units, +1 work/second per purchased upgrade node). Whole batches consume inputs and credit outputs atomically on completion; missing ingredients, full output and protected starting stock pause work without consuming materials or stockpiling blocked work. Workshop shares existing construction, relocation, demolition, upgrade and inventory lifecycle, independent HQ allowance and actual credited lifetime output. UI shows recipe, work progress and blocked state; added 32 regression assertions and native smoke. Single recipe and only one workshop at HQ1; order/target mode, proportional multi-facility allocation, input reservations for general competing recipes, durable saves/offline, additional recipes, final balance and manual visuals remain open. HQ tier and player-level integration remains gated on actual XP; no fabricated progression. CI pending.
+
+Next: verify pass 7 CI, fix regressions, implement quantity/target production modes with exact batch accounting and progress preservation; plan deterministic fair shared-input allocation before enabling multiple competing workshops. Then refine HUD and begin M04 persistence/integration only at roadmap gates.

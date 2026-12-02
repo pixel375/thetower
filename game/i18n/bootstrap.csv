@@ -1,7 +1,7 @@
 keys,en
 bootstrap.title,THE TOWER
 bootstrap.detail,Development build · Starting settlement
-bootstrap.not_playable,Build extraction facilities near deposits.
+bootstrap.not_playable,Build extraction facilities and a workshop.
 bootstrap.exit,Exit
 bootstrap.diagnostics_info,Includes version and test data only. Replaces the previous local report.
 bootstrap.diagnostics_export,Export local diagnostic report
@@ -75,3 +75,9 @@ settlement.tier_locked,Requires higher HQ tier
 settlement.hq_progress,HQ {0} · Player {1} · T{2}
 settlement.player_level_locked,Increase player level to upgrade HQ
 settlement.reserve_start,Reserve materials for wood and stone production
+settlement.build_workshop,Woodworking workshop
+settlement.plank_recipe,Continuous: 2 wood → 1 plank
+settlement.manufacturing_stats,Produced: {0} · Work: {1}/{2}
+settlement.manufacturing_inputs,Waiting for raw materials
+settlement.manufacturing_full,Output storage full
+settlement.manufacturing_active,Processing

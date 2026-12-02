@@ -109,6 +109,7 @@ public partial class Main : Control
         buildChoice.AddItem(Tr("settlement.build_iron"));
         buildChoice.AddItem(Tr("settlement.build_raw_warehouse"));
         buildChoice.AddItem(Tr("settlement.build_crafted_warehouse"));
+        buildChoice.AddItem(Tr("settlement.build_workshop"));
         buildColumn.AddChild(buildChoice);
         var cost = new Label();
         buildColumn.AddChild(cost);
@@ -123,6 +124,7 @@ public partial class Main : Control
             "copper-mine" => Tr("settlement.build_copper"),
             "raw-warehouse" => Tr("settlement.build_raw_warehouse"),
             "crafted-warehouse" => Tr("settlement.build_crafted_warehouse"),
+            "workshop" => Tr("settlement.build_workshop"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -174,7 +176,21 @@ public partial class Main : Control
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
-                stats.Text = def.WarehouseCategory != null
+                if (def.IsManufacturing)
+                {
+                    var status = session.CheckManufacturing(facility.Id);
+                    string statusText = status switch
+                    {
+                        ManufacturingStatus.MissingInputs => Tr("settlement.manufacturing_inputs"),
+                        ManufacturingStatus.OutputFull => Tr("settlement.manufacturing_full"),
+                        ManufacturingStatus.StartingAccess => Tr("settlement.reserve_start"),
+                        _ => Tr("settlement.manufacturing_active")
+                    };
+                    stats.Text = Tr("settlement.plank_recipe") + "\n" +
+                        string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, SettlementManufacturing.RequiredWork) +
+                        "\n" + statusText;
+                }
+                else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
                     : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
                 upgrade.Text = Tr("settlement.upgrade");
@@ -339,7 +355,7 @@ public partial class Main : Control
             world.InspectTile(new(3, 3));
             if (title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
-                explanation.Text != "Build extraction facilities near deposits." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
+                explanation.Text != "Build extraction facilities and a workshop." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
                 resource.Text != "Wood deposit" || !clear.Disabled ||
                 instructions.Text != "WASD / arrows / middle drag: pan · Wheel: zoom" ||
                 reset.Text != "Reset camera" ||
@@ -389,6 +405,23 @@ public partial class Main : Control
             if (!moved || !removed)
             {
                 GD.PushError("Settlement relocation or demolition failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Fresh session has no facilities prebuilt; use the live view to construct a workshop.
+            world.SelectBuildType("lumber");
+            world.InspectTile(new(4,3));
+            bool restored = world.BuildSelected() == BuildResult.Allowed;
+            for (int i = 0; i < 4; i++) world.AdvanceIndustrialSecond();
+            world.SelectBuildType("workshop");
+            world.InspectTile(new(6,5));
+            bool workshopBuilt = world.BuildSelected() == BuildResult.Allowed;
+            for (int i = 0; i < 12; i++) world.AdvanceIndustrialSecond();
+            if (!restored || !workshopBuilt || session.Inventory.Get("plank").Quantity < 1 ||
+                session.BuildingAt(new(6,5))?.LifetimeOutput < 1 ||
+                !stats.Text.Contains("plank", System.StringComparison.OrdinalIgnoreCase))
+            {
+                GD.PushError("Settlement manufacturing smoke failed.");
                 GetTree().Quit(1);
                 return;
             }

@@ -1,6 +1,10 @@
 namespace Tower.Core;
 
-public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0);
+public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0)
+{
+    public bool IsManufacturing => Id == SettlementManufacturing.WorkshopId;
+    public bool IsExtraction => WarehouseCategory is null && !IsManufacturing;
+}
 public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0);
 public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess }
 
@@ -8,7 +12,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-extraction-v3";
+    public const string RulesVersion = "settlement-industry-v4";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -16,6 +20,7 @@ public sealed class SettlementSession
     private readonly List<ExtractionBuilding> buildings = new();
     private long nextId = 1;
     public const int StartingWarehouseLimit = 1;
+    public const int StartingWorkshopLimit = 1;
     public IReadOnlyList<ExtractionBuilding> Buildings => buildings.AsReadOnly();
     public int PlayerLevel => 1;
     public int HeadquartersLevel { get; private set; } = 1;
@@ -28,7 +33,8 @@ public sealed class SettlementSession
         new ExtractionDefinition("copper-mine", "copper", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
         new ExtractionDefinition("iron-mine", "iron", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
         new ExtractionDefinition("raw-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Raw, 12),
-        new ExtractionDefinition("crafted-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Crafted, 8)
+        new ExtractionDefinition("crafted-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Crafted, 8),
+        new ExtractionDefinition(SettlementManufacturing.WorkshopId, "plank", SettlementManufacturing.RequiredWork, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) }))
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
@@ -59,9 +65,10 @@ public sealed class SettlementSession
         var def = Definition(typeId);
         if (BuildingAt(tile) != null) return BuildResult.Occupied;
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
-        if (def.WarehouseCategory is not null)
+        if (!def.IsExtraction)
         {
-            if (buildings.Count(b => b.TypeId == typeId) >= StartingWarehouseLimit * HeadquartersLevel)
+            int allowance = def.IsManufacturing ? StartingWorkshopLimit : StartingWarehouseLimit;
+            if (buildings.Count(b => b.TypeId == typeId) >= allowance * HeadquartersLevel)
                 return BuildResult.HeadquartersLimit;
         }
         else
@@ -69,7 +76,7 @@ public sealed class SettlementSession
             var deposit = EligibleDeposit(def, tile);
             if (deposit is null) return BuildResult.NoEligibleDeposit;
             if (buildings.Count(b => b.DepositId == deposit.Value.Id) >= StartingDepositLimit) return BuildResult.DepositLimit;
-            if (buildings.Count(b => Definition(b.TypeId).WarehouseCategory is null) >= StartingExtractionLimit)
+            if (buildings.Count(b => Definition(b.TypeId).IsExtraction) >= StartingExtractionLimit)
                 return BuildResult.PlayerLimit;
         }
         var next = Inventory.TryBatch(def.Costs, []);
@@ -83,7 +90,7 @@ public sealed class SettlementSession
         var result = CheckBuild(typeId, tile);
         if (result != BuildResult.Allowed) return result;
         var definition = Definition(typeId);
-        var deposit = definition.WarehouseCategory is null ? EligibleDeposit(definition, tile)!.Value.Id : "";
+        var deposit = definition.IsExtraction ? EligibleDeposit(definition, tile)!.Value.Id : "";
         var next = Inventory.TryBatch(definition.Costs, [])!;
         if (definition.WarehouseCategory is MaterialCategory category)
             next = next.AddWarehouseCapacity(category, definition.CapacityBonus);
@@ -104,7 +111,24 @@ public sealed class SettlementSession
         {
             var building = buildings[i];
             var def = Definition(building.TypeId);
-            if (def.WarehouseCategory is not null) continue;
+            if (def.IsManufacturing)
+            {
+                // Only complete eligible whole batches; neither unavailable input nor
+                // full output storage advances work or consumes materials.
+                if (CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
+                int work = building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
+                if (work >= SettlementManufacturing.RequiredWork)
+                {
+                    var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
+                    building = building with { LifetimeOutput = checked(building.LifetimeOutput + 1) };
+                    Inventory = next;
+                    credited++;
+                    work -= SettlementManufacturing.RequiredWork;
+                }
+                buildings[i] = building with { ElapsedSeconds = work };
+                continue;
+            }
+            if (!def.IsExtraction) continue;
             int elapsed = building.ElapsedSeconds + 1;
             if (elapsed >= def.IntervalSeconds)
             {
@@ -138,7 +162,7 @@ public sealed class SettlementSession
             if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || !occupied.Add(tile)) return false;
             var def = Definition(b.TypeId);
             string depositId = "";
-            if (def.WarehouseCategory is null)
+            if (def.IsExtraction)
             {
                 var deposit = EligibleDeposit(def, tile);
                 if (deposit is null) return false;
@@ -192,6 +216,18 @@ public sealed class SettlementSession
         if (!wood) return stock.Get("wood").Quantity >= 2;
         if (!stone) return stock.Get("stone").Quantity >= 1;
         return true;
+    }
+
+    public ManufacturingStatus CheckManufacturing(long id)
+    {
+        var building = buildings.FirstOrDefault(b => b.Id == id);
+        if (building is null || !Definition(building.TypeId).IsManufacturing)
+            throw new ArgumentException("Unknown manufacturing instance.", nameof(id));
+        var status = SettlementManufacturing.CheckMaterials(Inventory);
+        if (status != ManufacturingStatus.Ready) return status;
+        var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
+        return PreservesStartingAccess(next, buildings.Select(b => b.TypeId))
+            ? ManufacturingStatus.Ready : ManufacturingStatus.StartingAccess;
     }
 
     public UpgradeResult CheckUpgrade(long id)

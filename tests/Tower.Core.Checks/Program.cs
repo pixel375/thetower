@@ -732,5 +732,52 @@ Equal((int)UpgradeResult.Complete, (int)SettlementProgression.CheckNode(2,11), "
 Equal((int)UpgradeResult.Allowed, (int)SettlementProgression.CheckHeadquarters(1,2), "HQ allowed when player ahead");
 Throws<ArgumentOutOfRangeException>(() => SettlementProgression.CheckHeadquarters(2,1), "invalid HQ above player");
 
+// Real manufacturing loop: initial stock -> extractors -> workshop -> crafted materials.
+var factorySession = new SettlementSession();
+Equal((int)BuildResult.StartingAccess, (int)factorySession.TryBuild("workshop", new(6,5)), "workshop cannot strand initial extraction");
+Equal((int)BuildResult.Allowed, (int)factorySession.TryBuild("lumber", new(4,3)), "factory lumber");
+Equal((int)BuildResult.Allowed, (int)factorySession.TryBuild("quarry", new(13,3)), "factory quarry");
+for (int i = 0; i < 4; i++) factorySession.AdvanceOneSecond();
+Equal((int)BuildResult.Allowed, (int)factorySession.TryBuild("workshop", new(6,5)), "workshop reachable with actual economy");
+long workshopId = factorySession.BuildingAt(new(6,5))!.Id;
+Equal((int)BuildResult.HeadquartersLimit, (int)factorySession.TryBuild("workshop", new(6,6)), "workshop HQ allowance");
+Equal((int)ManufacturingStatus.MissingInputs, (int)factorySession.CheckManufacturing(workshopId), "zero starting inputs");
+Equal(0L, factorySession.Inventory.Get("wood").Quantity, "construction cost paid");
+factorySession.AdvanceOneSecond();
+Equal(0, factorySession.BuildingAt(new(6,5))!.ElapsedSeconds, "missing inputs do not accumulate work");
+Equal(0L, factorySession.Inventory.Get("plank").Quantity, "no premature output");
+for (int i = 0; i < 100; i++) factorySession.AdvanceOneSecond();
+Equal(4L, factorySession.Inventory.Get("plank").Quantity, "first crafted storage fills");
+Equal(4L, factorySession.BuildingAt(new(6,5))!.LifetimeOutput, "actual credited crafted quantity");
+Equal((int)ManufacturingStatus.OutputFull, (int)factorySession.CheckManufacturing(workshopId), "full output blocks recipe");
+Equal(12L, factorySession.Inventory.Get("wood").Quantity, "raw production remains independent");
+long factoryWood = factorySession.Inventory.Get("wood").Quantity;
+int stoppedWork = factorySession.BuildingAt(new(6,5))!.ElapsedSeconds;
+for (int i = 0; i < 12; i++) factorySession.AdvanceOneSecond();
+Equal(factoryWood, factorySession.Inventory.Get("wood").Quantity, "blocked output never consumes input");
+Equal(stoppedWork, factorySession.BuildingAt(new(6,5))!.ElapsedSeconds, "no blocked work backlog");
+Equal((int)BuildResult.Allowed, (int)factorySession.TryBuild("crafted-warehouse", new(6,6)), "crafted storage expansion reachable");
+Equal((int)ManufacturingStatus.Ready, (int)factorySession.CheckManufacturing(workshopId), "storage expansion resumes work");
+Equal((int)UpgradeResult.Allowed, (int)factorySession.TryUpgrade(workshopId), "workshop upgrade");
+Equal(2, SettlementManufacturing.WorkPerSecond(factorySession.BuildingAt(new(6,5))!.PurchasedNodes), "linear manufacturing speed");
+long priorPlank = factorySession.Inventory.Get("plank").Quantity;
+for (int i = 0; i < 3; i++) factorySession.AdvanceOneSecond();
+Equal(priorPlank + 1, factorySession.Inventory.Get("plank").Quantity, "upgraded work completes in three seconds");
+var beforeWorkshopMove = factorySession.BuildingAt(new(6,5))!;
+Equal(true, factorySession.TryRelocate(new Dictionary<long, SettlementTile> { [workshopId] = new(6,4) }), "workshop relocates without deposit");
+Equal(beforeWorkshopMove with { Tile = new(6,4) }, factorySession.BuildingAt(new(6,4))!, "workshop progress preserved");
+Equal(true, factorySession.TryDemolish(workshopId), "workshop demolition");
+Equal(priorPlank + 1, factorySession.Inventory.Get("plank").Quantity, "demolition preserves manufactured stock");
+Equal(false, factorySession.TryDemolish(workshopId), "no repeated refund");
+Throws<ArgumentException>(() => factorySession.CheckManufacturing(workshopId), "unknown workshop rejected");
+// Atomic recipe accounting independent of extraction credit.
+var recipeStock = SettlementInventory.CreateNew();
+var recipeResult = recipeStock.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
+Equal(2L, recipeResult.Get("wood").Quantity, "recipe consumes exact inputs");
+Equal(1L, recipeResult.Get("plank").Quantity, "recipe creates exact output");
+Equal(4L, recipeStock.Get("wood").Quantity, "recipe input immutable");
+Equal((int)ManufacturingStatus.MissingInputs, (int)SettlementManufacturing.CheckMaterials(recipeResult.TryBatch([new("wood",2)],[])!), "input deficiency");
+Equal((int)ManufacturingStatus.OutputFull, (int)SettlementManufacturing.CheckMaterials(recipeStock.WithCapacity("plank",0)), "zero output capacity");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

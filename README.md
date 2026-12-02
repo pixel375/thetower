@@ -78,3 +78,5 @@ M02.02 verified (6,366 assertions per platform, https://github.com/pixel375/thet
 M02.03 pass 1 verified (6,401 checks per platform, https://github.com/pixel375/thetower/actions/runs/46838090351). Pass 2 adds raw/crafted warehouses, free relocation and confirmed partial-refund demolition. New CI pending. Provisional balance and local in-memory state only.
 
 Pass 5 verified (6,434 assertions per platform; https://github.com/pixel375/thetower/actions/runs/46840579514). M02.04 begins individual upgrade nodes and HQ eligibility, protects starting resource access. Player remains level 1 until legitimate XP integration; prototype balance, CI pending.
+
+Pass 6 verified (6,472 assertions per platform; https://github.com/pixel375/thetower/actions/runs/46842582974). M02.05 starts a working woodworking workshop: construct for 2 wood + 2 stone; automatically process 2 wood into 1 plank every 6 work units. Capacity-aware, no input loss when blocked. Provisional balance, new CI pending.

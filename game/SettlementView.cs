@@ -40,11 +40,9 @@ public partial class SettlementView : Node3D
     public long AdvanceIndustrialSecond()
     {
         long credited = Session.AdvanceOneSecond();
-        if (credited != 0)
-        {
+        if (credited != 0 || SelectedBuilding?.TypeId == SettlementManufacturing.WorkshopId)
             InventoryChanged?.Invoke();
-            if (selected is SettlementTile tile) UpdateHighlight(tile);
-        }
+        if (credited != 0 && selected is SettlementTile tile) UpdateHighlight(tile);
         return credited;
     }
     private void DrawExtraction(ExtractionBuilding building)
@@ -57,7 +55,7 @@ public partial class SettlementView : Node3D
         {
             "lumber" => new Color("#926b43"), "quarry" => new Color("#a5a69c"),
             "copper-mine" => new Color("#c27b43"), "raw-warehouse" => new Color("#8b7558"),
-            "crafted-warehouse" => new Color("#587d88"), _ => new Color("#858fa0")
+            "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
         Box(p + new Vector3(0, .08f, 0), new Vector3(.94f, .16f, .94f), new Color("#384955"), root);
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
