@@ -149,3 +149,10 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 - [x] Original rounded timber harvesting station and stone quarry with shared REF-01 packed textures and distinct work mechanisms, compact static and moving mesh groups by material while preserving editable source.
 - [x] Native run 46977306087 / job 143808294726 passed generation, five previews each, all sampled animated bounds, imported sockets/work loop, texture and cache checks, Studio v0.6 actual A/B and three visual states. Lumber 4512 tris / 9 meshes; quarry 3860 tris / 10 meshes. See REF02_EXTRACTION.md for exact hashes.
 - [ ] Owner visual review of both extraction candidates; final runtime integration, scale mapping, LOD, draw-call/performance profiling and mixed scene remain open. REF-03 HQ and warehouse next. No gameplay changes.
+
+## REF-02 development pass 2 — visual redesign and idle motion
+- [x] Record owner rejection of blocky R1 models; no approval. Rebuild both from continuous shaped timber/stone/machine forms in accepted style; retain old generation.
+- [x] New geometry: curved laminated logging portal, hoist/wheel and articulated log sled; sculpted quarry rock face, arched frame, vertical shaped stamp ram, moving drive/counterweight, curved chute. Editable source and compact grouped export.
+- [x] Author three independent looping clips (Idle, Work, Blocked) on three controls per model, replace frozen preview poses in Studio v0.7. Future settlement machinery should have subtle meaningful idle motion unless a justified static asset. Existing tower R2 accepted baseline remains unchanged; tower idle improvement separately queued.
+- [ ] Verify final native run 46979448843 (2d221608) after correcting intermediate failures (outdated rotation-only test and GDScript type inference); confirm imported all-state motion, footprint, seams, thumbnails, cache and actual Studio smoke before stating delivery.
+- [ ] Owner visual review of redesigned extraction models; no final art approval or gameplay changes; LOD and real graphical performance open. REF-03 deferred until REF-02 visual direction acceptable.
