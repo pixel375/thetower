@@ -1,6 +1,6 @@
 # The Tower — Master implementation TODO
 
-Status: PLANNING ONLY — no gameplay implementation started or authorized.
+Status: DEVELOPMENT AUTHORIZED — M01.01 bootstrap committed; build verification pending.
 Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
 
 ## Current status and session handoff
@@ -10,10 +10,11 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [x] Primary requirement coverage mapped to roadmap passes.
 - [ ] Owner review of remaining findings.
 - [x] Repository visibility decision (REV-01): retain public for now to conserve Actions allowance.
-- [ ] Confirm practical Q-07 criterion and authorize architecture feasibility work; explicit permission to start M01.
+- [x] Explicit owner authorization to start development obtained.
+- [ ] Confirm practical Q-07 acceptance and trusted-reward feasibility direction before affected architecture commitments; no conditional requirements waived.
 - [ ] Resolve active/suspended civilization policy before committing save schema (REV-06).
-- Next implementation pass after explicit authorization: M01.01.
-- No actual builds, test execution, real backend, assets or Steam integration exist as a result of this planning pass.
+- Current pass: M01.01 — IN PROGRESS. Verify CI/native exports and close acceptance before M01.02.
+- Technical bootstrap committed; actual native builds and smoke tests remain unverified. No real backend, Steam integration or gameplay systems implemented.
 
 ## Decision/risk queue
 
@@ -63,7 +64,9 @@ Dependencies: Authorization. Acceptance: Pin Godot .NET and SDK; document reposi
 - [ ] Q-12 — Simplified development and controlled commercial releases. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
 - [ ] S-02 — Dependency-based milestones and incremental quality control. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
 - [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
-- Evidence: pending.
+- [x] Create Godot .NET bootstrap project, build presets, scripts, third-party register and CI workflow; verify repository readback.
+- [ ] Verify actual Linux and Windows editor build, startup smoke, export and exported startup smoke; inspect Actions logs and fix failures.
+- Evidence: Bootstrap source and workflow committed at 2054006748e12bbf30aa53b2b3bd826d9bc1a986; all 11 new files read back. Godot 4.7.2 .NET editor + Godot.NET.Sdk 4.7.2 selected; .NET 10 SDK feature-band roll-forward allows serviced SDK patches, not a bit-for-bit reproducible toolchain. GL Compatibility renderer is a provisional startup choice, not the final Q-03 visual decision. No actual native builds verified yet: current execution environment lacks Godot and dotnet; GitHub combined status returned no statuses, and the available workflow-run lookup is PR-only. CI is configured, not proven successful. Review Actions run/logs and fix any failures before closing M01.01; no change to security/provenance or suspended-run requirements.
 
 #### M01.02 — Independent deterministic core and content contracts
 
@@ -650,7 +653,7 @@ Dependencies: All M01–M12. Acceptance: Consolidated A–S acceptance, approved
 | S | 4 |
 | Total | 204 |
 
-Implementation coverage: 0/204; planning traceability: 204/204. No build, runtime or security evidence yet.
+Verified complete requirements: 0/204; planning traceability: 204/204. M01.01 source work started, but actual build/runtime/security evidence is still pending.
 
 ## Deferred/conditional backlog (not launch tasks)
 
