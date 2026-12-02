@@ -34,6 +34,8 @@ var local_paths: Array[String] = []
 var catalog_count := 0
 var catalog_status := "Generated catalog not installed"
 var catalog_revision := ""
+var compare_previous: CheckButton
+var previous_reference_paths: Array[String] = []
 var reference_count := 0
 var reference_revision := ""
 var reference_start := -1
@@ -71,7 +73,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.4")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.5")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -103,6 +105,7 @@ func _ready() -> void:
 	technology = _option(left,"Technology vocabulary",Concepts.TECH)
 	lod = _option(left,"Geometry detail",["LOD 0 · full","LOD 1 · reduced","LOD 2 · simplified"])
 	comparison = _check(left,"Compare variants",false)
+	compare_previous = _check(left,"Compare with original V1",false)
 	compare_style = _option(left,"Style B / comparison",Concepts.STYLES,1)
 	stress = _option(left,"Visual stress scene",["Single model","25 concepts","100 concepts"])
 	var center := HBoxContainer.new()
@@ -162,6 +165,10 @@ func _ready() -> void:
 	for opt in [source,family,style,compare_style,technology,lod,stress]:
 		opt.item_selected.connect(func(_index): _rebuild())
 	comparison.toggled.connect(func(_on): _rebuild())
+	compare_previous.toggled.connect(func(on):
+		if on:
+			comparison.set_pressed_no_signal(true)
+		_rebuild())
 	camera_angle.item_selected.connect(func(index):
 		elevation = 50.0 + index*10.0
 		_update_cameras())
@@ -338,6 +345,7 @@ func _read_generated_catalog() -> void:
 	catalog_status = "%d generated models · %s" % [catalog_count,catalog_revision.left(8)]
 
 func _read_reference_catalog() -> void:
+	previous_reference_paths.clear()
 	reference_count = 0
 	reference_start = -1
 	reference_revision = ""
@@ -393,6 +401,26 @@ func _read_reference_catalog() -> void:
 	reference_count = 2
 	reference_revision = revision
 	reference_status = "REF-01 · " + revision.left(8)
+	_read_original_reference(root_path,generation)
+
+func _read_original_reference(root_path: String, current_generation: String) -> void:
+	# Exact first review snapshot; never silently substitute another model.
+	const ORIGINAL = "b55f5a37ea4299ee39523df98064973a24ca6edd83af791f4a5357f9a1b0757e"
+	if current_generation == ORIGINAL:
+		return
+	var hashes := ["d55659cf3f53071ef7f69da080ad22d440ec351dc174bd532600b05f75d7095f","3557bc0a33ae351d7433caaafdbdd5c7a8e16928638850196b78d48e79cf85bb"]
+	var names := ["ref01_starter_A.glb","ref01_starter_B.glb"]
+	var paths: Array[String] = []
+	for i in range(2):
+		var path := root_path.path_join("generations").path_join(ORIGINAL).path_join("models").path_join(names[i])
+		var file := FileAccess.open(path,FileAccess.READ)
+		if file == null or file.get_length() < 20 or file.get_length() > MAX_GLB_BYTES:
+			return
+		file.close()
+		if FileAccess.get_sha256(path) != hashes[i]:
+			return
+		paths.append(path)
+	previous_reference_paths = paths
 
 func _is_reference() -> bool:
 	return reference_start > 0 and source.selected >= reference_start and source.selected < reference_start+reference_count
@@ -462,6 +490,10 @@ func _rebuild() -> void:
 	if active_reference != now_reference:
 		zoom = 2.4 if now_reference else 6.5
 	active_reference = now_reference
+	compare_previous.visible = active_reference
+	compare_previous.disabled = not active_reference or previous_reference_paths.size() != 2
+	if compare_previous.disabled:
+		compare_previous.set_pressed_no_signal(false)
 	time = 0.0
 	error_text = ""
 	pane_b.visible = comparison.button_pressed and (active_reference or (not imported and stress.selected == 0))
@@ -480,11 +512,16 @@ func _rebuild() -> void:
 		caption_a.text = source.get_item_text(source.selected)
 		if active_reference and pane_b.visible:
 			var other := reference_start + (1 if source.selected == reference_start else 0)
-			var second := _load_glb(local_paths[other-1])
+			var path := local_paths[other-1]
+			var comparison_title := source.get_item_text(other)
+			if compare_previous.button_pressed and previous_reference_paths.size() == 2:
+				path = previous_reference_paths[source.selected-reference_start]
+				comparison_title = "Original V1 · " + ("A" if source.selected == reference_start else "B")
+			var second := _load_glb(path)
 			if second != null:
 				view_b.root.add_child(second)
 				_collect(view_b,second)
-			caption_b.text = source.get_item_text(other)
+			caption_b.text = comparison_title
 	else:
 		_build_concepts(view_a,style.selected)
 		caption_a.text = Concepts.STYLES[style.selected]
@@ -882,6 +919,18 @@ func _smoke() -> void:
 		_rebuild()
 		if not pane_b.visible or view_a.stats.meshes < 1 or view_b.stats.meshes < 1:
 			push_error("REF-01 reverse comparison failed")
+			get_tree().quit(1)
+			return
+		if previous_reference_paths.size() == 2:
+			compare_previous.set_pressed_no_signal(true)
+			_rebuild()
+			if not pane_b.visible or view_b.stats.meshes < 1 or not caption_b.text.begins_with("Original V1"):
+				push_error("REF-01 original comparison failed")
+				get_tree().quit(1)
+				return
+			print("STUDIO_ORIGINAL_COMPARISON_OK")
+		elif "--studio-original-smoke" in OS.get_cmdline_user_args():
+			push_error("Expected original REF-01 snapshot")
 			get_tree().quit(1)
 			return
 		print("STUDIO_REFERENCE_OK count=2")
