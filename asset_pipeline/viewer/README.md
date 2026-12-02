@@ -1,0 +1,25 @@
+# The Tower Asset Studio — exploratory internal viewer
+Standalone Godot 4.7.2 GDScript project, Compatibility renderer, 1280x800. No .NET project dependency, game code, game saves, network, or gameplay balance. Uses the same engine version as the game. A01/A03 early prototype, not final art. Built-in concepts are actual procedural Godot primitive meshes, not Blender files or commercially accepted designs. All style and technology states are visual experiments, not gameplay tiers. Style differences are initially palette, roof profiles and mesh resolution; actual matched Blender art is still required.
+
+## Steam Deck desktop mode / Linux
+Use a separate checkout, not your existing game checkout:
+```bash
+cd ~
+git clone --single-branch --branch assets/development https://github.com/pixel375/thetower.git thetower-assets
+cd ~/thetower-assets
+export GODOT_BIN="/absolute/path/to/your/Godot_executable"
+bash asset_pipeline/viewer/run.sh
+```
+Use the existing Godot 4.7.2 editor binary (the .NET build used for the game is fine if its dependencies are installed). The standalone standard Godot 4.7.2 editor also works in principle; actual hardware and binary compatibility remain to verify. No sudo or OS modification. If godot4 or godot is on PATH, GODOT_BIN is optional. To pull updates later:
+```bash
+cd ~/thetower-assets
+bash asset_pipeline/viewer/run.sh update
+```
+Set GODOT_BIN in each new terminal if not on PATH. Window mode: bash asset_pipeline/viewer/run.sh window. Headless source smoke: bash asset_pipeline/viewer/run.sh smoke.
+To add as a non-Steam game in Desktop Mode, add the Godot executable as target, set launch options to --path "/home/deck/thetower-assets/asset_pipeline/viewer" --fullscreen (adjust actual home), then use Gamepad controller layout. No Proton needed for native Linux Godot. No exported executable yet.
+
+## Controls and features
+D-pad/arrows focus; A/Enter select; B/Escape closes ordinary option popup; LB/RB cycle styles, LT/RT zoom, Y comparison, X reset; mouse wheel zoom and drag left/right in inspection orbit; right stick X orbits when enabled. Built-in Godot UI focus behavior and Steam Input mapping need actual Deck confirmation. Mouse/touch via standard controls. Compare two styles with shared camera, technology and LOD. Comparison disabled when imported model or stress scene is selected. Select seven built-in families, four preliminary style candidates and five technology vocabulary states, three detail levels. Some families share geometry and not all tech variants change shape yet. Mechanical moving parts preview at 0/1/2/4x; imported clips selectable with speed controls. Stress 25/100 repeated concepts, not optimized instancing or a game workload.
+Inspector: mesh count, triangle estimates from surfaces, surface count, approximate material count (max unique within one repeated instance), static world-space bounds, FPS and reciprocal FPS frame estimate. No percentile/GPU profiling or release performance evidence. Shadow/ground toggle, fixed 50/60/70 degree elevations, optional orbit. Screenshot saves full UI; JSON report records camera and choices. Output under user://reports. Linux default typically ~/.local/share/godot/app_userdata/The Tower Asset Studio/reports (XDG_DATA_HOME may change). Screen status shows output path.
+Local GLBs: copy trusted self-contained GLB 2.0 to ~/.local/share/godot/app_userdata/The Tower Asset Studio/models, choose Refresh local GLBs and select Source. Up to 100 filenames listed, 32 MiB each, 2000 JSON nodes. Header and URI checks before runtime import, not a complete hostile-file sandbox; only load your own generated models. No external references/data URIs. Original coordinates preserved: fit with zoom, expected ground-centered metre scale. Imported lights/cameras removed; no Blender authoring/export in this pass. No asset file changes from viewer. Full schema/asset validation, semantic catalog, texture/bone stats, sockets, overlays and actual production LOD imports remain later work.
+Reports and GLBs are local, never uploaded; branch and committed files are public. No art approval implied. See ../../docs/assets/ASSET_TODO.md (from repo root: docs/assets/ASSET_TODO.md).
