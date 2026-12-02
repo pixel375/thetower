@@ -1964,5 +1964,64 @@ nextCommanderRun.Withdraw();commanderSession.FinishExpedition();
 Throws<ArgumentException>(()=>new ExpeditionRun(ExpeditionPlan.Starter,selectedLoadout:[StarterCommander.Id]),"commander cannot bypass ordinary loadout");
 Equal((int)TowerPlacementResult.NotInLoadout,(int)new ExpeditionRun(ExpeditionPlan.Starter).TryPlaceTower(StarterCommander.Id,new(2000,4500)),"unowned preview no commander");
 
+// M04.02 exact offline industry vs online, long idle skip, clock rollback,
+// and independence from combat, rewards and XP.
+SettlementSession OfflineFixture(bool assigned)
+{
+    var s=new SettlementSession();
+    Equal((int)BuildResult.Allowed,(int)s.TryBuild("lumber",new(4,3)),"offline fixture lumber");
+    Equal((int)BuildResult.Allowed,(int)s.TryBuild("quarry",new(13,3)),"offline fixture quarry");
+    for(int i=0;i<4;i++) s.AdvanceOneSecond();
+    Equal((int)BuildResult.Allowed,(int)s.TryBuild("workshop",new(6,5)),"offline fixture workshop");
+    s.TryAssignStarterMining(assigned);
+    return s;
+}
+foreach(bool assigned in new[]{false,true})
+{
+    var onlineIndustry=OfflineFixture(assigned);
+    var offlineIndustry=OfflineFixture(assigned);
+    var report=offlineIndustry.AdvanceOffline(12345);
+    for(int i=0;i<12345;i++) onlineIndustry.AdvanceOneSecond();
+    Equal(onlineIndustry.Fingerprint(),offlineIndustry.Fingerprint(),"offline exactly matches normal reducer including phase");
+    Equal(12345L,report.ElapsedSeconds,"offline elapsed seconds");
+    Equal(report.ElapsedSeconds,report.SimulatedSeconds+report.SkippedIdleSeconds,"offline work accounting");
+    Equal(true,report.SkippedIdleSeconds>12000,"offline stable idle skip");
+    Equal(true,report.MaterialChanges.All(x=>x.MaterialId!="gold"),"offline report excludes expedition materials");
+    Equal(0L,offlineIndustry.Inventory.Get("gold").Quantity,"offline cannot mint gold");
+    Equal(0L,offlineIndustry.Experience,"offline cannot mint XP");
+    Equal(0L,offlineIndustry.Keys,"offline cannot mint keys");
+    Equal(0L,offlineIndustry.Gems,"offline cannot mint gems");
+    Equal(true,report.FullMaterials.Contains("plank"),"offline full workshop output reported");
+    Equal(true,report.Workshops.Any(w=>w.Status==ManufacturingStatus.OutputFull),"offline workshop blockage reported");
+    var longer=OfflineFixture(assigned);
+    var longerReport=longer.AdvanceOffline(1_000_000_000);
+    Equal(true,longerReport.SkippedIdleSeconds>999_999_000,"no artificial offline duration cap");
+    Equal(12L,longer.Inventory.Get("wood").Quantity,"long absence stops at storage");
+    Equal(4L,longer.Inventory.Get("plank").Quantity,"long absence manufacturing stops at storage");
+}
+var offlineClockSession=OfflineFixture(false);
+var offlineAnchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+var offlineClock=new OfflineProductionClock(offlineAnchor);
+Equal(2L,offlineClock.CatchUp(offlineClockSession,offlineAnchor.AddMilliseconds(2500)).ElapsedSeconds,"whole seconds credited");
+Equal(offlineAnchor.AddSeconds(2),offlineClock.AnchorUtc,"fraction retained");
+var clockBefore=offlineClockSession.Fingerprint();
+Equal(0L,offlineClock.CatchUp(offlineClockSession,offlineAnchor.AddSeconds(-5)).ElapsedSeconds,"rollback no offline production");
+Equal(clockBefore,offlineClockSession.Fingerprint(),"rollback no state mutation");
+Equal(offlineAnchor.AddSeconds(2),offlineClock.AnchorUtc,"rollback cannot rewind anchor");
+Equal(0L,offlineClock.CatchUp(offlineClockSession,offlineAnchor.AddMilliseconds(2500)).ElapsedSeconds,"repeated observation no accrual");
+Equal(1L,offlineClock.CatchUp(offlineClockSession,offlineAnchor.AddSeconds(3)).ElapsedSeconds,"fraction eventually credited");
+Throws<ArgumentOutOfRangeException>(()=>offlineClockSession.AdvanceOffline(-1),"negative offline duration rejected");
+var offlineBattle=OfflineFixture(false);
+var frozenBattle=offlineBattle.BeginStarterExpedition()!;
+frozenBattle.StartWave();frozenBattle.AdvanceHost(TimeSpan.FromMilliseconds(100));
+int frozenTick=frozenBattle.EncounterTick;
+int frozenCoins=frozenBattle.Coins;
+offlineBattle.AdvanceOffline(86400);
+Equal(frozenTick,frozenBattle.EncounterTick,"offline industry never advances battle");
+Equal(frozenCoins,frozenBattle.Coins,"offline industry never generates battle coins");
+Equal(true,offlineBattle.ManagementLocked,"offline cannot release owned run");
+Equal(0L,offlineBattle.Experience,"offline battle grants no XP");
+frozenBattle.Withdraw();offlineBattle.FinishExpedition();
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

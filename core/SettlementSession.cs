@@ -263,6 +263,75 @@ public sealed class SettlementSession
         return credited;
     }
 
+    // Offline industrial time uses exactly the same reducer as online time.
+    // Once all extractors are blocked by capacity and every workshop is
+    // blocked, no material or order can change without a management action.
+    // Skip the remaining idle seconds while preserving extraction phases.
+    public OfflineProductionReport AdvanceOffline(long seconds)
+    {
+        if(seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        var before=Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal);
+        long remaining=seconds, simulated=0, skipped=0;
+        while(remaining>0)
+        {
+            if(IndustryStalled())
+            {
+                SkipStalledIndustry(remaining);
+                skipped=remaining;
+                break;
+            }
+            AdvanceOneSecond();
+            remaining--;
+            simulated++;
+        }
+        var changes=Inventory.Materials.Values.Where(s=>s.Category!=MaterialCategory.Expedition)
+            .Select(s=>new OfflineMaterialChange(s.Id,before[s.Id],s.Quantity))
+            .Where(s=>s.Before!=s.After).ToArray();
+        var blocked=buildings.Where(b=>Definition(b.TypeId).IsManufacturing)
+            .Select(b=>new OfflineWorkshopStatus(b.Id,CheckManufacturing(b.Id))).ToArray();
+        var full=Inventory.Materials.Values.Where(s=>s.Capacity is long limit && s.Quantity>=limit)
+            .Select(s=>s.Id).ToArray();
+        return new OfflineProductionReport(seconds,simulated,skipped,Array.AsReadOnly(changes),
+            Array.AsReadOnly(blocked),Array.AsReadOnly(full));
+    }
+
+    private bool IndustryStalled()
+    {
+        foreach(var building in buildings)
+        {
+            var def=Definition(building.TypeId);
+            if(def.IsExtraction)
+            {
+                var stock=Inventory.Get(def.ResourceId);
+                if(stock.Quantity<stock.Capacity!.Value) return false;
+            }
+            else if(def.IsManufacturing && CheckManufacturing(building.Id)==ManufacturingStatus.Ready) return false;
+        }
+        return true;
+    }
+
+    private void SkipStalledIndustry(long seconds)
+    {
+        // Calculate the extra work without adding unbounded seconds together.
+        long extra=0;
+        if(starterMiningAssigned)
+        {
+            int interval=StarterCommander.MiningExtraWorkInterval;
+            int partial=(int)(seconds%interval)+starterMiningSeconds;
+            extra=seconds/interval+partial/interval;
+            starterMiningSeconds=partial%interval;
+        }
+        for(int i=0;i<buildings.Count;i++)
+        {
+            var b=buildings[i];
+            var def=Definition(b.TypeId);
+            if(!def.IsExtraction) continue;
+            int interval=def.IntervalSeconds;
+            int phase=(int)((b.ElapsedSeconds+seconds%interval+extra%interval)%interval);
+            buildings[i]=b with {ElapsedSeconds=phase};
+        }
+    }
+
     private long AdvanceExtractionSecond()
     {
         long credited=0;

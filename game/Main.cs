@@ -343,8 +343,8 @@ public partial class Main : Control
             if(selectedCommander)
             {
                 bool mining=session.CommanderRole==StarterCommanderRole.Mining;
-                commanderInfo.Text=Tr("settlement.starter_commander")+"\n"+Tr(mining?"settlement.commander_mining":"settlement.commander_available")+"\n"+Tr("settlement.commander_fixed");
-                commanderAssign.Text=Tr(mining?"settlement.commander_release":"settlement.commander_assign");
+                commanderInfo.Text=Tr("settlement.starter_commander")+"\n"+(mining?Tr("settlement.commander_mining"):Tr("settlement.commander_available"))+"\n"+Tr("settlement.commander_fixed");
+                commanderAssign.Text=mining?Tr("settlement.commander_release"):Tr("settlement.commander_assign");
                 commanderAssign.Disabled=session.ManagementLocked;
             }
             bool selectedResearch=!moving && world.SelectedManagement=="tower-research";
