@@ -9,7 +9,7 @@ func _fail(message: String) -> void:
 
 func _run() -> void:
 	var directory := OS.get_environment("TOWER_EXTRACTION_MODELS")
-	for filename in ["ref02_lumber.glb","ref02_quarry.glb"]:
+	for filename: String in ["ref02_lumber.glb","ref02_quarry.glb"]:
 		var doc := GLTFDocument.new()
 		var state := GLTFState.new()
 		if doc.append_from_file(directory.path_join(filename),state) != OK:
@@ -20,7 +20,7 @@ func _run() -> void:
 			_fail("root "+filename)
 			return
 		root.add_child(model)
-		var lumber := filename.contains("lumber")
+		var lumber: bool = filename.contains("lumber")
 		var controls: Array[Node3D] = []
 		var names := ["work_pivot","hook_sway","log_sled"] if lumber else ["work_pivot","pulley_drive","counterweight"]
 		for control_name in names:
@@ -49,7 +49,7 @@ func _run() -> void:
 		if not model.find_children("*","Camera3D",true,false).is_empty() or not model.find_children("*","Light3D",true,false).is_empty():
 			_fail("unexpected scene lighting "+filename)
 			return
-		for clip_name in ["Idle","Work","Blocked"]:
+		for clip_name: String in ["Idle","Work","Blocked"]:
 			player.play(clip_name)
 			var clip := player.get_animation(clip_name)
 			player.seek(0,true)
