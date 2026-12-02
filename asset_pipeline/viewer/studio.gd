@@ -13,6 +13,11 @@ var camera_angle: OptionButton
 var source: OptionButton
 var speed: OptionButton
 var clip: OptionButton
+var action: OptionButton
+var lighting: OptionButton
+var animation_hint: Label
+var search_box: LineEdit
+var family_ids: Array[int] = []
 var stress: OptionButton
 var comparison: CheckButton
 var shadow: CheckButton
@@ -41,7 +46,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MODEL_DIR))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR))
 	var theme_local := Theme.new()
-	theme_local.default_font_size = 18
+	theme_local.default_font_size = 16
 	theme = theme_local
 	var bg := ColorRect.new()
 	bg.color = Color("17222b")
@@ -58,7 +63,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.2")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -68,13 +73,24 @@ func _ready() -> void:
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation",12)
 	stack.add_child(main)
+	var left_scroll := ScrollContainer.new()
+	left_scroll.custom_minimum_size.x = 250
+	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left_scroll.follow_focus = true
+	main.add_child(left_scroll)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 240
-	main.add_child(left)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_scroll.add_child(left)
 	_label(left,"CATALOG")
 	source = _option(left,"Source",["Built-in concepts"])
 	_button(left,"Refresh local GLBs",_refresh_files)
+	search_box = LineEdit.new()
+	search_box.placeholder_text = "Filter asset families"
+	left.add_child(search_box)
 	family = _option(left,"Asset family",Concepts.FAMILIES)
+	for i in range(Concepts.FAMILIES.size()):
+		family_ids.append(i)
+	search_box.text_changed.connect(_filter_families)
 	style = _option(left,"Style A / primary",Concepts.STYLES)
 	technology = _option(left,"Technology vocabulary",Concepts.TECH)
 	lod = _option(left,"Geometry detail",["LOD 0 · full","LOD 1 · reduced","LOD 2 · simplified"])
@@ -95,12 +111,18 @@ func _ready() -> void:
 	center.add_child(pane_b)
 	caption_b = _label(pane_b,"COMPARISON")
 	view_b = _make_view(pane_b)
+	var right_scroll := ScrollContainer.new()
+	right_scroll.custom_minimum_size.x = 245
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_scroll.follow_focus = true
+	main.add_child(right_scroll)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 225
-	main.add_child(right)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_scroll.add_child(right)
 	_label(right,"INSPECTOR")
 	camera_angle = _option(right,"Camera elevation",["50 degrees","60 degrees","70 degrees"],1)
-	orbit = _check(right,"Inspection orbit",false)
+	orbit = _check(right,"Allow viewport drag",false)
+	lighting = _option(right,"Lighting",["Daylight","Soft studio","Dusk"])
 	shadow = _check(right,"Shadows",true)
 	ground = _check(right,"Ground plane",true)
 	_label(right,"Zoom")
@@ -108,6 +130,18 @@ func _ready() -> void:
 	right.add_child(zoom_row)
 	_button(zoom_row,"−",func(): _set_zoom(zoom * 1.2))
 	_button(zoom_row,"+",func(): _set_zoom(zoom / 1.2))
+	_button(zoom_row,"Fit",_fit_model)
+	var rotate_row := HBoxContainer.new()
+	right.add_child(rotate_row)
+	_button(rotate_row,"Rotate L",func(): _rotate(-15.0))
+	_button(rotate_row,"Rotate R",func(): _rotate(15.0))
+	action = _option(right,"Action",["Idle"])
+	var action_row := HBoxContainer.new()
+	right.add_child(action_row)
+	_button(action_row,"Replay",_replay_action)
+	_button(action_row,"Pause / play",_toggle_pause)
+	animation_hint = _label(right,"")
+	animation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	speed = _option(right,"Animation speed",["Paused","1x","2x","4x"],1)
 	clip = _option(right,"Imported animation",["None"])
 	info = _label(right,"")
@@ -116,7 +150,7 @@ func _ready() -> void:
 	_button(right,"Save screenshot",_screenshot)
 	status = _label(stack,"")
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label(stack,"D-pad / arrows: focus  •  A / Enter: select  •  LB/RB: style  •  LT/RT: zoom  •  Y: compare  •  X: reset")
+	_label(stack,"Menus: D-pad / arrows + A / Enter or pointer / triggers. Camera: dedicated buttons or wheel over preview.")
 	for opt in [source,family,style,compare_style,technology,lod,stress]:
 		opt.item_selected.connect(func(_index): _rebuild())
 	comparison.toggled.connect(func(_on): _rebuild())
@@ -124,6 +158,8 @@ func _ready() -> void:
 		elevation = 50.0 + index*10.0
 		_update_cameras())
 	orbit.toggled.connect(func(_on): _update_cameras())
+	lighting.item_selected.connect(func(_index): _update_cameras())
+	action.item_selected.connect(func(_index): _replay_action())
 	shadow.toggled.connect(func(_on): _update_cameras())
 	ground.toggled.connect(func(_on): _update_cameras())
 	speed.item_selected.connect(func(_index): _apply_clips())
@@ -208,7 +244,7 @@ func _make_view(parent: Node) -> Dictionary:
 	var model_root := Node3D.new()
 	world.add_child(model_root)
 	container.gui_input.connect(_viewport_input)
-	return {"container":container,"viewport":viewport,"sun":sun,"floor":floor,"camera":camera,"root":model_root,"moving":[],"players":[],"stats":{}}
+	return {"container":container,"viewport":viewport,"sun":sun,"env":env,"floor":floor,"camera":camera,"root":model_root,"moving":[],"players":[],"stats":{}}
 
 func _refresh_files() -> void:
 	var selected := "" if source.selected <= 0 else source.get_item_text(source.selected)
@@ -235,6 +271,8 @@ func _clear(view: Dictionary) -> void:
 		root.remove_child(child)
 		child.queue_free()
 	view.moving = []
+	view.actors = []
+	view.effects = []
 	view.players = []
 	view.stats = {"meshes":0,"triangles":0,"surfaces":0,"materials":0,"bounds":null}
 	
@@ -288,6 +326,7 @@ func _rebuild() -> void:
 		return
 	rebuilding = true
 	imported = source.selected > 0
+	time = 0.0
 	error_text = ""
 	pane_b.visible = comparison.button_pressed and not imported and stress.selected == 0
 	view_b.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pane_b.visible else SubViewport.UPDATE_DISABLED
@@ -323,6 +362,7 @@ func _rebuild() -> void:
 		if names.size() > 0:
 			clip.select(1)
 	clip.disabled = not imported or clip.item_count <= 1
+	_update_actions()
 	_apply_clips()
 	_update_cameras()
 	_update_info()
@@ -330,7 +370,7 @@ func _rebuild() -> void:
 
 func _build_concepts(view: Dictionary, candidate: int) -> void:
 	var maker := Concepts.new()
-	var model: Node3D = maker.build(family.selected,candidate,technology.selected,lod.selected)
+	var model: Node3D = maker.build(_family_id(),candidate,technology.selected,lod.selected)
 	var count: int = [1,25,100][stress.selected]
 	var cols := int(sqrt(float(count)))
 	for i in range(count):
@@ -338,6 +378,9 @@ func _build_concepts(view: Dictionary, candidate: int) -> void:
 		view.root.add_child(instance)
 		instance.position = Vector3((i % cols - (cols-1)*0.5)*3.3,0,(int(i/cols) - (cols-1)*0.5)*3.3)
 		_collect(view,instance)
+		view.actors.append(instance)
+		if count == 1 and _family_id() in [0,2,3,5]:
+			_add_effect(view,instance)
 
 func _collect(view: Dictionary, node: Node) -> void:
 	var stack: Array[Node] = [node]
@@ -392,7 +435,12 @@ func _update_cameras() -> void:
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
-		view.sun.shadow_enabled = shadow.button_pressed
+		var sun: DirectionalLight3D = view.sun
+		var env: WorldEnvironment = view.env
+		sun.light_color = [Color("fff1d7"),Color("f3f7ff"),Color("ffbc91")][lighting.selected]
+		sun.light_energy = [1.25,0.85,0.65][lighting.selected]
+		env.environment.ambient_light_energy = [0.65,0.85,0.48][lighting.selected]
+		sun.shadow_enabled = shadow.button_pressed
 		view.floor.visible = ground.button_pressed
 
 func _set_zoom(value: float) -> void:
@@ -412,28 +460,120 @@ func _viewport_input(event: InputEvent) -> void:
 			_set_zoom(zoom/1.12)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_set_zoom(zoom*1.12)
-	if event is InputEventMouseMotion and orbit.button_pressed and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+	if event is InputEventMouseMotion and orbit.button_pressed and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0:
 		yaw += event.relative.x*0.35
 		_update_cameras()
 
-func _input(event: InputEvent) -> void:
-	if not is_node_ready() or style == null:
-		return
-	if event is InputEventJoypadButton and event.pressed and get_viewport().gui_get_focus_owner() != null:
-		# Built-in ui_accept and direction actions handle menus. Do not intercept A/B.
-		if event.button_index == JOY_BUTTON_LEFT_SHOULDER or event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			if not imported:
-				var delta := -1 if event.button_index == JOY_BUTTON_LEFT_SHOULDER else 1
-				style.select(posmod(style.selected+delta,style.item_count))
-				_rebuild()
-		elif event.button_index == JOY_BUTTON_Y and not comparison.disabled:
-			comparison.button_pressed = not comparison.button_pressed
-		elif event.button_index == JOY_BUTTON_X:
-			_reset_camera()
-		else:
-			return
-		get_viewport().set_input_as_handled()
+# No global joypad shortcuts or polled axes. Steam Input may map triggers to mouse clicks.
+# All controller actions go through ordinary focused GUI controls, never camera shortcuts.
+func _rotate(amount: float) -> void:
+	yaw = fposmod(yaw+amount,360.0)
+	_update_cameras()
 
+func _fit_model() -> void:
+	if view_a.stats.bounds != null:
+		var bounds: AABB = view_a.stats.bounds
+		var scale := maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
+		if not imported and stress.selected > 0:
+			scale /= 3.0 if stress.selected == 1 else 5.5
+		_set_zoom(scale*1.9)
+
+func _family_id() -> int:
+	return family_ids[family.selected] if family.selected >= 0 and family.selected < family_ids.size() else 0
+
+func _filter_families(query: String) -> void:
+	var old := _family_id()
+	family.clear()
+	family_ids.clear()
+	for i in range(Concepts.FAMILIES.size()):
+		if query.strip_edges().is_empty() or str(Concepts.FAMILIES[i]).to_lower().contains(query.to_lower().strip_edges()):
+			family_ids.append(i)
+			family.add_item(Concepts.FAMILIES[i])
+	if family_ids.is_empty():
+		family.add_item("No matches (tower shown)")
+		family_ids.append(0)
+	family.select(maxi(0,family_ids.find(old)))
+	_rebuild()
+
+func _update_actions() -> void:
+	var previous := action.get_item_text(action.selected) if action.selected >= 0 else "Idle"
+	action.clear()
+	var choices: Array = ["Idle"]
+	if not imported:
+		match _family_id():
+			0: choices = ["Idle","Aim","Attack"]
+			1,4: choices = ["Idle","Upgrade preview"]
+			2,3: choices = ["Idle","Work","Blocked"]
+			5: choices = ["Idle","Move","Attack","Hit","Defeat"]
+			6: choices = ["Idle","Collect"]
+	for choice in choices:
+		action.add_item(choice)
+	action.select(maxi(0,choices.find(previous)))
+	action.disabled = imported
+	animation_hint.text = "Use the imported clip selector." if imported else "Concept action preview only. No gameplay simulation."
+
+func _toggle_pause() -> void:
+	speed.select(1 if speed.selected == 0 else 0)
+	_apply_clips()
+
+func _replay_action() -> void:
+	time = 0.0
+	for player in view_a.players:
+		if player.is_playing():
+			player.seek(0.0,true)
+	_pose_concepts()
+
+func _add_effect(view: Dictionary, actor: Node3D) -> void:
+	var marker := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.085
+	mesh.height = 0.17
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	marker.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("ffcb65")
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker.material_override = mat
+	actor.add_child(marker)
+	marker.visible = false
+	view.effects.append(marker)
+
+func _pose_concepts() -> void:
+	if imported or action == null or action.selected < 0:
+		return
+	var mode := action.get_item_text(action.selected)
+	var phase := fposmod(time,1.6)/1.6
+	for view in [view_a,view_b]:
+		for moving in view.moving:
+			moving.rotation = Vector3.ZERO
+			if _family_id() == 0:
+				if mode == "Aim":
+					moving.rotation.y = sin(time*1.8)*0.9
+				elif mode == "Attack":
+					moving.rotation.x = -0.16 * exp(-phase*15.0)
+			elif mode == "Work":
+				moving.rotation.z = time*3.5
+			elif mode == "Blocked":
+				moving.rotation.z = sin(time*12.0)*0.045
+		for actor in view.actors:
+			actor.rotation = Vector3.ZERO
+			actor.scale = Vector3.ONE
+			match mode:
+				"Move": actor.rotation.y = sin(time*2.0)*0.22
+				"Hit": actor.rotation.z = sin(phase*TAU*3.0)*0.14*(1.0-phase)
+				"Defeat": actor.rotation.z = minf(time/0.8,1.0)*1.2
+				"Collect": actor.scale = Vector3.ONE*(1.0+0.08*sin(time*4.0))
+				"Upgrade preview": actor.scale = Vector3.ONE*(1.0+0.035*sin(time*3.0))
+		for marker in view.effects:
+			marker.visible = false
+			if mode == "Attack" and phase < 0.65:
+				marker.visible = true
+				marker.position = Vector3(0,2.45 if _family_id()==0 else 0.65,-0.8-phase*5.0)
+			elif mode == "Work":
+				marker.visible = true
+				marker.position = Vector3(sin(time*3.0)*0.4,0.45+0.2*sin(time*6.0),0.85)
+	
 func _rate() -> float:
 	return [0.0,1.0,2.0,4.0][speed.selected]
 
@@ -454,25 +594,7 @@ func _process(delta: float) -> void:
 		return
 	var rate := _rate()
 	time += delta*rate
-	for view in [view_a,view_b]:
-		if view == view_b and not pane_b.visible:
-			continue
-		for moving in view.moving:
-			if family.selected == 0:
-				moving.rotation.y = sin(time)*0.65
-			else:
-				moving.rotation.z = time*2.0
-	var pads := Input.get_connected_joypads()
-	if not pads.is_empty():
-		var device: int = pads[0]
-		var triggers := Input.get_joy_axis(device,JOY_AXIS_TRIGGER_LEFT) - Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)
-		if absf(triggers)>0.15:
-			_set_zoom(zoom*exp(triggers*delta*1.8))
-		if orbit.button_pressed:
-			var x := Input.get_joy_axis(device,JOY_AXIS_RIGHT_X)
-			if absf(x)>0.2:
-				yaw += x*delta*80.0
-				_update_cameras()
+	_pose_concepts()
 	elapsed += delta
 	if elapsed >= 0.5:
 		elapsed = 0.0
@@ -494,7 +616,7 @@ func _update_info() -> void:
 	status.text = error_text if not error_text.is_empty() else ("Local GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art • no gameplay data")
 
 func _export_report() -> void:
-	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":family.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
+	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
 	var path := REPORT_DIR.path_join("report_%s.json" % str(Time.get_ticks_msec()))
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	if file == null:
@@ -542,6 +664,26 @@ func _smoke() -> void:
 	_rebuild()
 	if view_a.root.get_child_count() != 25 or pane_b.visible:
 		push_error("Stress failed")
+		get_tree().quit(1)
+		return
+	stress.select(0)
+	family.select(0)
+	_rebuild()
+	action.select(2)
+	time = 0.2
+	_pose_concepts()
+	if view_a.effects.is_empty() or not view_a.effects[0].visible:
+		push_error("Attack preview failed")
+		get_tree().quit(1)
+		return
+	var original_zoom := zoom
+	var trigger := InputEventJoypadMotion.new()
+	trigger.axis = JOY_AXIS_TRIGGER_RIGHT
+	trigger.axis_value = 1.0
+	Input.parse_input_event(trigger)
+	_process(0.016)
+	if zoom != original_zoom:
+		push_error("Trigger must not zoom")
 		get_tree().quit(1)
 		return
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
