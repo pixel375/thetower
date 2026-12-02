@@ -385,6 +385,8 @@ Section H defensive base fundamentals complete for this planning pass. Detailed 
 
 **N-04 — Building levels and upgrade tiers (APPROVED):** Modified option D. Ordinary settlement buildings progress through their own independently purchased upgrade trees (N-02, N-03). Display a building level solely as a basic indicator of how far the owner has progressed through that building's upgrade tree. No independent numbered building-level purchase, no additional automatic stat bonus from the displayed level, and no duplicate progression track. Purchased nodes directly grant their defined production, capacity, efficiency or capability improvements; retain applicable linear improvements from F-08, F-10 and G-10, instant purchases from F-03 and relocation retention from D-08. HQ level governs the available upgrade tiers, not a separate ordinary building-level purchase requirement. Working interpretation: the former literal ordinary building level <= HQ level cap is superseded by HQ-gated upgrade tiers, because the displayed building level is a derived progress indicator and may not use the same numerical scale. The HQ itself retains its independently purchased ordinary level capped by player level and its independent attribute tiers (F-09, H-02–H-05). No change to tower and commander unlock systems. Exact mapping of purchased nodes to displayed building level (count, weighted progress or other simple indicator), starting value, tree layout and HQ tier thresholds remain open. Unique management-center upgradeability remains undecided. All prior simulator values were illustrative. No implementation authorized.
 
+**N-05 — HQ requirements for building upgrade tiers (APPROVED):** Option B, standardized ten-level HQ bands for ordinary building upgrade trees. HQ levels 1–10 permit T1 upgrades, 11–20 permit T2, 21–30 permit T3, 31–40 permit T4, and so forth; maximum eligible tier = ceil(HQ level / 10), limited by the upgrade tiers actually defined for that building. Match the existing HQ attribute tier eligibility rule (H-04). HQ eligibility does not purchase upgrades automatically, bypass sequential/tree prerequisites or supply required resources. Each ordinary building retains independently purchased upgrades (N-03) and a derived displayed progress level (N-04). Different buildings may have different upgrade branches, defined maximum tiers, effects and costs; the HQ tier-band requirement itself is standardized with no building-specific exceptions approved. Building availability, tower crafting and commander progression retain their separately approved requirements (F-09, I-06, J-03). Exact branch counts, node costs, effects and derived building-level calculation remain open. No implementation authorized.
+
 Other research and progression decisions pending.
 ### O. Player experience
 Pending.
@@ -556,6 +558,7 @@ Pending.
 | N-02 | 2026-12-01 | APPROVED | Custom: preplaced HQ, Tower Research Center and Commanders Center; HQ Upgrades tab; tower unlock and commander management centers; building-local HQ-gated upgrade trees. |
 | N-03 | 2026-12-01 | APPROVED | A: independently purchased building-instance upgrade trees; no automatic shared building-type upgrades. |
 | N-04 | 2026-12-01 | APPROVED | Modified D: ordinary building level is a derived upgrade-tree progress indicator only; no separate level purchase or duplicate stat bonuses. |
+| N-05 | 2026-12-01 | APPROVED | B: ordinary building upgrade tiers unlock in standardized ten-level HQ bands, matching HQ attributes. |
 
 For future entries use ID, date, status, selected option, rationale (if provided), implications, dependencies, remaining unknowns and supersession references. Keep the corresponding system specification updated.
 
@@ -563,4 +566,4 @@ For future entries use ID, date, status, selected option, rationale (if provided
 
 Before implementation: verify the approved core loop, economy consistency, resource sources/sinks, loss/reward rules, onboarding, scope, art/engine choices, save strategy, balance/testing criteria, launch requirements and explicitly deferred features. Identify unresolved choices and ask the owner before treating them as final. No code, assets or online services created in this documentation pass.
 
-**Next action:** N-05 — decide HQ-level thresholds for individual building upgrade-tree tiers.
+**Next action:** N-06 — decide building-specific upgrade tree structure and branch progression.
