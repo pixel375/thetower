@@ -6,11 +6,14 @@ grep -Eq '^ID="?steamos"?$' /etc/os-release || { echo "::error::Expected SteamOS
 printf 'Runner: %s / %s / %s\n' "${RUNNER_NAME:-local}" "${RUNNER_OS:-Linux}" "${RUNNER_ARCH:-X64}"
 grep '^PRETTY_NAME=' /etc/os-release
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+bash -n "$root/scripts/steamos-provision.sh"
+bash -n "$root/scripts/steamos-db-checks.sh"
 bash "$root/scripts/steamos-provision.sh"
 source "$HOME/Applications/TowerToolchain/environment.sh"
 command -v podman
 [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]] || { echo "::error::Rootless Podman required"; exit 1; }
 command -v ffmpeg
+command -v openssl
 ffmpeg -version | sed -n '1p'
 python3 -c 'import sqlite3; print("SQLite", sqlite3.sqlite_version)'
 dotnet --version
@@ -28,12 +31,12 @@ sync_branch() {
   if [[ ! -e "$dest" ]]; then
     git clone --single-branch --branch "$branch" "$remote" "$dest"
   else
-    [[ "$(git -C "$dest remote get-url origin")" == "$remote" ]]
-    [[ "$(git -C "$dest branch --show-current")" == "$branch" ]]
-    [[ -z "$(git -C "$dest status --porcelain)" ]] || { echo "::error::Managed workspace has local changes: $dest"; return 1; }
+    [[ "$(git -C "$dest" remote get-url origin)" == "$remote" ]]
+    [[ "$(git -C "$dest" branch --show-current)" == "$branch" ]]
+    [[ -z "$(git -C "$dest" status --porcelain) ]] || { echo "::error::Managed workspace has local changes: $dest"; return 1; }
     git -C "$dest" fetch origin "$branch"
     git -C "$dest" merge --ff-only FETCH_HEAD
-    [[ "$(git -C "$dest rev-parse HEAD)" == "$(git -C "$dest rev-parse FETCH_HEAD)" ]]
+    [[ "$(git -C "$dest" rev-parse HEAD) == "$(git -C "$dest" rev-parse FETCH_HEAD) ]]
   fi
   printf 'Workspace %s: %s\n' "$branch" "$(git -C "$dest" rev-parse HEAD)"
 }
