@@ -18,6 +18,13 @@ public partial class SettlementView : Node3D
     public event Action? InventoryChanged;
     private double industrialSeconds;
     private string? buildType;
+    public string? SelectedBuildType => buildType;
+    public void ClearInspection()
+    {
+        selected = null;
+        MovingBuildingId = null;
+        if (highlight != null) highlight.Visible = false;
+    }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
         ? Session.CheckBuild(buildType, tile) : BuildResult.NoSelection;
     public void SelectBuildType(string? type)
@@ -228,11 +235,14 @@ public partial class SettlementView : Node3D
             industrialSeconds -= 1;
             AdvanceIndustrialSecond();
         }
+        var focused = GetViewport().GuiGetFocusOwner();
+        if (focused is LineEdit || focused is TextEdit) return;
+        bool arrows = focused == null;
         float x = 0, z = 0;
-        if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left)) x--;
-        if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) x++;
-        if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up)) z--;
-        if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down)) z++;
+        if (Input.IsPhysicalKeyPressed(Key.A) || (arrows && Input.IsPhysicalKeyPressed(Key.Left))) x--;
+        if (Input.IsPhysicalKeyPressed(Key.D) || (arrows && Input.IsPhysicalKeyPressed(Key.Right))) x++;
+        if (Input.IsPhysicalKeyPressed(Key.W) || (arrows && Input.IsPhysicalKeyPressed(Key.Up))) z--;
+        if (Input.IsPhysicalKeyPressed(Key.S) || (arrows && Input.IsPhysicalKeyPressed(Key.Down))) z++;
         if (x == 0 && z == 0) return;
         var right = camera.GlobalTransform.Basis.X; right.Y = 0;
         var back = camera.GlobalTransform.Basis.Z; back.Y = 0;
@@ -264,6 +274,7 @@ public partial class SettlementView : Node3D
             return;
         }
         if (mouse.ButtonIndex != MouseButton.Left) return;
+        GetViewport().GuiReleaseFocus();
         var origin = camera.ProjectRayOrigin(mouse.Position);
         var direction = camera.ProjectRayNormal(mouse.Position);
         if (Math.Abs(direction.Y) < .0001f) return;

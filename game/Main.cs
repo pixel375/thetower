@@ -3,7 +3,7 @@ using Tower.Core;
 
 namespace Tower.Game;
 
-/// <summary>First settlement terrain preview and local diagnostic controls.</summary>
+/// <summary>World-first settlement HUD and contextual management.</summary>
 public partial class Main : Control
 {
     public override void _Ready()
@@ -20,8 +20,25 @@ public partial class Main : Control
         var session = new SettlementSession();
         var world = new SettlementView { Session = session };
         AddChild(world);
-        var center = new PanelContainer { Position = new Vector2(16, 16) };
-        AddChild(center);
+        PanelContainer Corner(LayoutPreset anchor, float left, float top, float right, float bottom)
+        {
+            var panel = new PanelContainer();
+            AddChild(panel);
+            panel.SetAnchorsAndOffsetsPreset(anchor);
+            panel.OffsetLeft = left; panel.OffsetTop = top;
+            panel.OffsetRight = right; panel.OffsetBottom = bottom;
+            var style = new StyleBoxFlat
+            {
+                BgColor = new Color("#223035e6"), BorderColor = new Color("#49616b"),
+                ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 10, ContentMarginBottom = 10
+            };
+            style.SetBorderWidthAll(1);
+            style.SetCornerRadiusAll(8);
+            panel.AddThemeStyleboxOverride("panel", style);
+            return panel;
+        }
+        var center = Corner(LayoutPreset.TopRight, -396, 88, -16, 88);
+        center.Visible = false;
         var column = new VBoxContainer();
         column.Alignment = BoxContainer.AlignmentMode.Center;
         column.AddThemeConstantOverride("separation", 5);
@@ -63,10 +80,10 @@ public partial class Main : Control
         commanders.Pressed += () => world.InspectTile(StartingRegion.CommandersOrigin);
         var inventoryButton = new Button { Text = Tr("settlement.inventory") };
         column.AddChild(inventoryButton);
-        var stockPanel = new PanelContainer { Visible = false };
-        AddChild(stockPanel);
-        stockPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        stockPanel.Position = new Vector2(GetViewportRect().Size.X - 290, 16);
+        var stockPanel = Corner(LayoutPreset.TopLeft, 16, 184, 348, 184);
+        stockPanel.Visible = false;
+        var pinLabels = new System.Collections.Generic.Dictionary<string, Label>();
+        var pinNames = new System.Collections.Generic.Dictionary<string, string>();
         var stockRows = new VBoxContainer();
         stockRows.AddThemeConstantOverride("separation", 8);
         stockPanel.AddChild(stockRows);
@@ -89,28 +106,27 @@ public partial class Main : Control
             var amount = new Label { Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) };
             row.AddChild(amount);
             stockLabels.Add(id, amount);
+            pinNames.Add(id, name);
+            var pin = new CheckButton { Text = Tr("settlement.pin"), ButtonPressed = id is "wood" or "stone" };
+            row.AddChild(pin);
+            var pinLabel = new Label { Visible = pin.ButtonPressed };
+            pinLabels.Add(id, pinLabel);
+            pin.Toggled += enabled => pinLabel.Visible = enabled;
             stockRows.AddChild(row);
         }
         inventoryButton.Pressed += () => stockPanel.Visible = !stockPanel.Visible;
-        var buildPanel = new PanelContainer();
-        AddChild(buildPanel);
-        buildPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-        buildPanel.OffsetLeft = 16;
-        buildPanel.OffsetRight = 320;
-        buildPanel.OffsetTop = -154;
-        buildPanel.OffsetBottom = -16;
+        var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -248, 366, -70);
+        buildPanel.Visible = false;
         var buildColumn = new VBoxContainer();
         buildPanel.AddChild(buildColumn);
+        var categoryChoice = new OptionButton();
+        categoryChoice.AddItem(Tr("settlement.category_extraction"));
+        categoryChoice.AddItem(Tr("settlement.category_storage"));
+        categoryChoice.AddItem(Tr("settlement.category_manufacturing"));
+        buildColumn.AddChild(categoryChoice);
         var buildChoice = new OptionButton();
-        buildChoice.AddItem(Tr("settlement.inspect_mode"));
-        buildChoice.AddItem(Tr("settlement.build_lumber"));
-        buildChoice.AddItem(Tr("settlement.build_quarry"));
-        buildChoice.AddItem(Tr("settlement.build_copper"));
-        buildChoice.AddItem(Tr("settlement.build_iron"));
-        buildChoice.AddItem(Tr("settlement.build_raw_warehouse"));
-        buildChoice.AddItem(Tr("settlement.build_crafted_warehouse"));
-        buildChoice.AddItem(Tr("settlement.build_workshop"));
         buildColumn.AddChild(buildChoice);
+        var shownDefinitions = new System.Collections.Generic.List<ExtractionDefinition>();
         var cost = new Label();
         buildColumn.AddChild(cost);
         var buildStatus = new Label { Text = Tr("settlement.build_hint") };
@@ -158,6 +174,13 @@ public partial class Main : Control
         long? pendingDemolition = null;
         void RefreshBuild()
         {
+            if (world.SelectedBuildType is string type)
+            {
+                var def = SettlementSession.Definition(type);
+                cost.Text = string.Format(Tr("settlement.owned_cost"), session.Inventory.Get("wood").Quantity, def.Costs[0].Quantity,
+                    session.Inventory.Get("stone").Quantity, def.Costs[1].Quantity);
+            }
+            else cost.Text = "";
             var result = world.SelectedBuildResult;
             build.Disabled = result != BuildResult.Allowed;
             buildStatus.Text = result switch
@@ -305,30 +328,44 @@ public partial class Main : Control
             {
                 var stock = session.Inventory.Get(pair.Key);
                 pair.Value.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity);
+                pinLabels[pair.Key].Text = pinNames[pair.Key] + "  " + pair.Value.Text;
             }
             RefreshBuild();
             RefreshManagement();
         }
+        void PopulateCategory(int category)
+        {
+            shownDefinitions.Clear();
+            buildChoice.Clear();
+            buildChoice.AddItem(Tr("settlement.inspect_mode"));
+            foreach (var def in SettlementSession.Definitions)
+            {
+                int group = def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
+                if (group != category) continue;
+                shownDefinitions.Add(def);
+                buildChoice.AddItem(BuildingName(def.Id));
+            }
+            buildChoice.Select(0);
+            world.SelectBuildType(null);
+            RefreshBuild();
+        }
+        categoryChoice.ItemSelected += index => PopulateCategory((int)index);
         buildChoice.ItemSelected += index =>
         {
-            if (index == 0)
-            {
-                cost.Text = "";
-                world.SelectBuildType(null);
-            }
-            else
-            {
-                var def = SettlementSession.Definitions[(int)index - 1];
-                cost.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, Tr("settlement.build_cost"), def.Costs[0].Quantity, def.Costs[1].Quantity);
-                world.SelectBuildType(def.Id);
-            }
+            world.SelectBuildType(index == 0 ? null : shownDefinitions[(int)index - 1].Id);
             RefreshBuild();
         };
+        PopulateCategory(0);
         world.InventoryChanged += RefreshStock;
         build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
         world.TileSelected += (_, result) =>
         {
+            center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
+                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null;
             clear.Disabled = !world.CanClearSelected;
+            clear.Visible = world.CanClearSelected;
+            manageRow.Visible = world.SelectedBuilding != null || world.MovingBuildingId != null;
+            resource.Visible = world.SelectedResource != null;
             RefreshBuild();
             RefreshManagement();
             management.Text = world.SelectedManagement switch
@@ -382,7 +419,124 @@ public partial class Main : Control
         var exit = new Button { Text = Tr("bootstrap.exit") };
         exit.Pressed += () => GetTree().Quit();
         column.AddChild(exit);
-        // Keep arrow keys available for camera movement before a control is focused.
+        // Move existing controls into small corner groups; the right panel opens only
+        // for selected buildings/deposits/clearing and active relocation.
+        var hud = Corner(LayoutPreset.TopLeft, 16, 16, 348, 16);
+        var hudRows = new VBoxContainer();
+        hud.AddChild(hudRows);
+        var hudButtons = new HBoxContainer();
+        hudRows.AddChild(hudButtons);
+        inventoryButton.Reparent(hudButtons, false);
+        var statsButton = new Button { Text = Tr("settlement.statistics") };
+        hudButtons.AddChild(statsButton);
+        var levelLabel = new Label { Text = string.Format(Tr("settlement.player_level"), session.PlayerLevel) };
+        hudRows.AddChild(levelLabel);
+        var tracked = new VBoxContainer();
+        hudRows.AddChild(tracked);
+        var trackerToggle = new CheckButton { Text = Tr("settlement.tracked"), ButtonPressed = true };
+        hudRows.AddChild(trackerToggle);
+        trackerToggle.Toggled += enabled => tracked.Visible = enabled;
+        foreach (var pair in pinLabels) tracked.AddChild(pair.Value);
+        // Position detail panels below the current HUD height, not a fixed viewport pixel.
+        void PositionInventory()
+        {
+            stockPanel.OffsetTop = hud.Position.Y + hud.Size.Y + 8;
+            stockPanel.OffsetBottom = stockPanel.OffsetTop;
+        }
+        hud.Resized += PositionInventory;
+        PositionInventory();
+        var statistics = new AcceptDialog { Title = Tr("settlement.statistics") };
+        AddChild(statistics);
+        statsButton.Pressed += () =>
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var def in SettlementSession.Definitions)
+            {
+                if (def.WarehouseCategory != null) continue;
+                long total = 0;
+                foreach (var instance in session.Buildings)
+                    if (instance.TypeId == def.Id) total += instance.LifetimeOutput;
+                lines.Add(BuildingName(def.Id) + ": " + total.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            }
+            statistics.DialogText = Tr("settlement.statistics_explanation") + "\n\n" + string.Join("\n", lines);
+            statistics.PopupCentered();
+        };
+
+        var topRight = Corner(LayoutPreset.TopRight, -396, 16, -16, 16);
+        var topButtons = new HBoxContainer();
+        topRight.AddChild(topButtons);
+        shortcuts.Reparent(topButtons, false);
+        var menuButton = new Button { Text = Tr("settlement.menu") };
+        topButtons.AddChild(menuButton);
+        var menuPanel = Corner(LayoutPreset.TopRight, -396, 88, -16, 88);
+        menuPanel.Visible = false;
+        var menuRows = new VBoxContainer();
+        menuPanel.AddChild(menuRows);
+        title.Reparent(menuRows, false);
+        detail.Reparent(menuRows, false);
+        explanation.Reparent(menuRows, false);
+        instructions.Reparent(menuRows, false);
+        reset.Reparent(menuRows, false);
+        privacy.Reparent(menuRows, false);
+        diagnostics.Reparent(menuRows, false);
+        reportStatus.Reparent(menuRows, false);
+        exit.Reparent(menuRows, false);
+        foreach (var label in new[] { explanation, instructions, privacy, reportStatus, stats, upgradeDetails, buildStatus, management, selection })
+        {
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.CustomMinimumSize = new Vector2(290, 0);
+        }
+        var help = new Button { Text = Tr("settlement.help") };
+        menuRows.AddChild(help);
+        var helpDialog = new AcceptDialog { Title = Tr("settlement.help") };
+        AddChild(helpDialog);
+        help.Pressed += () =>
+        {
+            helpDialog.DialogText = Tr("settlement.help_controls") + "\n\n" + Tr("settlement.help_build") +
+                "\n\n" + Tr("settlement.help_inventory") + "\n\n" + Tr("settlement.help_manufacturing");
+            helpDialog.PopupCentered(new Vector2I(640, 420));
+        };
+        menuButton.Pressed += () =>
+        {
+            menuPanel.Visible = !menuPanel.Visible;
+            if (menuPanel.Visible) center.Visible = false;
+        };
+        world.TileSelected += (_, _) => menuPanel.Visible = false;
+
+        var buildTogglePanel = Corner(LayoutPreset.BottomLeft, 16, -60, 180, -16);
+        var buildToggle = new Button { Text = Tr("settlement.open_build") };
+        buildTogglePanel.AddChild(buildToggle);
+        buildToggle.Pressed += () =>
+        {
+            buildPanel.Visible = !buildPanel.Visible;
+            if (!buildPanel.Visible)
+            {
+                buildChoice.Select(0);
+                world.SelectBuildType(null);
+            }
+        };
+        var closeContext = new Button { Text = Tr("settlement.close") };
+        column.AddChild(closeContext);
+        closeContext.Pressed += () =>
+        {
+            world.ClearInspection();
+            center.Visible = false;
+            RefreshBuild();
+            RefreshManagement();
+        };
+        // Keep development footprint tools accessible in the menu; actual buildings have
+        // their own fixed footprints in this prototype.
+        footprint.Reparent(menuRows, false);
+        rotate.Reparent(menuRows, false);
+        clear.Visible = false;
+        manageRow.Visible = false;
+        resource.Visible = false;
+        RefreshStock();
+        // A fresh play session must show the world rather than all detailed panels.
+        bool cleanHud = !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
+            inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
+            tracked.GetChildCount() == 5 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible;
+
 
         // Smoke exercises a disposable in-memory preview; it never writes saves or grants resources.
         if (smoke)
@@ -399,7 +553,7 @@ public partial class Main : Control
             bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center · Unlocks coming later.";
             centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center · Management coming later.";
             world.InspectTile(new(3, 3));
-            if (title.Text != "THE TOWER" || exit.Text != "Exit" ||
+            if (!cleanHud || title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
                 explanation.Text != "Build extraction facilities and a workshop." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
                 resource.Text != "Wood deposit" || !clear.Disabled ||
@@ -482,6 +636,21 @@ public partial class Main : Control
                 !stats.Text.Contains("Order complete", System.StringComparison.Ordinal))
             {
                 GD.PushError("Settlement quantity production smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            if (!center.Visible || !productionControls.Visible || pinLabels["plank"].Text != "Plank  " + stockLabels["plank"].Text)
+            {
+                GD.PushError("Settlement contextual HUD or tracked inventory smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.ClearInspection();
+            center.Visible = false;
+            RefreshManagement();
+            if (center.Visible || productionControls.Visible || world.SelectedTile != null)
+            {
+                GD.PushError("Settlement selection close smoke failed.");
                 GetTree().Quit(1);
                 return;
             }

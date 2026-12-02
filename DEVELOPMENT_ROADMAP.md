@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02.01 implementation started; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -123,7 +123,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.05 — Basic manufacturing and input/storage conservation
 
-- Status: IN PROGRESS — continuous woodworking verified; finite/target orders CI pending.
+- Status: IN PROGRESS — continuous woodworking verified; finite/target orders native matrix successful; multi-facility allocation follow-up retained.
 - Dependencies: M02.02–04
 - Primary decision IDs: G-01, G-02, G-03
 - Deliverable and acceptance evidence: One active recipe/facility, continuous first then order/target modes, deterministic partial batches and output reservation; use early proportional allocation interface (G-09) and no required roads/power for primitive content.
@@ -131,7 +131,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.06 — Settlement interaction, HUD and construction UX
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — first corner HUD and contextual panels, CI pending.
 - Dependencies: M02.01–05
 - Primary decision IDs: O-01, O-02, O-03, O-04, O-08
 - Deliverable and acceptance evidence: World-first corner controls, three center shortcuts, ordinary buildings selected physically, resource pins/inventory detail, contextual upgrades and placement previews; mouse/controller input foundations.
@@ -600,3 +600,11 @@ Pass 7 verified at 19fd63dbc3d93f127ea7770eccd1d62fc525c22e, Actions run 4684579
 Pass 8 / M02.05 pass 2: per-workshop continuous, quantity order, inventory target and explicit pause/cancel modes; finite orders decrement only when whole output batches actually commit, target compares actual shared stock each tick, capacity and ingredient blocking preserve remaining work/order, relocation retains mode and progress. Explicit replacement resets uncommitted work without material loss; same unchanged mode/remaining amount is idempotent. Provisional numeric request bound 1..1,000,000 units. UI mode selector, quantity/target field and Apply order, live order/blocked/completion labels; drafts not overwritten by live inventory refresh. 45 new regression assertions and native finite-order smoke. Target consumption-resume checked in pure goal helper; no current plank consumer in live catalog. Single workshop at current HQ1; multi-facility proportional allocation and general reservations, recipe selection/catalog expansion, actual consumption of crafted inputs, durable saves/offline and manual graphical/Deck verification remain open. Pause cancels current order and unpaid progress, not a suspend/resume of an order. CI pending.
 
 Next: verify pass 8 CI, resolve regressions, finish scoped M02.05 single-workshop acceptance and prioritize M02.06 world-first compact HUD, construction and management interaction. Retain G-09 proportional allocation as required before enabling multiple workshops in playable progression; no need to fabricate XP or add unapproved recipes.
+
+### M02.06 development pass 1 evidence
+
+Pass 8 at 6a6e8a21268f5d129d239405e4172f9f0d071aea, Actions run 46846540356: both native matrix and aggregate successful; Windows 6,548 C# assertions, 91 keys, zero compiler warnings/errors, 194 loose export files; Linux job success (full log review pending). No claim of manual visual verification.
+
+Pass 9 / M02.06 first HUD pass: compact top-left inventory/statistics and player level, collapsible selected material pins (default wood/stone; session-only), contextual right building/deposit/clearing panel with close, top-right management shortcuts/menu, bottom-left Build toggle with category-filtered selectable facility list and owned/required costs, closed details by default. Preserve live construction, upgrades, manufacturing and relocation controls. Basic Help reference in menu, no tutorial or additional onboarding gate. Statistics are actual lifetime outputs of currently existing facilities, not aggregate history or instantaneous rates. Arrow focus guards; text editing does not pan camera, clicking world releases focus. Native smoke checks clean HUD, contextual manufacturing, pin data and close behavior. No finished visual cards/icons, persistent pin preferences, XP/gem/key values, controller cursor, remapping, final UI polish, manual graphical validation or platform certification. New native CI pending. No economic rule changes.
+
+Next: verify pass 8 aggregate if still pending and pass 9 native CI; fix visual/interaction regressions and improve compact responsive layout, category cards, contextual upgrades and controller navigation. Keep later M03 combat, M04 saves/offline and restricted authority gates separate.

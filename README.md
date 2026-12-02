@@ -82,3 +82,5 @@ Pass 5 verified (6,434 assertions per platform; https://github.com/pixel375/thet
 Pass 6 verified (6,472 assertions per platform; https://github.com/pixel375/thetower/actions/runs/46842582974). M02.05 starts a working woodworking workshop: construct for 2 wood + 2 stone; automatically process 2 wood into 1 plank every 6 work units. Capacity-aware, no input loss when blocked. Provisional balance, new CI pending.
 
 Pass 7 verified (6,503 assertions per platform; https://github.com/pixel375/thetower/actions/runs/46845791583). Pass 8 adds continuous/quantity/target/paused production settings with explicit Apply order and storage-aware completion. New CI pending; no persistence or multiple competing workshops yet.
+
+M02.06 pass 1 introduces corner HUD controls, tracked material pins, category-filtered Build menu, contextual building panels, statistics and Help. Pass 8 native status recorded in roadmap. New CI pending; no manual visual test or durable preferences yet.

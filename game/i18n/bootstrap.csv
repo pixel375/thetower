@@ -90,3 +90,20 @@ settlement.order_complete,Order complete
 settlement.target_reached,Target reached
 settlement.order_remaining,Order remaining: {0}
 settlement.order_target,Inventory target: {0}
+settlement.pin,Pin
+settlement.category_extraction,Extraction
+settlement.category_storage,Storage
+settlement.category_manufacturing,Manufacturing
+settlement.owned_cost,Owned / required: {0}/{1} wood · {2}/{3} stone
+settlement.statistics,Statistics
+settlement.player_level,Player level {0}
+settlement.tracked,Tracked materials
+settlement.statistics_explanation,Lifetime output of currently existing facilities
+settlement.menu,Menu
+settlement.help,Help
+settlement.help_controls,CONTROLS: WASD or arrow keys pan the camera. Middle drag pans. Mouse wheel zooms. Left click selects. Reset camera returns to HQ. Arrow keys navigate focused menus.
+settlement.help_build,BUILDING: Open Build and choose a category and facility. Inspect a suitable owned tile. Extractors need an adjacent matching deposit. Confirm construction to spend materials. Buildings can be moved freely. Demolition returns part of invested materials. Foundational production access is protected.
+settlement.help_inventory,INVENTORY: Pin materials to track them in the HUD. Raw and crafted storage are separate. Over-capacity holdings are retained. Full storage stops further output. Individual upgrades improve production or capacity. HQ tier limits apply.
+settlement.help_manufacturing,MANUFACTURING: The workshop consumes 2 wood per plank. Continuous produces until blocked. Quantity stops at the requested amount. Target stops at the desired stock. Paused cancels the order and unpaid work. Replacing an order retains completed materials.
+settlement.open_build,Build
+settlement.close,Close
