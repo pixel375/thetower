@@ -5,6 +5,12 @@ on:
     paths:
       - 'asset_pipeline/blender/**'
       - '.github/workflows/asset-blender.yml'
+  workflow_dispatch:
+    inputs:
+      hosted_linux:
+        description: 'Use hosted Linux only if SteamOS is unavailable or incompatible'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -12,24 +18,39 @@ concurrency:
   cancel-in-progress: true
 jobs:
   generate:
-    runs-on: ubuntu-24.04
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: ${{ fromJSON((inputs.hosted_linux || vars.TOWER_HOSTED_LINUX == 'true') && '["ubuntu-24.04"]' || '["self-hosted","Linux","X64"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Check Python sources
         run: python3 -m py_compile asset_pipeline/blender/build.py asset_pipeline/blender/generate.py
-      - name: Install runner Blender for exploratory smoke
+      - name: Reuse SteamOS Blender
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          "$BLENDER_BIN" --version
+          echo "BLENDER_BIN=$BLENDER_BIN" >> "$GITHUB_ENV"
+      - name: Install Blender (Ubuntu hosted fallback only)
+        if: runner.environment != 'self-hosted'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends blender python3-numpy
           blender --version
       - name: Generate actual animated GLBs (all families/styles/technology)
         run: |
-          python3 asset_pipeline/blender/build.py --output "$RUNNER_TEMP/asset-models"
-          test "$(find "$RUNNER_TEMP/asset-models" -name '*.glb' | wc -l)" -eq 16
-          test "$(find "$RUNNER_TEMP/blender-source" -name '*.blend' | wc -l)" -eq 16
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/tower-blender.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          python3 asset_pipeline/blender/build.py --output "$work/asset-models"
+          test "$(find "$work/asset-models" -name '*.glb' | wc -l)" -eq 16
+          test "$(find "$work/blender-source" -name '*.blend' | wc -l)" -eq 16
   report:
-    if: always()
+    if: always() && github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
     needs: generate
     runs-on: ubuntu-24.04
     timeout-minutes: 3
