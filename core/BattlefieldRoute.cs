@@ -89,6 +89,8 @@ public sealed class ExpeditionEncounter
 public sealed class ExpeditionPlan
 {
     public const string Version = "starter-expedition-v5";
+    public const string AirVersion = "starter-expedition-v6-air";
+    public string ContentVersion { get; }
     public BattlefieldRoute Route { get; }
     public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
@@ -96,9 +98,10 @@ public sealed class ExpeditionPlan
     public int OrdinaryWaveCount => Encounters.Count(e=>!e.Final && !e.MiniBoss);
 
     public ExpeditionPlan(BattlefieldRoute route, IEnumerable<ExpeditionEnemyDefinition> enemies,
-        IEnumerable<ExpeditionEncounter> encounters, IEnumerable<BattlefieldObstacle>? obstacles = null)
+        IEnumerable<ExpeditionEncounter> encounters, IEnumerable<BattlefieldObstacle>? obstacles = null,string contentVersion=Version)
     {
         Route = route ?? throw new ArgumentNullException(nameof(route));
+        ContentVersion=contentVersion;
         var solids = (obstacles ?? Array.Empty<BattlefieldObstacle>()).ToArray();
         foreach(var o in solids)
             if(o.HalfWidth is <=0 or >4000 || o.Height is <=0 or >10000 ||
@@ -149,11 +152,17 @@ public sealed class ExpeditionPlan
         new("scout", 12, 450, 4), new("guard", 24, 250, 8, false, 4, Armor: 1, Shield: 6), new("final-guardian", 180, 180, 60, true, 0, Armor: 2, Shield: 20, RegenerationPerSecond: 1)
     }, StarterEncounters(), new BattlefieldObstacle[] { new(new(12000,6000),900,2200) });
 
-    public static ExpeditionPlan StarterTierTwo { get; } = new(BattlefieldRoute.Starter,
+    public static ExpeditionPlan LegacyStarterTierTwo { get; } = new(BattlefieldRoute.Starter,
         Starter.Enemies.Values.Append(new ExpeditionEnemyDefinition("mini-guardian",90,220,25,KillCoins:12,Armor:1,Shield:10,MiniBoss:true)),
-        TierTwoEncounters(),Starter.Obstacles);
+        TierTwoEncounters(false),Starter.Obstacles);
 
-    private static IEnumerable<ExpeditionEncounter> TierTwoEncounters()
+    public static ExpeditionPlan StarterTierTwo { get; } = new(BattlefieldRoute.Starter,
+        LegacyStarterTierTwo.Enemies.Values.Concat(new ExpeditionEnemyDefinition[]{
+            new("winged-scout",12,400,2,KillCoins:3,Movement:EnemyMovement.Flying),
+            new("swift-flier",10,420,3,KillCoins:4,Movement:EnemyMovement.AdvancedFlying)}),
+        TierTwoEncounters(true),Starter.Obstacles,AirVersion);
+
+    private static IEnumerable<ExpeditionEncounter> TierTwoEncounters(bool air)
     {
         foreach(var encounter in Starter.Encounters.Take(10)) yield return encounter;
         yield return new(false,new ScheduledEnemy[]{new(0,"guard"),new(20,"mini-guardian"),new(40,"scout"),new(60,"guard")},
@@ -161,7 +170,8 @@ public sealed class ExpeditionPlan
         for(int wave=11;wave<=20;wave++)
         {
             var spawns=new List<ScheduledEnemy>();
-            for(int i=0;i<3+wave;i++) spawns.Add(new(i*12,i%3==2?"guard":"scout"));
+            for(int i=0;i<3+wave;i++)
+                spawns.Add(new(i*12,air && i==0?"winged-scout":air && i==1 && wave>=16 && wave%2==0?"swift-flier":i%3==2?"guard":"scout"));
             yield return new(false,spawns,completionCoins:5);
         }
         yield return Starter.Encounters[^1];

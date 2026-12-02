@@ -48,7 +48,7 @@ public partial class ExpeditionView : Control
     public double HeadquartersHealthValue=>headquartersHealth.Value;
     private Label bossTitle=null!;
     private Button back=null!;
-    private Button towerChoice = null!, sellTower = null!, commanderChoice=null!, ballistaChoice=null!, slowingChoice=null!;
+    private Button towerChoice = null!, sellTower = null!, commanderChoice=null!, ballistaChoice=null!, slowingChoice=null!, antiAirChoice=null!;
     private string placementType=BattleTowerCatalog.Starter.Id;
     private CheckButton snap = null!;
     private VBoxContainer constructionButtons = null!;
@@ -56,9 +56,9 @@ public partial class ExpeditionView : Control
     private Label selectedDetails = null!;
     private OptionButton targeting = null!;
     private MeshInstance3D rangeRing = null!;
-    private readonly List<(BattlefieldPoint Point,MeshInstance3D Node)> coverageMarkers=new();
+    private readonly List<(BattlefieldPoint Point,MeshInstance3D Node,EnemyMovement Movement)> coverageMarkers=new();
     private StandardMaterial3D clearCoverage=null!, blockedCoverage=null!;
-    private (BattlefieldPoint Point,int Range)? coverageKey;
+    private (BattlefieldPoint Point,int Range,string TypeId)? coverageKey;
     public int RenderedObstacles { get; private set; }
     public int VisibleCoverageMarkers => coverageMarkers.Count(m=>m.Node.Visible);
     private readonly List<MeshInstance3D> shotTracers = new();
@@ -234,13 +234,16 @@ public partial class ExpeditionView : Control
         slowingChoice=new Button {Text=string.Format(Tr("expedition.tower_slowing"),BattleTowerCatalog.Slowing.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.Slowing.Id)};
         slowingChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Slowing.Id,BattleTowerCatalog.Slowing.Id);
         buildButtons.AddChild(slowingChoice);
+        antiAirChoice=new Button {Text=string.Format(Tr("expedition.tower_anti_air"),BattleTowerCatalog.AntiAir.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id)};
+        antiAirChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.AntiAir.Id,BattleTowerCatalog.AntiAir.Id);
+        buildButtons.AddChild(antiAirChoice);
         commanderChoice=new Button { Text=Tr("expedition.commander_free"),ToggleMode=true,Visible=Run.HasStarterCommander };
         commanderChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=StarterCommander.Id,StarterCommander.Id);
-        buildButtons.AddChild(commanderChoice);
-        snap = new CheckButton { Text = Tr("expedition.snap") };
-        snap.Toggled += _ => RefreshPlacement();
         var placementControls=new HBoxContainer();
         constructionButtons.AddChild(placementControls);
+        placementControls.AddChild(commanderChoice);
+        snap = new CheckButton { Text = Tr("expedition.snap") };
+        snap.Toggled += _ => RefreshPlacement();
         placementControls.AddChild(snap);
         var cancel = new Button { Text = Tr("expedition.cancel_placement") };
         cancel.Pressed += () => SetPlacementMode(false);
@@ -284,12 +287,18 @@ public partial class ExpeditionView : Control
         terrain.AddChild(rangeRing);
         clearCoverage=new StandardMaterial3D { AlbedoColor=new Color("#95d181"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
         blockedCoverage=new StandardMaterial3D { AlbedoColor=new Color("#dd8269"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
-        for(int distance=0;distance<=Run.Plan.Route.Length;distance+=500)
+        foreach(var movement in Enum.GetValues<EnemyMovement>())
         {
-            var point=Run.Plan.Route.PositionAt(distance);
-            var marker=Box(terrain,ToWorld(point)+new Vector3(0,.14f,0),new(.23f,.035f,.23f),new Color("#95d181"));
-            marker.Visible=false;
-            coverageMarkers.Add((point,marker));
+            if(movement!=EnemyMovement.Ground && !Run.Plan.Enemies.Values.Any(e=>e.Movement==movement)) continue;
+            int length=BattlefieldGeometry.TravelLength(Run.Plan.Route,movement);
+            for(int distance=0;distance<=length;distance+=500)
+            {
+                var point=BattlefieldGeometry.PositionAt(Run.Plan.Route,movement,distance);
+                float y=movement==EnemyMovement.Ground?.14f:movement==EnemyMovement.Flying?2.7f:3.05f;
+                var marker=Box(terrain,ToWorld(point)+new Vector3(0,y,0),new(.23f,.035f,.23f),new Color("#95d181"));
+                marker.Visible=false;
+                coverageMarkers.Add((point,marker,movement));
+            }
         }
         // Reuse a bounded visual pool; simulation never waits for VFX.
         for(int i=0;i<damageLife.Length;i++)
@@ -321,6 +330,7 @@ public partial class ExpeditionView : Control
         commanderChoice.SetPressedNoSignal(enabled && placementType==StarterCommander.Id);
         ballistaChoice.SetPressedNoSignal(enabled && placementType==BattleTowerCatalog.Ballista.Id);
         slowingChoice.SetPressedNoSignal(enabled && placementType==BattleTowerCatalog.Slowing.Id);
+        antiAirChoice.SetPressedNoSignal(enabled && placementType==BattleTowerCatalog.AntiAir.Id);
         RefreshPlacement();
         RefreshHud();
     }
@@ -351,6 +361,13 @@ public partial class ExpeditionView : Control
                 Box(root,new(0,.93f,0),new(.32f,.5f,1.04f),new Color("#8e9d9c"));
                 Box(root,new(0,1.1f,-.3f),new(1.3f,.16f,.24f),new Color("#795633"));
             }
+            else if(tower.TypeId==BattleTowerCatalog.AntiAir.Id)
+            {
+                Box(root,new(0,.45f,0),new(.8f,.5f,.8f),new Color("#696e55"));
+                Box(root,new(0,.93f,0),new(.6f,.4f,.6f),new Color("#a6ae77"));
+                for(int i=-1;i<=1;i+=2)
+                    Box(root,new(i*.25f,1.25f,-.13f),new(.18f,.6f,.22f),new Color("#48595b")).RotationDegrees=new Vector3(-30,0,0);
+            }
             else if(tower.TypeId==BattleTowerCatalog.Slowing.Id)
             {
                 Box(root,new(0,.45f,0),new(.8f,.5f,.8f),new Color("#537180"));
@@ -377,6 +394,7 @@ public partial class ExpeditionView : Control
         commanderChoice.SetPressedNoSignal(false);
         ballistaChoice.SetPressedNoSignal(false);
         slowingChoice.SetPressedNoSignal(false);
+        antiAirChoice.SetPressedNoSignal(false);
         selectedTower = Run.TowerAt(point)?.Id;
         RefreshPlacement();
         RefreshHud();
@@ -436,7 +454,7 @@ public partial class ExpeditionView : Control
         var result = Run.CheckPlacement(placementType,p);
         placementGhost.Position = ToWorld(p) + new Vector3(0,.12f,0);
         if(result==TowerPlacementResult.Allowed || result==TowerPlacementResult.InsufficientCoins)
-            ShowCoverage(p,TowerCombat.Stats(default,Run.Headquarters,placementType).Range);
+            ShowCoverage(p,TowerCombat.Stats(default,Run.Headquarters,placementType).Range,placementType);
         else HideCoverage();
         placementGhost.MaterialOverride = new StandardMaterial3D { AlbedoColor = result == TowerPlacementResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475") };
         placementStatus.Text = result switch
@@ -457,16 +475,17 @@ public partial class ExpeditionView : Control
         coverageKey=null;
     }
 
-    private void ShowCoverage(BattlefieldPoint point,int range)
+    private void ShowCoverage(BattlefieldPoint point,int range,string typeId)
     {
-        if(coverageKey==(point,range)) return;
-        coverageKey=(point,range);
+        if(coverageKey==(point,range,typeId)) return;
+        coverageKey=(point,range,typeId);
+        var definition=BattleTowerCatalog.Find(typeId)!;
         foreach(var marker in coverageMarkers)
         {
-            marker.Node.Visible=TowerCombat.SquaredDistance(point,marker.Point)<=(long)range*range;
+            marker.Node.Visible=(marker.Movement==EnemyMovement.Ground?definition.TargetsGround:definition.TargetsAir) && TowerCombat.SquaredDistance(point,marker.Point)<=(long)range*range;
             if(marker.Node.Visible)
                 marker.Node.MaterialOverride=BattlefieldGeometry.HasLineOfSight(point,BattlefieldGeometry.TowerAttackHeight,
-                    marker.Point,BattlefieldGeometry.EnemyHeight(EnemyMovement.Ground),Run.Plan.Obstacles)?clearCoverage:blockedCoverage;
+                    marker.Point,BattlefieldGeometry.EnemyHeight(marker.Movement),Run.Plan.Obstacles)?clearCoverage:blockedCoverage;
         }
     }
 
@@ -692,6 +711,7 @@ public partial class ExpeditionView : Control
         towerChoice.Disabled=terminal;
         ballistaChoice.Disabled=terminal || !Run.HasTowerInLoadout(BattleTowerCatalog.Ballista.Id);
         slowingChoice.Disabled=terminal || !Run.HasTowerInLoadout(BattleTowerCatalog.Slowing.Id);
+        antiAirChoice.Disabled=terminal || !Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id);
         commanderChoice.Disabled=!Run.CanPlaceCommander;
         var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
         bool showTower = selected != null && !terminal;
@@ -709,20 +729,22 @@ public partial class ExpeditionView : Control
             bool fixedCommander=selected.TypeId==StarterCommander.Id;
             bool baseBallista=selected.TypeId==BattleTowerCatalog.Ballista.Id;
             bool baseSlow=selected.TypeId==BattleTowerCatalog.Slowing.Id;
-            selectedDetails.Text=(fixedCommander?Tr("settlement.starter_commander"):baseSlow?Tr("settlement.research_slowing"):baseBallista?Tr("settlement.research_ballista"):string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C))
+            bool baseAir=selected.TypeId==BattleTowerCatalog.AntiAir.Id;
+            selectedDetails.Text=(fixedCommander?Tr("settlement.starter_commander"):baseAir?Tr("settlement.research_anti_air"):baseSlow?Tr("settlement.research_slowing"):baseBallista?Tr("settlement.research_ballista"):string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C))
                 +"\n"+string.Format(Tr("expedition.combat_stats"),stats.Damage,stats.IntervalTicks/10.0,stats.Range/1000.0)
                 +"\n"+string.Format(Tr("expedition.kill_stats"),selected.Kills,selected.DamageDealt,selected.CoinsEarned);
             targeting.Select((int)selected.Priority);
             rangeRing.Position=ToWorld(selected.Position)+new Vector3(0,.14f,0);
             rangeRing.Scale=new Vector3(stats.Range/1000f,.6f,stats.Range/1000f);
-            ShowCoverage(selected.Position,stats.Range);
-            selectedDetails.Text+="\n"+Tr("expedition.ground_coverage");
+            ShowCoverage(selected.Position,stats.Range,selected.TypeId);
+            selectedDetails.Text+="\n"+(baseAir?Tr("expedition.air_coverage"):Tr("expedition.ground_coverage"));
             if(fixedCommander) selectedDetails.Text+="\n"+Tr("expedition.commander_fixed_combat");
             if(baseBallista) selectedDetails.Text+="\n"+Tr("expedition.ballista_info");
             if(baseSlow) selectedDetails.Text+="\n"+Tr("expedition.slowing_info");
+            if(baseAir) selectedDetails.Text+="\n"+Tr("expedition.anti_air_info");
             foreach (var pair in branchButtons)
             {
-                pair.Value.Visible=!fixedCommander && !baseBallista && !baseSlow;
+                pair.Value.Visible=!fixedCommander && !baseBallista && !baseSlow && !baseAir;
                 int branch=pair.Key;
                 int tier=selected.Tiers.At(branch);
                 var result=Run.CheckTowerUpgrade(selected.Id,branch);
@@ -752,6 +774,8 @@ public partial class ExpeditionView : Control
     {
         "scout"=>Tr("expedition.enemy_scout"),
         "guard"=>Tr("expedition.enemy_guard"),
+        "winged-scout"=>Tr("expedition.enemy_winged"),
+        "swift-flier"=>Tr("expedition.enemy_swift"),
         _=>Run.Plan.Enemies.TryGetValue(id,out var definition) && definition.MiniBoss?Tr("expedition.mini_boss"):Tr("expedition.enemy_final")
     };
     private static Vector3 ToWorld(BattlefieldPoint point)=>new(point.X/1000f,0,point.Z/1000f);
@@ -778,6 +802,8 @@ public partial class ExpeditionView : Control
                 float size=def.IsBoss?1.15f:enemy.TypeId=="guard"?.82f:.55f;
                 var color=def.IsBoss?new Color("#9d5161"):enemy.TypeId=="guard"?new Color("#b67b48"):new Color("#c76350");
                 Box(root,new(0,size*.5f+.06f,0),new(size,size,size),color);
+                if(def.Movement!=EnemyMovement.Ground)
+                    Box(root,new(0,size*.5f,0),new(size*2.7f,.12f,size*.7f),def.Movement==EnemyMovement.Flying?new Color("#6f9fa8"):new Color("#b28ad0"));
                 Box(root,new(0,size+.2f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
                 var bar=Box(root,new(0,size+.25f,0),new(1.1f,.05f,.14f),new Color("#94d080"));
                 MeshInstance3D? shieldBar = null;

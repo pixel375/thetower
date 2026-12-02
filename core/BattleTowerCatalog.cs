@@ -14,6 +14,7 @@ public static class BattleTowerCatalog
     public static BattleTowerDefinition Starter { get; } = new("starter-projectile", 550, 30);
     public static BattleTowerDefinition Ballista { get; } = new("heavy-ballista",550,60);
     public static BattleTowerDefinition Slowing { get; } = new("slowing-tower",550,45,Effect:StatusKind.Slow);
+    public static BattleTowerDefinition AntiAir { get; } = new("anti-air-tower",550,50,TargetsGround:false,TargetsAir:true);
     public static BattleTowerDefinition Commander { get; } = new(StarterCommander.Id,550,0);
 
     // Explicit test/preview catalog entry; not a permanent unlock or starter loadout grant.
@@ -21,7 +22,7 @@ public static class BattleTowerCatalog
     public static BattleTowerDefinition BurnPreview { get; } = new("preview-burn",550,30,Effect:StatusKind.Burn);
     public static BattleTowerDefinition PoisonPreview { get; } = new("preview-poison",550,30,Effect:StatusKind.Poison);
     public static BattleTowerDefinition SlowPreview { get; } = new("preview-slow",550,30,Effect:StatusKind.Slow);
-    public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : id == Ballista.Id ? Ballista : id == Slowing.Id ? Slowing : id == Commander.Id ? Commander : id == DualPurpose.Id ? DualPurpose :
+    public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : id == Ballista.Id ? Ballista : id == Slowing.Id ? Slowing : id == AntiAir.Id ? AntiAir : id == Commander.Id ? Commander : id == DualPurpose.Id ? DualPurpose :
         id == BurnPreview.Id ? BurnPreview : id == PoisonPreview.Id ? PoisonPreview : id == SlowPreview.Id ? SlowPreview : null;
 
     // Integer coordinates and axis-aligned square footprints; touching edges is legal.

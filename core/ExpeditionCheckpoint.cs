@@ -10,7 +10,7 @@ public sealed record ExpeditionCheckpoint(string ContentVersion,ExpeditionPhase 
 
 public sealed partial class ExpeditionRun
 {
-    internal ExpeditionCheckpoint CaptureCheckpoint()=>new(ExpeditionPlan.Version,Phase,Health,EncounterIndex,
+    internal ExpeditionCheckpoint CaptureCheckpoint()=>new(Plan.ContentVersion,Phase,Health,EncounterIndex,
         EncounterTick,Spawned,CompletedEncounters,DamageFreeTicks,regenerationTicks,Speed,Auto,Coins,
         nextTowerId,nextEnemyId,clock.FractionalUnits,finalBossDefeated,earnedFinalBoss,BankedRewards,
         AtRiskRewards,CompletionRewards,WaveCoinsEarned,waveReceipts.ToArray(),towers.ToArray(),active.ToArray());
@@ -34,7 +34,7 @@ public sealed partial class ExpeditionRun
         TowerTiers research,ExpeditionCheckpoint c,IEnumerable<string> selectedLoadout)
     {
         ArgumentNullException.ThrowIfNull(c);
-        if(c.ContentVersion!=ExpeditionPlan.Version) throw new NotSupportedException("Unsupported expedition content.");
+        if(c.ContentVersion!=plan.ContentVersion) throw new NotSupportedException("Unsupported expedition content.");
         var r=new ExpeditionRun(plan,selectedLoadout:selectedLoadout,permanentTierSnapshot:new Dictionary<string,TowerTiers>{{BattleTowerCatalog.Starter.Id,research}},
             headquarters:hq,previewRewards:true,starterCommander:true);
         if(!Enum.IsDefined(c.Phase) || c.Health<0 || c.Health>r.MaximumHealth ||

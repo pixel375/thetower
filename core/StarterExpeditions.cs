@@ -18,6 +18,14 @@ public static class StarterExpeditions
         return commanderAssigned?ExpeditionAccess.CommanderAssigned:ExpeditionAccess.Allowed;
     }
 
+    public static ExpeditionPlan RestorePlan(int tier,string version)=> (tier,version) switch
+    {
+        (1,ExpeditionPlan.Version)=>ExpeditionPlan.Starter,
+        (2,ExpeditionPlan.Version)=>ExpeditionPlan.LegacyStarterTierTwo,
+        (2,ExpeditionPlan.AirVersion)=>ExpeditionPlan.StarterTierTwo,
+        _=>throw new NotSupportedException("Unsupported saved expedition content.")
+    };
+
     public static ExpeditionPlan Plan(int tier)=>tier switch
     {
         1=>ExpeditionPlan.Starter,

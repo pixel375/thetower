@@ -1878,6 +1878,7 @@ ExpeditionRun PlayCampaign(int tier)
 {
     var run=campaign.BeginStarterExpedition(tier)!;
     int nextPosition=0;
+    if(tier==2) Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500)),"campaign air defense");
     while(!run.IsTerminal)
     {
         while(run.Coins>=BattleTowerCatalog.Starter.Cost && nextPosition<campaignPositions.Length)
@@ -1910,11 +1911,15 @@ Equal(3L,campaign.Gems,"victory earned gems");
 Equal(true,campaign.FinishExpedition(),"return after T1 victory");
 Equal((int)ExpeditionAccess.Allowed,(int)campaign.CheckExpeditionAccess(2),"T2 access after actual T1 win");
 Equal((int)ExpeditionAccess.Allowed,(int)campaign.CheckExpeditionAccess(1),"T1 replay after win");
+campaign.AdvanceOffline(120);
+Equal((int)UpgradeResult.Allowed,(int)campaign.TryResearchAntiAir(),"campaign earned anti-air recipe");
+Equal((int)UpgradeResult.Complete,(int)campaign.TryResearchAntiAir(),"anti-air one-time research");
 long beforeT2Gold=campaign.Inventory.Get("gold").Quantity;
 long beforeT2Xp=campaign.Experience;
 var campaignT2=PlayCampaign(2);
 Equal((int)ExpeditionPhase.Completed,(int)campaignT2.Phase,"authored L1T2 victory via actual combat");
 Equal(22,campaignT2.CompletedEncounters,"authored T2 complete");
+Equal(true,campaignT2.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"campaign anti-air earns real flying kills");
 Equal(2,campaign.HighestStarterVictory,"owned T2 victory advances progress");
 Equal(beforeT2Gold+campaignT2.BankedRewards.Resources+campaignT2.CompletionRewards.Resources,campaign.Inventory.Get("gold").Quantity,"T2 exact gold settlement");
 Equal(beforeT2Xp+campaignT2.BankedRewards.Xp+campaignT2.CompletionRewards.Xp,campaign.Experience,"T2 exact XP settlement");
@@ -2220,6 +2225,36 @@ try
     Equal(false,slowReloaded.ActiveEnemies[0].Effects.Slow.Active,"slowing expires without source");
 }
 finally {if(Directory.Exists(slowSaveDir)) Directory.Delete(slowSaveDir,true);}
+
+
+// M04.03 authored flying mix and compatibility with the former T2 schedule.
+Equal(ExpeditionPlan.Version,StarterExpeditions.RestorePlan(2,ExpeditionPlan.Version).ContentVersion,"legacy T2 content retained");
+Equal(true,ExpeditionPlan.LegacyStarterTierTwo.Enemies.Values.All(e=>e.Movement==EnemyMovement.Ground),"legacy T2 unchanged");
+Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T2 content version");
+Equal(10,ExpeditionPlan.StarterTierTwo.Encounters.SelectMany(e=>e.Spawns).Count(s=>s.EnemyId=="winged-scout"),"ten ordinary flight spawns");
+Equal(3,ExpeditionPlan.StarterTierTwo.Encounters.SelectMany(e=>e.Spawns).Count(s=>s.EnemyId=="swift-flier"),"three direct flight spawns");
+var aerialFixture=new SettlementSession();
+var aerialLocked=aerialFixture.BeginStarterExpedition()!;
+Equal((int)TowerPlacementResult.NotInLoadout,(int)aerialLocked.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500)),"anti-air locked until paid");
+Equal((int)UpgradeResult.ExpeditionInProgress,(int)aerialFixture.TryResearchAntiAir(),"anti-air research locked during run");
+var aerialPlan=ExpeditionPlan.StarterTierTwo;
+var aerialTargets=new[]{new ExpeditionEnemy(1,"scout",12,1000),new ExpeditionEnemy(2,"winged-scout",12,1000),new ExpeditionEnemy(3,"swift-flier",10,1000)};
+Equal(1L,TowerCombat.SelectTarget(aerialPlan.Route,new(2000,4500),4800,TargetPriority.First,aerialTargets,aerialPlan,BattleTowerCatalog.Ballista)!.Id,"ground tower ignores flying");
+Equal(true,TowerCombat.SelectTarget(aerialPlan.Route,new(2000,4500),4800,TargetPriority.First,aerialTargets,aerialPlan,BattleTowerCatalog.AntiAir)!.Id!=1,"anti-air ignores ground");
+var aerialSavedRun=campaign.BeginStarterExpedition(2)!;
+Equal((int)TowerPlacementResult.Allowed,(int)aerialSavedRun.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500)),"owned air defense checkpoint");
+string aerialDir=Path.Combine(Path.GetTempPath(),"tower-air-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var aerialStore=new SettlementSaveStore(Path.Combine(aerialDir,"civilization.json"));
+    aerialStore.Save(campaign,offlineAnchor,0);
+    var loadedAir=aerialStore.Load()!.Session;
+    Equal(true,loadedAir.AntiAirUnlocked,"anti-air permanent save");
+    Equal(ExpeditionPlan.AirVersion,loadedAir.OwnedExpedition!.Plan.ContentVersion,"authored air content checkpoint");
+    Equal(true,aerialSavedRun.Towers.SequenceEqual(loadedAir.OwnedExpedition.Towers),"air tower restores exactly");
+}
+finally {if(Directory.Exists(aerialDir)) Directory.Delete(aerialDir,true);}
+aerialSavedRun.Withdraw();campaign.FinishExpedition();
 
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

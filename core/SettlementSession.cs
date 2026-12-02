@@ -31,11 +31,13 @@ public sealed partial class SettlementSession
     public TowerTiers StarterUnlocks { get; private set; }
     public bool BallistaUnlocked { get; private set; }
     public bool SlowingUnlocked { get; private set; }
+    public bool AntiAirUnlocked { get; private set; }
     internal string[] OwnedTowerLoadout()
     {
         var ids=new List<string>{BattleTowerCatalog.Starter.Id};
         if(BallistaUnlocked) ids.Add(BattleTowerCatalog.Ballista.Id);
         if(SlowingUnlocked) ids.Add(BattleTowerCatalog.Slowing.Id);
+        if(AntiAirUnlocked) ids.Add(BattleTowerCatalog.AntiAir.Id);
         return ids.ToArray();
     }
     public int HighestStarterVictory { get; private set; }
@@ -174,6 +176,27 @@ public sealed partial class SettlementSession
         var next=Inventory.TryBatch(SlowingResearchCost,[])!;
         long xp=checked(Experience+StarterResearchXp);
         Inventory=next;Experience=xp;SlowingUnlocked=true;
+        return UpgradeResult.Allowed;
+    }
+
+    // Provisional base air defense, no final tier requirements.
+    public static IReadOnlyList<MaterialAmount> AntiAirResearchCost { get; } =
+        Array.AsReadOnly(new MaterialAmount[]{new("wood",3),new("stone",3),new("gold",20)});
+    public UpgradeResult CheckAntiAirResearch()
+    {
+        if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
+        if(AntiAirUnlocked) return UpgradeResult.Complete;
+        var next=Inventory.TryBatch(AntiAirResearchCost,[]);
+        if(next==null) return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+    public UpgradeResult TryResearchAntiAir()
+    {
+        var result=CheckAntiAirResearch();
+        if(result!=UpgradeResult.Allowed) return result;
+        var next=Inventory.TryBatch(AntiAirResearchCost,[])!;
+        long xp=checked(Experience+StarterResearchXp);
+        Inventory=next;Experience=xp;AntiAirUnlocked=true;
         return UpgradeResult.Allowed;
     }
 
@@ -418,7 +441,7 @@ public sealed partial class SettlementSession
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
         w.Int64(starterMiningAssigned?1:0); w.Int64(starterMiningSeconds);
-        w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C); w.Int64(BallistaUnlocked?1:0); w.Int64(SlowingUnlocked?1:0);
+        w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C); w.Int64(BallistaUnlocked?1:0); w.Int64(SlowingUnlocked?1:0); w.Int64(AntiAirUnlocked?1:0);
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));
         w.Count(Inventory.Materials.Count);
         foreach (var stock in Inventory.Materials.Values.OrderBy(x => x.Id, StringComparer.Ordinal))
