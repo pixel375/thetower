@@ -47,6 +47,11 @@ public partial class ExpeditionView : Control
     private readonly List<MeshInstance3D> shotTracers = new();
     private double shotVisibleSeconds;
     public int VisibleShots => shotTracers.Count(n=>n.Visible);
+    private readonly List<Label3D> damageLabels=new();
+    private readonly double[] damageLife=new double[32];
+    private int nextDamageLabel;
+    public int VisibleDamageNumbers=>damageLabels.Count(n=>n.Visible);
+    public bool BossBarVisible=>bossHealth.Visible;
     private readonly Dictionary<int, Button> branchButtons = new();
     public bool UpgradeControlsVisible => upgradeButtons.Visible;
     private MeshInstance3D placementGhost = null!;
@@ -162,6 +167,9 @@ public partial class ExpeditionView : Control
             if(!Run.IsTerminal)
             {
                 Run.Withdraw();
+                foreach(var label in damageLabels) label.Visible=false;
+                System.Array.Clear(damageLife);
+                foreach(var tracer in shotTracers) tracer.Visible=false;
                 RefreshPlacement();
                 RefreshHud();
             }
@@ -229,6 +237,13 @@ public partial class ExpeditionView : Control
             coverageMarkers.Add((point,marker));
         }
         // Reuse a bounded visual pool; simulation never waits for VFX.
+        for(int i=0;i<damageLife.Length;i++)
+        {
+            var number=new Label3D { Visible=false, Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,
+                FontSize=36, OutlineSize=8, PixelSize=.009f };
+            terrain.AddChild(number);
+            damageLabels.Add(number);
+        }
         for(int i=0;i<24;i++)
         {
             var tracer=Box(terrain,Vector3.Zero,new(.06f,.06f,1),new Color("#ffdb75"));
@@ -402,6 +417,7 @@ public partial class ExpeditionView : Control
         {
             SyncEnemies();
             ShowShots();
+            ShowDamageNumbers();
             RefreshPlacement();
             RefreshHud();
         }
@@ -414,6 +430,14 @@ public partial class ExpeditionView : Control
         {
             shotVisibleSeconds-=delta;
             if(shotVisibleSeconds<=0) foreach(var tracer in shotTracers) tracer.Visible=false;
+        }
+        for(int i=0;i<damageLabels.Count;i++)
+        {
+            if(damageLife[i]<=0) continue;
+            damageLife[i]=Math.Max(0,damageLife[i]-delta);
+            var label=damageLabels[i];
+            label.Position+=Vector3.Up*(float)delta*.75f;
+            label.Visible=damageLife[i]>0;
         }
         AdvancePreview(TimeSpan.FromSeconds(delta));
         var focused = GetViewport().GuiGetFocusOwner();
@@ -504,6 +528,21 @@ public partial class ExpeditionView : Control
         shotVisibleSeconds=.12;
     }
 
+    private void ShowDamageNumbers()
+    {
+        foreach(var hit in Run.RecentDamage.TakeLast(damageLabels.Count))
+        {
+            int index=nextDamageLabel;
+            nextDamageLabel=(nextDamageLabel+1)%damageLabels.Count;
+            var number=damageLabels[index];
+            number.Text=hit.Damage.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            number.Modulate=hit.StatusPulse?new Color("#ffbc82"):new Color("#fff4cf");
+            number.Position=ToWorld(hit.Position)+new Vector3(0,hit.Height/1000f+1.2f,0);
+            number.Visible=true;
+            damageLife[index]=.55;
+        }
+    }
+
     private void RefreshHud()
     {
         health.Text=string.Format(Tr("expedition.health"),Run.Health,Run.MaximumHealth);
@@ -526,8 +565,9 @@ public partial class ExpeditionView : Control
             name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
         rewardSummary.Visible=Run.RewardPreviewEnabled;
         rewardSummary.Text=RewardLine(Tr("expedition.banked"),Run.BankedRewards)+"\n"+
-            RewardLine(Tr("expedition.at_risk"),Run.AtRiskRewards)+"\n"+
-            RewardLine(Tr("expedition.completion"),Run.CompletionRewards);
+            RewardLine(Tr("expedition.at_risk"),Run.AtRiskRewards+Run.PendingVictoryRewards)+"\n"+
+            RewardLine(Tr("expedition.completion"),Run.CompletionRewards)+"\n"+
+            string.Format(Tr("expedition.wave_coins"),Run.WaveCoinsEarned);
         status.Text=Run.Phase switch
         {
             ExpeditionPhase.Completed=>Tr("expedition.completed"),

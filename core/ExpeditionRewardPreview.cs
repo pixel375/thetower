@@ -20,3 +20,6 @@ public static class ExpeditionRewardPreview
     public static PreviewRewards Victory(HeadquartersCombatSnapshot hq) =>
         new(HeadquartersCombatSnapshot.ApplyAdditivePercent(40,hq.ResourceYieldBonusPercent),20,1,3);
 }
+
+public readonly record struct PreviewWaveReceipt(int EncounterIndex, PreviewRewards Rewards, int CompletionCoins);
+public readonly record struct DamageFeedback(long EnemyId, BattlefieldPoint Position, int Damage, int Height, bool StatusPulse);

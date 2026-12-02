@@ -27,6 +27,13 @@ public sealed class ExpeditionRun
     public PreviewRewards AtRiskRewards { get; private set; }
     public PreviewRewards CompletionRewards { get; private set; }
     private bool earnedFinalBoss;
+    private readonly List<PreviewWaveReceipt> waveReceipts=new();
+    public IReadOnlyList<PreviewWaveReceipt> WaveReceipts=>waveReceipts.AsReadOnly();
+    public int WaveCoinsEarned { get; private set; }
+    public PreviewRewards PendingVictoryRewards => RewardPreviewEnabled && earnedFinalBoss && !IsTerminal
+        ? ExpeditionRewardPreview.Victory(Headquarters):default;
+    private readonly List<DamageFeedback> damageFeedback=new();
+    public IReadOnlyList<DamageFeedback> RecentDamage=>damageFeedback.AsReadOnly();
     public int Speed { get; private set; } = 1;
     public bool Auto { get; private set; }
     public int Coins { get; private set; } = BattleTowerCatalog.PreviewStartingCoins;
@@ -56,11 +63,15 @@ public sealed class ExpeditionRun
         // A captured coin modifier must not invalidate the authored run coin bound.
         long maximumCoins=BattleTowerCatalog.PreviewStartingCoins;
         foreach (var encounter in Plan.Encounters)
+        {
+            if(RewardPreviewEnabled) maximumCoins+=encounter.CompletionCoins;
+            if(maximumCoins>int.MaxValue) throw new ArgumentException("Captured completion rewards exceed run coin capacity.",nameof(headquarters));
             foreach(var spawn in encounter.Spawns)
             {
                 maximumCoins += Headquarters.KillCoins(Plan.Enemies[spawn.EnemyId].KillCoins);
                 if(maximumCoins>int.MaxValue) throw new ArgumentException("Captured reward modifiers exceed run coin capacity.",nameof(headquarters));
             }
+        }
         loadout = new HashSet<string>(selectedLoadout ?? new[] { BattleTowerCatalog.Starter.Id }, StringComparer.Ordinal);
         if (loadout.Any(id => BattleTowerCatalog.Find(id) == null)) throw new ArgumentException("Unknown tower in preview loadout.");
         if (permanentTierSnapshot != null)
@@ -201,6 +212,7 @@ public sealed class ExpeditionRun
         AtRiskRewards=default;
         Phase=ExpeditionPhase.Withdrawn;
         recentShots.Clear();
+        damageFeedback.Clear();
         return true;
     }
 
@@ -216,6 +228,7 @@ public sealed class ExpeditionRun
         if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
         if (Phase != ExpeditionPhase.Active || Speed == 0) return 0;
         recentShots.Clear();
+        damageFeedback.Clear();
         long budget = clock.Accumulate(elapsed, Speed);
         long executed = 0;
         while (executed < budget && Phase == ExpeditionPhase.Active)
@@ -229,7 +242,9 @@ public sealed class ExpeditionRun
     public bool ApplyDamage(long id, int damage)
     {
         if (damage <= 0) throw new ArgumentOutOfRangeException(nameof(damage));
-        if (Phase != ExpeditionPhase.Active || Speed == 0) return false;
+        // The direct-damage reducer is a test seam only; it must not be usable
+        // in reward-enabled simulations, even for ordinary kills.
+        if (RewardPreviewEnabled || Phase != ExpeditionPhase.Active || Speed == 0) return false;
         int index = active.FindIndex(e => e.Id == id);
         if (index < 0) return false;
         var enemy = active[index];
@@ -254,6 +269,14 @@ public sealed class ExpeditionRun
     // Status pulses are resolved before movement, after the scheduled regeneration tick.
     // Existing effects survive a sale; earned coins remain run-local, but a sold tower
     // no longer has a displayed instance to receive attribution.
+    private void RecordDamage(ExpeditionEnemy enemy, ExpeditionEnemyDefinition def, int damage, bool pulse)
+    {
+        if(damage<=0) return;
+        if(damageFeedback.Count==256) damageFeedback.RemoveAt(0);
+        damageFeedback.Add(new(enemy.Id,BattlefieldGeometry.PositionAt(Plan.Route,def.Movement,enemy.Distance),damage,
+            BattlefieldGeometry.EnemyHeight(def.Movement),pulse));
+    }
+
     private bool ResolveStatusPulse(long enemyId, StatusEffect effect)
     {
         if (!effect.Active || effect.PulseTicks != 1) return false;
@@ -262,6 +285,7 @@ public sealed class ExpeditionRun
         var enemy=active[index];
         var def=Plan.Enemies[enemy.TypeId];
         var hit=EnemyDefense.ResolvePhysical(effect.Magnitude,0,enemy.Health,enemy.Shield);
+        RecordDamage(enemy,def,hit.TotalDamage,true);
         bool killed=hit.HealthDamage==enemy.Health;
         int earned=killed?Headquarters.KillCoins(def.KillCoins):0;
         int nextCoins=checked(Coins+earned);
@@ -299,6 +323,7 @@ public sealed class ExpeditionRun
             var definition = Plan.Enemies[enemy.TypeId];
             var hit = EnemyDefense.ResolvePhysical(stats.Damage, definition.Armor, enemy.Health, enemy.Shield);
             int damage = hit.TotalDamage;
+            RecordDamage(enemy,definition,damage,false);
             bool killed = hit.HealthDamage == enemy.Health;
             int earned = killed ? Headquarters.KillCoins(definition.KillCoins) : 0;
             int nextCoins = checked(Coins + earned);
@@ -400,7 +425,17 @@ public sealed class ExpeditionRun
             Phase = ExpeditionPhase.Completed;
             return;
         }
-        BankedRewards+=AtRiskRewards;
+        if(RewardPreviewEnabled)
+        {
+            int nextCoins=checked(Coins+wave.CompletionCoins);
+            int nextWaveCoins=checked(WaveCoinsEarned+wave.CompletionCoins);
+            var nextBank=BankedRewards+AtRiskRewards;
+            // A receipt is an in-memory diagnostic witness, not an issuance API.
+            waveReceipts.Add(new(EncounterIndex,AtRiskRewards,wave.CompletionCoins));
+            Coins=nextCoins;
+            WaveCoinsEarned=nextWaveCoins;
+            BankedRewards=nextBank;
+        }
         AtRiskRewards=default;
         EncounterIndex++;
         Phase = ExpeditionPhase.Preparation;

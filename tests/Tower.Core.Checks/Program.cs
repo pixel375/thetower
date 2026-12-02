@@ -1556,9 +1556,9 @@ var bossDefs=new ExpeditionEnemyDefinition[]{
     new("bank-final",1,100,2,true,0)
 };
 var bossWaves=Enumerable.Range(0,22).Select(i=>i==10?
-    new ExpeditionEncounter(false,[new(0,"bank-mini"),new(20,"bank-unit")],miniBoss:true):
+    new ExpeditionEncounter(false,[new(0,"bank-mini"),new(20,"bank-unit")],miniBoss:true,completionCoins:5):
     i==21?new ExpeditionEncounter(true,[new(0,"bank-final"),new(20,"bank-unit")]):
-    new ExpeditionEncounter(false,[new(0,"bank-unit")])).ToArray();
+    new ExpeditionEncounter(false,[new(0,"bank-unit")],completionCoins:5)).ToArray();
 var bossPlan=new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,bossWaves);
 Equal(20,bossPlan.OrdinaryWaveCount,"two ten-wave boss sets");
 Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,bossWaves.Take(21)),"incomplete boss set rejected");
@@ -1572,7 +1572,9 @@ var bossBank=new ExpeditionRun(bossPlan,headquarters:hqBoosted,previewRewards:tr
 Equal((int)TowerPlacementResult.Allowed,(int)bossBank.TryPlaceTower(starterTower,new(2000,4500)),"boss bank tower placed");
 for(int i=0;i<10;i++){bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(2));}
 Equal(new PreviewRewards(210,50,0,0),bossBank.BankedRewards,"ordinary completed waves bank only resources and XP");
-Equal(110,bossBank.Coins,"ordinary enemy coins only");
+Equal(160,bossBank.Coins,"ordinary enemy coins and completed-wave bonus");
+Equal(50,bossBank.WaveCoinsEarned,"ten wave coin bonuses");
+Equal(10,bossBank.WaveReceipts.Count,"one receipt per completed ordinary wave");
 bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(1));
 Equal(new PreviewRewards(42,5,1,1),bossBank.AtRiskRewards,"mini-boss rewards at risk until accompanying units resolved");
 Equal(new PreviewRewards(210,50,0,0),bossBank.BankedRewards,"mini-boss not banked early");
@@ -1583,6 +1585,7 @@ int coinsBeforeFinal=bossBank.Coins;
 bossBank.StartWave();bossBank.AdvanceHost(TimeSpan.FromSeconds(1));
 Equal(coinsBeforeFinal,bossBank.Coins,"final boss kill awards no coins");
 Equal(default(PreviewRewards),bossBank.CompletionRewards,"final boss loot waits for full victory");
+Equal(new PreviewRewards(42,20,1,3),bossBank.PendingVictoryRewards,"defeated final boss payout visible at risk");
 bossBank.AdvanceHost(TimeSpan.FromSeconds(3));
 Equal((int)ExpeditionPhase.Completed,(int)bossBank.Phase,"final boss and ordinary resolved");
 Equal(new PreviewRewards(42,20,1,3),bossBank.CompletionRewards,"completion preview once");
@@ -1611,6 +1614,42 @@ Equal((int)ExpeditionPhase.Failed,(int)breachBossRun.Phase,"final breach fails e
 Equal(true,breachBossRun.Health>0,"final breach survivor still fails");
 Equal(default(PreviewRewards),breachBossRun.CompletionRewards,"failed run no victory");
 Equal(new PreviewRewards(420,105,0,0),breachBossRun.BankedRewards,"failure preserves prior bank");
+
+// M03.05 wave coin receipts and reward-enabled test seam isolation.
+Equal(105,bossBank.WaveCoinsEarned,"all non-final encounters pay exactly once");
+Equal(21,bossBank.WaveReceipts.Count,"no duplicated final wave receipt");
+Equal(true,bossBank.WaveReceipts.Select(r=>r.EncounterIndex).SequenceEqual(Enumerable.Range(0,21)),"receipt order stable");
+Equal(bossBank.BankedRewards,bossBank.WaveReceipts.Aggregate(default(PreviewRewards),(sum,r)=>sum+r.Rewards),"bank equals receipt sum");
+Equal(bossBank.WaveCoinsEarned,bossBank.WaveReceipts.Sum(r=>r.CompletionCoins),"wave coin sum exact");
+Equal(default(PreviewRewards),bossBank.PendingVictoryRewards,"victory clears at-risk bonus");
+Equal(50,bossWithdraw.WaveCoinsEarned,"withdraw unfinished mini-boss no wave coins");
+Equal(10,bossWithdraw.WaveReceipts.Count,"withdraw no unfinished receipt");
+Equal(105,breachBossRun.WaveCoinsEarned,"surviving encounters earn wave coins; final failure no bonus");
+var rewardSeam=new ExpeditionRun(bossPlan,previewRewards:true);
+rewardSeam.StartWave();rewardSeam.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(false,rewardSeam.ApplyDamage(rewardSeam.ActiveEnemies.Single().Id,int.MaxValue),"reward mode blocks test damage");
+Equal(1,rewardSeam.ActiveEnemies.Single().Health,"test damage leaves enemy untouched");
+Equal(0,rewardSeam.WaveReceipts.Count,"unfinished wave no receipt");
+Equal(120,rewardSeam.Coins,"no premature wave coin");
+rewardSeam.SetSpeed(0);rewardSeam.AdvanceHost(TimeSpan.FromHours(1));
+Equal(120,rewardSeam.Coins,"paused no wave coin generation");
+Equal(true,rewardSeam.Withdraw(),"paused withdrawal");
+Equal(default(PreviewRewards),rewardSeam.AtRiskRewards,"paused withdrawal clears pending reward");
+Throws<ArgumentOutOfRangeException>(()=>new ExpeditionEncounter(false,[new(0,"bank-unit")],completionCoins:-1),"negative wave bonus rejected");
+Throws<ArgumentOutOfRangeException>(()=>new ExpeditionEncounter(true,[new(0,"bank-final")],completionCoins:1),"final encounter cannot award completion coins");
+var hugeBonusWaves=bossWaves.ToArray();
+hugeBonusWaves[0]=new(false,[new(0,"bank-unit")],completionCoins:int.MaxValue);
+Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,bossDefs,hugeBonusWaves),"wave coins counted in authored capacity");
+var damageWitness=new ExpeditionRun(QcEffectPlan(3,3,0,7),selectedLoadout:[burnId]);
+damageWitness.TryPlaceTower(burnId,new(2000,4500));damageWitness.StartWave();
+damageWitness.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(1,damageWitness.RecentDamage.Count,"direct hit feedback");
+Equal(1,damageWitness.RecentDamage[0].Damage,"actual post-armor hit feedback");
+Equal(false,damageWitness.RecentDamage[0].StatusPulse,"direct feedback kind");
+damageWitness.SellTower(1);
+damageWitness.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(true,damageWitness.RecentDamage.Any(d=>d.StatusPulse && d.Damage==2),"status pulse feedback survives sale");
+Equal(true,damageWitness.RecentDamage.Count<=256,"visual feedback bounded");
 
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

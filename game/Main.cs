@@ -987,7 +987,7 @@ public partial class Main : Control
             battlefield.InspectTower(new BattlefieldPoint(3000,4500));
             battlefield.SetSpeed(1);
             if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
-                battlefield.Run.Towers[0].DamageDealt != 4 || battlefield.VisibleShots != 1 ||
+                battlefield.Run.Towers[0].DamageDealt != 4 || battlefield.VisibleShots != 1 || battlefield.VisibleDamageNumbers != 1 ||
                 battlefield.Run.ActiveEnemies[0].Health != 8)
             {
                 GD.PushError("Actual tower attack or visual shot smoke failed.");
@@ -1026,6 +1026,24 @@ public partial class Main : Control
                 shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
             {
                 GD.PushError("Shield depletion indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // The direct damage seam is available only in this non-reward test
+            // fixture. Drive the actual final encounter and its master bar.
+            shieldView.Run.ApplyDamage(shieldView.Run.ActiveEnemies[0].Id,int.MaxValue);
+            shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            for(int i=1;i<10;i++)
+            {
+                shieldView.StartWave();
+                shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+                shieldView.Run.ApplyDamage(shieldView.Run.ActiveEnemies[0].Id,int.MaxValue);
+                shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            }
+            if(!shieldView.StartWave() || shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(200))!=2 ||
+                !shieldView.BossBarVisible || shieldView.Run.EncounterIndex!=10)
+            {
+                GD.PushError("Final boss master health bar smoke failed.");
                 GetTree().Quit(1);
                 return;
             }

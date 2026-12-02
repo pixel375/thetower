@@ -60,9 +60,10 @@ public sealed class ExpeditionEncounter
 {
     public bool Final { get; }
     public bool MiniBoss { get; }
+    public int CompletionCoins { get; }
     public IReadOnlyList<ScheduledEnemy> Spawns { get; }
 
-    public ExpeditionEncounter(bool final, IEnumerable<ScheduledEnemy> spawns, bool miniBoss = false)
+    public ExpeditionEncounter(bool final, IEnumerable<ScheduledEnemy> spawns, bool miniBoss = false, int completionCoins = 0)
     {
         ArgumentNullException.ThrowIfNull(spawns);
         var copy = spawns.ToArray();
@@ -76,8 +77,10 @@ public sealed class ExpeditionEncounter
             previous = spawn.Tick;
         }
         if(final && miniBoss) throw new ArgumentException("A boss encounter cannot be both intermediate and final.");
+        if(completionCoins<0 || (final && completionCoins!=0)) throw new ArgumentOutOfRangeException(nameof(completionCoins));
         Final = final;
         MiniBoss = miniBoss;
+        CompletionCoins=completionCoins;
         Spawns = Array.AsReadOnly(copy);
     }
 }
@@ -85,7 +88,7 @@ public sealed class ExpeditionEncounter
 /// <summary>Starter level-one tier-one fixed content. Values are illustrative, not final balance.</summary>
 public sealed class ExpeditionPlan
 {
-    public const string Version = "starter-expedition-v4";
+    public const string Version = "starter-expedition-v5";
     public BattlefieldRoute Route { get; }
     public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
@@ -124,6 +127,8 @@ public sealed class ExpeditionPlan
             bool boundary=i%11==10, final=i==waves.Length-1;
             if (wave.Final != final || wave.MiniBoss != (boundary && !final))
                 throw new ArgumentException("Invalid standard boss encounter position.");
+            maximumRunCoins += wave.CompletionCoins;
+            if(maximumRunCoins>int.MaxValue) throw new ArgumentException("Encounter completion coins exceed run coin capacity.",nameof(encounters));
             int bosses = 0, miniBosses=0, ordinary = 0;
             foreach (var spawn in wave.Spawns)
             {
@@ -151,7 +156,7 @@ public sealed class ExpeditionPlan
             var spawns = new List<ScheduledEnemy>();
             for (int i = 0; i < 3 + wave; i++)
                 spawns.Add(new(i * 12, wave >= 4 && i % 3 == 2 ? "guard" : "scout"));
-            yield return new(false, spawns);
+            yield return new(false, spawns, completionCoins:5);
         }
         yield return new(true, new ScheduledEnemy[]
         {
