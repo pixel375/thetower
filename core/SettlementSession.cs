@@ -12,7 +12,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v6";
+    public const string RulesVersion = "settlement-industry-v7";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -26,6 +26,10 @@ public sealed class SettlementSession
     public int PlayerLevel => 1;
     public int HeadquartersLevel { get; private set; } = 1;
     public int MaximumUpgradeTier => SettlementProgression.MaximumTier(HeadquartersLevel);
+    // Independent permanent tier state belongs to the settlement; actual paid
+    // purchase commands and durable persistence are deliberately not granted yet.
+    public HeadquartersCombatTiers CombatTiers { get; private set; }
+    public HeadquartersCombatSnapshot CaptureCombatHeadquarters() => HeadquartersCombatSnapshot.Capture(HeadquartersLevel,CombatTiers);
 
     public static IReadOnlyList<ExtractionDefinition> Definitions { get; } = Array.AsReadOnly(new[]
     {
@@ -179,6 +183,7 @@ public sealed class SettlementSession
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
+        foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));
         w.Count(Inventory.Materials.Count);
         foreach (var stock in Inventory.Materials.Values.OrderBy(x => x.Id, StringComparer.Ordinal))
         {

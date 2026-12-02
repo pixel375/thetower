@@ -11,7 +11,10 @@ public sealed class ExpeditionRun
 {
     public const int TicksPerSecond = 10;
     public ExpeditionPlan Plan { get; }
-    public int MaximumHealth { get; }
+    public HeadquartersCombatSnapshot Headquarters { get; }
+    public int MaximumHealth => Headquarters.MaximumHealth;
+    public int DamageFreeTicks { get; private set; }
+    private int regenerationTicks;
     public int Health { get; private set; }
     public int EncounterIndex { get; private set; }
     public int EncounterTick { get; private set; }
@@ -35,11 +38,22 @@ public sealed class ExpeditionRun
     public IReadOnlyList<ExpeditionEnemy> ActiveEnemies => active.AsReadOnly();
 
     public ExpeditionRun(ExpeditionPlan plan, int maximumHealth = 100, IEnumerable<string>? selectedLoadout = null,
-        IReadOnlyDictionary<string, TowerTiers>? permanentTierSnapshot = null)
+        IReadOnlyDictionary<string, TowerTiers>? permanentTierSnapshot = null,
+        HeadquartersCombatSnapshot? headquarters = null)
     {
         Plan = plan ?? throw new ArgumentNullException(nameof(plan));
-        if (maximumHealth <= 0) throw new ArgumentOutOfRangeException(nameof(maximumHealth));
-        Health = MaximumHealth = maximumHealth;
+        if (maximumHealth <= 0 || (headquarters != null && maximumHealth != 100))
+            throw new ArgumentOutOfRangeException(nameof(maximumHealth));
+        Headquarters = headquarters ?? HeadquartersCombatSnapshot.Legacy(maximumHealth);
+        Health = MaximumHealth;
+        // A captured coin modifier must not invalidate the authored run coin bound.
+        long maximumCoins=BattleTowerCatalog.PreviewStartingCoins;
+        foreach (var encounter in Plan.Encounters)
+            foreach(var spawn in encounter.Spawns)
+            {
+                maximumCoins += Headquarters.KillCoins(Plan.Enemies[spawn.EnemyId].KillCoins);
+                if(maximumCoins>int.MaxValue) throw new ArgumentException("Captured reward modifiers exceed run coin capacity.",nameof(headquarters));
+            }
         loadout = new HashSet<string>(selectedLoadout ?? new[] { BattleTowerCatalog.Starter.Id }, StringComparer.Ordinal);
         if (loadout.Any(id => BattleTowerCatalog.Find(id) == null)) throw new ArgumentException("Unknown tower in preview loadout.");
         if (permanentTierSnapshot != null)
@@ -124,8 +138,8 @@ public sealed class ExpeditionRun
         if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return false;
         int index = towers.FindIndex(t => t.Id == id);
         if (index < 0) return false;
-        // Provisional floor 50% of actually invested run coins. No relocation.
-        int next = checked(Coins + towers[index].InvestedCoins / 2);
+        // Refund uses the captured permanent HQ modifier, floor and no relocation.
+        int next = checked(Coins + Headquarters.Refund(towers[index].InvestedCoins));
         towers.RemoveAt(index);
         Coins = next;
         return true;
@@ -209,7 +223,7 @@ public sealed class ExpeditionRun
         var def=Plan.Enemies[enemy.TypeId];
         var hit=EnemyDefense.ResolvePhysical(effect.Magnitude,0,enemy.Health,enemy.Shield);
         bool killed=hit.HealthDamage==enemy.Health;
-        int earned=killed?def.KillCoins:0;
+        int earned=killed?Headquarters.KillCoins(def.KillCoins):0;
         int nextCoins=checked(Coins+earned);
         int source=towers.FindIndex(t=>t.Id==effect.SourceId);
         if(source>=0)
@@ -239,14 +253,14 @@ public sealed class ExpeditionRun
                 towers[i] = tower;
                 if (tower.CooldownTicks > 0) continue;
             }
-            var stats = TowerCombat.Stats(tower.Tiers);
+            var stats = TowerCombat.Stats(tower.Tiers, Headquarters);
             var enemy = TowerCombat.SelectTarget(Plan.Route, tower.Position, stats.Range, tower.Priority, active, Plan, BattleTowerCatalog.Find(tower.TypeId)!);
             if (enemy == null) continue;
             var definition = Plan.Enemies[enemy.TypeId];
             var hit = EnemyDefense.ResolvePhysical(stats.Damage, definition.Armor, enemy.Health, enemy.Shield);
             int damage = hit.TotalDamage;
             bool killed = hit.HealthDamage == enemy.Health;
-            int earned = killed ? definition.KillCoins : 0;
+            int earned = killed ? Headquarters.KillCoins(definition.KillCoins) : 0;
             int nextCoins = checked(Coins + earned);
             var nextTower = tower with {
                 CooldownTicks = stats.IntervalTicks,
@@ -285,7 +299,8 @@ public sealed class ExpeditionRun
             active.Add(new(nextEnemyId++, def.Id, def.Health, 0, def.Shield));
         }
 
-        // Stable instance order. Movement/breach first, then attacks by tower id.
+        bool damaged=false;
+        // Stable instance order. Movement/breach first, then regeneration and attacks by tower id.
         for (int i = 0; i < active.Count;)
         {
             var enemy = active[i];
@@ -304,6 +319,8 @@ public sealed class ExpeditionRun
                 continue;
             }
             Health = Math.Max(0, Health - BreachDamage(enemy.Health, def.Health, def.MaximumBreachDamage));
+            damaged=true;
+            DamageFreeTicks=regenerationTicks=0;
             active.RemoveAt(i);
             if (Health == 0 || def.FinalBoss)
             {
@@ -312,6 +329,18 @@ public sealed class ExpeditionRun
             }
         }
 
+        // A damaging tick never heals. Complete the damage-free delay, then
+        // credit full one-second active-tick pulses. Preparation/pause never
+        // reach this function; fractional healing progress survives wave gaps.
+        if(!damaged && Health<MaximumHealth && Headquarters.RegenerationPerSecond>0)
+        {
+            if(DamageFreeTicks<Headquarters.RegenerationDelayTicks) DamageFreeTicks++;
+            else if(++regenerationTicks==TicksPerSecond)
+            {
+                Health=(int)Math.Min(MaximumHealth,(long)Health+Headquarters.RegenerationPerSecond);
+                regenerationTicks=0;
+            }
+        }
         ResolveTowerAttacks();
         EncounterTick++;
         if (Spawned != wave.Spawns.Count || active.Count != 0) return;

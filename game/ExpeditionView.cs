@@ -13,6 +13,13 @@ public partial class ExpeditionView : Control
     // Disposable preview eligibility only; no actual civilization unlock.
     public ExpeditionRun Run { get; private set; } = new(ExpeditionPlan.Starter,
         permanentTierSnapshot: new Dictionary<string,TowerTiers> { [BattleTowerCatalog.Starter.Id] = new(5,5,5) });
+    public void ConfigureHeadquarters(HeadquartersCombatSnapshot headquarters)
+    {
+        if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
+        Run=new ExpeditionRun(ExpeditionPlan.Starter,
+            permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=new(5,5,5)},
+            headquarters:headquarters);
+    }
     public void ConfigureDefenseSmoke(ExpeditionPlan plan, string? towerId = null)
     {
         if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
@@ -511,8 +518,8 @@ public partial class ExpeditionView : Control
         placementStatus.Visible = !showTower;
         if (showTower && selected != null)
         {
-            sellTower.Text=string.Format(Tr("expedition.sell_refund"),selected.InvestedCoins/2);
-            var stats=TowerCombat.Stats(selected.Tiers);
+            sellTower.Text=string.Format(Tr("expedition.sell_refund"),Run.Headquarters.Refund(selected.InvestedCoins));
+            var stats=TowerCombat.Stats(selected.Tiers,Run.Headquarters);
             selectedDetails.Text=string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C)
                 +"\n"+string.Format(Tr("expedition.combat_stats"),stats.Damage,stats.IntervalTicks/10.0,stats.Range/1000.0)
                 +"\n"+string.Format(Tr("expedition.kill_stats"),selected.Kills,selected.DamageDealt,selected.CoinsEarned);

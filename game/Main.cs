@@ -610,6 +610,7 @@ public partial class Main : Control
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
             expedition = new ExpeditionView();
+            expedition.ConfigureHeadquarters(session.CaptureCombatHeadquarters());
             expedition.ReturnRequested += CloseExpedition;
             AddChild(expedition);
         }
