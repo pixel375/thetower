@@ -88,7 +88,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.10")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.11")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -280,9 +280,10 @@ func _make_view(parent: Node) -> Dictionary:
 func _refresh_files() -> void:
 	var selected := "" if source.selected <= 0 else source.get_item_text(source.selected)
 	source.clear()
-	source.add_item("Built-in concepts")
+	source.add_item("Built-in diagnostics")
 	local_paths.clear()
-	_read_generated_catalog()
+	catalog_count = 0
+	catalog_status = "Legacy concepts retired"
 	_read_reference_catalog()
 	_read_extraction_catalog()
 	_read_landmark_catalog()
@@ -292,14 +293,24 @@ func _refresh_files() -> void:
 		var files := dir.get_files()
 		files.sort()
 		for filename in files:
-			if filename.get_extension().to_lower() == "glb" and local_paths.size() < 100:
+			if filename.get_extension().to_lower() == "glb" and not _is_legacy_concept(filename) and local_paths.size() < 100:
 				local_paths.append(MODEL_DIR.path_join(filename))
 				source.add_item("Local · " + filename)
 	source.select(0)
+	if not OS.get_cmdline_user_args().has("--studio-smoke"):
+		if mixed_index > 0:
+			source.select(mixed_index)
+		elif reference_start > 0:
+			source.select(reference_start)
 	for i in range(1,source.item_count):
 		if source.get_item_text(i) == selected:
 			source.select(i)
 	_rebuild()
+
+func _is_legacy_concept(filename: String) -> bool:
+	var pattern := RegEx.new()
+	pattern.compile("^concept_(tower|extraction)_[ABCD]_(primitive|industrial)[.]glb$")
+	return pattern.search(filename) != null
 
 func _read_generated_catalog() -> void:
 	catalog_count = 0
