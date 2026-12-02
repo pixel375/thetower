@@ -1,0 +1,536 @@
+extends Control
+
+const Concepts = preload("res://concepts.gd")
+const MODEL_DIR = "user://models"
+const REPORT_DIR = "user://reports"
+const MAX_GLB_BYTES = 32 * 1024 * 1024
+var family: OptionButton
+var style: OptionButton
+var compare_style: OptionButton
+var technology: OptionButton
+var lod: OptionButton
+var camera_angle: OptionButton
+var source: OptionButton
+var speed: OptionButton
+var clip: OptionButton
+var stress: OptionButton
+var comparison: CheckButton
+var shadow: CheckButton
+var ground: CheckButton
+var orbit: CheckButton
+var info: Label
+var status: Label
+var caption_a: Label
+var caption_b: Label
+var view_a: Dictionary
+var view_b: Dictionary
+var pane_b: VBoxContainer
+var local_paths: Array[String] = []
+var zoom := 6.5
+var yaw := 15.0
+var elevation := 60.0
+var time := 0.0
+var elapsed := 0.0
+var imported := false
+var error_text := ""
+var rebuilding := false
+var busy := false
+
+func _ready() -> void:
+	Engine.max_fps = 60
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MODEL_DIR))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR))
+	var theme_local := Theme.new()
+	theme_local.default_font_size = 18
+	theme = theme_local
+	var bg := ColorRect.new()
+	bg.color = Color("17222b")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var outer := MarginContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge in ["left","right","top","bottom"]:
+		outer.add_theme_constant_override("margin_"+edge, 14)
+	add_child(outer)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 10)
+	outer.add_child(stack)
+	var header := HBoxContainer.new()
+	stack.add_child(header)
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO")
+	title.add_theme_font_size_override("font_size",26)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(header,"Reset camera",_reset_camera)
+	_button(header,"Export report",_export_report)
+	_button(header,"Quit",func(): get_tree().quit())
+	var main := HBoxContainer.new()
+	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation",12)
+	stack.add_child(main)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 240
+	main.add_child(left)
+	_label(left,"CATALOG")
+	source = _option(left,"Source",["Built-in concepts"])
+	_button(left,"Refresh local GLBs",_refresh_files)
+	family = _option(left,"Asset family",Concepts.FAMILIES)
+	style = _option(left,"Style A / primary",Concepts.STYLES)
+	technology = _option(left,"Technology vocabulary",Concepts.TECH)
+	lod = _option(left,"Geometry detail",["LOD 0 · full","LOD 1 · reduced","LOD 2 · simplified"])
+	comparison = _check(left,"Compare two styles",false)
+	compare_style = _option(left,"Style B / comparison",Concepts.STYLES,1)
+	stress = _option(left,"Visual stress scene",["Single model","25 concepts","100 concepts"])
+	var center := HBoxContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_child(center)
+	var pane_a := VBoxContainer.new()
+	pane_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.add_child(pane_a)
+	caption_a = _label(pane_a,"PRIMARY")
+	view_a = _make_view(pane_a)
+	pane_b = VBoxContainer.new()
+	pane_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.add_child(pane_b)
+	caption_b = _label(pane_b,"COMPARISON")
+	view_b = _make_view(pane_b)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 225
+	main.add_child(right)
+	_label(right,"INSPECTOR")
+	camera_angle = _option(right,"Camera elevation",["50 degrees","60 degrees","70 degrees"],1)
+	orbit = _check(right,"Inspection orbit",false)
+	shadow = _check(right,"Shadows",true)
+	ground = _check(right,"Ground plane",true)
+	_label(right,"Zoom")
+	var zoom_row := HBoxContainer.new()
+	right.add_child(zoom_row)
+	_button(zoom_row,"−",func(): _set_zoom(zoom * 1.2))
+	_button(zoom_row,"+",func(): _set_zoom(zoom / 1.2))
+	speed = _option(right,"Animation speed",["Paused","1x","2x","4x"],1)
+	clip = _option(right,"Imported animation",["None"])
+	info = _label(right,"")
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_button(right,"Save screenshot",_screenshot)
+	status = _label(stack,"")
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label(stack,"D-pad / arrows: focus  •  A / Enter: select  •  LB/RB: style  •  LT/RT: zoom  •  Y: compare  •  X: reset")
+	for opt in [source,family,style,compare_style,technology,lod,stress]:
+		opt.item_selected.connect(func(_index): _rebuild())
+	comparison.toggled.connect(func(_on): _rebuild())
+	camera_angle.item_selected.connect(func(index): elevation = 50.0 + index*10.0; _update_cameras())
+	orbit.toggled.connect(func(_on): _update_cameras())
+	shadow.toggled.connect(func(_on): _update_cameras())
+	ground.toggled.connect(func(_on): _update_cameras())
+	speed.item_selected.connect(func(_index): _apply_clips())
+	clip.item_selected.connect(func(_index): _apply_clips())
+	_refresh_files()
+	family.grab_focus()
+	if "--studio-smoke" in OS.get_cmdline_user_args():
+		call_deferred("_smoke")
+
+func _label(parent: Node, value: String) -> Label:
+	var result := Label.new()
+	result.text = value
+	parent.add_child(result)
+	return result
+
+func _button(parent: Node, value: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size.y = 36
+	parent.add_child(button)
+	button.pressed.connect(callback)
+	return button
+
+func _option(parent: Node, title: String, items: Array, initial := 0) -> OptionButton:
+	_label(parent,title)
+	var opt := OptionButton.new()
+	opt.custom_minimum_size.y = 35
+	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for item in items:
+		opt.add_item(str(item))
+	opt.select(initial)
+	parent.add_child(opt)
+	return opt
+
+func _check(parent: Node, title: String, initial: bool) -> CheckButton:
+	var result := CheckButton.new()
+	result.text = title
+	result.button_pressed = initial
+	parent.add_child(result)
+	return result
+
+func _make_view(parent: Node) -> Dictionary:
+	var container := SubViewportContainer.new()
+	container.stretch = true
+	container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(container)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400,400)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(viewport)
+	var world := Node3D.new()
+	viewport.add_child(world)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("485c60")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("dce6ec")
+	env.environment.ambient_light_energy = 0.65
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52,-35,0)
+	sun.light_energy = 1.25
+	world.add_child(sun)
+	var floor := MeshInstance3D.new()
+	var plane := BoxMesh.new()
+	plane.size = Vector3(50,0.12,50)
+	floor.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("70865d")
+	mat.roughness = 1.0
+	floor.material_override = mat
+	floor.position.y = -0.06
+	world.add_child(floor)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	world.add_child(camera)
+	camera.current = true
+	var model_root := Node3D.new()
+	world.add_child(model_root)
+	container.gui_input.connect(_viewport_input)
+	return {"container":container,"viewport":viewport,"sun":sun,"floor":floor,"camera":camera,"root":model_root,"moving":[],"players":[],"stats":{}}
+
+func _refresh_files() -> void:
+	var selected := "" if source.selected <= 0 else source.get_item_text(source.selected)
+	source.clear()
+	source.add_item("Built-in concepts")
+	local_paths.clear()
+	var dir := DirAccess.open(MODEL_DIR)
+	if dir != null:
+		var files := dir.get_files()
+		files.sort()
+		for filename in files:
+			if filename.get_extension().to_lower() == "glb" and local_paths.size() < 100:
+				local_paths.append(MODEL_DIR.path_join(filename))
+				source.add_item(filename)
+	source.select(0)
+	for i in range(1,source.item_count):
+		if source.get_item_text(i) == selected:
+			source.select(i)
+	_rebuild()
+
+func _clear(view: Dictionary) -> void:
+	var root: Node3D = view.root
+	for child in root.get_children():
+		root.remove_child(child)
+		child.queue_free()
+	view.moving = []
+	view.players = []
+	view.stats = {"meshes":0,"triangles":0,"surfaces":0,"materials":0,"bounds":null}
+	
+func _load_glb(path: String) -> Node3D:
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file == null or file.get_length() > MAX_GLB_BYTES or file.get_length() < 20:
+		error_text = "GLB unavailable or exceeds 32 MiB."
+		return null
+	var bytes := file.get_buffer(file.get_length())
+	file.close()
+	# Only self-contained, trusted GLB 2.0 with one JSON chunk and no external URIs.
+	if bytes.decode_u32(0) != 0x46546c67 or bytes.decode_u32(4) != 2 or bytes.decode_u32(8) != bytes.size():
+		error_text = "Invalid GLB header."
+		return null
+	var chunk_size := bytes.decode_u32(12)
+	if chunk_size < 2 or chunk_size > bytes.size()-20 or bytes.decode_u32(16) != 0x4e4f534a:
+		error_text = "Invalid GLB JSON chunk."
+		return null
+	var data: Variant = JSON.parse_string(bytes.slice(20,20+chunk_size).get_string_from_utf8().strip_edges())
+	if not data is Dictionary:
+		error_text = "Invalid GLB JSON."
+		return null
+	for key in ["buffers","images"]:
+		for item in data.get(key,[]):
+			if not item is Dictionary or item.has("uri"):
+				error_text = "External or data URI rejected; use embedded GLB."
+				return null
+	if data.get("nodes",[]).size() > 2000:
+		error_text = "Model exceeds preview node limit."
+		return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_buffer(bytes,"",state) != OK:
+		error_text = "Godot GLB import failed."
+		return null
+	var scene := doc.generate_scene(state)
+	if not scene is Node3D:
+		if scene != null:
+			scene.free()
+		error_text = "No 3D scene root."
+		return null
+	return scene as Node3D
+
+func _rebuild() -> void:
+	if rebuilding:
+		return
+	rebuilding = true
+	imported = source.selected > 0
+	error_text = ""
+	pane_b.visible = comparison.button_pressed and not imported and stress.selected == 0
+	view_b.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pane_b.visible else SubViewport.UPDATE_DISABLED
+	for opt in [family,style,technology,lod,stress,compare_style]:
+		opt.disabled = imported
+	comparison.disabled = imported or stress.selected != 0
+	compare_style.disabled = imported or not pane_b.visible
+	_clear(view_a)
+	_clear(view_b)
+	if imported:
+		var model := _load_glb(local_paths[source.selected-1])
+		if model != null:
+			view_a.root.add_child(model)
+			_collect(view_a,model)
+		caption_a.text = source.get_item_text(source.selected)
+	else:
+		_build_concepts(view_a,style.selected)
+		caption_a.text = Concepts.STYLES[style.selected]
+		if pane_b.visible:
+			_build_concepts(view_b,compare_style.selected)
+		caption_b.text = Concepts.STYLES[compare_style.selected]
+	clip.clear()
+	clip.add_item("None")
+	if imported:
+		var names: Array[String] = []
+		for player in view_a.players:
+			for anim in player.get_animation_list():
+				if anim != "RESET" and not names.has(anim):
+					names.append(anim)
+		names.sort()
+		for anim in names:
+			clip.add_item(anim)
+		if names.size() > 0:
+			clip.select(1)
+	clip.disabled = not imported or clip.item_count <= 1
+	_apply_clips()
+	_update_cameras()
+	_update_info()
+	rebuilding = false
+
+func _build_concepts(view: Dictionary, candidate: int) -> void:
+	var maker := Concepts.new()
+	var model: Node3D = maker.build(family.selected,candidate,technology.selected,lod.selected)
+	var count := [1,25,100][stress.selected] as int
+	var cols := int(sqrt(float(count)))
+	for i in range(count):
+		var instance: Node3D = model if i == 0 else model.duplicate() as Node3D
+		view.root.add_child(instance)
+		instance.position = Vector3((i % cols - (cols-1)*0.5)*3.3,0,(int(i/cols) - (cols-1)*0.5)*3.3)
+		_collect(view,instance)
+
+func _collect(view: Dictionary, node: Node) -> void:
+	var stack: Array[Node] = [node]
+	var material_ids: Dictionary = {}
+	while not stack.is_empty():
+		var current: Node = stack.pop_back()
+		if current is Camera3D or current is Light3D:
+			# Imported asset lights and cameras must not control the studio.
+			current.queue_free()
+			continue
+		if current is AnimationPlayer:
+			view.players.append(current)
+		if current is Node3D and current.name == "Moving":
+			view.moving.append(current)
+		if current is MeshInstance3D and current.mesh != null:
+			var mesh: Mesh = current.mesh
+			view.stats.meshes += 1
+			view.stats.surfaces += mesh.get_surface_count()
+			var bounds: AABB = current.global_transform * current.get_aabb()
+			view.stats.bounds = bounds if view.stats.bounds == null else (view.stats.bounds as AABB).merge(bounds)
+			for j in range(mesh.get_surface_count()):
+				var arr := mesh.surface_get_arrays(j)
+				if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_VERTEX] != null:
+					var indices: Variant = arr[Mesh.ARRAY_INDEX]
+					var vertices: Variant = arr[Mesh.ARRAY_VERTEX]
+					var elements: int = indices.size() if indices != null and indices.size() > 0 else vertices.size()
+					if mesh is PrimitiveMesh or mesh.surface_get_primitive_type(j) == Mesh.PRIMITIVE_TRIANGLES:
+						view.stats.triangles += int(elements / 3)
+				var material: Material = current.get_active_material(j)
+				if material != null:
+					material_ids[material.get_instance_id()] = true
+		for child in current.get_children():
+			stack.append(child)
+	view.stats.materials = maxi(view.stats.materials,material_ids.size())
+
+func _update_cameras() -> void:
+	if view_a.is_empty():
+		return
+	var size: float = zoom
+	if not imported and stress.selected > 0:
+		size *= 3.0 if stress.selected == 1 else 5.5
+	for view in [view_a,view_b]:
+		var camera: Camera3D = view.camera
+		var target := Vector3(0,1.1,0)
+		var pitch := deg_to_rad(elevation)
+		var azimuth := deg_to_rad(yaw)
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch))*65.0
+		camera.look_at(target,Vector3.UP)
+		camera.size = size
+		view.sun.shadow_enabled = shadow.button_pressed
+		view.floor.visible = ground.button_pressed
+
+func _set_zoom(value: float) -> void:
+	zoom = clampf(value,2.0,24.0)
+	_update_cameras()
+
+func _reset_camera() -> void:
+	yaw = 15.0
+	elevation = 60.0
+	camera_angle.select(1)
+	orbit.set_pressed_no_signal(false)
+	_set_zoom(6.5)
+
+func _viewport_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_zoom(zoom/1.12)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_zoom(zoom*1.12)
+	if event is InputEventMouseMotion and orbit.button_pressed and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		yaw += event.relative.x*0.35
+		_update_cameras()
+
+func _input(event: InputEvent) -> void:
+	if not is_node_ready() or style == null:
+		return
+	if event is InputEventJoypadButton and event.pressed and get_viewport().gui_get_focus_owner() != null:
+		# Built-in ui_accept and direction actions handle menus. Do not intercept A/B.
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER or event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			if not imported:
+				var delta := -1 if event.button_index == JOY_BUTTON_LEFT_SHOULDER else 1
+				style.select(posmod(style.selected+delta,style.item_count))
+				_rebuild()
+		elif event.button_index == JOY_BUTTON_Y and not comparison.disabled:
+			comparison.button_pressed = not comparison.button_pressed
+		elif event.button_index == JOY_BUTTON_X:
+			_reset_camera()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+
+func _rate() -> float:
+	return [0.0,1.0,2.0,4.0][speed.selected]
+
+func _apply_clips() -> void:
+	if clip == null:
+		return
+	for player in view_a.players:
+		player.speed_scale = _rate()
+		if clip.selected <= 0:
+			player.stop()
+		else:
+			var name_selected := clip.get_item_text(clip.selected)
+			if player.has_animation(name_selected) and player.current_animation != name_selected:
+				player.play(name_selected)
+
+func _process(delta: float) -> void:
+	if style == null or rebuilding or view_a.is_empty():
+		return
+	var rate := _rate()
+	time += delta*rate
+	for view in [view_a,view_b]:
+		if view == view_b and not pane_b.visible:
+			continue
+		for moving in view.moving:
+			if family.selected == 0:
+				moving.rotation.y = sin(time)*0.65
+			else:
+				moving.rotation.z = time*2.0
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		var device: int = pads[0]
+		var triggers := Input.get_joy_axis(device,JOY_AXIS_TRIGGER_LEFT) - Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)
+		if absf(triggers)>0.15:
+			_set_zoom(zoom*exp(triggers*delta*1.8))
+		if orbit.button_pressed:
+			var x := Input.get_joy_axis(device,JOY_AXIS_RIGHT_X)
+			if absf(x)>0.2:
+				yaw += x*delta*80.0
+				_update_cameras()
+	elapsed += delta
+	if elapsed >= 0.5:
+		elapsed = 0.0
+		_update_info()
+
+func _summary(view: Dictionary) -> String:
+	var s: Dictionary = view.stats
+	var extent := "—"
+	if s.bounds != null:
+		var bounds: AABB = s.bounds
+		extent = "%.2f × %.2f × %.2f m" % [bounds.size.x,bounds.size.y,bounds.size.z]
+	return "%s meshes  /  %s tris\n%s surfaces  /  ~%s materials\nBounds: %s" % [s.meshes,s.triangles,s.surfaces,s.materials,extent]
+
+func _update_info() -> void:
+	info.text = "PRIMARY\n"+_summary(view_a)
+	if pane_b.visible:
+		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
+	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
+	status.text = error_text if not error_text.is_empty() else ("Local GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art • no gameplay data")
+
+func _export_report() -> void:
+	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":family.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
+	var path := REPORT_DIR.path_join("report_%s.json" % str(Time.get_ticks_msec()))
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	if file == null:
+		error_text = "Report could not be written."
+	else:
+		file.store_string(JSON.stringify(data,"  "))
+		file.close()
+		error_text = "Saved: "+ProjectSettings.globalize_path(path)
+	_update_info()
+
+func _screenshot() -> void:
+	if busy or DisplayServer.get_name() == "headless":
+		return
+	busy = true
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var path := REPORT_DIR.path_join("preview_%s.png" % str(Time.get_ticks_msec()))
+	var result := image.save_png(path)
+	error_text = ("Saved: "+ProjectSettings.globalize_path(path)) if result == OK else "Screenshot failed."
+	busy = false
+	_update_info()
+
+func _smoke() -> void:
+	# Exercise all concept families/styles/technology/LOD and comparison/stress paths.
+	var checks := 0
+	for f in range(Concepts.FAMILIES.size()):
+		for s in range(Concepts.STYLES.size()):
+			for t in range(Concepts.TECH.size()):
+				for l in range(3):
+					var model: Node3D = Concepts.new().build(f,s,t,l)
+					if model.get_child_count() == 0:
+						push_error("Empty concept")
+						model.free()
+						get_tree().quit(1)
+						return
+					model.free()
+					checks += 1
+	comparison.set_pressed_no_signal(true)
+	_rebuild()
+	if not pane_b.visible or view_b.root.get_child_count() != 1:
+		push_error("Comparison failed")
+		get_tree().quit(1)
+		return
+	stress.select(1)
+	_rebuild()
+	if view_a.root.get_child_count() != 25 or pane_b.visible:
+		push_error("Stress failed")
+		get_tree().quit(1)
+		return
+	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
+	get_tree().quit(0)
