@@ -1,11 +1,12 @@
 namespace Tower.Core;
 
 public enum ExpeditionPhase { Preparation, Active, Completed, Failed }
-public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Distance);
+public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Distance, int Shield = 0, int RegenerationTicks = 0);
 
 /// <summary>Fixed-tick battlefield preview. No permanent reward issuance, XP,
 /// player entitlement or persistence. ApplyDamage remains a test reducer seam,
-/// never a player-facing action or source of attributed kill coins.</summary>
+/// never a player-facing action or source of attributed kill coins. Test damage
+/// bypasses defenses; tower attacks exclusively use the physical defense reducer.</summary>
 public sealed class ExpeditionRun
 {
     public const int TicksPerSecond = 10;
@@ -209,9 +210,11 @@ public sealed class ExpeditionRun
             var stats = TowerCombat.Stats(tower.Tiers);
             var enemy = TowerCombat.SelectTarget(Plan.Route, tower.Position, stats.Range, tower.Priority, active);
             if (enemy == null) continue;
-            int damage = Math.Min(enemy.Health, stats.Damage);
-            bool killed = damage == enemy.Health;
-            int earned = killed ? Plan.Enemies[enemy.TypeId].KillCoins : 0;
+            var definition = Plan.Enemies[enemy.TypeId];
+            var hit = EnemyDefense.ResolvePhysical(stats.Damage, definition.Armor, enemy.Health, enemy.Shield);
+            int damage = hit.TotalDamage;
+            bool killed = hit.HealthDamage == enemy.Health;
+            int earned = killed ? definition.KillCoins : 0;
             int nextCoins = checked(Coins + earned);
             var nextTower = tower with {
                 CooldownTicks = stats.IntervalTicks,
@@ -219,7 +222,14 @@ public sealed class ExpeditionRun
                 Kills = checked(tower.Kills + (killed ? 1 : 0)),
                 CoinsEarned = checked(tower.CoinsEarned + earned)
             };
-            if (!ApplyDamage(enemy.Id, damage)) throw new InvalidOperationException("Invalid ordered attack.");
+            int index = active.FindIndex(e => e.Id == enemy.Id);
+            if (index < 0) throw new InvalidOperationException("Invalid ordered attack.");
+            if (killed)
+            {
+                if (definition.FinalBoss) finalBossDefeated = true;
+                active.RemoveAt(index);
+            }
+            else active[index] = enemy with { Health = enemy.Health - hit.HealthDamage, Shield = enemy.Shield - hit.ShieldDamage };
             Coins = nextCoins;
             towers[i] = nextTower;
             // Bounded visual-only tail; discarding VFX never discards simulation work.
@@ -235,7 +245,7 @@ public sealed class ExpeditionRun
         {
             var spawn = wave.Spawns[Spawned++];
             var def = Plan.Enemies[spawn.EnemyId];
-            active.Add(new(nextEnemyId++, def.Id, def.Health, 0));
+            active.Add(new(nextEnemyId++, def.Id, def.Health, 0, def.Shield));
         }
 
         // Stable instance order. Movement/breach first, then attacks by tower id.
@@ -243,6 +253,7 @@ public sealed class ExpeditionRun
         {
             var enemy = active[i];
             var def = Plan.Enemies[enemy.TypeId];
+            enemy = EnemyDefense.Regenerate(enemy, def);
             int distance = (int)Math.Min((long)Plan.Route.Length, (long)enemy.Distance + def.MovementPerTick);
             if (distance < Plan.Route.Length)
             {

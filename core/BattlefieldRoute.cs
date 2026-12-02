@@ -50,7 +50,8 @@ public sealed class BattlefieldRoute
     });
 }
 
-public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false, int KillCoins = 2);
+public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false, int KillCoins = 2,
+    int Armor = 0, int Shield = 0, int RegenerationPerSecond = 0);
 public readonly record struct ScheduledEnemy(int Tick, string EnemyId);
 public sealed class ExpeditionEncounter
 {
@@ -78,7 +79,7 @@ public sealed class ExpeditionEncounter
 /// <summary>Starter level-one tier-one fixed content. Values are illustrative, not final balance.</summary>
 public sealed class ExpeditionPlan
 {
-    public const string Version = "starter-expedition-v2";
+    public const string Version = "starter-expedition-v3";
     public BattlefieldRoute Route { get; }
     public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
@@ -91,7 +92,7 @@ public sealed class ExpeditionPlan
         foreach (var enemy in enemies)
         {
             StableId.Require(enemy.Id, nameof(enemies));
-            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || (enemy.FinalBoss && enemy.KillCoins != 0) ||
+            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || enemy.Armor < 0 || enemy.Shield < 0 || enemy.RegenerationPerSecond < 0 || (enemy.FinalBoss && enemy.KillCoins != 0) ||
                 !map.TryAdd(enemy.Id, enemy)) throw new ArgumentException("Invalid enemy definition.");
         }
         var waves = encounters.ToArray();
@@ -114,7 +115,7 @@ public sealed class ExpeditionPlan
 
     public static ExpeditionPlan Starter { get; } = new(BattlefieldRoute.Starter, new ExpeditionEnemyDefinition[]
     {
-        new("scout", 12, 450, 4), new("guard", 24, 250, 8, false, 4), new("final-guardian", 180, 180, 60, true, 0)
+        new("scout", 12, 450, 4), new("guard", 24, 250, 8, false, 4, Armor: 1, Shield: 6), new("final-guardian", 180, 180, 60, true, 0, Armor: 2, Shield: 20, RegenerationPerSecond: 1)
     }, StarterEncounters());
 
     private static IEnumerable<ExpeditionEncounter> StarterEncounters()
