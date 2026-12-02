@@ -15,6 +15,10 @@ window/stretch/mode="canvas_items"
 [dotnet]
 project/assembly_name="Tower.Game"
 
+[internationalization]
+locale/translations=PackedStringArray("res://i18n/bootstrap.en.translation")
+locale/fallback="en"
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
