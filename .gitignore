@@ -1,0 +1,19 @@
+# Godot and .NET generated files
+.godot/
+.mono/
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.tmp
+*.log
+/dist/
+/.toolchain/
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
