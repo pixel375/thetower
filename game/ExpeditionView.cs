@@ -36,6 +36,7 @@ public partial class ExpeditionView : Control
     private int connectedTier=1;
     public event Action? ProgressChanged;
     public event Action? ReturnRequested;
+    public event Action? SaveExitRequested;
     private Node3D terrain = null!;
     private Camera3D camera = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
@@ -194,6 +195,12 @@ public partial class ExpeditionView : Control
             else ReturnRequested?.Invoke();
         };
         rows.AddChild(back);
+        if(connected)
+        {
+            var saveExit=new Button { Text=Tr("expedition.save_exit") };
+            saveExit.Pressed+=()=>SaveExitRequested?.Invoke();
+            rows.AddChild(saveExit);
+        }
         var buildPanel = Panel(LayoutPreset.CenterBottom,-260,-112,260,-16);
         var buildRows = new VBoxContainer();
         buildPanel.AddChild(buildRows);
@@ -271,6 +278,10 @@ public partial class ExpeditionView : Control
             tracer.Visible=false;
             shotTracers.Add(tracer);
         }
+        foreach(var tower in Run.Towers) DrawTower(tower);
+        SyncEnemies();
+        auto.SetPressedNoSignal(Run.Auto);
+        if(Run.Speed!=0) resumeSpeed=Run.Speed;
         RefreshHud();
     }
 
@@ -291,17 +302,28 @@ public partial class ExpeditionView : Control
         if (result == TowerPlacementResult.Allowed)
         {
             var tower = Run.Towers[^1];
+            DrawTower(tower);
+            if(tower.TypeId==StarterCommander.Id && placing) SetPlacementMode(false);
+        }
+        RefreshPlacement();
+        RefreshHud();
+        return result;
+    }
+
+    private void DrawTower(BattleTower tower)
+    {
             var root = new Node3D { Position = ToWorld(tower.Position) };
             terrain.AddChild(root);
             towerNodes.Add(tower.Id, root);
             Box(root,new(0,.15f,0),new(1.1f,.3f,1.1f),new Color("#455960"));
             Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color(tower.TypeId==StarterCommander.Id?"#c6a862":"#b4b7a8"));
             Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
-            if(tower.TypeId==StarterCommander.Id && placing) SetPlacementMode(false);
+        for(int branch=0;branch<3;branch++)
+        {
+            Color color=branch switch {0=>new Color("#bd8660"),1=>new Color("#7facca"),_=>new Color("#8fb87a")};
+            for(int tier=1;tier<=tower.Tiers.At(branch);tier++)
+                Box(root,new(-.38f+branch*.38f,.4f+tier*.13f,.47f),new(.26f,.1f,.12f),color);
         }
-        RefreshPlacement();
-        RefreshHud();
-        return result;
     }
 
     public void InspectTower(BattlefieldPoint point)

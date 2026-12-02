@@ -7,6 +7,11 @@ namespace Tower.Game;
 /// <summary>World-first settlement HUD and contextual management.</summary>
 public partial class Main : Control
 {
+    private System.Action? safeExit;
+    public override void _Notification(int what)
+    {
+        if(what==NotificationWMCloseRequest) safeExit?.Invoke();
+    }
     public override void _Ready()
     {
         // CSV import generates the translation before runtime; load here rather than
@@ -19,8 +24,74 @@ public partial class Main : Control
 
         MouseFilter = MouseFilterEnum.Ignore;
         var session = new SettlementSession();
+        SettlementSaveStore? saveStore=null;
+        long saveRevision=0;
+        var saveAnchor=System.DateTimeOffset.UtcNow;
+        OfflineProductionReport? offlineReport=null;
+        bool recovered=false;
+        if(!smoke)
+        {
+            try
+            {
+                saveStore=new SettlementSaveStore(ProjectSettings.GlobalizePath("user://civilization-v2.json"));
+                var loaded=saveStore.Load();
+                if(loaded!=null)
+                {
+                    session=loaded.Session;saveRevision=loaded.Revision;recovered=loaded.RecoveredFromBackup;
+                    var clock=new OfflineProductionClock(loaded.AnchorUtc);
+                    offlineReport=clock.CatchUp(session,saveAnchor);
+                    saveAnchor=clock.AnchorUtc;
+                }
+                // Commit offline credit and anchor before allowing player actions.
+                saveRevision=saveStore.Save(session,saveAnchor,saveRevision);
+            }
+            catch(System.Exception ex)
+            {
+                GD.PushError("Civilization load/save refused: "+ex.Message);
+                var error=new AcceptDialog {Title=Tr("settlement.save_error"),DialogText=Tr("settlement.load_failed")};
+                AddChild(error);
+                error.Confirmed+=()=>GetTree().Quit(1);
+                error.Canceled+=()=>GetTree().Quit(1);
+                error.PopupCentered();
+                return;
+            }
+        }
         var world = new SettlementView { Session = session };
         AddChild(world);
+        if(!smoke)
+        {
+            double fraction=(System.DateTimeOffset.UtcNow-saveAnchor).TotalSeconds;
+            if(fraction>=0 && fraction<1) world.RestoreIndustrialFraction(fraction);
+        }
+        var saveError=new AcceptDialog {Title=Tr("settlement.save_error"),DialogText=Tr("settlement.save_failed")};
+        AddChild(saveError);
+        bool Persist()
+        {
+            if(saveStore==null) return true;
+            try
+            {
+                // Keep the elapsed online fraction/backlog outside the committed anchor.
+                var observed=System.DateTimeOffset.UtcNow;
+                var pending=System.TimeSpan.FromSeconds(System.Math.Max(0,world.PendingIndustrialSeconds));
+                var anchor=observed-pending;
+                if(anchor<saveAnchor) anchor=saveAnchor;
+                saveRevision=saveStore.Save(session,anchor,saveRevision);
+                saveAnchor=anchor;
+                return true;
+            }
+            catch(System.Exception ex)
+            {
+                GD.PushError("Civilization save failed: "+ex.Message);
+                if(!saveError.Visible) saveError.PopupCentered();
+                return false;
+            }
+        }
+        void SafeExit()
+        {
+            if(Persist()) GetTree().Quit();
+        }
+        safeExit=SafeExit;
+        if(!smoke) GetTree().AutoAcceptQuit=false;
         PanelContainer Corner(LayoutPreset anchor, float left, float top, float right, float bottom)
         {
             var panel = new PanelContainer();
@@ -600,7 +671,7 @@ public partial class Main : Control
             }
         };
         var exit = new Button { Text = Tr("bootstrap.exit") };
-        exit.Pressed += () => GetTree().Quit();
+        exit.Pressed += SafeExit;
         column.AddChild(exit);
         // Move existing controls into small corner groups; the right panel opens only
         // for selected buildings/deposits/clearing and active relocation.
@@ -770,9 +841,12 @@ public partial class Main : Control
         expeditionTier.ItemSelected+=_=>RefreshExpeditionAccess();
         RefreshExpeditionAccess();
         ExpeditionView? expedition = null;
+        bool terminalSaved=false;
+        void PersistTerminalOnce(){if(!terminalSaved) terminalSaved=Persist();}
         void SyncOwnedRewards()
         {
-            if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();}
+            if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();bool saved=Persist();if(expedition?.Run.IsTerminal==true) terminalSaved=saved;}
+            else if(expedition?.Run.IsTerminal==true) PersistTerminalOnce();
         }
         void CloseExpedition()
         {
@@ -784,6 +858,7 @@ public partial class Main : Control
             closing.SetProcessUnhandledInput(false);
             closing.ReturnRequested -= CloseExpedition;
             closing.ProgressChanged -= SyncOwnedRewards;
+            closing.SaveExitRequested -= SafeExit;
             RemoveChild(closing);
             closing.QueueFree();
             world.SetWorldInteraction(true);
@@ -791,12 +866,19 @@ public partial class Main : Control
             RefreshStock();
             RefreshProgress();
             RefreshExpeditionAccess();
+            Persist();
         }
         void OpenExpedition()
         {
             if (expedition != null) return;
             var owned=session.BeginStarterExpedition(expeditionTier.Selected+1);
             if(owned==null) return;
+            ShowOwnedExpedition(owned);
+            Persist();
+        }
+        void ShowOwnedExpedition(ExpeditionRun owned)
+        {
+            terminalSaved=false;
             CloseConstruction();
             world.ClearInspection();
             RefreshManagement();
@@ -807,9 +889,38 @@ public partial class Main : Control
             expedition.ConfigureOwnedRun(owned,session.OwnedExpeditionTier);
             expedition.ProgressChanged += SyncOwnedRewards;
             expedition.ReturnRequested += CloseExpedition;
+            expedition.SaveExitRequested += SafeExit;
             AddChild(expedition);
         }
         expeditionButton.Pressed += OpenExpedition;
+        if(!smoke)
+        {
+            if(session.OwnedExpedition is { } restoredRun)
+            {
+                expeditionTier.Select(session.OwnedExpeditionTier-1);
+                // Require explicit resume of an active wave after reopening.
+                if(restoredRun.Phase==ExpeditionPhase.Active) restoredRun.SetSpeed(0);
+                ShowOwnedExpedition(restoredRun);
+            }
+            var autosave=new Timer {WaitTime=15,Autostart=true};
+            AddChild(autosave);
+            autosave.Timeout+=()=>Persist();
+            if(offlineReport is {ElapsedSeconds:>=60} || recovered)
+            {
+                var summary=new AcceptDialog {Title=Tr("settlement.welcome_back")};
+                AddChild(summary);
+                string report=recovered?Tr("settlement.recovered_backup")+"\n":"";
+                if(offlineReport!=null)
+                {
+                    report+=string.Format(Tr("settlement.offline_elapsed"),System.TimeSpan.FromSeconds(offlineReport.ElapsedSeconds).ToString(@"d\.hh\:mm\:ss"));
+                    foreach(var change in offlineReport.MaterialChanges)
+                        report+="\n"+change.MaterialId+": "+change.NetChange.ToString("+#;-#;0");
+                    if(offlineReport.FullMaterials.Count>0) report+="\n"+Tr("settlement.offline_full")+": "+string.Join(", ",offlineReport.FullMaterials);
+                }
+                summary.DialogText=report;
+                summary.PopupCentered(new Vector2I(440,220));
+            }
+        }
         // A fresh play session must show the world rather than all detailed panels.
         // Exercise the real toggle handlers before the rest of the headless smoke.
         bool panelSwitching = true;

@@ -2065,15 +2065,15 @@ try
     Equal(1L,progressStore.Save(campaign,offlineAnchor,0),"save earned campaign");
     Equal(campaign.Fingerprint(),progressStore.Load()!.Session.Fingerprint(),"earned research HQ currencies and victories restore");
     // Combined checkpoint: completed bank, active wave and fractional time.
-    var battleStore=new SettlementSaveStore(Path.Combine(saveDir,"battle.json"));
+    var battleStore=new SettlementSaveStore(Path.Combine(saveDir,"checkpointBattle.json"));
     var live=OfflineFixture(false);
-    var battle=live.BeginStarterExpedition()!;
-    Equal((int)TowerPlacementResult.Allowed,(int)battle.TryPlaceTower(StarterCommander.Id,new(2000,4500)),"checkpoint free commander");
-    Equal((int)TowerPlacementResult.Allowed,(int)battle.TryPlaceTower(starterTower,new(4000,1500)),"checkpoint ordinary tower");
-    battle.StartWave();battle.AdvanceHost(TimeSpan.FromSeconds(30));
-    Equal(1,battle.WaveReceipts.Count,"checkpoint first wave complete");
-    battle.StartWave();battle.AdvanceHost(TimeSpan.FromMilliseconds(1375));
-    Equal((int)ExpeditionPhase.Active,(int)battle.Phase,"checkpoint mid-wave active");
+    var checkpointBattle=live.BeginStarterExpedition()!;
+    Equal((int)TowerPlacementResult.Allowed,(int)checkpointBattle.TryPlaceTower(StarterCommander.Id,new(2000,4500)),"checkpoint free commander");
+    Equal((int)TowerPlacementResult.Allowed,(int)checkpointBattle.TryPlaceTower(starterTower,new(4000,1500)),"checkpoint ordinary tower");
+    checkpointBattle.StartWave();checkpointBattle.AdvanceHost(TimeSpan.FromSeconds(30));
+    Equal(1,checkpointBattle.WaveReceipts.Count,"checkpoint first wave complete");
+    checkpointBattle.StartWave();checkpointBattle.AdvanceHost(TimeSpan.FromMilliseconds(1375));
+    Equal((int)ExpeditionPhase.Active,(int)checkpointBattle.Phase,"checkpoint mid-wave active");
     Equal(1L,battleStore.Save(live,offlineAnchor,0),"combined save revision");
     Equal(20L,live.Inventory.Get("gold").Quantity,"save synchronizes unbanked completed receipt");
     var savedBattle=battleStore.Load()!;
@@ -2081,25 +2081,25 @@ try
     Equal(true,savedBattle.Session.ManagementLocked,"restored expedition locks management");
     Equal((int)StarterCommanderRole.Expedition,(int)savedBattle.Session.CommanderRole,"restored commander role");
     Equal(false,savedBattle.Session.SyncExpeditionRewards(),"restored receipt cannot double credit");
-    Equal(battle.EncounterTick,restoredBattle.EncounterTick,"checkpoint active tick");
-    Equal(battle.Spawned,restoredBattle.Spawned,"checkpoint spawn cursor");
-    Equal(battle.Coins,restoredBattle.Coins,"checkpoint coins");
-    Equal(battle.Health,restoredBattle.Health,"checkpoint HQ health");
-    Equal(true,battle.Towers.SequenceEqual(restoredBattle.Towers),"checkpoint exact towers");
-    Equal(true,battle.ActiveEnemies.SequenceEqual(restoredBattle.ActiveEnemies),"checkpoint exact enemies");
+    Equal(checkpointBattle.EncounterTick,restoredBattle.EncounterTick,"checkpoint active tick");
+    Equal(checkpointBattle.Spawned,restoredBattle.Spawned,"checkpoint spawn cursor");
+    Equal(checkpointBattle.Coins,restoredBattle.Coins,"checkpoint coins");
+    Equal(checkpointBattle.Health,restoredBattle.Health,"checkpoint HQ health");
+    Equal(true,checkpointBattle.Towers.SequenceEqual(restoredBattle.Towers),"checkpoint exact towers");
+    Equal(true,checkpointBattle.ActiveEnemies.SequenceEqual(restoredBattle.ActiveEnemies),"checkpoint exact enemies");
     Equal((int)TowerPlacementResult.CommanderAlreadyPlaced,(int)restoredBattle.TryPlaceTower(StarterCommander.Id,new(6000,4500)),"restored commander cannot deploy twice");
     int resumeTick=restoredBattle.EncounterTick;
     var resumeClock=new OfflineProductionClock(savedBattle.AnchorUtc);
     resumeClock.CatchUp(savedBattle.Session,offlineAnchor.AddHours(8));
-    Equal(resumeTick,restoredBattle.EncounterTick,"offline restored battle remains frozen");
+    Equal(resumeTick,restoredBattle.EncounterTick,"offline restored checkpointBattle remains frozen");
     foreach(int ms in new[]{25,100,975,30000})
     {
-        Equal(battle.AdvanceHost(TimeSpan.FromMilliseconds(ms)),restoredBattle.AdvanceHost(TimeSpan.FromMilliseconds(ms)),"resume same tick budget");
-        Equal(battle.EncounterTick,restoredBattle.EncounterTick,"resume deterministic encounter tick");
-        Equal(battle.Coins,restoredBattle.Coins,"resume deterministic coins");
-        Equal(battle.Health,restoredBattle.Health,"resume deterministic health");
-        Equal(true,battle.Towers.SequenceEqual(restoredBattle.Towers),"resume deterministic tower state");
-        Equal(true,battle.ActiveEnemies.SequenceEqual(restoredBattle.ActiveEnemies),"resume deterministic enemies");
+        Equal(checkpointBattle.AdvanceHost(TimeSpan.FromMilliseconds(ms)),restoredBattle.AdvanceHost(TimeSpan.FromMilliseconds(ms)),"resume same tick budget");
+        Equal(checkpointBattle.EncounterTick,restoredBattle.EncounterTick,"resume deterministic encounter tick");
+        Equal(checkpointBattle.Coins,restoredBattle.Coins,"resume deterministic coins");
+        Equal(checkpointBattle.Health,restoredBattle.Health,"resume deterministic health");
+        Equal(true,checkpointBattle.Towers.SequenceEqual(restoredBattle.Towers),"resume deterministic tower state");
+        Equal(true,checkpointBattle.ActiveEnemies.SequenceEqual(restoredBattle.ActiveEnemies),"resume deterministic enemies");
     }
     live.SyncExpeditionRewards();savedBattle.Session.SyncExpeditionRewards();
     Equal(live.Inventory.Get("gold").Quantity,savedBattle.Session.Inventory.Get("gold").Quantity,"resumed bank exact");

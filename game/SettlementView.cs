@@ -19,6 +19,12 @@ public partial class SettlementView : Node3D
         Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile });
     public event Action? InventoryChanged;
     private double industrialSeconds;
+    public double PendingIndustrialSeconds=>industrialSeconds;
+    public void RestoreIndustrialFraction(double seconds)
+    {
+        if(seconds<0 || seconds>=1) throw new ArgumentOutOfRangeException(nameof(seconds));
+        industrialSeconds=seconds;
+    }
     public bool WorldInteractionEnabled { get; private set; } = true;
     public bool HasCurrentCamera => camera.Current;
     public void SetWorldInteraction(bool enabled)
@@ -78,6 +84,8 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .08f, 0), new Vector3(.94f, .16f, .94f), new Color("#384955"), root);
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
+        for(int i=0;i<building.PurchasedNodes;i++)
+            Box(new Vector3(0,1.08f+.12f*i,0),new Vector3(.56f,.12f,.56f),new Color("#d6b676"),root);
     }
     public UpgradeResult UpgradeSelected()
     {
@@ -211,6 +219,7 @@ public partial class SettlementView : Node3D
         AddChild(camera);
         ResetCamera();
         camera.Current = true;
+        foreach(var building in Session.Buildings) DrawExtraction(building);
     }
 
     private void DrawCenter(SettlementTile origin, Color color, bool research)
