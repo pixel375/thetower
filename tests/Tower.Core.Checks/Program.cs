@@ -2142,5 +2142,48 @@ Equal(0,failedWriteRun.Speed,"failed checkpoint pauses combat");
 Equal(1,failedWriteRun.CompletedEncounters,"failed checkpoint preserves earned wave");
 Equal(0L,failedWriteRun.AdvanceHost(TimeSpan.FromSeconds(30)),"paused failed checkpoint remains frozen");
 
+
+// M04.03 distinct paid base tower, independent from starter branch tiers,
+// with exact owned checkpoint restoration and prior schema compatibility.
+var ballistaSettlement=OfflineFixture(false);
+Equal((int)UpgradeResult.InsufficientMaterials,(int)ballistaSettlement.CheckBallistaResearch(),"ballista requires earned recipe");
+var lockedBallistaRun=ballistaSettlement.BeginStarterExpedition()!;
+Equal((int)TowerPlacementResult.NotInLoadout,(int)lockedBallistaRun.TryPlaceTower(BattleTowerCatalog.Ballista.Id,new(2000,4500)),"locked ballista cannot deploy");
+Equal((int)UpgradeResult.ExpeditionInProgress,(int)ballistaSettlement.TryResearchBallista(),"research locked during battle");
+lockedBallistaRun.StartWave();lockedBallistaRun.AdvanceHost(TimeSpan.FromSeconds(30));
+lockedBallistaRun.Withdraw();ballistaSettlement.FinishExpedition();
+ballistaSettlement.AdvanceOffline(120);
+long ballistaGold=ballistaSettlement.Inventory.Get("gold").Quantity;
+long ballistaWood=ballistaSettlement.Inventory.Get("wood").Quantity;
+long ballistaPlank=ballistaSettlement.Inventory.Get("plank").Quantity;
+long ballistaXp=ballistaSettlement.Experience;
+Equal((int)UpgradeResult.Allowed,(int)ballistaSettlement.TryResearchBallista(),"paid ballista base research");
+Equal(ballistaGold-20,ballistaSettlement.Inventory.Get("gold").Quantity,"ballista gold cost");
+Equal(ballistaWood-4,ballistaSettlement.Inventory.Get("wood").Quantity,"ballista wood cost");
+Equal(ballistaPlank-1,ballistaSettlement.Inventory.Get("plank").Quantity,"ballista crafted cost");
+Equal(ballistaXp+5,ballistaSettlement.Experience,"ballista one-time research XP");
+Equal((int)UpgradeResult.Complete,(int)ballistaSettlement.TryResearchBallista(),"no repeat unlock");
+Equal(default(TowerTiers),ballistaSettlement.StarterUnlocks,"ballista base does not unlock starter tiers");
+var ballistaRun=ballistaSettlement.BeginStarterExpedition()!;
+Equal(true,ballistaRun.HasTowerInLoadout(BattleTowerCatalog.Ballista.Id),"earned loadout includes ballista");
+Equal((int)TowerPlacementResult.Allowed,(int)ballistaRun.TryPlaceTower(BattleTowerCatalog.Ballista.Id,new(2000,4500)),"ballista deploy");
+Equal(60,ballistaRun.Coins,"ballista temporary coin cost");
+Equal((int)TowerUpgradeResult.NotUnlocked,(int)ballistaRun.CheckTowerUpgrade(1,0),"ballista upgrade thresholds not granted");
+Equal(8,TowerCombat.Stats(default,null,BattleTowerCatalog.Ballista.Id).Damage,"ballista distinct damage");
+Equal(4800,TowerCombat.Stats(default,null,BattleTowerCatalog.Ballista.Id).Range,"ballista distinct range");
+ballistaRun.StartWave();ballistaRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(8L,ballistaRun.Towers[0].DamageDealt,"ballista actual combat damage");
+string ballistaSaveDir=Path.Combine(Path.GetTempPath(),"tower-ballista-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var ballistaSave=new SettlementSaveStore(Path.Combine(ballistaSaveDir,"civilization.json"));
+    ballistaSave.Save(ballistaSettlement,offlineAnchor,0);
+    var restoredBallista=ballistaSave.Load()!.Session;
+    Equal(true,restoredBallista.BallistaUnlocked,"ballista entitlement persisted");
+    Equal(true,ballistaRun.Towers.SequenceEqual(restoredBallista.OwnedExpedition!.Towers),"ballista tower checkpoint");
+    Equal(false,restoredBallista.SyncExpeditionRewards(),"ballista checkpoint cannot double grant");
+}
+finally {if(Directory.Exists(ballistaSaveDir)) Directory.Delete(ballistaSaveDir,true);}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

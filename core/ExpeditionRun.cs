@@ -125,6 +125,8 @@ public sealed partial class ExpeditionRun
         return TowerPlacementResult.Allowed;
     }
 
+    public bool HasTowerInLoadout(string typeId)=>loadout.Contains(typeId);
+
     public TowerTiers UnlockedTiers(string typeId) => unlockedTiers.GetValueOrDefault(typeId);
 
     public TowerUpgradeResult CheckTowerUpgrade(long id, int branch)

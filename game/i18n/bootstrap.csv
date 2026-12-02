@@ -233,3 +233,7 @@ expedition.help_controls,"CAMERA: WASD or arrows pan. Middle drag pans; wheel zo
 expedition.help_combat,"COMBAT: Select a tower to inspect range and targeting. Green path markers indicate clear ground coverage; red markers indicate obstacles. Research upgrades in the settlement before buying them with battle coins. The fixed commander is free once, before the first wave."
 expedition.help_rewards,"PROGRESS: Completed encounters bank rewards. Withdraw forfeits the unfinished wave. Save & exit preserves the expedition instead. Opening this Help during combat pauses it; resume manually when ready."
 expedition.commander_fixed_combat,"Fixed starter · no upgrade recipes in this prototype"
+settlement.research_ballista,"Heavy ballista"
+settlement.ballista_recipe,"Unlock base tower · long-range ground attack"
+expedition.tower_ballista,"Ballista · {0} coins"
+expedition.ballista_info,"Long-range ground attack · upgrade research pending"

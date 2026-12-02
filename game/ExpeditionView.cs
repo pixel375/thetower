@@ -48,7 +48,7 @@ public partial class ExpeditionView : Control
     public double HeadquartersHealthValue=>headquartersHealth.Value;
     private Label bossTitle=null!;
     private Button back=null!;
-    private Button towerChoice = null!, sellTower = null!, commanderChoice=null!;
+    private Button towerChoice = null!, sellTower = null!, commanderChoice=null!, ballistaChoice=null!;
     private string placementType=BattleTowerCatalog.Starter.Id;
     private CheckButton snap = null!;
     private HBoxContainer constructionButtons = null!, upgradeButtons = null!;
@@ -225,6 +225,9 @@ public partial class ExpeditionView : Control
         towerChoice = new Button { Text = string.Format(Tr("expedition.tower_starter"), BattleTowerCatalog.Starter.Cost), ToggleMode = true };
         towerChoice.Pressed += () => SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Starter.Id);
         buildButtons.AddChild(towerChoice);
+        ballistaChoice=new Button {Text=string.Format(Tr("expedition.tower_ballista"),BattleTowerCatalog.Ballista.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.Ballista.Id)};
+        ballistaChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Ballista.Id,BattleTowerCatalog.Ballista.Id);
+        buildButtons.AddChild(ballistaChoice);
         commanderChoice=new Button { Text=Tr("expedition.commander_free"),ToggleMode=true,Visible=Run.HasStarterCommander };
         commanderChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=StarterCommander.Id,StarterCommander.Id);
         buildButtons.AddChild(commanderChoice);
@@ -308,6 +311,7 @@ public partial class ExpeditionView : Control
         selectedTower = null;
         towerChoice.SetPressedNoSignal(enabled && placementType==BattleTowerCatalog.Starter.Id);
         commanderChoice.SetPressedNoSignal(enabled && placementType==StarterCommander.Id);
+        ballistaChoice.SetPressedNoSignal(enabled && placementType==BattleTowerCatalog.Ballista.Id);
         RefreshPlacement();
         RefreshHud();
     }
@@ -332,8 +336,17 @@ public partial class ExpeditionView : Control
             terrain.AddChild(root);
             towerNodes.Add(tower.Id, root);
             Box(root,new(0,.15f,0),new(1.1f,.3f,1.1f),new Color("#455960"));
-            Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color(tower.TypeId==StarterCommander.Id?"#c6a862":"#b4b7a8"));
-            Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
+            if(tower.TypeId==BattleTowerCatalog.Ballista.Id)
+            {
+                Box(root,new(0,.45f,0),new(.82f,.48f,.82f),new Color("#946f49"));
+                Box(root,new(0,.93f,0),new(.32f,.5f,1.04f),new Color("#8e9d9c"));
+                Box(root,new(0,1.1f,-.3f),new(1.3f,.16f,.24f),new Color("#795633"));
+            }
+            else
+            {
+                Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color(tower.TypeId==StarterCommander.Id?"#c6a862":"#b4b7a8"));
+                Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
+            }
         for(int branch=0;branch<3;branch++)
         {
             Color color=branch switch {0=>new Color("#bd8660"),1=>new Color("#7facca"),_=>new Color("#8fb87a")};
@@ -347,6 +360,7 @@ public partial class ExpeditionView : Control
         placing = false;
         towerChoice.SetPressedNoSignal(false);
         commanderChoice.SetPressedNoSignal(false);
+        ballistaChoice.SetPressedNoSignal(false);
         selectedTower = Run.TowerAt(point)?.Id;
         RefreshPlacement();
         RefreshHud();
@@ -660,6 +674,7 @@ public partial class ExpeditionView : Control
         pause.Disabled=terminal;
         auto.Disabled=terminal;
         towerChoice.Disabled=terminal;
+        ballistaChoice.Disabled=terminal || !Run.HasTowerInLoadout(BattleTowerCatalog.Ballista.Id);
         commanderChoice.Disabled=!Run.CanPlaceCommander;
         var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
         bool showTower = selected != null && !terminal;
@@ -675,7 +690,8 @@ public partial class ExpeditionView : Control
             sellTower.Text=string.Format(Tr("expedition.sell_refund"),Run.Headquarters.Refund(selected.InvestedCoins));
             var stats=TowerCombat.Stats(selected.Tiers,Run.Headquarters,selected.TypeId);
             bool fixedCommander=selected.TypeId==StarterCommander.Id;
-            selectedDetails.Text=(selected.TypeId==StarterCommander.Id?Tr("settlement.starter_commander"):string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C))
+            bool baseBallista=selected.TypeId==BattleTowerCatalog.Ballista.Id;
+            selectedDetails.Text=(fixedCommander?Tr("settlement.starter_commander"):baseBallista?Tr("settlement.research_ballista"):string.Format(Tr("expedition.tower_progress"),selected.Tiers.A,selected.Tiers.B,selected.Tiers.C))
                 +"\n"+string.Format(Tr("expedition.combat_stats"),stats.Damage,stats.IntervalTicks/10.0,stats.Range/1000.0)
                 +"\n"+string.Format(Tr("expedition.kill_stats"),selected.Kills,selected.DamageDealt,selected.CoinsEarned);
             targeting.Select((int)selected.Priority);
@@ -684,9 +700,10 @@ public partial class ExpeditionView : Control
             ShowCoverage(selected.Position,stats.Range);
             selectedDetails.Text+="\n"+Tr("expedition.ground_coverage");
             if(fixedCommander) selectedDetails.Text+="\n"+Tr("expedition.commander_fixed_combat");
+            if(baseBallista) selectedDetails.Text+="\n"+Tr("expedition.ballista_info");
             foreach (var pair in branchButtons)
             {
-                pair.Value.Visible=!fixedCommander;
+                pair.Value.Visible=!fixedCommander && !baseBallista;
                 int branch=pair.Key;
                 int tier=selected.Tiers.At(branch);
                 var result=Run.CheckTowerUpgrade(selected.Id,branch);

@@ -29,6 +29,8 @@ public sealed partial class SettlementSession
     // Temporary development curve: ten earned XP per level, no passive XP.
     public int PlayerLevel => (int)Math.Min(int.MaxValue,1+Experience/10);
     public TowerTiers StarterUnlocks { get; private set; }
+    public bool BallistaUnlocked { get; private set; }
+    internal string[] OwnedTowerLoadout()=>BallistaUnlocked?new[]{BattleTowerCatalog.Starter.Id,BattleTowerCatalog.Ballista.Id}:new[]{BattleTowerCatalog.Starter.Id};
     public int HighestStarterVictory { get; private set; }
     public bool StarterVictory => HighestStarterVictory>=1;
     public int OwnedExpeditionTier { get; private set; }
@@ -53,7 +55,7 @@ public sealed partial class SettlementSession
     public ExpeditionRun? BeginStarterExpedition(int tier=1)
     {
         if(CheckExpeditionAccess(tier)!=ExpeditionAccess.Allowed) return null;
-        var run=new ExpeditionRun(StarterExpeditions.Plan(tier),
+        var run=new ExpeditionRun(StarterExpeditions.Plan(tier),selectedLoadout:OwnedTowerLoadout(),
             permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=StarterUnlocks},
             headquarters:CaptureCombatHeadquarters(),previewRewards:true,starterCommander:true);
         settledWaveCount=0;
@@ -126,6 +128,27 @@ public sealed partial class SettlementSession
         StarterUnlocks=StarterUnlocks.With(branch,1);
         return UpgradeResult.Allowed;
     }
+    // Provisional base-tower recipe, independent of HQ tier and starter upgrades.
+    public static IReadOnlyList<MaterialAmount> BallistaResearchCost { get; } =
+        Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("stone",2),new("plank",1),new("gold",20)});
+    public UpgradeResult CheckBallistaResearch()
+    {
+        if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
+        if(BallistaUnlocked) return UpgradeResult.Complete;
+        var next=Inventory.TryBatch(BallistaResearchCost,[]);
+        if(next==null) return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+    public UpgradeResult TryResearchBallista()
+    {
+        var result=CheckBallistaResearch();
+        if(result!=UpgradeResult.Allowed) return result;
+        var next=Inventory.TryBatch(BallistaResearchCost,[])!;
+        long xp=checked(Experience+StarterResearchXp);
+        Inventory=next;Experience=xp;BallistaUnlocked=true;
+        return UpgradeResult.Allowed;
+    }
+
     public int HeadquartersLevel { get; private set; } = 1;
     public int MaximumUpgradeTier => SettlementProgression.MaximumTier(HeadquartersLevel);
     // Independent paid tier state belongs to the settlement; durable save integration is pending.
@@ -367,7 +390,7 @@ public sealed partial class SettlementSession
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
         w.Int64(starterMiningAssigned?1:0); w.Int64(starterMiningSeconds);
-        w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C);
+        w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C); w.Int64(BallistaUnlocked?1:0);
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));
         w.Count(Inventory.Materials.Count);
         foreach (var stock in Inventory.Materials.Values.OrderBy(x => x.Id, StringComparer.Ordinal))

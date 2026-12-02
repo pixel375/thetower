@@ -18,11 +18,11 @@ public sealed partial class ExpeditionRun
     // Restore only the authored owned starter loadout. Do not accept arbitrary
     // plans, HQ values, grant data or preview-only towers from disk.
     internal static ExpeditionRun RestoreCheckpoint(ExpeditionPlan plan,HeadquartersCombatSnapshot hq,
-        TowerTiers research,ExpeditionCheckpoint c)
+        TowerTiers research,ExpeditionCheckpoint c,IEnumerable<string> selectedLoadout)
     {
         ArgumentNullException.ThrowIfNull(c);
         if(c.ContentVersion!=ExpeditionPlan.Version) throw new NotSupportedException("Unsupported expedition content.");
-        var r=new ExpeditionRun(plan,permanentTierSnapshot:new Dictionary<string,TowerTiers>{{BattleTowerCatalog.Starter.Id,research}},
+        var r=new ExpeditionRun(plan,selectedLoadout:selectedLoadout,permanentTierSnapshot:new Dictionary<string,TowerTiers>{{BattleTowerCatalog.Starter.Id,research}},
             headquarters:hq,previewRewards:true,starterCommander:true);
         if(!Enum.IsDefined(c.Phase) || c.Health<0 || c.Health>r.MaximumHealth ||
             (c.Health==0 && c.Phase!=ExpeditionPhase.Failed) ||
@@ -70,7 +70,7 @@ public sealed partial class ExpeditionRun
         foreach(var t in c.Towers)
         {
             if(t==null || t.Id<=lastTower || t.Id>=c.NextTowerId ||
-                (t.TypeId!=BattleTowerCatalog.Starter.Id && t.TypeId!=StarterCommander.Id) ||
+                !r.HasTowerInLoadout(t.TypeId) ||
                 !t.Tiers.IsValidDeployment || t.Tiers.A>r.UnlockedTiers(t.TypeId).A ||
                 t.Tiers.B>r.UnlockedTiers(t.TypeId).B || t.Tiers.C>r.UnlockedTiers(t.TypeId).C ||
                 !Enum.IsDefined(t.Priority) || t.CooldownTicks is <0 or >8 ||

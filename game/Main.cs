@@ -355,6 +355,7 @@ public partial class Main : Control
         researchBranch.AddItem(Tr("expedition.branch_a"));
         researchBranch.AddItem(Tr("expedition.branch_b"));
         researchBranch.AddItem(Tr("expedition.branch_c"));
+        researchBranch.AddItem(Tr("settlement.research_ballista"));
         researchBranch.Select(0);
         column.AddChild(researchBranch);
         var researchRecipe=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -445,10 +446,11 @@ public partial class Main : Control
             if(selectedResearch)
             {
                 int branch=researchBranch.Selected;
-                var gate=session.CheckStarterResearch(branch);
+                bool baseBallista=branch==3;
+                var gate=baseBallista?session.CheckBallistaResearch():session.CheckStarterResearch(branch);
                 string name=researchBranch.GetItemText(branch);
                 researchRecipe.Text=gate==UpgradeResult.Complete?string.Format(Tr("settlement.research_branch_complete"),name):
-                    string.Format(Tr("settlement.research_branch_t1"),name)+"\n"+MaterialCost(SettlementSession.StarterResearchRecipe(branch))+"\n"+
+                    (baseBallista?Tr("settlement.ballista_recipe"):string.Format(Tr("settlement.research_branch_t1"),name))+"\n"+MaterialCost(baseBallista?SettlementSession.BallistaResearchCost:SettlementSession.StarterResearchRecipe(branch))+"\n"+
                     string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)+"\n"+UpgradeStatus(gate);
                 researchBuy.Disabled=gate!=UpgradeResult.Allowed;
             }
@@ -595,7 +597,8 @@ public partial class Main : Control
         researchBuy.Pressed+=()=>
         {
             if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree()) return;
-            session.TryResearchStarter(researchBranch.Selected);
+            if(researchBranch.Selected==3) session.TryResearchBallista();
+            else session.TryResearchStarter(researchBranch.Selected);
             RefreshStock();
         };
         researchBranch.ItemSelected+=_=>RefreshManagement();

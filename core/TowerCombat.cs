@@ -13,9 +13,9 @@ public static class TowerCombat
     public static TowerCombatStats Stats(TowerTiers tiers, HeadquartersCombatSnapshot? headquarters = null,string? towerTypeId=null)
     {
         if (!tiers.IsValidDeployment) throw new ArgumentException("Invalid deployment.");
-        int baseDamage=4+2*tiers.A+(towerTypeId==StarterCommander.Id?StarterCommander.CombatDamageBonus:0), baseInterval=8-tiers.B;
+        int baseDamage=(towerTypeId==BattleTowerCatalog.Ballista.Id?8:4)+2*tiers.A+(towerTypeId==StarterCommander.Id?StarterCommander.CombatDamageBonus:0), baseInterval=8-tiers.B;
         return new(headquarters==null?baseDamage:HeadquartersCombatSnapshot.ApplyAdditivePercent(baseDamage,headquarters.DamageBonusPercent),
-            headquarters==null?baseInterval:headquarters.AttackInterval(baseInterval),3600+400*tiers.C);
+            headquarters==null?baseInterval:headquarters.AttackInterval(baseInterval),(towerTypeId==BattleTowerCatalog.Ballista.Id?4800:3600)+400*tiers.C);
     }
 
     public static long SquaredDistance(BattlefieldPoint a, BattlefieldPoint b)

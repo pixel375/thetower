@@ -11,7 +11,7 @@ public sealed record LoadedSettlement(long Revision,DateTimeOffset AnchorUtc,Set
 /// is corruption detection, not authentication or server-side ownership proof.</summary>
 public sealed class SettlementSaveStore
 {
-    private const int Schema=2;
+    private const int Schema=3;
     private const int MaxBytes=1_048_576;
     private static readonly JsonSerializerOptions Json=new()
     {
@@ -55,7 +55,8 @@ public sealed class SettlementSaveStore
             if(!string.Equals(digest,envelope.Sha256,StringComparison.Ordinal)) return null;
             var payload=JsonSerializer.Deserialize<Payload>(envelope.Payload,Json);
             if(payload==null || payload.State==null || payload.Revision<1 || payload.AnchorUtc.Offset!=TimeSpan.Zero) return null;
-            if(payload.Schema!=Schema) throw new NotSupportedException("Unsupported save schema.");
+            if(payload.Schema is not (2 or Schema)) throw new NotSupportedException("Unsupported save schema.");
+            if(payload.Schema==2 && payload.State.BallistaUnlocked) return null;
             var session=SettlementSession.RestoreSaveState(payload.State);
             return new(bytes,new(payload.Revision,payload.AnchorUtc,session,recovered),digest);
         }

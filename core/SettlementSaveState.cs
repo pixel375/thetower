@@ -5,7 +5,10 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     long Experience,long Keys,long Gems,int HeadquartersLevel,HeadquartersCombatTiers CombatTiers,
     TowerTiers StarterUnlocks,int HighestStarterVictory,bool StarterMiningAssigned,int StarterMiningSeconds,
     long NextId,long LastWorkshopServed,ExtractionBuilding[] Buildings,SettlementTile[] ClearedTiles,
-    Dictionary<string,long> Quantities,OwnedExpeditionCheckpoint? Expedition);
+    Dictionary<string,long> Quantities,OwnedExpeditionCheckpoint? Expedition)
+{
+    public bool BallistaUnlocked { get; init; }
+}
 
 public sealed partial class SettlementSession
 {
@@ -26,7 +29,7 @@ public sealed partial class SettlementSession
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
-            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint()));
+            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -94,6 +97,7 @@ public sealed partial class SettlementSession
         s.Experience=state.Experience;s.Keys=state.Keys;s.Gems=state.Gems;
         s.HeadquartersLevel=state.HeadquartersLevel;s.CombatTiers=state.CombatTiers;
         s.StarterUnlocks=state.StarterUnlocks;s.HighestStarterVictory=state.HighestStarterVictory;
+        s.BallistaUnlocked=state.BallistaUnlocked;
         s.starterMiningAssigned=state.StarterMiningAssigned;s.starterMiningSeconds=state.StarterMiningSeconds;
         s.nextId=state.NextId;s.lastWorkshopServed=state.LastWorkshopServed;
         if(state.Expedition is { } owned)
@@ -102,7 +106,7 @@ public sealed partial class SettlementSession
                 owned.Tier>state.HighestStarterVictory+1 || owned.Run==null)
                 throw new FormatException("Invalid owned expedition.");
             var restored=ExpeditionRun.RestoreCheckpoint(StarterExpeditions.Plan(owned.Tier),
-                s.CaptureCombatHeadquarters(),s.StarterUnlocks,owned.Run);
+                s.CaptureCombatHeadquarters(),s.StarterUnlocks,owned.Run,s.OwnedTowerLoadout());
             bool victory=restored.Phase==ExpeditionPhase.Completed;
             var total=restored.BankedRewards+restored.CompletionRewards;
             if(owned.SettledWaveCount!=restored.WaveReceipts.Count || owned.SettledVictory!=victory ||
