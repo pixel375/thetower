@@ -29,7 +29,7 @@ settlement.hq,HQ
 settlement.research,Research
 settlement.commanders,Commanders
 settlement.hq_info,Headquarters · Level {0}
-settlement.research_info,Tower Research Center · Unlocks coming later.
+settlement.research_info,Tower Research Center
 settlement.commanders_info,Commanders Center · Management coming later.
 settlement.inventory,Inventory
 settlement.inventory_title,Starting inventory
@@ -204,3 +204,6 @@ settlement.research_starter,"Starter tower · Damage T1"
 expedition.connected_title,"Expedition L1T1"
 expedition.connected_notice,"Development progression · Earn gold and XP from completed encounters. Session only."
 expedition.banked_connected,"Banked"
+settlement.research_xp,"Research reward: {0} XP"
+expedition.gold_reward_line,"{0}: {1} gold · {2} XP · {3} keys · {4} gems"
+expedition.researched_upgrade,"Purchase researched tier with battle coins"

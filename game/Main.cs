@@ -334,7 +334,8 @@ public partial class Main : Control
             {
                 var gate=session.CheckStarterResearch();
                 researchRecipe.Text=gate==UpgradeResult.Complete?Tr("settlement.research_complete"):
-                    Tr("settlement.research_starter")+"\n"+MaterialCost(SettlementSession.StarterResearchCost)+"\n"+UpgradeStatus(gate);
+                    Tr("settlement.research_starter")+"\n"+MaterialCost(SettlementSession.StarterResearchCost)+"\n"+
+                    string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)+"\n"+UpgradeStatus(gate);
                 researchBuy.Disabled=gate!=UpgradeResult.Allowed;
             }
             long? selectedUpgradeId = moving ? null : facility?.Id;
@@ -599,6 +600,7 @@ public partial class Main : Control
             currencyLabel.Text=string.Format(Tr("settlement.earned_currencies"),session.Experience,session.Keys,session.Gems);
         }
         world.InventoryChanged+=RefreshProgress;
+        researchBuy.Pressed+=RefreshProgress;
         RefreshProgress();
         var tracked = new VBoxContainer();
         hudRows.AddChild(tracked);
@@ -784,7 +786,7 @@ public partial class Main : Control
             world.RotateFootprint();
             rotation = rotation && world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Allowed;
             world.SetFootprint(false);
-            bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center · Unlocks coming later.";
+            bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
             centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center · Management coming later.";
             world.InspectTile(new(3, 3));
             if (!cleanHud || title.Text != "THE TOWER" || exit.Text != "Exit" ||
@@ -966,7 +968,7 @@ public partial class Main : Control
             if (battlefield == null || !battlefield.IsReady || !battlefield.HasCurrentCamera ||
                 world.WorldInteractionEnabled || hud.Visible || !battlefield.CanStart ||
                 battlefield.Run.Headquarters.ResourceYieldBonusPercent != 5 ||
-                battlefield.HealthText != "HQ 100 / 100" || battlefield.WaveText != "Wave 1 / 10" ||
+                battlefield.HealthText != "HQ 100 / 100" || battlefield.HeadquartersHealthValue!=100 || battlefield.WaveText != "Wave 1 / 10" ||
                 !battlefield.StartWave() || battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
                 battlefield.RenderedEnemies != 1 || battlefield.RenderedObstacles != 1)
             {
@@ -1037,7 +1039,7 @@ public partial class Main : Control
             battlefield.ActivateReturnControl();
             if(expedition!=battlefield || battlefield.Run.Phase!=ExpeditionPhase.Withdrawn ||
                 battlefield.Run.AtRiskRewards!=default || battlefield.CanStart ||
-                battlefield.VisibleDamageNumbers!=0 || !battlefield.RewardSummaryText.Contains("At risk: 0 resources",System.StringComparison.Ordinal) ||
+                battlefield.VisibleDamageNumbers!=0 || !battlefield.RewardSummaryText.Contains("At risk: 0 gold",System.StringComparison.Ordinal) ||
                 session.Fingerprint()!=beforePreview)
             {
                 GD.PushError("Expedition withdrawal summary or settlement isolation smoke failed.");
@@ -1059,9 +1061,19 @@ public partial class Main : Control
                 GD.PushError("Connected expedition reentry failed.");
                 GetTree().Quit(1);return;
             }
+            // Industrial time is independent of expedition speed and pause.
+            linkedBattle.SetSpeed(0);
+            long woodBeforeLinked=session.Inventory.Get("wood").Quantity;
+            world.AdvanceIndustrialSecond();world.AdvanceIndustrialSecond();
+            if(session.Inventory.Get("wood").Quantity<=woodBeforeLinked || session.Experience!=0)
+            {
+                GD.PushError("Connected background industrial production failed.");
+                GetTree().Quit(1);return;
+            }
+            linkedBattle.SetSpeed(1);
             linkedBattle.AdvancePreview(System.TimeSpan.FromSeconds(30));
             if(session.Inventory.Get("gold").Quantity!=21 || session.Experience!=5 ||
-                linkedBattle.Run.Phase!=ExpeditionPhase.Preparation || !session.ManagementLocked)
+                linkedBattle.Run.Phase!=ExpeditionPhase.Preparation || linkedBattle.HeadquartersHealthValue!=linkedBattle.Run.Health || !session.ManagementLocked)
             {
                 GD.PushError("Connected completed-wave settlement failed.");
                 GetTree().Quit(1);return;
@@ -1074,7 +1086,7 @@ public partial class Main : Control
                 GetTree().Quit(1);return;
             }
             researchBuy.EmitSignal(Button.SignalName.Pressed);
-            if(session.StarterUnlocks.A!=1 || session.Inventory.Get("gold").Quantity!=11)
+            if(session.StarterUnlocks.A!=1 || session.Inventory.Get("gold").Quantity!=11 || session.Experience!=10 || session.PlayerLevel!=2 || !levelLabel.Text.Contains("2",System.StringComparison.Ordinal))
             {
                 GD.PushError("Connected combat-to-research purchase failed.");
                 GetTree().Quit(1);return;

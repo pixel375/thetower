@@ -87,13 +87,17 @@ public sealed class SettlementSession
         if(next==null) return UpgradeResult.InsufficientMaterials;
         return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
     }
+    public const long StarterResearchXp=5;
     public static IReadOnlyList<MaterialAmount> StarterResearchCost { get; } =
         Array.AsReadOnly(new MaterialAmount[]{new("wood",2),new("stone",1),new("gold",10)});
     public UpgradeResult TryResearchStarter()
     {
         var result=CheckStarterResearch();
         if(result!=UpgradeResult.Allowed) return result;
-        Inventory=Inventory.TryBatch(StarterResearchCost,[])!;
+        var next=Inventory.TryBatch(StarterResearchCost,[])!;
+        long nextXp=checked(Experience+StarterResearchXp);
+        Inventory=next;
+        Experience=nextXp;
         StarterUnlocks=StarterUnlocks.With(0,1);
         return UpgradeResult.Allowed;
     }

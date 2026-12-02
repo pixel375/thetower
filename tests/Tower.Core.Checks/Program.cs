@@ -902,7 +902,7 @@ foreach (var qc in new[] { qcA, qcB })
         Equal(prior.Get("copper").Quantity + delta["copper-mine"], qc.Inventory.Get("copper").Quantity, "QC copper conservation");
         Equal(prior.Get("iron").Quantity + delta["iron-mine"], qc.Inventory.Get("iron").Quantity, "QC iron conservation");
         Equal(prior.Get("plank").Quantity + delta["workshop"], qc.Inventory.Get("plank").Quantity, "QC plank conservation");
-        Equal(true, qc.Inventory.Materials.Values.All(x => x.Quantity >= 0 && x.Quantity <= x.Capacity!.Value), "QC storage invariants");
+        Equal(true, qc.Inventory.Materials.Values.All(x => x.Quantity >= 0 && (x.Capacity is long limit ? x.Category != MaterialCategory.Expedition && x.Quantity <= limit : x.Category == MaterialCategory.Expedition)), "QC storage invariants");
     }
     Equal(7L, qc.Inventory.Get("plank").Quantity, "QC order exactly fulfilled");
     Equal(6L, qc.Inventory.Get("copper").Quantity, "QC copper available");
@@ -1754,7 +1754,10 @@ Equal(false,linked.FinishExpedition(),"duplicate return rejected");
 Equal(40L,linked.Inventory.Get("gold").Quantity,"bank persists on return");
 Equal((int)UpgradeResult.Allowed,(int)linked.TryResearchStarter(),"mined materials plus earned gold unlock");
 Equal(30L,linked.Inventory.Get("gold").Quantity,"research gold debit");
+Equal(15L,linked.Experience,"one-time meaningful research XP");
+var researchedFingerprint=linked.Fingerprint();
 Equal((int)UpgradeResult.Complete,(int)linked.TryResearchStarter(),"research cannot be purchased twice");
+Equal(researchedFingerprint,linked.Fingerprint(),"duplicate research no XP or material mutation");
 Equal((int)UpgradeResult.Allowed,(int)linked.TryUpgradeHeadquarters(),"earned XP unlocks HQ building upgrade");
 var linkedNext=linked.BeginStarterExpedition()!;
 Equal(new TowerTiers(1,0,0),linkedNext.UnlockedTiers(starterTower),"next expedition captures research");
@@ -1765,6 +1768,42 @@ Equal(default(TowerTiers),linkedNext.Towers.Single().Tiers,"permanent research n
 Equal((int)TowerUpgradeResult.Allowed,(int)linkedNext.TryUpgradeTower(1,0),"run coins buy researched tier");
 Equal(85,linkedNext.Coins,"research still requires temporary battle coins");
 linkedNext.Withdraw();linked.FinishExpedition();
+
+// M04.01 cap categories, background industry and repeated wave settlement.
+Equal(MaterialCategory.Expedition,linked.Inventory.Get("gold").Category,"gold distinct category");
+Equal(true,linked.Inventory.Get("gold").Capacity is null,"gold has no industrial cap");
+Equal(true,linked.Inventory.Get("gold").Quantity>12,"gold can exceed raw storage capacity");
+var linkedWarehouse=linked.Inventory.AddWarehouseCapacity(MaterialCategory.Raw,12);
+Equal(true,linkedWarehouse.Get("gold").Capacity is null,"warehouse does not cap gold");
+Equal(linked.Inventory.Get("gold").Quantity,linkedWarehouse.Get("gold").Quantity,"warehouse does not alter earned gold");
+Throws<ArgumentException>(()=>linked.Inventory.WithCapacity("gold",12),"gold cannot be given an industrial cap");
+var productionLinked=new SettlementSession();
+productionLinked.TryBuild("lumber",new(4,3));
+productionLinked.TryBuild("quarry",new(13,3));
+var productionRun=productionLinked.BeginStarterExpedition()!;
+productionRun.StartWave();productionRun.SetSpeed(0);
+long beforeProductionWood=productionLinked.Inventory.Get("wood").Quantity;
+long beforeProductionStone=productionLinked.Inventory.Get("stone").Quantity;
+productionLinked.AdvanceOneSecond();productionLinked.AdvanceOneSecond();
+Equal(beforeProductionWood+1,productionLinked.Inventory.Get("wood").Quantity,"wood production while battle paused");
+Equal(beforeProductionStone+1,productionLinked.Inventory.Get("stone").Quantity,"stone production while battle paused");
+Equal(0L,productionLinked.Experience,"production during expedition grants no XP");
+Equal(0L,productionRun.AdvanceHost(TimeSpan.FromHours(1)),"battle pause independent from industry");
+Equal(0L,productionLinked.Inventory.Get("gold").Quantity,"paused battle no gold");
+productionRun.Withdraw();productionLinked.FinishExpedition();
+Equal(false,productionLinked.ManagementLocked,"terminal return restores management");
+var autoLinked=new SettlementSession();
+var autoLinkedRun=autoLinked.BeginStarterExpedition()!;
+autoLinkedRun.SetAuto(true);autoLinkedRun.StartWave();
+autoLinkedRun.AdvanceHost(TimeSpan.FromSeconds(30));
+Equal(true,autoLinkedRun.WaveReceipts.Count>=2,"auto fixture banks multiple waves before settlement sync");
+Equal(true,autoLinked.SyncExpeditionRewards(),"batch outstanding owned receipts");
+Equal(autoLinkedRun.BankedRewards.Resources,autoLinked.Inventory.Get("gold").Quantity,"batch gold exactly equals bank");
+Equal(autoLinkedRun.BankedRewards.Xp,autoLinked.Experience,"batch XP exactly equals bank");
+Equal(false,autoLinked.SyncExpeditionRewards(),"batch settlement idempotent");
+autoLinkedRun.Withdraw();
+Equal(true,autoLinked.FinishExpedition(),"auto fixture terminal return");
+Equal(autoLinkedRun.BankedRewards.Resources,autoLinked.Inventory.Get("gold").Quantity,"return cannot duplicate batch gold");
 
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -38,7 +38,8 @@ public partial class ExpeditionView : Control
     private Camera3D camera = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
     private Label rewardSummary=null!;
-    private ProgressBar bossHealth=null!;
+    private ProgressBar bossHealth=null!, headquartersHealth=null!;
+    public double HeadquartersHealthValue=>headquartersHealth.Value;
     private Label bossTitle=null!;
     private Button back=null!;
     private Button towerChoice = null!, sellTower = null!;
@@ -133,12 +134,14 @@ public partial class ExpeditionView : Control
         top.AddChild(wave);
         coins = new Label();
         top.AddChild(coins);
+        headquartersHealth=new ProgressBar { ShowPercentage=false,CustomMinimumSize=new Vector2(0,8) };
+        headerRows.AddChild(headquartersHealth);
         bossTitle=new Label { Visible=false, HorizontalAlignment=HorizontalAlignment.Center };
         headerRows.AddChild(bossTitle);
         bossHealth=new ProgressBar { Visible=false, ShowPercentage=false, CustomMinimumSize=new Vector2(0,12) };
         headerRows.AddChild(bossHealth);
 
-        var side = Panel(LayoutPreset.TopRight,-310,76,-16,76);
+        var side = Panel(LayoutPreset.TopRight,-310,110,-16,110);
         var rows = new VBoxContainer();
         side.AddChild(rows);
         rows.AddChild(new Label { Text = connected?Tr("expedition.connected_title"):Tr("expedition.preview_title") });
@@ -559,6 +562,8 @@ public partial class ExpeditionView : Control
     private void RefreshHud()
     {
         health.Text=string.Format(Tr("expedition.health"),Run.Health,Run.MaximumHealth);
+        headquartersHealth.MaxValue=Run.MaximumHealth;
+        headquartersHealth.Value=Run.Health;
         coins.Text=string.Format(Tr("expedition.coins"),Run.Coins);
         var encounter=Run.Plan.Encounters[Run.EncounterIndex];
         int ordinaryNumber=Run.Plan.Encounters.Take(Run.EncounterIndex+1).Count(e=>!e.Final && !e.MiniBoss);
@@ -574,7 +579,7 @@ public partial class ExpeditionView : Control
             bossHealth.Value=boss.Health;
         }
         back.Text=Run.IsTerminal?Tr("expedition.return"):Tr("expedition.withdraw");
-        string RewardLine(string name,PreviewRewards reward)=>string.Format(Tr("expedition.reward_line"),
+        string RewardLine(string name,PreviewRewards reward)=>string.Format(connected?Tr("expedition.gold_reward_line"):Tr("expedition.reward_line"),
             name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
         rewardSummary.Visible=Run.RewardPreviewEnabled;
         rewardSummary.Text=RewardLine(connected?Tr("expedition.banked_connected"):Tr("expedition.banked"),Run.BankedRewards)+"\n"+
@@ -637,7 +642,7 @@ public partial class ExpeditionView : Control
                     TowerUpgradeResult.NotUnlocked=>Tr("expedition.tier_not_unlocked"),
                     TowerUpgradeResult.MaximumTier=>Tr("expedition.tier_max"),
                     TowerUpgradeResult.InsufficientCoins=>Tr("expedition.no_coins"),
-                    _=>Tr("expedition.preview_upgrade")
+                    _=>connected?Tr("expedition.researched_upgrade"):Tr("expedition.preview_upgrade")
                 };
             }
         }
