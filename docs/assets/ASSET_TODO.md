@@ -1,0 +1,82 @@
+# The Tower — Master asset TODO / independent roadmap
+Status: A01 planning documented; comparative prototype evidence and owner art approval OPEN. 2026-12-02.
+Branch: assets/development. Gameplay baseline 4ce00e90fe9ef52cb0c752d0ee0f2660fb148572 (M03.02 structural pass 1; native CI pending at reviewed snapshot). GAME_PLAN.md authoritative; M10.01/M10.03 remain gameplay acceptance gates. This ledger tracks assets only. Links: [Art direction](ART_DIRECTION.md), [Pipeline](ASSET_PIPELINE.md). No gameplay file edits or main merge. No automatic approval based on checked planning tasks.
+
+## Operating rules
+One bounded pass at a time; start by reading this ledger, art direction, pipeline and latest main gameplay contracts. Record exact commits, actual test results, artifacts (local paths or approved links), untested items and next work. Keep candidate styles and numeric budgets PROPOSED until explicit approval and measured evidence. Review earlier work before extending; do not introduce content, balance, age gates or new simulation mechanics. Preserve public-repo restrictions and no spending. Do not treat AI concepts as meshes. Separate test viewers from release exports; no secrets or public release. If a model family depends on unfinalized gameplay definitions, use concept-only IDs or defer. If art changes gameplay clearance/footprint, stop integration and coordinate with gameplay owner. Keep a decision log here.
+
+## A01 — Art direction and pipeline planning
+- [x] A01.01 Review live repo, GAME_PLAN, MASTER_CONCEPT, README, roadmap, TODO, project settings, native CI, M03 entry and third-party register.
+- [x] A01.02 Document four distinct style hypotheses, comparison palette, shape language and tech evolution without ages.
+- [x] A01.03 Document proposed Blender generation/export, validation, renderer and preview architecture.
+- [x] A01.04 Define isolated branch and viewer/CI plan with integration restrictions, provenance and performance hypotheses.
+- [x] A01.05 Establish asset-only master TODO and decision gates.
+- [ ] A01.06 Build minimum reusable candidate generators and neutral comparison recipes; this is reversible exploration, no production selection.
+- [ ] A01.07 Produce actual matched Blender meshes and render A/B/C/D comparisons for HQ, early tower, extraction, mine, storage, enemy and mixed-tech scene; compare camera elevation/yaw, small thumbnails, grayscale, color-vision and path readability. Record actual visual evidence.
+- [ ] A01.08 Owner reviews concepts and selects/rejects/refines direction; record exact choice. If none selected, revise candidates and repeat.
+- [ ] A01-G Art direction approval gate. No production art, style bible lock or gameplay integration until explicit approval. A02 exploratory tooling can overlap A01.06–07 without committing to a visual style.
+
+## A02 — Reusable pipeline foundation
+- [ ] Pin Blender LTS exact patch and SHA256 for supported platforms, confirm CLI/export API, Godot matching main, tool version discovery and clean installations.
+- [ ] Establish asset_pipeline/ with scoped ignores, standard-library CLI (list, generate, preview, validate, clean/dry-run), JSON schema/recipes, version/seed/cache contract, output staging and error reporting.
+- [ ] Implement reusable primitive/chamfer/roof/frame/pipe/gear/bolt builders; palette/atlas material library; deterministic naming, pivots and socket conventions.
+- [ ] Implement GLB export, Blender source inspection, provenance and manifest, independent semantic repeatability tests, path and malformed input checks.
+- [ ] Validate axes, ground pivot, sockets, scale, transform, bounds, materials, texture references, evaluated triangles and animations on asymmetric golden fixture.
+- [ ] Implement standard camera/lighting, previews and contact sheets; CPU rendering feasibility, Godot screenshot comparison, thumbnails.
+- [ ] Set up path-filtered low-cost asset CI on separate branch with no native workflow changes; verify actual execution, negative tests and timeout/failure behavior.
+- [ ] A02-G clean reproducible generation and import, no gameplay changes, measured output and errors documented.
+
+## A03 — Internal asset viewer and performance lab
+- [ ] Standalone Godot project, local catalog and read-only GLB scene preview with search and filters.
+- [ ] Comparison mode, fixed camera presets plus inspection orbit, zoom/terrain/light/shadow/quality toggles.
+- [ ] Display LOD, bounds/footprint/socket markers, triangle/surface/texture statistics and provenance.
+- [ ] Animation clip playback, idle/work/off/attack loop testing, pause and 1x/2x/4x visual speeds, color-vision/readability.
+- [ ] Local screenshot and JSON report export, no runtime leakage, no game save/network integration.
+- [ ] Stress fixture for repeated assets, spatial batching and distance optimization; compare Compatibility vs alternatives only in isolated viewer.
+- [ ] A03-G actual viewer screenshots, import smoke, meaningful desktop/Deck metrics or explicit hardware blocker.
+
+## A04 — Starter settlement art (after A01-G/A02-G)
+- [ ] Confirm current M02 IDs/footprints, selection and deposit relationships; produce dependency inventory with gameplay branch.
+- [ ] Original terrain, paths, vegetation, rocks, resource deposits, protected resource visuals.
+- [ ] HQ, Tower Research Center, Commanders Center; shared silhouettes/materials but distinct identities.
+- [ ] Early extraction facilities, raw/crafted warehouses, woodworking workshop; confirm exact current catalog, no unapproved buildings.
+- [ ] Work/idle/blocked states, building previews, icons, rotation/ground-contact/footprint validation.
+- [ ] Settlement comparison scene, wide overview and selection clarity; confirm integration plan, actual model review.
+- [ ] A04-G approved asset-only handoff, gameplay-side import and native tests only after explicit integration coordination.
+
+## A05 — Starter combat art (after A01-G/A02-G)
+- [ ] Confirm M03 tower/enemy/HQ contracts, terrain and route clearance; provisional starter projectile/arrow model aligned with approved roster when available.
+- [ ] Common tower base and aim sockets, enemy prototypes, HQ matching settlement identity, projectiles/impact and range visuals.
+- [ ] Modular branch visual states and cross-path attachment policy, no universal HQ tier map (I-06 revision); defer final recipes to gameplay decisions.
+- [ ] Starter commander (identical, civilization-bound, zero mods), animation and icon review; other commanders deferred.
+- [ ] Render early expedition at zoom, selection and combat stress; confirm model variants and actual state-to-art mapping.
+- [ ] A05-G coordinated visual handoff to latest main, native builds, readability and simulation regression, owner approval.
+
+## A06 — Expansion and technology progression
+- [ ] Expand materials and modular families for mechanical/industrial/electric/robotic/futuristic content as M05–M08 catalogs stabilize.
+- [ ] Biomes, land expansion props, machinery, factories, optional transport art and state animations; no mandatory logistics/ages.
+- [ ] Tower-specific and branch-specific approved variants, mixed primary/secondary path visuals, commanders and boss/enemy silhouettes.
+- [ ] Resource icons, item/chest/mod visual identity only when approved, demo allowlist and unavailable UI thumbnails without implying access.
+- [ ] Palette and model coherence audits across old/new coexisting technology, preserve useful early families.
+- [ ] A06-G full required catalog, no missing variants, tested fallbacks only in development.
+
+## A07 — Optimization, commercial quality and delivery
+- [ ] Benchmark representative and stress scenes on actual Deck/desktop; ordinary target 60 FPS, exceptional 30 FPS provisional; profile draw calls, frame times, memory, thermals and scaling.
+- [ ] Tune LODs/instancing/mesh surfaces/shadows/particles/animations based on results, maintain readability and deterministic gameplay.
+- [ ] Production manifest and provenance/notice review; ensure no tools, raw drafts, test assets, loose gameplay overrides or debug UI ship.
+- [ ] Review demo art scope and actual screenshots; revisit public repo visibility before commercial-ready assets; no public marketing or release without separate approval.
+- [ ] M10 visual and performance QC evidence, owner acceptance, integration PR review and native tests, release audit.
+- [ ] A07-G production art accepted; no unsupported performance or license claims.
+
+## Decision log
+- A-ART-01 (OPEN): choose style after matched A/B/C/D actual comparison. Initial A+B hypothesis not approved.
+- A-ART-02 (OPEN): camera angle/projection/zoom and terrain lighting.
+- A-ART-03 (OPEN): final palette, shape grammar, material and animation standards.
+- A-TECH-01 (PROPOSED): Blender LTS, GLB and Godot standalone viewer; exact pin/API and renderer feasibility untested.
+- A-TECH-02 (PROPOSED): asset budgets and performance scenarios are hypotheses, not gameplay limits.
+- A-WORK-01 (working isolation decision): separate branch chosen to avoid collisions with gameplay development. Main unchanged by asset pass. Owner may change integration strategy.
+- A-LEGAL-01 (OPEN): provenance and commercial review; repository is public and branch isolation is not privacy.
+- A-DEPEND-01 (OPEN): tower-specific unlock balancing, branch states and final catalog depend on gameplay decisions.
+
+## Handoff
+Next bounded pass: A01.06/A02 reversible exploratory minimum pipeline, then generate matched candidate meshes and preview package. Do not lock art direction. No new Blender/Godot runtime execution, models, previews, or benchmarks claimed in this planning pass. Existing native CI evidence relates to gameplay only.
