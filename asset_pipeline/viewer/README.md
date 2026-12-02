@@ -49,3 +49,6 @@ Select a REF-01 tower, then enable **Compare with original V1** to compare the s
 
 ## v0.6 — REF-02 extraction
 Select **REF-02 · Lumber harvesting** or **REF-02 · Stone quarry** in Source; toggle **Compare variants** to inspect both at the same scale and lighting. Action selector Idle, Work and Blocked controls the imported Work animation; blocked pauses at quarter-cycle, idle resets to rest. Replay restarts Work. Models and previews are in the separate ~/tower-build-cache/extraction-catalog immutable generations; use Refresh models or reopen the launcher. Existing REF-01 models and original comparison remain available. Native run 46977306087 validated both models and three preview states; no gameplay integration or performance certification.
+
+## v0.7 — redesigned extraction assets
+Reopen launcher or Refresh models. REF-02 entries now resolve to redesigned R2 lumber rig and quarry stamp mill, after successful SteamOS run 46979676631. Use Action Idle / Work / Blocked to play the actual independent three-second loops; Replay restarts the chosen state, speed and pause apply to both comparison views. Each model animates three control nodes. The old Work-only fallback remains for historical packages; original R1 generation stays on disk, not selected by default. No runtime gameplay integration or graphical performance approval.
