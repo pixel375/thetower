@@ -14,7 +14,7 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [ ] Confirm practical Q-07 acceptance and trusted-reward feasibility direction before affected architecture commitments; no conditional requirements waived.
 - [ ] Resolve active/suspended civilization policy before committing save schema (REV-06).
 - Current pass: M01.02 — IN PROGRESS (prototype fixtures verified at prior baseline). M01.01 bootstrap acceptance complete; M01.03 reversible local persistence preparation started.
-- Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. PHP primitive parity and new C# fixture verified in CI (6,134 assertions each); bounded synthetic replay added in development pass 8, CI pending. No real backend, Steam integration or gameplay systems implemented.
+- Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. Pass 8 native CI passed (6,152 assertions each), including C#/PHP replay parity. Pass 9 adds isolated mock transactions; CI pending. No real backend, Steam integration or gameplay systems implemented.
 
 ## Decision/risk queue
 
@@ -678,7 +678,7 @@ Dependencies: All M01–M12. Acceptance: Consolidated A–S acceptance, approved
 | S | 4 |
 | Total | 204 |
 
-Verified complete requirements: 0/204; planning traceability: 204/204. M01.01 source work started, but actual build/runtime/security evidence is still pending.
+Verified complete requirements: 0/204; planning traceability: 204/204. M01.01 scoped native bootstrap acceptance complete; no full release requirement closed. Runtime and security gates remain open.
 
 ## Deferred/conditional backlog (not launch tasks)
 
@@ -698,4 +698,11 @@ Pass / status / commit SHA / completed decision IDs / exact tests and results / 
 
 - [x] Previous pass verified: Actions run 46822606242 at ee9be01ef5eae97bf24a3b460fadbc7efcbb0b11 passed Linux/Windows native builds, 6,134 assertions each, zero build warnings/errors, editor/export startup and aggregate reporting; Linux PHP 10,000-draw parity passed (148.434 ms, allocator peak 2,097,152 bytes).
 - [x] Development pass 8: test-only bounded synthetic command replay in C# regression project and PHP CLI fixture. Fixture-owned anchor, exact version and sequence checks, bounded 128 ticks/256 commands, legal spending, deterministic power-of-two RNG and canonical state digest. Independent Python reference: final tick 8, sequence 4, stock 55, spent 18, RNG state f1bbcdcbfa53e123, digest c33fc4716c427914c94bb5d4704cdc16e86077a853631e77ba4fed54e11f69df. Rejection cases cover wrong anchor/version, excessive budgets, duplicate/gapped/late/boundary commands, invalid amounts, insufficient stock and mismatched claims. New CI execution pending. Limits and rules are test-only; no network parser, authenticated anchor, production game rules, receipt transaction, real hosting or restricted reward issuance. Q-07 and REV-02–06 remain open.
-- [ ] Verify pass 8 C# and PHP synthetic replay in CI; continue mock-only feasibility and resolve owner gates.
+- [x] Verify pass 8 C# and PHP synthetic replay in CI; see pass 9 evidence.
+
+
+### M01 development pass 9 handoff
+
+- [x] Pass 8 verified at 4fa5856c0226c07064c2a1b8a512a970919b243c, Actions run 46824998596: Linux and Windows each passed 6,152 assertions, zero build warnings/errors, editor smoke, native export/startup, and aggregate reporting. Linux PHP replay passed with the expected digest (0.244 ms fixture runtime); 10,000-draw parity passed (167.276 ms, PHP allocator peak 2,097,152 bytes). Independent Python recomputation in pass 9 confirmed stock 55, spent 18, RNG state f1bbcdcbfa53e123 and the documented digest. No full-game or hosting throughput conclusion.
+- [x] Development pass 9: isolated C# in-memory transaction fixture under tests/Tower.Core.Checks only. Server-owned synthetic actor/session/opportunity and expected revision; snapshot journal input and bind exact request plus canonical journal fingerprint to a receipt. Independently replay outside the lock, then recheck eligibility and idempotency within the commit lock. Publish balance, consumed opportunity, receipt and revision together as one state replacement; simulated precommit failure leaves all unchanged. Regression cases exercise wrong actor/session/revision, false or ineligible outcomes, exact/lost-response retry, changed body/journal, duplicate opportunities under different request/session IDs, stale progression, later valid progression, injected rollback, and 32-way parallel identical/competing claims. New CI pending. Mock one-unit counter, fixed anchor and revision sequence, lock and in-memory copying are test choices only; no actual item, database, network/authentication, persistence, process-crash safety, cross-worker uniqueness, real Steam or hosting validation. No approved gameplay rule changed.
+- [ ] Next: validate pass 9 CI; extend the mock experiment to durable SQL transactions, uniqueness constraints and retry/disconnect/crash tests in isolated disposable local storage only if available. Actual MariaDB/Hostinger deployment requires separate evidence and approval. Q-07 and REV-02–06 remain open. M01.01 complete, M01.02 in progress, M01.03–04 preparation only.

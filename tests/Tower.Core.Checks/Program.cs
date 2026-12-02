@@ -338,4 +338,61 @@ Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long
 Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(-1, 0, 1)), "negative command tick");
 Equal(ReplaySpike.Golden, ReplayFixture(8, replayCommands), "failed replay cannot mutate anchor");
 
+// Isolated authoritative-transaction model: synthetic counters, never real rewards.
+var mockRequest = new MockRewardLedger.Request("test.request-a", "test.session-a", 1, 8, ReplaySpike.Golden);
+var ledger = new MockRewardLedger();
+Equal((1L, 0L, 0, 0), ledger.Inspect(), "mock starting state");
+Throws<InvalidOperationException>(() => ledger.Claim("test.foreign", mockRequest, replayCommands), "wrong authenticated actor");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { Session = "test.missing" }, replayCommands), "unknown session");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { Revision = 2 }, replayCommands), "wrong anchor revision");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { ClaimedDigest = new string('0', 64) }, replayCommands), "false outcome");
+var otherJournal = new OrderedCommand<long>[] { new(0, 0, 3) };
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { ClaimedDigest = ReplayFixture(8, otherJournal) }, otherJournal), "valid but ineligible outcome");
+Equal((1L, 0L, 0, 0), ledger.Inspect(), "failed eligibility cannot mutate state");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest, replayCommands, failBeforeCommit: true), "injected rollback");
+Equal((1L, 0L, 0, 0), ledger.Inspect(), "rollback leaves all state unchanged");
+var mockReceipt = ledger.Claim(MockRewardLedger.Actor, mockRequest, replayCommands);
+Equal((2L, 1L, 1, 1), ledger.Inspect(), "atomic grant");
+Equal(1L, mockReceipt.Units, "server derived synthetic units");
+Equal("test.opportunity-a", mockReceipt.Opportunity, "server derived opportunity");
+Equal(ReplaySpike.Golden, mockReceipt.OutcomeDigest, "verified receipt digest");
+Equal(mockReceipt, ledger.Claim(MockRewardLedger.Actor, mockRequest, replayCommands.ToArray()), "lost-response retry");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { Ticks = 7 }, replayCommands), "conflicting retry body");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest, otherJournal), "conflicting retry journal");
+Throws<InvalidOperationException>(() => ledger.Claim("test.foreign", mockRequest, replayCommands), "foreign receipt access");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { Id = "test.request-duplicate" }, replayCommands), "different request same opportunity");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { Id = "test.request-alias", Session = "test.session-alias" }, replayCommands), "different session same opportunity");
+Throws<InvalidOperationException>(() => ledger.Claim(MockRewardLedger.Actor, mockRequest with { Id = "test.request-stale", Session = "test.session-stale" }, replayCommands), "stale different opportunity");
+Equal((2L, 1L, 1, 1), ledger.Inspect(), "rejections and retries leave state unchanged");
+var secondRequest = mockRequest with { Id = "test.request-b", Session = "test.session-b", Revision = 2 };
+var secondReceipt = ledger.Claim(MockRewardLedger.Actor, secondRequest, replayCommands);
+Equal(3L, secondReceipt.Revision, "next eligible revision");
+Equal((3L, 2L, 2, 2), ledger.Inspect(), "second eligible opportunity");
+Equal(mockReceipt, ledger.Claim(MockRewardLedger.Actor, mockRequest, replayCommands), "old committed receipt after later progression");
+Equal((3L, 2L, 2, 2), ledger.Inspect(), "old receipt retrieval does not mutate progression");
+
+var sameRace = new MockRewardLedger();
+var sameReceipts = new MockRewardLedger.Receipt[32];
+Parallel.For(0, sameReceipts.Length, i =>
+    sameReceipts[i] = sameRace.Claim(MockRewardLedger.Actor, mockRequest, replayCommands));
+Equal(true, sameReceipts.All(r => r == sameReceipts[0]), "parallel identical retries share receipt");
+Equal((2L, 1L, 1, 1), sameRace.Inspect(), "parallel identical retry single grant");
+
+var conflictRace = new MockRewardLedger();
+var acceptedClaims = new bool[32];
+Parallel.For(0, acceptedClaims.Length, i =>
+{
+    try
+    {
+        conflictRace.Claim(MockRewardLedger.Actor, mockRequest with
+        {
+            Id = $"test.race-{i}", Session = i % 2 == 0 ? "test.session-a" : "test.session-alias"
+        }, replayCommands);
+        acceptedClaims[i] = true;
+    }
+    catch (InvalidOperationException) { }
+});
+Equal(1, acceptedClaims.Count(x => x), "parallel competing claims single winner");
+Equal((2L, 1L, 1, 1), conflictRace.Inspect(), "parallel competing claims single mutation");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
