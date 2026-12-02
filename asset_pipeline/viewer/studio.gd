@@ -81,7 +81,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.8")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.9")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -141,7 +141,7 @@ func _ready() -> void:
 	_label(right,"INSPECTOR")
 	camera_angle = _option(right,"Camera elevation",["50 degrees","60 degrees","70 degrees"],1)
 	orbit = _check(right,"Allow viewport drag",false)
-	lighting = _option(right,"Lighting",["Daylight","Soft studio","Dusk"])
+	lighting = _option(right,"Lighting",["Neutral daylight","Soft studio","Dusk"])
 	shadow = _check(right,"Shadows",true)
 	ground = _check(right,"Ground plane",true)
 	_label(right,"Zoom")
@@ -234,6 +234,7 @@ func _make_view(parent: Node) -> Dictionary:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400,400)
 	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	container.add_child(viewport)
 	var world := Node3D.new()
@@ -241,9 +242,9 @@ func _make_view(parent: Node) -> Dictionary:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("485c60")
+	env.environment.background_color = Color("53595e")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color("dce6ec")
+	env.environment.ambient_light_color = Color("e9e9e5")
 	env.environment.ambient_light_energy = 0.65
 	world.add_child(env)
 	var sun := DirectionalLight3D.new()
@@ -255,7 +256,7 @@ func _make_view(parent: Node) -> Dictionary:
 	plane.size = Vector3(50,0.12,50)
 	floor.mesh = plane
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("70865d")
+	mat.albedo_color = Color("777f78")
 	mat.roughness = 1.0
 	floor.material_override = mat
 	floor.position.y = -0.06
@@ -739,6 +740,8 @@ func _collect(view: Dictionary, node: Node) -> void:
 						view.stats.triangles += int(elements / 3)
 				var material: Material = current.get_active_material(j)
 				if material != null:
+					if imported and material is BaseMaterial3D:
+						material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					material_ids[material.get_instance_id()] = true
 		for child in current.get_children():
 			stack.append(child)
@@ -761,9 +764,9 @@ func _update_cameras() -> void:
 		camera.size = size
 		var sun: DirectionalLight3D = view.sun
 		var env: WorldEnvironment = view.env
-		sun.light_color = [Color("fff1d7"),Color("f3f7ff"),Color("ffbc91")][lighting.selected]
-		sun.light_energy = [1.25,0.85,0.65][lighting.selected]
-		env.environment.ambient_light_energy = [0.65,0.85,0.48][lighting.selected]
+		sun.light_color = [Color("fff7ea"),Color("f5f7ff"),Color("ffbc91")][lighting.selected]
+		sun.light_energy = [0.95,0.78,0.65][lighting.selected]
+		env.environment.ambient_light_energy = [0.58,0.72,0.48][lighting.selected]
 		sun.shadow_enabled = shadow.button_pressed
 		view.floor.visible = ground.button_pressed
 
