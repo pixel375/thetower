@@ -28,3 +28,6 @@ Existing verified baseline: Blender 4.5.1, Godot 4.7.2, Studio v0.3, 16 explorat
 
 ## Progress — REF-01 and REF-02
 Owner accepted exact REF-01 revision 2 appearance for the first-version style baseline on 2026-12-02; individual A/B tower deployment choice and integration are still open. REF-02 generated and technically validated (run 46977306087); both extraction buildings await visual review. See REF01_STARTER_TOWER.md and REF02_EXTRACTION.md. Next REF-03 HQ and warehouse reference study after extraction feedback. Full A01-G not yet closed. Production approval ledger, cross-machine delivery, LOD and measured Deck graphical performance remain outstanding.
+
+## REF-02 R3 and REF-03 — delivered reference candidates
+Owner approved continuing immediately after stronger material revision, not final acceptance. REF-02 R3: vivid palette, 512px authored color and normal maps, continuous UVs, retained R2 geometry and six clips. Run 46982239441 passed. REF-03 HQ (2x2) and raw warehouse (1x1) same shared palette, animated idle, distinct architecture and compact mesh exports. Native run 46982738347 passed both. REF03_LANDMARKS.md records exact hashes. Next REF-04 machine scout/environment, followed by REF-05 technology/icon review. Full A01-G remains open; no automatic production integration.
