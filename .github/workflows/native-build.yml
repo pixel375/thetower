@@ -40,6 +40,9 @@ jobs:
       - name: Bootstrap localization and project boundary checks
         shell: pwsh
         run: python scripts/check_bootstrap.py
+      - name: Provisional settlement entry witness (development only)
+        shell: pwsh
+        run: python tests/settlement_entry_checks.py
       - name: Deterministic core regression checks
         run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
       - name: PHP deterministic primitive parity (development only)

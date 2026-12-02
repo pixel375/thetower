@@ -62,3 +62,5 @@ Pass 12 adds explicit local bootstrap diagnostics (`tower-diagnostics.json` in G
 Pass 12 native matrix passed (6,189 assertions per platform, run https://github.com/pixel375/thetower/actions/runs/46827598363). Pass 13 stages diagnostic reports before replacement and adds optional internal benchmark: `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark`. New CI pending; benchmark is not a gameplay performance claim.
 
 Pass 13 core checks passed on both platforms (6,199 each); Windows native passed, Linux Godot metadata request was rate-limited (run https://github.com/pixel375/thetower/actions/runs/46827976943). Pass 14 uses direct official Godot 4.7.2 downloads with pinned SHA-256 and bounded retries; new CI pending. See [M02 entry plan](docs/M02_SETTLEMENT_ENTRY.md).
+
+Pass 14 fixed the Linux download failure and both platforms passed 6,199 assertions (https://github.com/pixel375/thetower/actions/runs/46828412481). Pass 15 adds the provisional development-only settlement entry witness (`python tests/settlement_entry_checks.py`, 24 local checks); new CI pending. No playable settlement yet.

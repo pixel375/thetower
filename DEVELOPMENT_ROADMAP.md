@@ -79,7 +79,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M01.05 — Regression harness, diagnostics and milestone QC
 
-- Status: PREPARATION ONLY — initial diagnostics and export audit verified in both native matrix jobs; pass 13 improvements pending.
+- Status: PREPARATION ONLY — diagnostics, export audit, replacement and benchmark verified on both platforms in pass 14; formal acceptance pending.
 - Dependencies: M01.01–04
 - Primary decision IDs: Q-10
 - Deliverable and acceptance evidence: Unit/integration/headless simulation harness, deterministic fixtures, consent-based sanitized JSON diagnostics, test isolation, benchmark instrumentation and automated validation; demonstrate reproducible tests.
@@ -518,3 +518,11 @@ Pass 13 at 37bf1a5630c919ab439539319124ac0aa91814ad, run 46827976943: 6,199 C# a
 Pass 14 removes unauthenticated release metadata API lookup from native CI. Direct official release URLs with mandatory pinned SHA-256 hashes for Linux/Windows editors and .NET templates, obtained from official godot-builds 4.7.2-stable release metadata. Bounded three attempts with timeout and partial file cleanup, no unverified download accepted. No additional jobs, cache storage, paid runners or game code changes. New CI pending. Existing actions/checkout and setup-dotnet v4 runner Node.js deprecation warning remains a separate maintenance item; not the failure cause.
 
 [M02 settlement entry preparation](docs/M02_SETTLEMENT_ENTRY.md) is planning only. Next: verify the pass 14 native CI fix, resolve REV-04/Q-07 and REV-06 with owner, complete foundation acceptance, then implement M02.01 from the settlement entry plan. No unapproved gameplay policy assumed.
+
+### M01 development pass 15 evidence
+
+Pass 14 at 4fa156e9c3183bbe56778844cc6f6f0d50bd7698, Actions run 46828412481: both platform jobs and aggregate completed successfully. 6,199 C# assertions each, identical benchmark checksum d9ee7db1845951d9, 8 English keys, 194 loose exported files per platform, zero compiler warnings/errors, native startup/export, Linux PHP primitive/replay parity, SQLite 18 and MariaDB 18 checks. Direct pinned toolchain downloads verified; prior Linux metadata API failure resolved. Actions Node.js 20 deprecation warning remains distinct from compiler warnings.
+
+Pass 15 adds tests/settlement_entry_checks.py, a standalone development-only constructive starting-economy witness, and executes it on the existing native matrix. Local Python execution passed 24 checks and a 12-step witness. Provisional synthetic resources, capacities, costs and explicit action batches exercise initial affordability across multiple facilities, required deposits, HQ and facility prerequisites, duplicate fixture construction, missing goal, storage blocking, no consumption on rejected output and over-capacity consumption. This validates one supplied path, not a general solver, terrain placement test, production clock, proof of all real starting configurations, or finalized gameplay balance. Test file only, outside the game project; no changes to runtime, save/online policy or approved decisions. New CI pending.
+
+Technical work independent of REV-04/Q-07 and REV-06 is now substantially prepared. Verify pass 15 CI; obtain explicit owner decisions before finalizing the affected architecture and formally entering M02. Do not extend speculative backend or invented gameplay policy in place of approval. Actual terrain and settlement implementation are not started.
