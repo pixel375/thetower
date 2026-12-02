@@ -1,7 +1,7 @@
 keys,en
 bootstrap.title,THE TOWER
 bootstrap.detail,Development build · Starting settlement
-bootstrap.not_playable,Starting civilization · Construction coming next.
+bootstrap.not_playable,Build extraction facilities near deposits.
 bootstrap.exit,Exit
 bootstrap.diagnostics_info,Includes version and test data only. Replaces the previous local report.
 bootstrap.diagnostics_export,Export local diagnostic report
@@ -11,7 +11,7 @@ settlement.controls,WASD / arrows / middle drag: pan · Wheel: zoom
 settlement.select,Select a tile to inspect placement
 settlement.allowed,Available construction tile
 settlement.unowned,Unowned land
-settlement.occupied,Existing management building footprint
+settlement.occupied,Occupied building footprint
 settlement.deposit,Protected resource deposit
 settlement.rock,Unsuitable terrain
 settlement.vegetation,Vegetation must be cleared first
@@ -40,3 +40,17 @@ settlement.mat_stone,Stone
 settlement.mat_copper,Copper
 settlement.mat_iron,Iron
 settlement.mat_plank,Plank
+settlement.inspect_mode,Inspect terrain
+settlement.build_lumber,Lumber facility
+settlement.build_quarry,Stone quarry
+settlement.build_copper,Copper mine
+settlement.build_iron,Iron mine
+settlement.build,Construct
+settlement.build_cost,{0} wood + {1} stone
+settlement.build_hint,Choose a facility and select a tile.
+settlement.build_ready,Ready to construct
+settlement.build_invalid,Select suitable owned land
+settlement.build_adjacent,Select a tile next to the matching deposit
+settlement.build_deposit_limit,Deposit facility limit reached
+settlement.build_player_limit,Player extraction limit reached
+settlement.build_unaffordable,Not enough materials

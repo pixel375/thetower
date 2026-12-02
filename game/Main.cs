@@ -17,14 +17,14 @@ public partial class Main : Control
             TranslationServer.SetLocale("en");
 
         MouseFilter = MouseFilterEnum.Ignore;
-        var inventory = SettlementInventory.CreateNew();
-        var world = new SettlementView();
+        var session = new SettlementSession();
+        var world = new SettlementView { Session = session };
         AddChild(world);
         var center = new PanelContainer { Position = new Vector2(16, 16) };
         AddChild(center);
         var column = new VBoxContainer();
         column.Alignment = BoxContainer.AlignmentMode.Center;
-        column.AddThemeConstantOverride("separation", 12);
+        column.AddThemeConstantOverride("separation", 5);
         center.AddChild(column);
 
         var title = new Label { Text = Tr("bootstrap.title"), HorizontalAlignment = HorizontalAlignment.Center };
@@ -72,9 +72,10 @@ public partial class Main : Control
         stockPanel.AddChild(stockRows);
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
+        var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
         foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank" })
         {
-            var stock = inventory.Get(id);
+            var stock = session.Inventory.Get(id);
             if (stock.Category == MaterialCategory.Crafted)
                 stockRows.AddChild(new Label { Text = Tr("settlement.crafted_materials") });
             string name = id switch
@@ -85,19 +86,93 @@ public partial class Main : Control
             };
             var row = new HBoxContainer();
             row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(104, 0) });
-            row.AddChild(new Label { Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) });
+            var amount = new Label { Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) };
+            row.AddChild(amount);
+            stockLabels.Add(id, amount);
             stockRows.AddChild(row);
         }
         inventoryButton.Pressed += () => stockPanel.Visible = !stockPanel.Visible;
+        var buildPanel = new PanelContainer();
+        AddChild(buildPanel);
+        buildPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
+        buildPanel.OffsetLeft = 16;
+        buildPanel.OffsetRight = 320;
+        buildPanel.OffsetTop = -154;
+        buildPanel.OffsetBottom = -16;
+        var buildColumn = new VBoxContainer();
+        buildPanel.AddChild(buildColumn);
+        var buildChoice = new OptionButton();
+        buildChoice.AddItem(Tr("settlement.inspect_mode"));
+        buildChoice.AddItem(Tr("settlement.build_lumber"));
+        buildChoice.AddItem(Tr("settlement.build_quarry"));
+        buildChoice.AddItem(Tr("settlement.build_copper"));
+        buildChoice.AddItem(Tr("settlement.build_iron"));
+        buildColumn.AddChild(buildChoice);
+        var cost = new Label();
+        buildColumn.AddChild(cost);
+        var buildStatus = new Label { Text = Tr("settlement.build_hint") };
+        buildColumn.AddChild(buildStatus);
+        var build = new Button { Text = Tr("settlement.build"), Disabled = true };
+        buildColumn.AddChild(build);
+        string BuildingName(string id) => id switch
+        {
+            "lumber" => Tr("settlement.build_lumber"),
+            "quarry" => Tr("settlement.build_quarry"),
+            "copper-mine" => Tr("settlement.build_copper"),
+            _ => Tr("settlement.build_iron")
+        };
+        void RefreshBuild()
+        {
+            var result = world.SelectedBuildResult;
+            build.Disabled = result != BuildResult.Allowed;
+            buildStatus.Text = result switch
+            {
+                BuildResult.Allowed => Tr("settlement.build_ready"),
+                BuildResult.InvalidTerrain => Tr("settlement.build_invalid"),
+                BuildResult.Occupied => Tr("settlement.occupied"),
+                BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
+                BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
+                BuildResult.PlayerLimit => Tr("settlement.build_player_limit"),
+                BuildResult.InsufficientMaterials => Tr("settlement.build_unaffordable"),
+                _ => Tr("settlement.build_hint")
+            };
+        }
+        void RefreshStock()
+        {
+            foreach (var pair in stockLabels)
+            {
+                var stock = session.Inventory.Get(pair.Key);
+                pair.Value.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity);
+            }
+            RefreshBuild();
+        }
+        buildChoice.ItemSelected += index =>
+        {
+            if (index == 0)
+            {
+                cost.Text = "";
+                world.SelectBuildType(null);
+            }
+            else
+            {
+                var def = SettlementSession.Definitions[(int)index - 1];
+                cost.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, Tr("settlement.build_cost"), def.Costs[0].Quantity, def.Costs[1].Quantity);
+                world.SelectBuildType(def.Id);
+            }
+            RefreshBuild();
+        };
+        world.InventoryChanged += RefreshStock;
+        build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
         world.TileSelected += (_, result) =>
         {
             clear.Disabled = !world.CanClearSelected;
+            RefreshBuild();
             management.Text = world.SelectedManagement switch
             {
                 "hq" => Tr("settlement.hq_info"),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
-                _ => Tr("settlement.management_hint")
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : Tr("settlement.management_hint")
             };
             resource.Text = world.SelectedResource switch
             {
@@ -162,7 +237,7 @@ public partial class Main : Control
             world.InspectTile(new(3, 3));
             if (title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
-                explanation.Text != "Starting civilization · Construction coming next." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
+                explanation.Text != "Build extraction facilities near deposits." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
                 resource.Text != "Wood deposit" || !clear.Disabled ||
                 instructions.Text != "WASD / arrows / middle drag: pan · Wheel: zoom" ||
                 reset.Text != "Reset camera" ||
@@ -177,6 +252,19 @@ public partial class Main : Control
                 Godot.FileAccess.FileExists("res://tests/Tower.Core.Checks/Program.cs"))
             {
                 GD.PushError("Bootstrap localization or core assembly check failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.SelectBuildType("lumber");
+            world.InspectTile(new(4, 3));
+            bool built = !build.Disabled && world.BuildSelected() == BuildResult.Allowed &&
+                world.RenderedExtractionBuildings == 1 && session.Inventory.Get("wood").Quantity == 2 &&
+                stockLabels["wood"].Text == "2 / 12" && build.Disabled;
+            world.AdvanceIndustrialSecond();
+            world.AdvanceIndustrialSecond();
+            if (!built || session.Inventory.Get("wood").Quantity != 3 || stockLabels["wood"].Text != "3 / 12")
+            {
+                GD.PushError("Settlement construction or automatic inventory refresh failed.");
                 GetTree().Quit(1);
                 return;
             }

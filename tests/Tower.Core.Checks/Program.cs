@@ -602,5 +602,46 @@ Throws<ArgumentException>(() => expeditionFixture.WithCapacity("test-expedition"
 Throws<FormatException>(() => SettlementInventory.ParseStarting("""{"version":"test-v1","version":"test-v2","materials":[]}"""), "duplicate manifest field");
 Throws<FormatException>(() => SettlementInventory.ParseStarting("""{"version":"test-v1","materials":[{"id":"wood","category":"raw","stock":3,"capacity":2}]}"""), "invalid starting stock");
 
+// Actual starting settlement construction and extraction sequence, not the Python witness.
+var playSession = new SettlementSession();
+Equal(0, playSession.Buildings.Count, "no free industrial facilities");
+Equal(1, playSession.PlayerLevel, "starting player level");
+Equal(1, playSession.HeadquartersLevel, "starting HQ level");
+Equal((int)BuildResult.InvalidTerrain, (int)playSession.TryBuild("lumber", new(3,3)), "deposit protected");
+Equal((int)BuildResult.InvalidTerrain, (int)playSession.TryBuild("lumber", new(-1,3)), "unowned land protected");
+Equal((int)BuildResult.InvalidTerrain, (int)playSession.TryBuild("lumber", new(7,7)), "HQ protected");
+Equal((int)BuildResult.NoEligibleDeposit, (int)playSession.TryBuild("lumber", new(11,3)), "wrong deposit");
+Equal(4L, playSession.Inventory.Get("wood").Quantity, "rejected construction preserves stock");
+Equal((int)BuildResult.Allowed, (int)playSession.TryBuild("lumber", new(4,3)), "first lumber facility");
+Equal(2L, playSession.Inventory.Get("wood").Quantity, "lumber cost wood");
+Equal(1L, playSession.Inventory.Get("stone").Quantity, "lumber cost stone");
+Equal((int)BuildResult.Occupied, (int)playSession.TryBuild("lumber", new(4,3)), "duplicate placement rejected");
+Equal((int)BuildResult.DepositLimit, (int)playSession.TryBuild("lumber", new(3,4)), "deposit cap");
+Equal((int)PlacementResult.Occupied, (int)playSession.CheckPlacement(new(4,2),1,2,false), "footprint overlap");
+Equal((int)BuildResult.InsufficientMaterials, (int)playSession.TryBuild("copper-mine", new(4,12)), "unaffordable purchase");
+Equal((int)BuildResult.Allowed, (int)playSession.TryBuild("quarry", new(13,3)), "first quarry");
+Equal(0L, playSession.Inventory.Get("wood").Quantity, "initial wood spent");
+Equal(0L, playSession.Inventory.Get("stone").Quantity, "initial stone spent");
+Equal(0L, playSession.AdvanceOneSecond(), "no premature production");
+Equal(2L, playSession.AdvanceOneSecond(), "automatic wood and stone");
+Equal(1L, playSession.Inventory.Get("wood").Quantity, "wood produced");
+for (int i = 0; i < 6; i++) playSession.AdvanceOneSecond();
+Equal(4L, playSession.Inventory.Get("wood").Quantity, "foundational production reaches copper and iron costs");
+Equal(4L, playSession.Inventory.Get("stone").Quantity, "foundational stone production");
+Equal((int)BuildResult.Allowed, (int)playSession.TryBuild("copper-mine", new(4,12)), "copper facility reachable");
+Equal((int)BuildResult.Allowed, (int)playSession.TryBuild("iron-mine", new(13,12)), "iron facility reachable");
+Equal(4, playSession.Buildings.Count, "four independent extraction facilities");
+for (int i = 0; i < 4; i++) playSession.AdvanceOneSecond();
+Equal(1L, playSession.Inventory.Get("copper").Quantity, "copper produced");
+Equal(1L, playSession.Inventory.Get("iron").Quantity, "iron produced");
+for (int i = 0; i < 100; i++) playSession.AdvanceOneSecond();
+Equal(12L, playSession.Inventory.Get("wood").Quantity, "wood stops at capacity");
+Equal(12L, playSession.Inventory.Get("stone").Quantity, "stone stops at capacity");
+Equal(6L, playSession.Inventory.Get("copper").Quantity, "copper stops at capacity");
+Equal(6L, playSession.Inventory.Get("iron").Quantity, "iron stops at capacity");
+Equal(0L, playSession.AdvanceOneSecond(), "no output while full");
+Equal(0, new SettlementSession().Buildings.Count, "new civilization independent");
+Equal(4L, new SettlementSession().Inventory.Get("wood").Quantity, "new civilization starting entitlement");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

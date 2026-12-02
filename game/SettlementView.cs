@@ -8,14 +8,58 @@ namespace Tower.Game;
 /// <summary>Original primitive-mesh terrain preview; not the final art or construction UI.</summary>
 public partial class SettlementView : Node3D
 {
-    private readonly StartingRegion region = new();
+    public SettlementSession Session { get; set; } = new();
+    private StartingRegion region => Session.Region;
+    public SettlementTile? SelectedTile => selected;
+    public ExtractionBuilding? SelectedBuilding => selected is SettlementTile tile ? Session.BuildingAt(tile) : null;
+    public int RenderedExtractionBuildings { get; private set; }
+    public event Action? InventoryChanged;
+    private double industrialSeconds;
+    private string? buildType;
+    public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
+        ? Session.CheckBuild(buildType, tile) : BuildResult.NoSelection;
+    public void SelectBuildType(string? type)
+    {
+        buildType = type;
+        if (selected is SettlementTile tile) InspectTile(tile);
+    }
+    public BuildResult BuildSelected()
+    {
+        if (selected is not SettlementTile tile || buildType == null) return BuildResult.NoSelection;
+        var result = Session.TryBuild(buildType, tile);
+        if (result != BuildResult.Allowed) return result;
+        var building = Session.BuildingAt(tile)!;
+        DrawExtraction(building);
+        InventoryChanged?.Invoke();
+        InspectTile(tile);
+        return result;
+    }
+    public long AdvanceIndustrialSecond()
+    {
+        long credited = Session.AdvanceOneSecond();
+        if (credited != 0) InventoryChanged?.Invoke();
+        return credited;
+    }
+    private void DrawExtraction(ExtractionBuilding building)
+    {
+        var p = new Vector3(building.Tile.X + .5f, 0, building.Tile.Z + .5f);
+        var color = building.TypeId switch
+        {
+            "lumber" => new Color("#926b43"), "quarry" => new Color("#a5a69c"),
+            "copper-mine" => new Color("#c27b43"), _ => new Color("#858fa0")
+        };
+        Box(p + new Vector3(0, .08f, 0), new Vector3(.94f, .16f, .94f), new Color("#384955"));
+        Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color);
+        Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"));
+        RenderedExtractionBuildings++;
+    }
     private Camera3D camera = null!;
     private MeshInstance3D highlight = null!;
     private readonly Dictionary<SettlementTile, Node3D> vegetation = new();
     private SettlementTile? selected;
     private int previewWidth = 1;
     private bool rotated;
-    public bool CanClearSelected => selected is SettlementTile tile && previewWidth == 1 &&
+    public bool CanClearSelected => selected is SettlementTile tile && (previewWidth == 1 || buildType != null) &&
         StartingRegion.Owned(tile) && region.TerrainAt(tile) == SettlementTerrain.Vegetation;
     public string? SelectedManagement => selected is SettlementTile tile ? region.ManagementBuildingAt(tile) : null;
     public int RenderedManagementBuildings { get; private set; }
@@ -121,6 +165,13 @@ public partial class SettlementView : Node3D
     public override void _Process(double delta)
     {
         if (camera == null) return;
+        industrialSeconds += delta;
+        // Retain elapsed backlog, but bound work per rendered frame.
+        for (int i = 0; i < 8 && industrialSeconds >= 1; i++)
+        {
+            industrialSeconds -= 1;
+            AdvanceIndustrialSecond();
+        }
         float x = 0, z = 0;
         if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left)) x--;
         if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) x++;
@@ -183,15 +234,15 @@ public partial class SettlementView : Node3D
     public PlacementResult InspectTile(SettlementTile tile)
     {
         selected = tile;
-        var result = region.CheckPlacement(tile, previewWidth, 1, rotated);
-        int width = rotated ? 1 : previewWidth;
-        int depth = rotated ? previewWidth : 1;
+        var result = Session.CheckPlacement(tile, buildType == null ? previewWidth : 1, 1, buildType == null && rotated);
+        int width = buildType != null || rotated ? 1 : previewWidth;
+        int depth = buildType != null ? 1 : rotated ? previewWidth : 1;
         highlight.Visible = StartingRegion.InPreview(tile);
         highlight.Position = new Vector3(tile.X + width * .5f, .08f, tile.Z + depth * .5f);
         highlight.Scale = new Vector3(width, 1, depth);
         highlight.MaterialOverride = Material(result switch
         {
-            PlacementResult.Allowed => new Color("#82e5a0"),
+            PlacementResult.Allowed => buildType == null || SelectedBuildResult == BuildResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475"),
             PlacementResult.NeedsClearing => new Color("#efc45b"),
             _ => new Color("#ee8475")
         });
@@ -201,7 +252,7 @@ public partial class SettlementView : Node3D
 
     public bool ClearSelectedVegetation()
     {
-        if (!CanClearSelected || selected is not SettlementTile tile || !region.TryClearVegetation(tile)) return false;
+        if (!CanClearSelected || selected is not SettlementTile tile || !Session.TryClear(tile)) return false;
         if (vegetation.Remove(tile, out var tree))
         {
             tree.Visible = false;

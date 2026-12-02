@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02.01 implementation started; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -99,7 +99,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.02 — Starting civilization and material registry
 
-- Status: IN PROGRESS — preplaced centers and embedded inventory; CI pending.
+- Status: COMPLETE — scoped starting centers and inventory verified; actual entitlement and recipe integration later.
 - Dependencies: M02.01
 - Primary decision IDs: E-01, E-10, E-12, F-10
 - Deliverable and acceptance evidence: HQ + Tower Research Center + Commanders Center preplaced; starter stock and capacity rules; raw vs crafted warehouses, uncapped expedition materials; validate starting progression graph and over-capacity retention.
@@ -107,7 +107,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.03 — Extraction, building construction and limits
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — initial live extraction and construction, CI pending.
 - Dependencies: M02.02
 - Primary decision IDs: F-01, F-02, F-03, F-04, F-06, F-07, F-08, F-09, F-11, F-12, D-08
 - Deliverable and acceptance evidence: Instant purchase, extraction deposit/player cap vs non-extraction HQ cap; automatic collection, relocation retains upgrades, safe demolition; linear purchased-node production and additive bonuses/richness; validate conservation and refund behavior.
@@ -560,3 +560,11 @@ M02.01 pass 2 verified at 9272007c44661fd4641c961eb177766a6f14b749, Actions run 
 M02.02 pass 1: preplace HQ, Tower Research Center and Commanders Center with protected 2x2 footprints and shared physical selection/shortcut inspection; original distinguishable primitive meshes. Embedded starting-material manifest v1 (wood 4/12, stone 2/12, copper 0/6, iron 0/6, plank 0/4), same provisional values as starting-economy witness. Immutable shared inventory supports independent raw/crafted warehouse capacity, overcapacity retention, atomic ordinary batch debit/credit, validation and overflow rejection; uncapped expedition category tested with synthetic zero-stock fixture, no production mint or actual expedition catalog. Toggleable read-only inventory panel. No real construction, warehouse purchase, production, management menus, durable new-civilization entitlement or starter commander implemented. New CI pending; values/layout provisional.
 
 Next: verify native CI and resolve regressions; finish M02.02 with starting catalog/recipe graph validation and initial civilization state, then begin M02.03 purchase/extraction. Preserve starter commander integration at appropriate milestone and no duplicate entitlement; no real trusted reward issuance.
+
+### M02.03 development pass 1 evidence
+
+M02.02 pass 1 verified at cc024df64cc9f12a0fc6a328df0f4e4950972f19, Actions run 46837182830: both native jobs and aggregate successful; 6,366 C# assertions each, 24 witness checks, 41 English keys, 194 exported files per platform, zero compiler warnings/errors, native scene startup/export, PHP/SQL feasibility regression. Starting inventory and protected centers verified.
+
+M02.03 initial construction/extraction pass: shared single-threaded SettlementSession owns region, immutable material inventory, extraction instances and active industrial second transitions. Four compiled provisional extraction definitions; 1x1 footprint, orthogonal adjacency to matching owned deposit, one facility per deposit, four extraction facilities at player level 1; instant atomic costs, no duplicate placement or invalid terrain, automatic 1-unit production every 2 seconds (wood/stone) or 4 seconds (copper/iron), per-resource capacity blocks output without affecting others. Build selector and explicit Construct button, dynamic affordability/placement feedback, live inventory labels and original facility meshes; new smoke builds lumber and checks automatic credit. Added 35 runtime-core assertions validating the actual path from starting stock to all four extraction facilities and capacity. No finalized balance, upgrade/player progression, offline timing, construction persistence, manufacturing, warehouse construction, relocation/refunds, animation or production bonuses. Clearing remains provisional no-cost preview. New CI pending. M02.02 foundation accepted; full recipe and starter entitlement integration later.
+
+Next: verify CI and test real rendered layout; complete construction/extraction limits/feedback, warehouse construction and inventory refresh, then manufacturing and upgrades. Use real gameplay reducers for future reachability checks. Preserve offline production and reward restrictions for later integration.
