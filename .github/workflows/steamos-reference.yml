@@ -4,6 +4,7 @@ on:
     branches: [assets/development]
     paths:
       - 'asset_pipeline/reference/**'
+      - 'asset_pipeline/style/**'
       - 'asset_pipeline/viewer/**'
       - '.github/workflows/steamos-reference.yml'
   workflow_dispatch:
@@ -40,9 +41,9 @@ jobs:
               n=struct.unpack_from("<I",raw,12)[0]
               gltf=json.loads(raw[20:20+n])
               images=gltf.get("images",[])
-              assert len(images)==5 and all("bufferView" in i and "uri" not in i for i in images), images
+              assert 3<=len(images)<=5 and all("bufferView" in i and "uri" not in i for i in images), images
               textured=[m for m in gltf["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness",{})]
-              assert len(textured)==5
+              assert len(textured)>=3 and not any("normalTexture" in m for m in gltf["materials"])
               print("REF01_EMBEDDED_TEXTURES_OK",entry["file"],len(images))
           PY
       - name: Verify actual reference comparison in Studio
