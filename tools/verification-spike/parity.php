@@ -61,3 +61,59 @@ $elapsed = (hrtime(true) - $t0) / 1000000;
 $digest = hash_final($hash);
 check($digest === '93bddfd47aad3685494c680b612627a069ec3cd2e1cc57f9f9eabbfb1975838a', '10000-draw parity digest');
 printf("TOWER_PHP_PARITY_OK draws=10000 elapsed_ms=%.3f peak_bytes=%d digest=%s\n", $elapsed, memory_get_peak_usage(true), $digest);
+
+ // Bounded synthetic command replay: fixed fixture-owned initial state; no wire/API input.
+function replayFixture(string $version, string $anchor, int $ticks, array $commands): string {
+    if ($version !== 'test.replay.v1' || $anchor !== 'test.anchor.v1' ||
+        $ticks < 0 || $ticks > 128 || count($commands) > 256 || !array_is_list($commands)) {
+        throw new InvalidArgumentException('invalid fixture envelope');
+    }
+    $state = limbs('000000000000007b');
+    $stock = 10; $spent = 0; $next = 0;
+    for ($tick = 0; $tick < $ticks; ++$tick) {
+        while ($next < count($commands)) {
+            $command = $commands[$next];
+            if (!is_array($command) || !array_is_list($command) || count($command) !== 3 ||
+                !is_int($command[0]) || !is_int($command[1]) || !is_int($command[2])) {
+                throw new InvalidArgumentException('malformed fixture command');
+            }
+            [$at, $sequence, $amount] = $command;
+            if ($at > $tick) { break; }
+            if ($at !== $tick || $sequence !== $next || $amount < 1 ||
+                $amount > 16 || $amount > $stock) {
+                throw new InvalidArgumentException('illegal fixture command');
+            }
+            $stock -= $amount; $spent += $amount; ++$next;
+        }
+        $draw = draw64($state);
+        $stock += $draw[0] & 15; // Exact power-of-two bound, equivalent to NextBelow(16).
+    }
+    if ($next !== count($commands)) { throw new InvalidArgumentException('command beyond boundary'); }
+    return hash('sha256', idBytes($version) . idBytes($anchor) .
+        pack('P4', $ticks, $next, $stock, $spent) . le64($state));
+}
+function rejectReplay(callable $action, string $label): void {
+    try { $action(); } catch (InvalidArgumentException) { return; }
+    throw new RuntimeException('accepted invalid replay: ' . $label);
+}
+$journal = [[0,0,3],[0,1,2],[2,2,5],[7,3,8]];
+$golden = 'c33fc4716c427914c94bb5d4704cdc16e86077a853631e77ba4fed54e11f69df';
+$replay = static fn(int $ticks, array $commands): string => replayFixture('test.replay.v1', 'test.anchor.v1', $ticks, $commands);
+$t0 = hrtime(true);
+$actual = $replay(8, $journal);
+$replayMs = (hrtime(true) - $t0) / 1000000;
+check(hash_equals($golden, $actual), 'bounded replay golden');
+check(!hash_equals(str_repeat('0', 64), $actual), 'false claim');
+check($replay(8, [[0,0,3]]) !== $golden, 'changed legal journal');
+rejectReplay(fn() => replayFixture('test.replay.v2','test.anchor.v1',8,$journal), 'version');
+rejectReplay(fn() => replayFixture('test.replay.v1','test.foreign',8,$journal), 'anchor');
+foreach ([
+    [-1, []], [129, []], [8, array_fill(0,257,[0,0,1])],
+    [8, [[0,0,3],[0,0,2]]], [8, [[0,1,3]]], [8, [[2,0,3],[1,1,2]]],
+    [8, [[8,0,1]]], [8, [[0,0,11]]], [8, [[0,0,0]]], [8, [[0,0,17]]],
+    [8, [[-1,0,1]]], [8, [[0,0,'1']]], [8, [[0,0]]]
+] as $index => [$ticks,$commands]) {
+    rejectReplay(fn() => $replay($ticks,$commands), 'case ' . $index);
+}
+check($replay(8, $journal) === $golden, 'failed replay cannot mutate anchor');
+printf("TOWER_PHP_REPLAY_OK ticks=8 commands=4 elapsed_ms=%.3f digest=%s\n", $replayMs, $actual);

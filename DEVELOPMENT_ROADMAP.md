@@ -462,3 +462,9 @@ Conditional: Steam Community Market and Trading Cards, competitive online leader
 ## Completion tracking
 
 M01 in progress: M01.01 COMPLETE (1 of 45 bounded passes); M01.02 IN PROGRESS; M01.03–04 PREPARATION ONLY; 41 other passes and 12 milestones not started. Next action: verify latest cross-language CI, complete remaining M01.02 gates, progress M01.03 subject to REV-06 and evaluate bounded replay feasibility without production issuance.
+
+### M01 development pass 8 evidence
+
+Previous pass verified: Actions run 46822606242 at ee9be01ef5eae97bf24a3b460fadbc7efcbb0b11 passed Linux/Windows native builds, 6,134 assertions each, zero build warnings/errors, editor/export startup and aggregate reporting; Linux PHP 10,000-draw parity passed (148.434 ms, allocator peak 2,097,152 bytes).
+
+Development pass 8: test-only bounded synthetic command replay in C# regression project and PHP CLI fixture. Fixture-owned anchor, exact version and sequence checks, bounded 128 ticks/256 commands, legal spending, deterministic power-of-two RNG and canonical state digest. Independent Python reference: final tick 8, sequence 4, stock 55, spent 18, RNG state f1bbcdcbfa53e123, digest c33fc4716c427914c94bb5d4704cdc16e86077a853631e77ba4fed54e11f69df. Rejection cases cover wrong anchor/version, excessive budgets, duplicate/gapped/late/boundary commands, invalid amounts, insufficient stock and mismatched claims. New CI execution pending. Limits and rules are test-only; no network parser, authenticated anchor, production game rules, receipt transaction, real hosting or restricted reward issuance. Q-07 and REV-02–06 remain open.

@@ -315,4 +315,27 @@ using (var parityHash = System.Security.Cryptography.IncrementalHash.CreateHash(
         Convert.ToHexString(parityHash.GetHashAndReset()).ToLowerInvariant(), "PHP/C# 10000-draw parity");
 }
 
+// Bounded synthetic verifier parity, not gameplay or production eligibility.
+var replayCommands = new OrderedCommand<long>[] { new OrderedCommand<long>(0, 0, 3), new OrderedCommand<long>(0, 1, 2), new OrderedCommand<long>(2, 2, 5), new OrderedCommand<long>(7, 3, 8) };
+string ReplayFixture(long ticks, params OrderedCommand<long>[] commands)
+    => ReplaySpike.Replay(ReplaySpike.Version, ReplaySpike.Anchor, ticks, commands);
+Equal(ReplaySpike.Golden, ReplayFixture(8, replayCommands), "bounded replay golden");
+Equal(true, ReplaySpike.Matches(ReplaySpike.Version, ReplaySpike.Anchor, 8, replayCommands, ReplaySpike.Golden), "matching claim");
+Equal(false, ReplaySpike.Matches(ReplaySpike.Version, ReplaySpike.Anchor, 8, replayCommands, new string('0', 64)), "false claim");
+Equal(false, ReplayFixture(8, new OrderedCommand<long>(0, 0, 3)) == ReplaySpike.Golden, "changed legal journal changes digest");
+Throws<InvalidOperationException>(() => ReplaySpike.Replay("test.replay.v2", ReplaySpike.Anchor, 8, replayCommands), "wrong rules version");
+Throws<InvalidOperationException>(() => ReplaySpike.Replay(ReplaySpike.Version, "test.foreign", 8, replayCommands), "wrong anchor");
+Throws<InvalidOperationException>(() => ReplayFixture(-1), "negative replay budget");
+Throws<InvalidOperationException>(() => ReplayFixture(129), "tick budget");
+Throws<InvalidOperationException>(() => ReplayFixture(8, Enumerable.Repeat(new OrderedCommand<long>(0, 0, 1), 257).ToArray()), "command budget");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(0, 0, 3), new OrderedCommand<long>(0, 0, 2)), "duplicate sequence");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(0, 1, 3)), "sequence gap");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(2, 0, 3), new OrderedCommand<long>(1, 1, 2)), "late command");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(8, 0, 1)), "command at end boundary");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(0, 0, 11)), "insufficient stock");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(0, 0, 0)), "zero amount");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(0, 0, 17)), "amount bound");
+Throws<InvalidOperationException>(() => ReplayFixture(8, new OrderedCommand<long>(-1, 0, 1)), "negative command tick");
+Equal(ReplaySpike.Golden, ReplayFixture(8, replayCommands), "failed replay cannot mutate anchor");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");

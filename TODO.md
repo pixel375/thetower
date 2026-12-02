@@ -14,7 +14,7 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [ ] Confirm practical Q-07 acceptance and trusted-reward feasibility direction before affected architecture commitments; no conditional requirements waived.
 - [ ] Resolve active/suspended civilization policy before committing save schema (REV-06).
 - Current pass: M01.02 — IN PROGRESS (prototype fixtures verified at prior baseline). M01.01 bootstrap acceptance complete; M01.03 reversible local persistence preparation started.
-- Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. PHP primitive parity passed locally; new C# and workflow checks await CI. No real backend, Steam integration or gameplay systems implemented.
+- Prior native builds and 6,133 assertions per platform verified, including expanded recovery/conflict fixtures. PHP primitive parity and new C# fixture verified in CI (6,134 assertions each); bounded synthetic replay added in development pass 8, CI pending. No real backend, Steam integration or gameplay systems implemented.
 
 ## Decision/risk queue
 
@@ -692,3 +692,10 @@ Verified complete requirements: 0/204; planning traceability: 204/204. M01.01 so
 ## Pass report template
 
 Pass / status / commit SHA / completed decision IDs / exact tests and results / actual runtime or owner checks / untested or blocked / deviations approved by owner / next pass. Preserve evidence and known issues, never report false completion.
+
+
+### M01 development pass 8 handoff
+
+- [x] Previous pass verified: Actions run 46822606242 at ee9be01ef5eae97bf24a3b460fadbc7efcbb0b11 passed Linux/Windows native builds, 6,134 assertions each, zero build warnings/errors, editor/export startup and aggregate reporting; Linux PHP 10,000-draw parity passed (148.434 ms, allocator peak 2,097,152 bytes).
+- [x] Development pass 8: test-only bounded synthetic command replay in C# regression project and PHP CLI fixture. Fixture-owned anchor, exact version and sequence checks, bounded 128 ticks/256 commands, legal spending, deterministic power-of-two RNG and canonical state digest. Independent Python reference: final tick 8, sequence 4, stock 55, spent 18, RNG state f1bbcdcbfa53e123, digest c33fc4716c427914c94bb5d4704cdc16e86077a853631e77ba4fed54e11f69df. Rejection cases cover wrong anchor/version, excessive budgets, duplicate/gapped/late/boundary commands, invalid amounts, insufficient stock and mismatched claims. New CI execution pending. Limits and rules are test-only; no network parser, authenticated anchor, production game rules, receipt transaction, real hosting or restricted reward issuance. Q-07 and REV-02–06 remain open.
+- [ ] Verify pass 8 C# and PHP synthetic replay in CI; continue mock-only feasibility and resolve owner gates.
