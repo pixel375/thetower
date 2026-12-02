@@ -26,7 +26,7 @@ For future updates, from the repository and with GODOT_BIN available:
 bash scripts/dev.sh update
 ```
 
-This fast-forward pulls main, imports, builds and runs without discarding changes. Other modes: smoke, export. Export goes to dist/linux and requires matching templates. Ensure the .NET SDK is on PATH. Do not run an unreviewed downloaded shell script.
+This fast-forward pulls main, imports, builds and runs without discarding tracked edits. Untracked generated Godot files do not by themselves block updates; Git still refuses conflicting untracked files. Other modes: smoke, export. Export goes to dist/linux and requires matching templates. Ensure the .NET SDK is on PATH. Do not run an unreviewed downloaded shell script.
 
 ## Windows (PowerShell)
 
@@ -41,10 +41,12 @@ Set the real editor console path; use modes update, smoke or export as required.
 
 ## Project layout
 
-- game/: Godot project, C# bootstrap scene and native export presets.
+- game/: Godot project, C# bootstrap scene, explicit solution, English translation CSV and native export presets.
+- core/: engine-independent C# prototype utilities (seeded random sequence and integer tick budget).
+- tests/Tower.Core.Checks/: dependency-free regression console. Run `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release` from the repo root. No external test package required.
 - scripts/: non-destructive local build/run helpers.
 - .github/workflows/native-build.yml: standard hosted Linux and Windows CI, editor startup and exported startup checks. No public artifact upload, larger runner or release publication.
 - THIRD_PARTY.md: dependency/license provenance.
 - GAME_PLAN.md: authoritative design; BLUEPRINT_REVIEW.md: decisions/risks; DEVELOPMENT_ROADMAP.md: milestones; TODO.md: progress and actual verification evidence.
 
-CI is configured; successful run evidence is not yet recorded. See https://github.com/pixel375/thetower/actions and TODO.md. Do not treat the bootstrap as a release. No production credentials or real inventory service.
+CI is configured, including the core regression console and a bootstrap smoke test of UI localization and the referenced core assembly; successful run evidence is not yet recorded. Static reference vectors have been checked, but actual C# execution and exported startup remain unverified. See https://github.com/pixel375/thetower/actions and TODO.md. Do not treat the bootstrap as a release. No production credentials or real inventory service.
