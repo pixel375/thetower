@@ -91,20 +91,23 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank", "gold" })
         {
             var stock = session.Inventory.Get(id);
             if (stock.Category == MaterialCategory.Crafted)
                 stockRows.AddChild(new Label { Text = Tr("settlement.crafted_materials") });
+            if (stock.Category == MaterialCategory.Expedition)
+                stockRows.AddChild(new Label { Text = Tr("settlement.expedition_materials") });
             string name = id switch
             {
                 "wood" => Tr("settlement.mat_wood"), "stone" => Tr("settlement.mat_stone"),
                 "copper" => Tr("settlement.mat_copper"), "iron" => Tr("settlement.mat_iron"),
+                "gold" => Tr("settlement.mat_gold"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
             row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(104, 0) });
-            var amount = new Label { Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) };
+            var amount = new Label { Text = stock.Capacity==null?stock.Quantity.ToString("N0"):string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) };
             row.AddChild(amount);
             stockLabels.Add(id, amount);
             pinNames.Add(id, name);
@@ -255,6 +258,10 @@ public partial class Main : Control
                 snapshot.RegenerationPerSecond,snapshot.DamageBonusPercent,snapshot.AttackSpeedBonusPercent,
                 snapshot.ResourceYieldBonusPercent,snapshot.EnemyCoinBonusPercent,snapshot.SellRefundPercent);
         }
+        var researchRecipe=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        column.AddChild(researchRecipe);
+        var researchBuy=new Button { Text=Tr("settlement.research_buy"),Visible=false };
+        column.AddChild(researchBuy);
         var manageRow = new HBoxContainer();
         column.AddChild(manageRow);
         var move = new Button { Text = Tr("settlement.move"), Disabled = true };
@@ -321,6 +328,15 @@ public partial class Main : Control
             if(selectedHq && !hqTabs.Visible) hqTabs.CurrentTab=0;
             hqTabs.Visible=selectedHq;
             if(selectedHq) RefreshHeadquarters();
+            bool selectedResearch=!moving && world.SelectedManagement=="tower-research";
+            researchRecipe.Visible=researchBuy.Visible=selectedResearch;
+            if(selectedResearch)
+            {
+                var gate=session.CheckStarterResearch();
+                researchRecipe.Text=gate==UpgradeResult.Complete?Tr("settlement.research_complete"):
+                    Tr("settlement.research_starter")+"\n"+MaterialCost(SettlementSession.StarterResearchCost)+"\n"+UpgradeStatus(gate);
+                researchBuy.Disabled=gate!=UpgradeResult.Allowed;
+            }
             long? selectedUpgradeId = moving ? null : facility?.Id;
             if (upgradeInstance != selectedUpgradeId)
             {
@@ -435,7 +451,7 @@ public partial class Main : Control
             foreach (var pair in stockLabels)
             {
                 var stock = session.Inventory.Get(pair.Key);
-                pair.Value.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity);
+                pair.Value.Text = stock.Capacity==null?stock.Quantity.ToString("N0"):string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity);
                 pinLabels[pair.Key].Text = pinNames[pair.Key] + "  " + pair.Value.Text;
             }
             RefreshBuild();
@@ -459,6 +475,12 @@ public partial class Main : Control
         {
             if(!CanManageHq(0)) return;
             session.TryUpgradeHeadquarters();
+            RefreshStock();
+        };
+        researchBuy.Pressed+=()=>
+        {
+            if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree()) return;
+            session.TryResearchStarter();
             RefreshStock();
         };
         void PopulateCategory(int category)
@@ -569,6 +591,15 @@ public partial class Main : Control
         hudButtons.AddChild(statsButton);
         var levelLabel = new Label { Text = string.Format(Tr("settlement.player_level"), session.PlayerLevel) };
         hudRows.AddChild(levelLabel);
+        var currencyLabel=new Label();
+        hudRows.AddChild(currencyLabel);
+        void RefreshProgress()
+        {
+            levelLabel.Text=string.Format(Tr("settlement.player_level"),session.PlayerLevel);
+            currencyLabel.Text=string.Format(Tr("settlement.earned_currencies"),session.Experience,session.Keys,session.Gems);
+        }
+        world.InventoryChanged+=RefreshProgress;
+        RefreshProgress();
         var tracked = new VBoxContainer();
         hudRows.AddChild(tracked);
         var trackerToggle = new CheckButton { Text = Tr("settlement.tracked"), ButtonPressed = true };
@@ -685,24 +716,32 @@ public partial class Main : Control
         var expeditionEntry = Corner(LayoutPreset.BottomRight, -236, -60, -16, -16);
         expeditionEntry.AddChild(expeditionButton);
         ExpeditionView? expedition = null;
+        void SyncOwnedRewards()
+        {
+            if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();}
+        }
         void CloseExpedition()
         {
-            if (expedition == null) return;
+            if (expedition == null || !session.FinishExpedition()) return;
             var closing = expedition;
             expedition = null;
             closing.Visible = false;
             closing.SetProcess(false);
             closing.SetProcessUnhandledInput(false);
             closing.ReturnRequested -= CloseExpedition;
+            closing.ProgressChanged -= SyncOwnedRewards;
             RemoveChild(closing);
             closing.QueueFree();
             world.SetWorldInteraction(true);
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = true;
             RefreshStock();
+            RefreshProgress();
         }
         void OpenExpedition()
         {
             if (expedition != null) return;
+            var owned=session.BeginStarterExpedition();
+            if(owned==null) return;
             CloseConstruction();
             world.ClearInspection();
             RefreshManagement();
@@ -710,7 +749,8 @@ public partial class Main : Control
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
             expedition = new ExpeditionView();
-            expedition.ConfigureHeadquarters(session.CaptureCombatHeadquarters());
+            expedition.ConfigureOwnedRun(owned);
+            expedition.ProgressChanged += SyncOwnedRewards;
             expedition.ReturnRequested += CloseExpedition;
             AddChild(expedition);
         }
@@ -728,7 +768,7 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 5 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            tracked.GetChildCount() == 6 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 4 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
@@ -966,12 +1006,12 @@ public partial class Main : Control
             battlefield.InspectTower(new BattlefieldPoint(3200,6000));
             long upgradedTower = battlefield.Run.Towers[0].Id;
             if (!battlefield.UpgradeControlsVisible || battlefield.VisibleCoverageMarkers == 0 ||
-                battlefield.UpgradeTower(upgradedTower,0) != TowerUpgradeResult.Allowed ||
-                battlefield.CoinText != "Coins 85" ||
-                battlefield.Run.Towers[0].Tiers != new TowerTiers(1,0,0) ||
+                battlefield.UpgradeTower(upgradedTower,0) != TowerUpgradeResult.NotUnlocked ||
+                battlefield.CoinText != "Coins 90" ||
+                battlefield.Run.Towers[0].Tiers != default ||
                 !battlefield.SellTower(upgradedTower) ||
                 battlefield.UpgradeControlsVisible ||
-                battlefield.RenderedTowers != 0 || battlefield.CoinText != "Coins 102" ||
+                battlefield.RenderedTowers != 0 || battlefield.CoinText != "Coins 105" ||
                 session.Fingerprint() != beforePreview)
             {
                 GD.PushError("Expedition placement, sale or inventory isolation smoke failed.");
@@ -1012,6 +1052,40 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            var linkedBattle=expedition;
+            if(linkedBattle==null || !linkedBattle.StartWave())
+            {
+                GD.PushError("Connected expedition reentry failed.");
+                GetTree().Quit(1);return;
+            }
+            linkedBattle.AdvancePreview(System.TimeSpan.FromSeconds(30));
+            if(session.Inventory.Get("gold").Quantity!=21 || session.Experience!=5 ||
+                linkedBattle.Run.Phase!=ExpeditionPhase.Preparation || !session.ManagementLocked)
+            {
+                GD.PushError("Connected completed-wave settlement failed.");
+                GetTree().Quit(1);return;
+            }
+            linkedBattle.ActivateReturnControl();linkedBattle.ActivateReturnControl();
+            research.EmitSignal(Button.SignalName.Pressed);
+            if(expedition!=null || session.ManagementLocked || !researchBuy.Visible || researchBuy.Disabled)
+            {
+                GD.PushError("Connected research access failed.");
+                GetTree().Quit(1);return;
+            }
+            researchBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.StarterUnlocks.A!=1 || session.Inventory.Get("gold").Quantity!=11)
+            {
+                GD.PushError("Connected combat-to-research purchase failed.");
+                GetTree().Quit(1);return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            if(expedition==null || expedition.Run.UnlockedTiers(BattleTowerCatalog.Starter.Id).A!=1)
+            {
+                GD.PushError("Connected research-to-combat snapshot failed.");
+                GetTree().Quit(1);return;
+            }
+            expedition.ActivateReturnControl();expedition.ActivateReturnControl();
             var shieldSmokeWaves = new System.Collections.Generic.List<ExpeditionEncounter>();
             for (int i=0;i<10;i++) shieldSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"guard")}));
             shieldSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));

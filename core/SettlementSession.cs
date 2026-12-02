@@ -6,13 +6,13 @@ public sealed record ExtractionDefinition(string Id, string ResourceId, int Inte
     public bool IsExtraction => WarehouseCategory is null && !IsManufacturing;
 }
 public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0);
-public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess }
+public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess, ExpeditionInProgress }
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v8";
+    public const string RulesVersion = "settlement-industry-v9";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -23,7 +23,80 @@ public sealed class SettlementSession
     public const int StartingWarehouseLimit = 1;
     public const int StartingWorkshopLimit = 1;
     public IReadOnlyList<ExtractionBuilding> Buildings => buildings.AsReadOnly();
-    public int PlayerLevel => 1;
+    public long Experience { get; private set; }
+    public long Keys { get; private set; }
+    public long Gems { get; private set; }
+    // Temporary development curve: ten earned XP per level, no passive XP.
+    public int PlayerLevel => (int)Math.Min(int.MaxValue,1+Experience/10);
+    public TowerTiers StarterUnlocks { get; private set; }
+    public bool StarterVictory { get; private set; }
+    public ExpeditionRun? OwnedExpedition { get; private set; }
+    private int settledWaveCount;
+    private bool settledVictory;
+    public bool ManagementLocked => OwnedExpedition!=null;
+
+    public ExpeditionRun? BeginStarterExpedition()
+    {
+        if(ManagementLocked || HeadquartersLevel<1) return null;
+        var run=new ExpeditionRun(ExpeditionPlan.Starter,
+            permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=StarterUnlocks},
+            headquarters:CaptureCombatHeadquarters(),previewRewards:true);
+        settledWaveCount=0;
+        settledVictory=false;
+        OwnedExpedition=run;
+        return run;
+    }
+
+    // Only the currently owned simulation can be consumed. There is no public
+    // reward amount/receipt input. All completed waves bank before return.
+    public bool SyncExpeditionRewards()
+    {
+        var run=OwnedExpedition;
+        if(run==null) return false;
+        var sum=default(PreviewRewards);
+        for(int i=settledWaveCount;i<run.WaveReceipts.Count;i++)
+            sum+=run.WaveReceipts[i].Rewards;
+        bool victory=run.Phase==ExpeditionPhase.Completed && !settledVictory;
+        if(victory) sum+=run.CompletionRewards;
+        if(settledWaveCount==run.WaveReceipts.Count && !victory) return false;
+        var inventory=Inventory.CreditExpeditionGold(sum.Resources);
+        long xp=checked(Experience+sum.Xp),keys=checked(Keys+sum.Keys),gems=checked(Gems+sum.Gems);
+        Inventory=inventory;
+        Experience=xp;Keys=keys;Gems=gems;
+        settledWaveCount=run.WaveReceipts.Count;
+        if(victory){settledVictory=true;StarterVictory=true;}
+        return true;
+    }
+
+    public bool FinishExpedition()
+    {
+        if(OwnedExpedition==null || !OwnedExpedition.IsTerminal) return false;
+        SyncExpeditionRewards();
+        OwnedExpedition=null;
+        settledWaveCount=0;settledVictory=false;
+        return true;
+    }
+
+    // One explicitly provisional deterministic recipe, not an HQ-to-tier
+    // mapping or a final tower-specific balance table. Base starter is free.
+    public UpgradeResult CheckStarterResearch()
+    {
+        if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
+        if(StarterUnlocks.A>=1) return UpgradeResult.Complete;
+        var next=Inventory.TryBatch(StarterResearchCost,[]);
+        if(next==null) return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+    public static IReadOnlyList<MaterialAmount> StarterResearchCost { get; } =
+        Array.AsReadOnly(new MaterialAmount[]{new("wood",2),new("stone",1),new("gold",10)});
+    public UpgradeResult TryResearchStarter()
+    {
+        var result=CheckStarterResearch();
+        if(result!=UpgradeResult.Allowed) return result;
+        Inventory=Inventory.TryBatch(StarterResearchCost,[])!;
+        StarterUnlocks=StarterUnlocks.With(0,1);
+        return UpgradeResult.Allowed;
+    }
     public int HeadquartersLevel { get; private set; } = 1;
     public int MaximumUpgradeTier => SettlementProgression.MaximumTier(HeadquartersLevel);
     // Independent paid tier state belongs to the settlement; durable save integration is pending.
@@ -66,6 +139,7 @@ public sealed class SettlementSession
 
     public BuildResult CheckBuild(string typeId, SettlementTile tile)
     {
+        if(ManagementLocked) return BuildResult.ExpeditionInProgress;
         var def = Definition(typeId);
         if (BuildingAt(tile) != null) return BuildResult.Occupied;
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
@@ -182,6 +256,8 @@ public sealed class SettlementSession
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
+        w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(StarterVictory?1:0);
+        w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C);
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));
         w.Count(Inventory.Materials.Count);
         foreach (var stock in Inventory.Materials.Values.OrderBy(x => x.Id, StringComparer.Ordinal))
@@ -215,6 +291,7 @@ public sealed class SettlementSession
 
     private List<ExtractionBuilding>? PlanRelocation(IReadOnlyDictionary<long, SettlementTile> destinations)
     {
+        if(ManagementLocked) return null;
         if (destinations.Count == 0 || destinations.Keys.Any(id => !buildings.Any(b => b.Id == id))) return null;
         var final = new List<ExtractionBuilding>(buildings.Count);
         var occupied = new HashSet<SettlementTile>();
@@ -254,6 +331,7 @@ public sealed class SettlementSession
 
     public bool TryDemolish(long id)
     {
+        if(ManagementLocked) return false;
         int index = buildings.FindIndex(b => b.Id == id);
         if (index < 0) return false;
         var def = Definition(buildings[index].TypeId);
@@ -283,6 +361,7 @@ public sealed class SettlementSession
     // Reapplying an unchanged setting is idempotent. No material transfers occur here.
     public bool TrySetProductionMode(long id, ProductionMode mode, long units)
     {
+        if(ManagementLocked) return false;
         int index = buildings.FindIndex(b => b.Id == id);
         if (index < 0 || !Definition(buildings[index].TypeId).IsManufacturing ||
             !SettlementManufacturing.ValidOrder(mode, units)) return false;
@@ -308,6 +387,7 @@ public sealed class SettlementSession
 
     public UpgradeResult CheckUpgrade(long id)
     {
+        if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
         var b = buildings.FirstOrDefault(x => x.Id == id);
         if (b is null) return UpgradeResult.UnknownBuilding;
         var gate = SettlementProgression.CheckNode(b.PurchasedNodes, HeadquartersLevel);
@@ -334,6 +414,7 @@ public sealed class SettlementSession
 
     public UpgradeResult CheckHeadquartersUpgrade()
     {
+        if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
         var gate = SettlementProgression.CheckHeadquarters(HeadquartersLevel, PlayerLevel);
         if (gate != UpgradeResult.Allowed) return gate;
         var next = Inventory.TryBatch(SettlementProgression.HeadquartersCost(HeadquartersLevel), []);
@@ -353,6 +434,7 @@ public sealed class SettlementSession
 
     public UpgradeResult CheckCombatUpgrade(HeadquartersAttribute attribute)
     {
+        if(ManagementLocked) return UpgradeResult.ExpeditionInProgress;
         var gate=HeadquartersCombatProgression.CheckTier(CombatTiers,HeadquartersLevel,attribute);
         if(gate!=UpgradeResult.Allowed) return gate;
         var cost=HeadquartersCombatProgression.Cost(attribute,CombatTiers.At(attribute)+1)!;
@@ -375,5 +457,5 @@ public sealed class SettlementSession
         return UpgradeResult.Allowed;
     }
 
-    public bool TryClear(SettlementTile tile) => BuildingAt(tile) == null && Region.TryClearVegetation(tile);
+    public bool TryClear(SettlementTile tile) => !ManagementLocked && BuildingAt(tile) == null && Region.TryClearVegetation(tile);
 }

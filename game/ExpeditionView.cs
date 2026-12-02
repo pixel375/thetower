@@ -25,6 +25,14 @@ public partial class ExpeditionView : Control
         if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
         Run=new ExpeditionRun(plan, selectedLoadout: towerId==null?null:new[]{towerId});
     }
+    public void ConfigureOwnedRun(ExpeditionRun run)
+    {
+        if(IsInsideTree() || !run.RewardPreviewEnabled) throw new InvalidOperationException("Invalid owned expedition.");
+        Run=run;
+        connected=true;
+    }
+    private bool connected;
+    public event Action? ProgressChanged;
     public event Action? ReturnRequested;
     private Node3D terrain = null!;
     private Camera3D camera = null!;
@@ -133,8 +141,8 @@ public partial class ExpeditionView : Control
         var side = Panel(LayoutPreset.TopRight,-310,76,-16,76);
         var rows = new VBoxContainer();
         side.AddChild(rows);
-        rows.AddChild(new Label { Text = Tr("expedition.preview_title") });
-        var notice = new Label { Text = Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
+        rows.AddChild(new Label { Text = connected?Tr("expedition.connected_title"):Tr("expedition.preview_title") });
+        var notice = new Label { Text = connected?Tr("expedition.connected_notice"):Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
         rows.AddChild(notice);
         status = new Label();
         rows.AddChild(status);
@@ -170,6 +178,7 @@ public partial class ExpeditionView : Control
             if(!Run.IsTerminal)
             {
                 Run.Withdraw();
+                ProgressChanged?.Invoke();
                 foreach(var label in damageLabels) label.Visible=false;
                 System.Array.Clear(damageLife);
                 foreach(var tracer in shotTracers) tracer.Visible=false;
@@ -421,6 +430,7 @@ public partial class ExpeditionView : Control
             SyncEnemies();
             ShowShots();
             ShowDamageNumbers();
+            ProgressChanged?.Invoke();
             RefreshPlacement();
             RefreshHud();
         }
@@ -567,7 +577,7 @@ public partial class ExpeditionView : Control
         string RewardLine(string name,PreviewRewards reward)=>string.Format(Tr("expedition.reward_line"),
             name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
         rewardSummary.Visible=Run.RewardPreviewEnabled;
-        rewardSummary.Text=RewardLine(Tr("expedition.banked"),Run.BankedRewards)+"\n"+
+        rewardSummary.Text=RewardLine(connected?Tr("expedition.banked_connected"):Tr("expedition.banked"),Run.BankedRewards)+"\n"+
             RewardLine(Tr("expedition.at_risk"),Run.AtRiskRewards+Run.PendingVictoryRewards)+"\n"+
             RewardLine(Tr("expedition.completion"),Run.CompletionRewards)+"\n"+
             string.Format(Tr("expedition.wave_coins"),Run.WaveCoinsEarned);

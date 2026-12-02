@@ -175,7 +175,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.05 — Boss encounters, standard reward settlement and HUD
 
-- Status: IN PROGRESS — boss/reward foundation passed 46956324156; wave receipts and consolidated QC awaiting corrected native CI
+- Status: VERIFIED — scoped M03.05 and consolidated QC passed 46958150289; durable integration and later content deferred
 - Dependencies: M03.01–04
 - Primary decision IDs: L-06, L-07, L-08, L-09, L-10, L-11, B-02, B-03, O-09
 - Deliverable and acceptance evidence: Mandatory final boss defeat and encounter resolution, mini-boss breach survival, ordinary kill coins only, wave/encounter banking, final payout once, proper unfinished forfeiture, persistent top HUD and contextual bottom/sidebar; mock restricted eligibility only.
@@ -187,7 +187,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.01 — Connect the two gameplay systems
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — owned starter expedition, live bank and first deterministic research implemented; CI pending
 - Dependencies: M02/M03
 - Primary decision IDs: A-01, A-02, B-01, H-11, E-02, E-04, E-05, E-07
 - Deliverable and acceptance evidence: Separate screens, no settlement management while active/suspended, production continues, HQ level gates combat; prove both directional resource dependencies, earned-only currencies and non-passive XP; initial sources/sinks with no random tower unlock.
@@ -736,3 +736,8 @@ Pass 13 verified run 46956324156 on aadf57d3: both native platforms passed 9,763
 ## M03.05 development pass 15 — regression repair and milestone QC
 
 Run 46957457086 on f83809b2 failed both core-check compilations (CS1061) because the new damage feedback fixture called SellTower rather than TrySellTower. SteamOS setup and cleanup succeeded; native game validation was not reached. Corrected the test call and assert sale success. Added full 22-encounter reward replay (coarse vs fragmented auto and earlier manual bank oracle), ordered receipt equality, no post-terminal ticks, and final-boss defeat followed by withdrawal or lethal accompanying enemy breach, proving pending victory loot is discarded while the previous bank remains intact. Native smoke now uses the actual return button twice (withdrawal summary first, then settlement), checks at-risk zero, disabled wave start, cleared damage numbers, unchanged settlement fingerprint; auto control disabled in terminal state. No additional balance decisions. Full corrected native CI required before scoped M03 acceptance; permanent reward grants, XP, chest discovery, endless, finalized tower unlock balancing, durable saves and manual graphics/controller remain separate. M04 is not yet started.
+
+
+## M04.01 development pass 1 — owned starter expedition and two-way progression
+
+M03 scoped acceptance: 46958150289 on 94b5db30 passed 9,817 core assertions per platform, native smoke/export (194 files), SteamOS cleanup and aggregate. New in-memory owned L1T1 expedition only; live completed wave receipts consumed once by the owning settlement, victory aggregate once, unfinished rewards never credited. No arbitrary external receipt or amount input. Abstract preview resource maps to expedition-only gold, no passive generation; XP/keys/gems earned only, provisional level every 10 XP. Gold is uncapped and zero at start. Actual starter base access, no pre-granted 5/5/5; one provisional deterministic starter damage T1 research recipe (2 wood,1 stone,10 gold) provides first two-way dependency, later tower-specific gates and full catalog pending. Research consumes permanent stock, actual combat upgrades still cost battle coins. Settlement management locked until owned terminal run returned; industrial ticking remains available. Gold inventory and earned currency HUD, real research purchase and connected entry integrated; native smoke tests actual wave grant, return, research, reentry captured eligibility. In-memory only; no save/Steam/cloud, no authoritative online grants, no rare chest roll or higher expedition selection yet. Numerical choices are temporary development values, not final balancing. New native CI pending.

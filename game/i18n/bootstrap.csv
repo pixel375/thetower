@@ -113,7 +113,7 @@ settlement.benefit_work,+1 work per second
 settlement.benefit_capacity,+4 capacity per eligible material
 settlement.benefit_output,+1 unit per production cycle
 settlement.move_ready,Valid destination · confirm move
-expedition.open_preview,Expedition preview
+expedition.open_preview,Expeditions
 expedition.preview_title,Battlefield preview
 expedition.preview_notice,Development only · Test tier access · No permanent rewards
 expedition.health,HQ {0} / {1}
@@ -186,7 +186,7 @@ settlement.hq_combat_stats,"Combat stats: HP {0} · Regen {1}/sec
 Damage +{2}% · Speed +{3}%
 Resource yield +{4}% · Coins +{5}%
 Refund {6}%"
-settlement.hq_commander_only,"Gem and rare-drop bonuses are commander-only. Resource rewards are not enabled in this preview."
+settlement.hq_commander_only,"Gem and rare-drop bonuses are commander-only."
 expedition.mini_boss,"Mini-boss"
 expedition.withdraw,"Withdraw"
 expedition.withdrawn,"Expedition withdrawn"
@@ -195,3 +195,12 @@ expedition.banked,"Banked (preview)"
 expedition.at_risk,"At risk"
 expedition.completion,"Victory bonus"
 expedition.wave_coins,"Completed-wave coins: {0}"
+settlement.expedition_materials,"Expedition materials"
+settlement.mat_gold,"Gold"
+settlement.earned_currencies,"XP {0} · Keys {1} · Gems {2}"
+settlement.research_buy,"Research"
+settlement.research_complete,"Starter damage tier 1 researched"
+settlement.research_starter,"Starter tower · Damage T1"
+expedition.connected_title,"Expedition L1T1"
+expedition.connected_notice,"Development progression · Earn gold and XP from completed encounters. Session only."
+expedition.banked_connected,"Banked"

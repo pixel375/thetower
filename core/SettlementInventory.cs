@@ -126,6 +126,15 @@ public sealed class SettlementInventory
             ? s with { Quantity = checked(s.Quantity + amount) } : s));
     }
 
+    // Internal, owned-session settlement only. Normal production cannot mint gold.
+    internal SettlementInventory CreditExpeditionGold(long quantity)
+    {
+        if(quantity<0 || Get("gold").Category!=MaterialCategory.Expedition) throw new ArgumentException("Invalid expedition credit.");
+        if(quantity==0) return this;
+        return new SettlementInventory(Version,entries.Values.Select(s=>s.Id=="gold"
+            ? s with {Quantity=checked(s.Quantity+quantity)}:s));
+    }
+
     private SortedDictionary<string, long> ValidateAmounts(IEnumerable<MaterialAmount> amounts)
     {
         ArgumentNullException.ThrowIfNull(amounts);
