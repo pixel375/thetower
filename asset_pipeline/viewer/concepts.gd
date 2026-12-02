@@ -39,6 +39,85 @@ func _part(parent: Node3D, mesh: Mesh, p: Vector3, mat: int, rot: Vector3) -> Me
 	node.rotation_degrees = rot
 	return node
 
+func beam(parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: int) -> void:
+	var segment := cyl(parent,(a+b)*0.5,radius,a.distance_to(b),mat)
+	segment.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
+
+func _detail(parent: Node3D, family: int, tech: int) -> void:
+	if detail == 2:
+		return
+	if family == 0:
+		if tech < 2:
+			for z in [-0.68,0.68]:
+				for x in [-0.68,0.68]:
+					cyl(parent,Vector3(x,0.31,z),0.18,0.35,1,Vector3.ZERO,0.14)
+			for x in [-0.75,0.75]:
+				beam(parent,Vector3(x,0.26,0.72),Vector3(x,1.91,0.72),0.065,3)
+			for i in range(6 if detail == 0 else 3):
+				box(parent,Vector3(0,0.38+i*0.26,0.8),Vector3(0.52,0.09,0.11),0)
+			var mount := parent.get_node("Moving") as Node3D
+			if tech == 0:
+				# Segmented recurved bow and taut string; real 3D silhouette.
+				for side in [-1,1]:
+					var a := Vector3(0,0.24,-0.46)
+					for point in [Vector3(side*0.36,0.24,-0.53),Vector3(side*0.72,0.24,-0.45),Vector3(side*0.88,0.24,-0.69)]:
+						beam(mount,a,point,0.055,0)
+						a = point
+					beam(mount,a,Vector3(0,0.24,0.32),0.012,3)
+			else:
+				cyl(mount,Vector3(0,0.35,-1.38),0.20,0.14,3,Vector3(90,0,0))
+		else:
+			for i in range(4):
+				var angle := i*TAU/4.0
+				var a := Vector3(cos(angle)*0.86,0.24,sin(angle)*0.86)
+				var z := Vector3(cos(angle)*0.58,1.54,sin(angle)*0.58)
+				beam(parent,a,z,0.10,1)
+			var mount := parent.get_node("Moving") as Node3D
+			cyl(mount,Vector3(0,0.35,-1.44),0.22+tech*0.02,0.16,3,Vector3(90,0,0))
+			if tech >= 3:
+				for side in [-1,1]:
+					cyl(mount,Vector3(side*0.48,0.33,-0.55),0.12,0.72,5,Vector3(90,0,0))
+	elif family in [1,4]:
+		var w := 2.6 if family == 1 else 2.2
+		if tech < 2:
+			for x in [-w*0.49,w*0.49]:
+				for z in [-1.04,1.04]:
+					box(parent,Vector3(x,0.94,z),Vector3(0.14,1.58,0.14),1)
+			for i in range(4 if detail == 0 else 2):
+				var z := -0.84+i*0.48
+				box(parent,Vector3(w*0.51,0.85,z),Vector3(0.07,1.26,0.09),0)
+			box(parent,Vector3(0,1.25,1.19),Vector3(0.84,0.12,0.35),0)
+		else:
+			for x in [-w*0.43,w*0.43]:
+				box(parent,Vector3(x,0.77,1.13),Vector3(0.19,1.42,0.14),1)
+				cyl(parent,Vector3(x,1.97,-0.65),0.12,0.47,1)
+			for i in range(4):
+				box(parent,Vector3(w*0.51,0.45+i*0.21,0),Vector3(0.08,0.07,1.25),3)
+		if family == 4:
+			for x in [-0.82,0.82]:
+				box(parent,Vector3(x,0.37,1.37),Vector3(0.46,0.5,0.46),0)
+				box(parent,Vector3(x,0.64,1.37),Vector3(0.49,0.065,0.49),1)
+	elif family in [2,3]:
+		for x in [-0.9,0.9]:
+			beam(parent,Vector3(x,0.22,-0.86),Vector3(x,1.56,0),0.09,body_mat(tech))
+		if family == 2:
+			for i in range(10 if detail == 0 else 5):
+				var a := i * TAU / (10.0 if detail == 0 else 5.0)
+				var wheel := parent.get_node("Moving") as Node3D
+				box(wheel,Vector3(cos(a)*0.66,sin(a)*0.66,0),Vector3(0.10,0.13,0.18),1,Vector3(0,0,rad_to_deg(a)))
+		else:
+			for x in [-0.58,0.58]:
+				beam(parent,Vector3(x,0.15,0.45),Vector3(x,0.15,1.06),0.06,3)
+			box(parent,Vector3(0,0.44,-0.72),Vector3(1.15,0.55,0.63),0)
+	elif family == 5:
+		for x in [-0.45,0.45]:
+			for z in [-0.38,0.0,0.38]:
+				cyl(parent,Vector3(x,0.23,z),0.21,0.12,1,Vector3(0,0,90))
+		cyl(parent,Vector3(0,0.78,-0.18),0.19,0.16,3)
+
+func body_mat(tech: int) -> int:
+	return 0 if tech < 2 else 4
+
 func _roof(parent: Node3D, y: float, width: float, depth: float, mat: int) -> void:
 	# Two sloping solid panels; distinct candidate roof profiles.
 	var slope := 22.0 if style == 1 else (38.0 if style == 2 else 29.0)
@@ -137,4 +216,5 @@ func build(family: int, candidate: int, technology: int, lod: int) -> Node3D:
 		for i in range(5 if detail < 2 else 3):
 			var angle := i * TAU / 5.0
 			cyl(root,Vector3(cos(angle)*0.55,0.33+0.06*i,sin(angle)*0.55),0.42,0.6+0.12*i,1 if i%2==0 else trim,Vector3(10,i*30,12),0.16)
+	_detail(root,family,tech)
 	return root
