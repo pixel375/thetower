@@ -16,7 +16,6 @@ window/stretch/mode="canvas_items"
 project/assembly_name="Tower.Game"
 
 [internationalization]
-locale/translations=PackedStringArray("res://i18n/bootstrap.en.translation")
 locale/fallback="en"
 
 [rendering]

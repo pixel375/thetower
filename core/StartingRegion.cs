@@ -10,7 +10,7 @@ public enum PlacementResult { Allowed, OutsidePreview, Unowned, Occupied, Protec
 public sealed class StartingRegion
 {
     public const int PlotSize = 16;
-    public const string Version = "settlement-region-v1";
+    public const string Version = "settlement-region-v2";
     public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
     private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
     public IReadOnlyList<SettlementDeposit> Deposits { get; } = Array.AsReadOnly(new[]
@@ -20,6 +20,8 @@ public sealed class StartingRegion
         new SettlementDeposit("deposit.copper-1", "copper", new(3, 12)),
         new SettlementDeposit("deposit.iron-1", "iron", new(12, 12))
     });
+
+    public IReadOnlyList<SettlementDeposit> PreviewDeposits { get; }
 
     public StartingRegion()
     {
@@ -31,6 +33,34 @@ public sealed class StartingRegion
             terrain.Add(tile, SettlementTerrain.Vegetation);
         foreach (var tile in new SettlementTile[] { new(0, 14), new(0, 15), new(1, 15), new(14, 0), new(15, 0) })
             terrain.Add(tile, SettlementTerrain.Rock);
+
+        // Provisional reproducible neighboring terrain. No purchases, discoveries or richness rolls.
+        var preview = new List<SettlementDeposit>(Deposits);
+        for (int pz = -1; pz <= 1; pz++)
+            for (int px = -1; px <= 1; px++)
+            {
+                if (px == 0 && pz == 0) continue;
+                int index = (pz + 1) * 3 + px + 1;
+                var rng = new DeterministicRandom(1000UL + (ulong)index);
+                int ox = px * PlotSize, oz = pz * PlotSize;
+                var tile = new SettlementTile(ox + 3 + (int)rng.NextBelow(10), oz + 3 + (int)rng.NextBelow(10));
+                string resource = Deposits[(int)rng.NextBelow((ulong)Deposits.Count)].ResourceId;
+                var deposit = new SettlementDeposit("deposit.preview-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), resource, tile);
+                preview.Add(deposit);
+                terrain.Add(tile, SettlementTerrain.Deposit);
+                for (int i = 0; i < 20; i++)
+                {
+                    var feature = new SettlementTile(ox + (int)rng.NextBelow(PlotSize), oz + (int)rng.NextBelow(PlotSize));
+                    terrain.TryAdd(feature, i < 14 ? SettlementTerrain.Vegetation : SettlementTerrain.Rock);
+                }
+            }
+        PreviewDeposits = preview.AsReadOnly();
+    }
+
+    public bool TryClearVegetation(SettlementTile tile)
+    {
+        if (!Owned(tile) || TerrainAt(tile) != SettlementTerrain.Vegetation) return false;
+        return terrain.Remove(tile);
     }
 
     public static bool InPreview(SettlementTile tile) =>
@@ -77,11 +107,11 @@ public sealed class StartingRegion
     public string Fingerprint() => CanonicalState.Digest(w =>
     {
         w.Id(Version); w.Count(PlotSize);
-        for (int z = 0; z < PlotSize; z++)
-            for (int x = 0; x < PlotSize; x++)
+        for (int z = -PlotSize; z < 2 * PlotSize; z++)
+            for (int x = -PlotSize; x < 2 * PlotSize; x++)
                 w.Int64((int)TerrainAt(new(x, z)));
-        w.Count(Deposits.Count);
-        foreach (var deposit in Deposits.OrderBy(d => d.Id, StringComparer.Ordinal))
+        w.Count(PreviewDeposits.Count);
+        foreach (var deposit in PreviewDeposits.OrderBy(d => d.Id, StringComparer.Ordinal))
         {
             w.Id(deposit.Id); w.Id(deposit.ResourceId);
             w.Int64(deposit.Tile.X); w.Int64(deposit.Tile.Z);

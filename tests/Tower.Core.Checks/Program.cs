@@ -526,5 +526,31 @@ Equal((int)PlacementResult.InvalidFootprint, (int)startingRegion.CheckPlacement(
 Equal((int)PlacementResult.InvalidFootprint, (int)startingRegion.CheckPlacement(new(5,5), 17, 1), "oversized footprint rejected");
 Throws<ArgumentOutOfRangeException>(() => startingRegion.TerrainAt(new(-17,0)), "outside terrain rejected");
 
+// Deterministic visible neighboring terrain and safe in-memory vegetation clearing.
+var previewRegion = new StartingRegion();
+Equal(12, previewRegion.PreviewDeposits.Count, "all preview deposits");
+Equal(12, previewRegion.PreviewDeposits.Select(d => d.Id).Distinct().Count(), "preview IDs unique");
+Equal(12, previewRegion.PreviewDeposits.Select(d => d.Tile).Distinct().Count(), "preview deposit tiles unique");
+Equal(previewRegion.Fingerprint(), new StartingRegion().Fingerprint(), "preview terrain reproducible");
+foreach (var deposit in previewRegion.PreviewDeposits.Where(d => !StartingRegion.Owned(d.Tile)))
+{
+    Equal((int)SettlementTerrain.Deposit, (int)previewRegion.TerrainAt(deposit.Tile), "visible unowned deposit");
+    Equal((int)PlacementResult.Unowned, (int)previewRegion.CheckPlacement(deposit.Tile, 1, 1), "unowned deposit cannot build");
+    Equal(false, previewRegion.TryClearVegetation(deposit.Tile), "unowned deposit protected");
+}
+string beforeClear = previewRegion.Fingerprint();
+Equal(false, previewRegion.TryClearVegetation(new(3,3)), "wood deposit cannot clear");
+Equal(false, previewRegion.TryClearVegetation(new(7,7)), "HQ cannot clear");
+Equal(false, previewRegion.TryClearVegetation(new(0,14)), "major rock cannot clear");
+Equal(false, previewRegion.TryClearVegetation(new(5,5)), "grass cannot clear");
+Equal(false, previewRegion.TryClearVegetation(new(int.MaxValue,0)), "outside cannot clear");
+Equal(beforeClear, previewRegion.Fingerprint(), "rejected clearing no mutation");
+Equal(true, previewRegion.TryClearVegetation(new(1,5)), "ordinary vegetation cleared");
+Equal((int)SettlementTerrain.Grass, (int)previewRegion.TerrainAt(new(1,5)), "cleared grass");
+Equal((int)PlacementResult.Allowed, (int)previewRegion.CheckPlacement(new(1,5),1,1), "cleared tile buildable");
+Equal(false, previewRegion.TryClearVegetation(new(1,5)), "repeat clearing rejected");
+Equal(false, beforeClear == previewRegion.Fingerprint(), "clearing affects fingerprint");
+Equal((int)SettlementTerrain.Vegetation, (int)new StartingRegion().TerrainAt(new(1,5)), "other region unchanged");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

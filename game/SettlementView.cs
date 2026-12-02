@@ -1,6 +1,7 @@
 using Godot;
 using Tower.Core;
 using System;
+using System.Collections.Generic;
 
 namespace Tower.Game;
 
@@ -10,10 +11,24 @@ public partial class SettlementView : Node3D
     private readonly StartingRegion region = new();
     private Camera3D camera = null!;
     private MeshInstance3D highlight = null!;
+    private readonly Dictionary<SettlementTile, Node3D> vegetation = new();
+    private SettlementTile? selected;
+    private int previewWidth = 1;
+    private bool rotated;
+    public bool CanClearSelected => selected is SettlementTile tile && previewWidth == 1 &&
+        StartingRegion.Owned(tile) && region.TerrainAt(tile) == SettlementTerrain.Vegetation;
+    public string? SelectedResource => selected is SettlementTile tile
+        ? ResourceAt(tile) : null;
+    private string? ResourceAt(SettlementTile tile)
+    {
+        foreach (var deposit in region.PreviewDeposits)
+            if (deposit.Tile == tile) return deposit.ResourceId;
+        return null;
+    }
     private Vector3 focus = new(8, 0, 8);
     public event Action<SettlementTile, PlacementResult>? TileSelected;
     public int RenderedDeposits { get; private set; }
-    public bool IsReady => camera != null && highlight != null && RenderedDeposits == region.Deposits.Count;
+    public bool IsReady => camera != null && highlight != null && RenderedDeposits == region.PreviewDeposits.Count;
 
     public override void _Ready()
     {
@@ -29,18 +44,18 @@ public partial class SettlementView : Node3D
             Box(new Vector3(i, .005f, 8), new Vector3(.025f, .025f, 16), line);
             Box(new Vector3(8, .005f, i), new Vector3(16, .025f, .025f), line);
         }
-        for (int z = 0; z < StartingRegion.PlotSize; z++)
-            for (int x = 0; x < StartingRegion.PlotSize; x++)
+        for (int z = -StartingRegion.PlotSize; z < 2 * StartingRegion.PlotSize; z++)
+            for (int x = -StartingRegion.PlotSize; x < 2 * StartingRegion.PlotSize; x++)
             {
                 var pos = new Vector3(x + .5f, 0, z + .5f);
                 switch (region.TerrainAt(new(x, z)))
                 {
-                    case SettlementTerrain.Vegetation: Tree(pos); break;
+                    case SettlementTerrain.Vegetation: vegetation.Add(new(x, z), Tree(pos)); break;
                     case SettlementTerrain.Rock:
                         Box(pos + new Vector3(0, .32f, 0), new Vector3(.84f, .65f, .84f), new Color("#66716e")); break;
                 }
             }
-        foreach (var deposit in region.Deposits)
+        foreach (var deposit in region.PreviewDeposits)
         {
             var p = new Vector3(deposit.Tile.X + .5f, 0, deposit.Tile.Z + .5f);
             Box(p + new Vector3(0, .045f, 0), new Vector3(.94f, .08f, .94f), new Color("#304f3d"));
@@ -98,7 +113,19 @@ public partial class SettlementView : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (camera == null || @event is not InputEventMouseButton mouse || !mouse.Pressed) return;
+        if (camera == null) return;
+        if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
+        {
+            var right = camera.GlobalTransform.Basis.X; right.Y = 0;
+            var back = camera.GlobalTransform.Basis.Z; back.Y = 0;
+            float scale = camera.Size / Math.Max(1f, GetViewport().GetVisibleRect().Size.Y);
+            focus -= (right.Normalized() * motion.Relative.X + back.Normalized() * motion.Relative.Y) * scale;
+            focus.X = Math.Clamp(focus.X, -8f, 24f); focus.Z = Math.Clamp(focus.Z, -8f, 24f);
+            PositionCamera();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (@event is not InputEventMouseButton mouse || !mouse.Pressed) return;
         if (mouse.ButtonIndex == MouseButton.WheelUp || mouse.ButtonIndex == MouseButton.WheelDown)
         {
             camera.Size = Math.Clamp(camera.Size * (mouse.ButtonIndex == MouseButton.WheelUp ? .88f : 1.14f), 8f, 44f);
@@ -113,12 +140,51 @@ public partial class SettlementView : Node3D
         if (distance < 0) return;
         var point = origin + direction * distance;
         var tile = new SettlementTile(Mathf.FloorToInt(point.X), Mathf.FloorToInt(point.Z));
-        var result = region.CheckPlacement(tile, 1, 1);
-        highlight.Visible = StartingRegion.InPreview(tile);
-        highlight.Position = new Vector3(tile.X + .5f, .08f, tile.Z + .5f);
-        highlight.MaterialOverride = Material(result == PlacementResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475"));
-        TileSelected?.Invoke(tile, result);
+        InspectTile(tile);
         GetViewport().SetInputAsHandled();
+    }
+
+    public void SetFootprint(bool large)
+    {
+        previewWidth = large ? 2 : 1;
+        if (selected is SettlementTile tile) InspectTile(tile);
+    }
+
+    public void RotateFootprint()
+    {
+        rotated = !rotated;
+        if (selected is SettlementTile tile) InspectTile(tile);
+    }
+
+    public PlacementResult InspectTile(SettlementTile tile)
+    {
+        selected = tile;
+        var result = region.CheckPlacement(tile, previewWidth, 1, rotated);
+        int width = rotated ? 1 : previewWidth;
+        int depth = rotated ? previewWidth : 1;
+        highlight.Visible = StartingRegion.InPreview(tile);
+        highlight.Position = new Vector3(tile.X + width * .5f, .08f, tile.Z + depth * .5f);
+        highlight.Scale = new Vector3(width, 1, depth);
+        highlight.MaterialOverride = Material(result switch
+        {
+            PlacementResult.Allowed => new Color("#82e5a0"),
+            PlacementResult.NeedsClearing => new Color("#efc45b"),
+            _ => new Color("#ee8475")
+        });
+        TileSelected?.Invoke(tile, result);
+        return result;
+    }
+
+    public bool ClearSelectedVegetation()
+    {
+        if (!CanClearSelected || selected is not SettlementTile tile || !region.TryClearVegetation(tile)) return false;
+        if (vegetation.Remove(tile, out var tree))
+        {
+            tree.Visible = false;
+            tree.QueueFree();
+        }
+        InspectTile(tile);
+        return true;
     }
 
     private static StandardMaterial3D Material(Color color) => new() { AlbedoColor = color, Roughness = .9f };
@@ -128,9 +194,22 @@ public partial class SettlementView : Node3D
         AddChild(node);
         return node;
     }
-    private void Tree(Vector3 position)
+    private Node3D Tree(Vector3 position)
     {
-        Box(position + new Vector3(0, .3f, 0), new Vector3(.18f, .6f, .18f), new Color("#78543a"));
-        Box(position + new Vector3(0, .8f, 0), new Vector3(.72f, .8f, .72f), new Color("#285b39"));
+        var tree = new Node3D { Position = position };
+        AddChild(tree);
+        var trunk = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = .075f, BottomRadius = .12f, Height = .65f },
+            Position = new Vector3(0, .32f, 0), MaterialOverride = Material(new Color("#78543a"))
+        };
+        tree.AddChild(trunk);
+        var crown = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = .40f, Height = .85f, RadialSegments = 8, Rings = 4 },
+            Position = new Vector3(0, .85f, 0), MaterialOverride = Material(new Color("#32633d"))
+        };
+        tree.AddChild(crown);
+        return tree;
     }
 }

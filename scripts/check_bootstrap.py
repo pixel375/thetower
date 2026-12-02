@@ -22,7 +22,8 @@ def source():
     require(set(keys) == used, "Missing or unused bootstrap translation")
     project = (ROOT / "game/project.godot").read_text(encoding="utf-8")
     require('locale/fallback="en"' in project, "Missing English fallback")
-    require('res://i18n/bootstrap.en.translation' in project, "Missing translation registration")
+    require('GD.Load<Translation>("res://i18n/bootstrap.en.translation")' in main and
+            "TranslationServer.AddTranslation(english)" in main, "Missing runtime translation registration")
     require('config/version="0.1.0-dev"' in project, "Update versioned diagnostic fixture with game version")
     refs = [n.attrib["Include"] for n in ET.parse(ROOT / "game/Tower.Game.csproj").iter("ProjectReference")]
     require(refs == ["../core/Tower.Core.csproj"], "Unexpected game project reference")

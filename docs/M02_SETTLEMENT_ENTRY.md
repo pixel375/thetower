@@ -1,6 +1,6 @@
 # M02 — Settlement entry preparation
 
-Status: M02.01 in progress; first terrain preview committed, CI pending. Canonical requirements remain GAME_PLAN.md and DEVELOPMENT_ROADMAP.md. REV-04/A and REV-06/B owner-approved; pass 16 CI successful; scoped M01 exit accepted. Last successful full native baseline is pass 16.
+Status: M02.01 in progress; first terrain preview native matrix verified; pass 2 CI pending. Canonical requirements remain GAME_PLAN.md and DEVELOPMENT_ROADMAP.md. REV-04/A and REV-06/B owner-approved; pass 16 CI successful; scoped M01 exit accepted. Last successful full native baseline is pass 16.
 
 ## First playable scope and sequencing
 
@@ -42,3 +42,11 @@ Next: verify pass 16 CI, formally record scoped M01 exit if green, and implement
 M02.01 development pass 1 begins: pure authored StartingRegion with provisional 16x16 owned central plot, eight neighboring unowned preview plots, fixed 2x2 HQ, four stable non-depleting deposit identities, vegetation/rock restrictions, footprint rotation and overflow-safe placement checks; original primitive-mesh Godot 3D terrain, orthographic fixed-angle camera, keyboard pan, wheel zoom, reset, click tile inspection and localized result feedback. No construction purchase, actual clearing, extraction, land expansion or saves yet; neighboring plots are flat placeholders, no procedural generation yet. Added 33 C# assertions and extended smoke to check scene/deposit creation and localization. CI pending; no manual graphical verification in current environment. Dimensions, positions, colors and camera settings provisional.
 
 Next: verify M02.01 pass 1 CI and fix any regressions; refine terrain visibility, camera/selection and protected-resource placement, add clearing/placement state only within approved mechanics, and prepare M02.02 starting inventory and management centers. No production deployment or spending.
+
+## M02.01 development pass 2
+
+M02.01 pass 1 at 4a35e34f9cf08bef8f59f6569719e6e6e51da5e5, Actions run 46835879557: both native matrix jobs succeeded, 6,270 C# assertions each (35 new), 24 settlement witness checks each, 18 keys, 194 exported files each, zero compiler warnings/errors, editor/export startup and Linux PHP/SQL checks passed. Aggregate success. Initial clean editor import logged missing generated translation before CSV import; later startup passed. Addressed in pass 2; not a zero-engine-error claim.
+
+M02.01 pass 2 adds deterministic visible neighboring terrain (eight unowned preview plots with stable ordinary deposit identities and sparse vegetation/rocks; fixed prototype seeds, no land purchases or richness/discovery), safe in-memory clearing of owned ordinary vegetation only, 1x1/2x1 footprint inspection with rotation and amber clearing feedback, resource-name inspection, middle-button camera drag, original low-poly tree meshes, and runtime translation registration after import. Clearing is explicitly a preview action with no cost, yield or persistence until inventory integration; not finalized balance. Added 40 core assertions (including loop cases), smoke exercises clearing and rotation on disposable scene state, no disk writes. New CI pending; no manual graphics or Deck verification.
+
+Next: verify pass 2 CI and translation import/export, refine any failures, then start M02.02 preplaced management centers and initial resource inventory/capacity model. Preserve later land purchase/discovery, clearing cost and gameplay save requirements.

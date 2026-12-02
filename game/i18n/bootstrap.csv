@@ -7,7 +7,7 @@ bootstrap.diagnostics_info,Includes version and test data only. Replaces the pre
 bootstrap.diagnostics_export,Export local diagnostic report
 bootstrap.diagnostics_saved,Saved to the game data folder: tower-diagnostics.json
 bootstrap.diagnostics_failed,Diagnostic report could not be saved.
-settlement.controls,WASD / arrows: pan · Wheel: zoom
+settlement.controls,WASD / arrows / middle drag: pan · Wheel: zoom
 settlement.select,Select a tile to inspect placement
 settlement.allowed,Available construction tile
 settlement.unowned,Unowned land
@@ -17,3 +17,10 @@ settlement.rock,Unsuitable terrain
 settlement.vegetation,Vegetation must be cleared first
 settlement.outside,Outside preview region
 settlement.reset_camera,Reset camera
+settlement.large_footprint,Preview 2 × 1 footprint
+settlement.rotate,Rotate footprint
+settlement.clear_preview,Clear vegetation (preview)
+settlement.resource_wood,Wood deposit
+settlement.resource_stone,Stone deposit
+settlement.resource_copper,Copper deposit
+settlement.resource_iron,Iron deposit
