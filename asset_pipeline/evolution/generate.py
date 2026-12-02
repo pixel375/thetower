@@ -87,16 +87,16 @@ def tower_build(industrial):
     else:
         # Low, wide stone-and-metal bastion, open front frame and prominent
         # side winding wheels. Warm ochre is a dominant material, not a trim dot.
-        radial_body(m,"Octagonal masonry bastion",[(.17,.44),(.23,.45),(.42,.38),(.49,.34)],"stone",sides=8)
-        radial_body(m,"Warm masonry upper band",[(.42,.39),(.46,.42),(.51,.37)],"stone_edge",sides=8)
+        radial_body(m,"Octagonal masonry bastion",[(.17,.44),(.23,.47),(.39,.42),(.46,.37)],"stone",sides=8)
+        radial_body(m,"Warm masonry upper band",[(.39,.43),(.43,.45),(.48,.40)],"stone_edge",sides=8)
         for x in (-.30,.30):
-            m.sweep("Massive curved steel support",[(x,.18,.45,.075,.075),(x,.18,.60,.078,.078),(x*.88,.18,.76,.072,.074),(x*.72,.18,.83,.07,.07)],"steel",sides=10)
-            m.beam("Rear timber support",(x,-.24,.45),(x*.8,-.20,.82),.12,.12,"wood_dark",bevel=.017)
-        m.box("Broad ochre deck",(0,0,.83),(.81,.74,.11),"brass",bevel=.025)
-        m.cylinder("Mechanical traverse bearing",(0,0,.905),.24,.075,"steel",sides=20)
-        aim.location.z=.94
+            m.sweep("Massive curved steel support",[(x,.18,.43,.075,.075),(x,.18,.49,.078,.078),(x*.88,.18,.58,.072,.074),(x*.72,.18,.67,.07,.07)],"steel",sides=10)
+            m.beam("Rear timber support",(x,-.24,.43),(x*.8,-.20,.66),.12,.12,"wood_dark",bevel=.017)
+        m.box("Broad ochre deck",(0,0,.67),(.88,.82,.11),"brass",bevel=.025)
+        m.cylinder("Mechanical traverse bearing",(0,0,.745),.24,.075,"steel",sides=20)
+        aim.location.z=.78
         for x in (-.30,.30):
-            gear(m,"Large visible bastion winding wheel",(x,.21,.60),.14,m.root,axis=(0,1,0))
+            gear(m,"Large visible bastion winding wheel",(x,.31,.52),.145,m.root,axis=(0,1,0))
         for obj in recoil.children:
             if obj.type=="MESH" and obj.name.startswith("Bow limb"):
                 recolor(obj,m.materials["brass"])
