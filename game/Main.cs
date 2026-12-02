@@ -216,24 +216,11 @@ public partial class Main : Control
             card.AddChild(buy);
             hqCombat.AddChild(card);
             hqRows.Add(attribute,(label,buy));
-            var captured=attribute;
-            buy.Pressed+=()=>
-            {
-                if(world.SelectedManagement!="hq" || !hqTabs.Visible || hqTabs.CurrentTab!=1) return;
-                session.TryUpgradeCombat(captured);
-                RefreshStock();
-            };
         }
         var hqCombatStats=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
         hqCombat.AddChild(hqCombatStats);
         var hqExclusions=new Label { Text=Tr("settlement.hq_commander_only"), AutowrapMode=TextServer.AutowrapMode.WordSmart };
         hqCombat.AddChild(hqExclusions);
-        hqMiningBuy.Pressed+=()=>
-        {
-            if(world.SelectedManagement=="hq" && hqTabs.Visible && hqTabs.CurrentTab==0)
-                session.TryUpgradeHeadquarters();
-            RefreshStock();
-        };
         string UpgradeStatus(UpgradeResult result)=>result switch
         {
             UpgradeResult.HeadquartersTier=>Tr("settlement.tier_locked"),
@@ -454,6 +441,26 @@ public partial class Main : Control
             RefreshBuild();
             RefreshManagement();
         }
+        // Register HQ purchase callbacks only after every control captured by
+        // RefreshStock/RefreshManagement is definitely assigned.
+        bool CanManageHq(int tab)=>world.SelectedManagement=="hq" &&
+            world.MovingBuildingId==null && hqTabs.IsVisibleInTree() && hqTabs.CurrentTab==tab;
+        foreach(var pair in hqRows)
+        {
+            var captured=pair.Key;
+            pair.Value.Buy.Pressed+=()=>
+            {
+                if(!CanManageHq(1)) return;
+                session.TryUpgradeCombat(captured);
+                RefreshStock();
+            };
+        }
+        hqMiningBuy.Pressed+=()=>
+        {
+            if(!CanManageHq(0)) return;
+            session.TryUpgradeHeadquarters();
+            RefreshStock();
+        };
         void PopulateCategory(int category)
         {
             foreach (Node child in cards.GetChildren())
@@ -857,6 +864,14 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            var hqWrongTabBefore=session.Fingerprint();
+            hqRows[HeadquartersAttribute.ResourceYield].Buy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=hqWrongTabBefore)
+            {
+                GD.PushError("HQ inactive tab purchase smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
             hqTabs.CurrentTab=1;
             long hqWoodBefore=session.Inventory.Get("wood").Quantity;
             long hqStoneBefore=session.Inventory.Get("stone").Quantity;
@@ -873,6 +888,22 @@ public partial class Main : Control
                 session.Inventory.Get("stone").Quantity!=hqStoneBefore-2)
             {
                 GD.PushError("HQ paid combat upgrade or next-tier gate smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            var hqPurchasedBefore=session.Fingerprint();
+            yieldBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=hqPurchasedBefore)
+            {
+                GD.PushError("HQ duplicate tier purchase smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            center.Visible=false;
+            hqRows[HeadquartersAttribute.MaximumHealth].Buy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=hqPurchasedBefore)
+            {
+                GD.PushError("Hidden HQ interface purchase smoke failed.");
                 GetTree().Quit(1);
                 return;
             }

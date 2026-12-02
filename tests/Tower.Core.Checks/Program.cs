@@ -1518,5 +1518,36 @@ Equal(4,HeadquartersCombatProgression.Cost(HeadquartersAttribute.MaximumHealth,2
 Equal((int)UpgradeResult.Allowed,(int)HeadquartersCombatProgression.CheckTier(new(1,0,0,0,0,0,0),11,HeadquartersAttribute.MaximumHealth),"HQ level eleven permits next paid tier");
 Equal((int)UpgradeResult.RecipeUnavailable,(int)HeadquartersCombatProgression.CheckTier(new(2,0,0,0,0,0,0),21,HeadquartersAttribute.MaximumHealth),"HQ unauthored recipe not an automatic grant");
 
+// Consolidated HQ QC: exercise all independent paid tiers via actual mined stock.
+foreach(var attribute in Enum.GetValues<HeadquartersAttribute>())
+{
+    if(paidHq.CombatTiers.At(attribute)==1) continue;
+    for(int second=0;second<30;second++) paidHq.AdvanceOneSecond();
+    var beforeTiers=paidHq.CombatTiers;
+    long wood=paidHq.Inventory.Get("wood").Quantity,stone=paidHq.Inventory.Get("stone").Quantity;
+    Equal((int)UpgradeResult.Allowed,(int)paidHq.TryUpgradeCombat(attribute),"HQ every attribute is purchasable");
+    Equal(wood-3,paidHq.Inventory.Get("wood").Quantity,"HQ all attributes exact wood");
+    Equal(stone-2,paidHq.Inventory.Get("stone").Quantity,"HQ all attributes exact stone");
+    Equal(beforeTiers.With(attribute,1),paidHq.CombatTiers,"HQ only requested attribute changes");
+}
+Equal(hqTiers,paidHq.CombatTiers,"HQ all seven T1 attributes bought independently");
+Equal(2,paidHq.CaptureCombatHeadquarters().RegenerationPerSecond,"HQ paid regen captured");
+Equal(55,paidHq.CaptureCombatHeadquarters().SellRefundPercent,"HQ paid refund captured");
+Equal(100,HeadquartersCombatSnapshot.Capture(101,new(0,0,0,0,0,0,11)).SellRefundPercent,"HQ refund cannot mint coins");
+Equal(30,HeadquartersCombatSnapshot.Capture(101,new(0,0,0,0,0,0,11)).Refund(30),"HQ full refund upper bound");
+Equal(1,HeadquartersCombatSnapshot.Capture(101,new(0,0,0,11,0,0,0)).AttackInterval(1),"HQ attack interval minimum one tick");
+var hqQcA=new ExpeditionRun(hqPlan,headquarters:hqBoosted);
+var hqQcB=new ExpeditionRun(hqPlan,headquarters:hqBoosted);
+hqQcA.SetAuto(true); hqQcB.SetAuto(true);
+hqQcA.StartWave(); hqQcB.StartWave();
+hqQcA.AdvanceHost(TimeSpan.FromSeconds(25));
+for(int i=0;i<100;i++) hqQcB.AdvanceHost(TimeSpan.FromMilliseconds(250));
+Equal(hqQcA.Health,hqQcB.Health,"HQ healing replay health");
+Equal(hqQcA.DamageFreeTicks,hqQcB.DamageFreeTicks,"HQ healing replay delay");
+Equal(hqQcA.EncounterIndex,hqQcB.EncounterIndex,"HQ healing replay encounter");
+Equal(hqQcA.EncounterTick,hqQcB.EncounterTick,"HQ healing replay tick");
+Equal((int)hqQcA.Phase,(int)hqQcB.Phase,"HQ healing replay phase");
+Equal(hqQcA.Coins,hqQcB.Coins,"HQ healing replay coins");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

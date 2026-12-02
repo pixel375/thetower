@@ -159,7 +159,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.03 — Targeting, damage and foundational enemy roles
 
-- Status: IN PROGRESS — starter physical attacks and targeting core; CI pending.
+- Status: VERIFIED — scoped foundational combat reducers, native exports and regression suite passed on bad3c697; final balance and content expansion remain later work.
 - Dependencies: M03.01–02
 - Primary decision IDs: I-09, I-10, I-11, I-12, L-01, L-02, L-03, L-04, L-05
 - Deliverable and acceptance evidence: First/Last/Strongest/Weakest/Closest, LOS and attack eligibility, defined defenses, status stacking and three movement types; implement basic subset first and extend at M06; deterministic ordering and attribution tests.
@@ -167,7 +167,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.04 — HQ base and combat attribute framework
 
-- Status: IN PROGRESS — initial snapshot and combat reducers committed; purchases/UI/persistence pending
+- Status: IN PROGRESS — snapshot, paid attributes and HQ tabs implemented; consolidated native QC pending; durable persistence deferred
 - Dependencies: M02; M03.03
 - Primary decision IDs: H-01, H-02, H-03, H-04, H-05, H-06, H-07, H-08, H-09, H-12
 - Deliverable and acceptance evidence: Persistent HQ snapshot, passive base, HP/regen active-wave delay, seven permanent attributes, additive applicable boosts, no run-local repairs; zero-health failure and correct damage/regen timing.
@@ -716,3 +716,8 @@ Pass 9 game code bad3c697 verified in hosted run 46929205534 (both platforms), a
 ## M03.04 development pass 11 — paid HQ progression and management
 
 Pass 10 SteamOS run 46947696493 passed 9,679 assertions and native export, database and cleanup; Windows core passed but native job cancelled. Infrastructure correction fully passed both native jobs and status in 46948054824. Added atomic independent HQ attribute purchases using settlement stock and existing starting-access reserve. Provisional T1 3 wood/2 stone; T2 6 wood/4 stone/2 plank/1 copper; later recipes not authored, not a final tier cap. HQ tier eligibility remains ten-level bands; no level grant, no free upgrades, no changes to tower-tier balancing. Mining/Combat tabs in shared physical/shortcut HQ inspection; seven purchase cards with current tier, cost, benefit, gate and calculated stats; commander-exclusive gem/rare-drop note and unissued resource yield. Actual native smoke exercises selection and paid resource-yield upgrade, then captured run bonus; deterministic core checks atomic rejection, exact cost, independence and snapshot isolation. No durable save, actual XP level-up, final recipes, commander integration or reward issuance. New native CI pending; graphical layout and controller navigation not manually verified.
+
+
+## M03.04 development pass 12 — native compile correction and consolidated HQ QC
+
+Run 46949818076 on eb990db8: both platforms passed 9,702 core assertions and 185 localization keys; SteamOS provisioning, cached database tests, SQLite and cleanup passed. Both native builds failed CS0165 in Main.cs because HQ purchase lambdas registered before RefreshStock's captured controls were definitely assigned. Moved both callback registrations after complete control initialization; require visible active HQ tab and no relocation. Native smoke now covers wrong-tab, repeated locked-tier and hidden-panel purchase rejection with unchanged settlement fingerprint. Added all-seven actual paid attribute purchase tests, refund cap/no coin mint, minimum attack interval and fragmented-vs-coarse HQ regeneration replay. No new gameplay balancing decisions or reward issuance. Full native CI on corrected source is required before scoped M03.04 acceptance; durable persistence, actual player XP and final recipes remain deferred. M03.05 not started.
