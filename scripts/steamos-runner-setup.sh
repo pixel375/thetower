@@ -33,7 +33,9 @@ sync_branch() {
   else
     [[ "$(git -C "$dest" remote get-url origin)" == "$remote" ]]
     [[ "$(git -C "$dest" branch --show-current)" == "$branch" ]]
-    [[ -z "$(git -C "$dest" status --porcelain) ]] || { echo "::error::Managed workspace has local changes: $dest"; return 1; }
+    local changes
+    changes=$(git -C "$dest" status --porcelain)
+    test -z "$changes" || { echo "::error::Managed workspace has local changes: $dest"; return 1; }
     git -C "$dest" fetch origin "$branch"
     git -C "$dest" merge --ff-only FETCH_HEAD
     [[ "$(git -C "$dest" rev-parse HEAD) == "$(git -C "$dest" rev-parse FETCH_HEAD) ]]
