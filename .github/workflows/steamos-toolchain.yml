@@ -1,0 +1,138 @@
+name: SteamOS toolchain setup and validation
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/steamos/**'
+      - '.github/workflows/steamos-toolchain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-toolchain
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 35
+    env:
+      # Exact game snapshot reviewed for this setup pass. Future migration must
+      # deliberately select the current trusted gameplay revision.
+      GAME_REVISION: bad3c6972900b8e476662c5fd6ded8069d87aff6
+    steps:
+      - name: Checkout trusted asset revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: assets
+          persist-credentials: false
+      - name: Checkout reviewed game revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_REVISION }}
+          path: gameplay
+          persist-credentials: false
+      - name: Provision persistent toolchain
+        shell: bash
+        run: bash assets/asset_pipeline/steamos/provision.sh
+      - name: Real Blender candidates and Studio regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export GODOT_BIN="$GODOT_STUDIO_BIN"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-assets.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data"
+          export XDG_CONFIG_HOME="$work/config"
+          export XDG_CACHE_HOME="$work/cache"
+          python3 assets/asset_pipeline/blender/build.py --family all --style A --tech primitive --output "$work/models"
+          test "$(find "$work/models" -maxdepth 1 -name '*.glb' | wc -l)" -eq 2
+          test "$(find "$work/blender-source" -maxdepth 1 -name '*.blend' | wc -l)" -eq 2
+          bash -n assets/asset_pipeline/viewer/run.sh
+          timeout 120 "$GODOT_BIN" --headless --path assets/asset_pipeline/viewer --editor --import 2>&1 | tee "$work/studio-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio-import.log"; then exit 1; fi
+          timeout 120 bash assets/asset_pipeline/viewer/run.sh smoke 2>&1 | tee "$work/studio-smoke.log"
+          grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$work/studio-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio-smoke.log"; then exit 1; fi
+          # Real GLB import, including exported keyed animation, in a disposable project.
+          mkdir "$work/import"
+          printf 'config_version=5\n[application]\nconfig/name="Tower GLB fixture"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n' > "$work/import/project.godot"
+          cp "$work/models/"*.glb "$work/import/"
+          cat > "$work/import/probe.gd" <<'GD'
+          extends SceneTree
+          func _initialize() -> void:
+              var checked := 0
+              for name in ["concept_tower_A_primitive.glb", "concept_extraction_A_primitive.glb"]:
+                  var doc := GLTFDocument.new()
+                  var state := GLTFState.new()
+                  if doc.append_from_file("res://" + name, state) != OK:
+                      push_error("GLB import failed: " + name)
+                      quit(1)
+                      return
+                  var scene := doc.generate_scene(state)
+                  if scene == null:
+                      quit(1)
+                      return
+                  var players := scene.find_children("*", "AnimationPlayer", true, false)
+                  var animations := 0
+                  for player in players:
+                      animations += player.get_animation_list().size()
+                  scene.free()
+                  if animations == 0:
+                      push_error("Missing imported animation: " + name)
+                      quit(1)
+                      return
+                  checked += 1
+              print("TOWER_GLB_IMPORT_OK count=", checked)
+              quit(0)
+          GD
+          timeout 90 "$GODOT_BIN" --headless --path "$work/import" --script res://probe.gd 2>&1 | tee "$work/glb-import.log"
+          grep -F 'TOWER_GLB_IMPORT_OK count=2' "$work/glb-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/glb-import.log"; then exit 1; fi
+          echo TOWER_ASSET_TOOLCHAIN_OK
+      - name: Game core regression, Godot .NET build and native Linux export
+        shell: bash
+        working-directory: gameplay
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          test "$(git rev-parse HEAD)" = "$GAME_REVISION"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-game.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data"
+          export XDG_CONFIG_HOME="$work/config"
+          export XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_DATA_HOME/godot"
+          ln -s "$TOWER_TEMPLATE_ROOT" "$XDG_DATA_HOME/godot/export_templates"
+          dotnet --version
+          python3 scripts/check_bootstrap.py
+          python3 tests/settlement_entry_checks.py
+          timeout 300 dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
+          timeout 360 bash scripts/dev.sh smoke
+          timeout 360 bash scripts/dev.sh export
+          timeout 45 dist/linux/TheTower.x86_64 --headless --log-file "$work/native.log" --quit-after 120 -- --smoke-test
+          grep -F TOWER_BOOTSTRAP_SMOKE_OK "$work/native.log"
+          python3 scripts/check_bootstrap.py linux
+          echo TOWER_NATIVE_TOOLCHAIN_OK
+      - name: Disk headroom
+        if: always()
+        shell: bash
+        run: df -h "$HOME"
+  report:
+    if: always() && github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Record setup and smoke result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.validate.result }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=assets/steamos-toolchain -f description="SteamOS toolchain and native checks: $RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
