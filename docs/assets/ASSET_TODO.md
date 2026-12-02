@@ -179,4 +179,4 @@ Owner confirmed v0.1 launches on Deck; reported trigger clicks also zooming, lim
 ## REF04 delivery repair
 - [x] Diagnose first REF04 delivery failure: Blender completed all nine designs, Godot probe timed out before atomic publication; correct typed state construction and expose failure diagnostics.
 - [x] Studio v0.11 defaults to reference models, filters obsolete generated concepts. Disable automatic old concept generation; scoped idempotent removal script, runner cleanup and desktop startup cleanup. Preserve all REF snapshots and other local models.
-- [ ] Verify actual native REF04 catalog publication, mixed-scene regression and old concept removal. Runs 46992351916 / 46992351809. No claim of completion until native evidence.
+- [x] Verified native REF04 run 46992200948 / job 143861997745: nine imports, scout loops, cache, mixed world 238 meshes and Studio smoke. Cleanup run 46992200944 / job 143862348570 removed 2 old generations, 67 files, 31,436,321 bytes; second pass zero. Reference generations preserved. Latest launcher and Studio smoke verified 46992351969. Owner visual review/REF05 next.
