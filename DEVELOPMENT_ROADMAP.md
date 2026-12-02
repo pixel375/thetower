@@ -1,7 +1,7 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
-The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02.01 implementation started; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 consolidated QC IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped native progress verified through pass 10; consolidated QC pass 11 pending. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
 
@@ -131,7 +131,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M02.06 — Settlement interaction, HUD and construction UX
 
-- Status: IN PROGRESS — Windows HUD verified; Linux CI blocked on registry; pass 2 catalog and upgrade details pending native CI.
+- Status: IN PROGRESS — native HUD and catalog verified; consolidated QC pending; manual/controller/persistence obligations open.
 - Dependencies: M02.01–05
 - Primary decision IDs: O-01, O-02, O-03, O-04, O-08
 - Deliverable and acceptance evidence: World-first corner controls, three center shortcuts, ordinary buildings selected physically, resource pins/inventory detail, contextual upgrades and placement previews; mouse/controller input foundations.
@@ -616,3 +616,13 @@ Pass 9 at 17f1da77dcf5b5048a1f96c63019d4b92753f60f, Actions run 46847061874: Win
 Pass 10 / M02.06 pass 2: category-filtered selectable two-column building buttons with readable costs/tooltips and muted unaffordable state (still inspectable); explicit Construct confirmation retained. Expand/collapse individual upgrade detail, next-node benefits and identity-bound view; pure nonmutating relocation preview shares exact commit validator; valid/invalid destination feedback and visible tile-edge outline, disabled invalid move confirmation. Nine new regression assertions and expanded native HUD smoke. CI image pull retries (3 x 90-second bound with backoff, no implicit second pull, 8-minute step limit); retain MariaDB test. No economy changes. Cards use text/colored preliminary styling, not final visual assets; full hover/controller interaction, persistent pins, viewport/manual graphics, full HQ tabs and other milestone obligations still open. New CI pending.
 
 Next: verify native matrix including MariaDB retry and UI smoke, then consolidated M02 QC. Resolve scope gaps explicitly before accepting a limited playable settlement foundation and proceeding to M03; no claim of complete game/Steam Deck readiness.
+
+### M02 consolidated QC pass 11
+
+Pass 10 verified at 16a6f183e3699dfc7676ba8d8ec87313ef397c9e, Actions run 46847868411: both native jobs/aggregate success, 6,557 C# assertions per platform, 24 entry witness checks, 114 English keys, 194 export files each, zero compiler warnings/errors; Linux PHP parity/replay, SQLite18 and MariaDB18 success. Previous external registry failure did not recur; retry path not exercised.
+
+Pass 11 consolidated M02 QC: real deterministic settlement state fingerprint including region, inventory, building/order/upgrade/progress, IDs and allocation cursor (diagnostic only); integrated actual reducer replay from start to 4 extraction facilities, workshop, crafted warehouse, finite order, relocation and upgrade with per-second material conservation and capacity checks. Separate extraction phase then whole-batch same-recipe allocation; stable rotating remainder priority among equal due demands, material and output bounds, per-commit goal revalidation, no consumption on blocked output. Pure allocator fairness tested; multiple workshops remain inaccessible at current HQ1, general multi-recipe proportional allocation NOT complete. Inventory/build panels mutually exclusive to avoid overlap; native smoke exercises actual button signals. New CI pending.
+
+See [M02 consolidated review](docs/M02_QC.md) for explicit outstanding obligations.
+
+Next: verify pass 11 native CI and integrated conservation/replay, correct regressions, then start M03.01 battlefield path and deterministic wave scheduler; retain M02 open obligations in explicit review. Do not treat scoped foundation as final acceptance.

@@ -12,13 +12,14 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v5";
+    public const string RulesVersion = "settlement-industry-v6";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
     public SettlementInventory Inventory { get; private set; } = SettlementInventory.CreateNew();
     private readonly List<ExtractionBuilding> buildings = new();
     private long nextId = 1;
+    private long lastWorkshopServed;
     public const int StartingWarehouseLimit = 1;
     public const int StartingWorkshopLimit = 1;
     public IReadOnlyList<ExtractionBuilding> Buildings => buildings.AsReadOnly();
@@ -111,29 +112,6 @@ public sealed class SettlementSession
         {
             var building = buildings[i];
             var def = Definition(building.TypeId);
-            if (def.IsManufacturing)
-            {
-                // Only complete eligible whole batches; neither unavailable input nor
-                // full output storage advances work or consumes materials.
-                if (CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
-                int work = building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
-                if (work >= SettlementManufacturing.RequiredWork)
-                {
-                    var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
-                    building = building with
-                    {
-                        LifetimeOutput = checked(building.LifetimeOutput + 1),
-                        OrderUnits = building.Mode == ProductionMode.Quantity ? building.OrderUnits - 1 : building.OrderUnits
-                    };
-                    Inventory = next;
-                    credited++;
-                    work -= SettlementManufacturing.RequiredWork;
-                    // Completed orders cannot bank spare work into a replacement order.
-                    if (building.Mode == ProductionMode.Quantity && building.OrderUnits == 0) work = 0;
-                }
-                buildings[i] = building with { ElapsedSeconds = work };
-                continue;
-            }
             if (!def.IsExtraction) continue;
             int elapsed = building.ElapsedSeconds + 1;
             if (elapsed >= def.IntervalSeconds)
@@ -152,8 +130,72 @@ public sealed class SettlementSession
             }
             buildings[i] = building with { ElapsedSeconds = elapsed };
         }
+        // All extraction credits are available before manufacturing work in this second.
+        // Collect equal-sized eligible whole-batch demands before committing any of them.
+        var due = new List<long>();
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            var building = buildings[i];
+            if (!Definition(building.TypeId).IsManufacturing ||
+                CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
+            int work = building.ElapsedSeconds >= SettlementManufacturing.RequiredWork ? building.ElapsedSeconds :
+                building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
+            buildings[i] = building with { ElapsedSeconds = work };
+            if (work >= SettlementManufacturing.RequiredWork) due.Add(building.Id);
+        }
+        if (due.Count != 0)
+        {
+            var wood = Inventory.Get("wood");
+            var plank = Inventory.Get("plank");
+            long reserve = buildings.Any(x => x.TypeId == "lumber") ? 0 : 2;
+            long available = Math.Min(Math.Max(0, wood.Quantity - reserve) / 2,
+                Math.Max(0, plank.Capacity!.Value - plank.Quantity));
+            foreach (long id in WholeBatchAllocation.Select(due, due.Count, lastWorkshopServed))
+            {
+                if (available == 0) break;
+                // Revalidate inventory targets and foundational reserves after each commit.
+                if (CheckManufacturing(id) != ManufacturingStatus.Ready) continue;
+                int index = buildings.FindIndex(x => x.Id == id);
+                var building = buildings[index];
+                var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
+                buildings[index] = building with
+                {
+                    LifetimeOutput = checked(building.LifetimeOutput + 1),
+                    OrderUnits = building.Mode == ProductionMode.Quantity ? building.OrderUnits - 1 : building.OrderUnits,
+                    ElapsedSeconds = building.Mode == ProductionMode.Quantity && building.OrderUnits == 1 ? 0 :
+                        building.ElapsedSeconds - SettlementManufacturing.RequiredWork
+                };
+                Inventory = next;
+                lastWorkshopServed = id;
+                available--;
+                credited++;
+            }
+        }
         return credited;
     }
+
+    // Reproducibility witness only: no signature, durable save or reward proof.
+    public string Fingerprint() => CanonicalState.Digest(w =>
+    {
+        w.Id(RulesVersion); w.Id(Region.Fingerprint()); w.Id(Inventory.Version);
+        w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
+        w.Count(Inventory.Materials.Count);
+        foreach (var stock in Inventory.Materials.Values.OrderBy(x => x.Id, StringComparer.Ordinal))
+        {
+            w.Id(stock.Id); w.Int64((int)stock.Category); w.Int64(stock.Quantity);
+            w.Int64(stock.Capacity ?? -1);
+        }
+        w.Count(buildings.Count);
+        foreach (var building in buildings.OrderBy(x => x.Id))
+        {
+            w.Int64(building.Id); w.Id(building.TypeId);
+            w.Int64(building.Tile.X); w.Int64(building.Tile.Z);
+            w.Int64(building.DepositId.Length == 0 ? 0 : 1);
+            if (building.DepositId.Length != 0) w.Id(building.DepositId);
+            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput);
+            w.Int64(building.PurchasedNodes); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
+        }
+    });
 
     // Atomic layout edits: validate the complete final arrangement, not intermediate moves.
     public bool CanRelocate(IReadOnlyDictionary<long, SettlementTile> destinations) => PlanRelocation(destinations) != null;

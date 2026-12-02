@@ -114,7 +114,7 @@ public partial class Main : Control
             pin.Toggled += enabled => pinLabel.Visible = enabled;
             stockRows.AddChild(row);
         }
-        inventoryButton.Pressed += () => stockPanel.Visible = !stockPanel.Visible;
+
         var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -334, 380, -70);
         buildPanel.Visible = false;
         var buildColumn = new VBoxContainer();
@@ -544,12 +544,24 @@ public partial class Main : Control
         var buildTogglePanel = Corner(LayoutPreset.BottomLeft, 16, -60, 180, -16);
         var buildToggle = new Button { Text = Tr("settlement.open_build") };
         buildTogglePanel.AddChild(buildToggle);
+        void CloseConstruction()
+        {
+            buildPanel.Visible = false;
+            world.SelectBuildType(null);
+        }
+        inventoryButton.Pressed += () =>
+        {
+            bool open = !stockPanel.Visible;
+            if (open) CloseConstruction();
+            stockPanel.Visible = open;
+        };
         buildToggle.Pressed += () =>
         {
-            buildPanel.Visible = !buildPanel.Visible;
-            if (!buildPanel.Visible)
+            if (buildPanel.Visible) CloseConstruction();
+            else
             {
-                world.SelectBuildType(null);
+                stockPanel.Visible = false;
+                buildPanel.Visible = true;
             }
         };
         var closeContext = new Button { Text = Tr("settlement.close") };
@@ -570,7 +582,17 @@ public partial class Main : Control
         resource.Visible = false;
         RefreshStock();
         // A fresh play session must show the world rather than all detailed panels.
-        bool cleanHud = !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
+        // Exercise the real toggle handlers before the rest of the headless smoke.
+        bool panelSwitching = true;
+        if (smoke)
+        {
+            buildToggle.EmitSignal(Button.SignalName.Pressed);
+            panelSwitching = buildPanel.Visible && !stockPanel.Visible;
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+            panelSwitching = panelSwitching && stockPanel.Visible && !buildPanel.Visible && world.SelectedBuildType == null;
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+        }
+        bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
             tracked.GetChildCount() == 5 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 4 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;

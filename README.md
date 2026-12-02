@@ -86,3 +86,5 @@ Pass 7 verified (6,503 assertions per platform; https://github.com/pixel375/thet
 M02.06 pass 1 introduces corner HUD controls, tracked material pins, category-filtered Build menu, contextual building panels, statistics and Help. Pass 8 native status recorded in roadmap. New CI pending; no manual visual test or durable preferences yet.
 
 M02.06 pass 2: selectable category cards, expandable upgrade details and validated relocation preview. Pass 9 Windows succeeded; Linux blocked on Docker Hub TLS timeout, so the MariaDB pull now has bounded retries. New CI pending.
+
+Pass 10 verified on both native platforms (6,557 assertions each; https://github.com/pixel375/thetower/actions/runs/46847868411). Pass 11 consolidated settlement QC adds integrated deterministic replay, material conservation and initial equal-demand whole-batch allocation. See docs/M02_QC.md for remaining obligations. New CI pending.

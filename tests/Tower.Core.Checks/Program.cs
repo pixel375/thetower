@@ -856,5 +856,62 @@ Equal(false, previewMoveSession.TryRelocate(previewInvalid), "invalid preview ag
 Equal(true, previewMoveSession.TryRelocate(previewValid), "valid preview agrees with commit");
 Equal(previewMoveBuilding.Id, previewMoveSession.BuildingAt(new(3,4))!.Id, "commit retains identity");
 
+// Equal-demand allocation and deterministic rotating remainder.
+Equal("3,5", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 2, 1)), "equal batch allocation rotates");
+Equal("1,3", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 2, 5)), "equal batch wrap");
+Equal("1,3,5", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 10, 0)), "all feasible batches");
+Equal(0, WholeBatchAllocation.Select([1L,3L], 0, 0).Count, "no material availability");
+Throws<ArgumentException>(() => WholeBatchAllocation.Select([1L,1L], 1, 0), "duplicate demand rejected");
+Throws<ArgumentOutOfRangeException>(() => WholeBatchAllocation.Select([1L], -1, 0), "invalid allocation budget");
+long allocationCursor = 0;
+var allocationCounts = new Dictionary<long,int> { [1] = 0, [2] = 0, [3] = 0 };
+for (int i = 0; i < 90; i++)
+{
+    allocationCursor = WholeBatchAllocation.Select([3L,1L,2L], 1, allocationCursor).Single();
+    allocationCounts[allocationCursor]++;
+}
+Equal(true, allocationCounts.Values.All(x => x == 30), "equal demand fair over time");
+// Integrated settlement replay: real reducers, no injected materials or player levels.
+var qcA = new SettlementSession();
+var qcB = new SettlementSession();
+Equal(qcA.Fingerprint(), qcB.Fingerprint(), "initial settlement reproducibility");
+string initialQcFingerprint = qcA.Fingerprint();
+Equal((int)BuildResult.StartingAccess, (int)qcA.TryBuild("raw-warehouse", new(6,5)), "QC initial reserve");
+Equal(initialQcFingerprint, qcA.Fingerprint(), "rejected purchase leaves all state unchanged");
+foreach (var qc in new[] { qcA, qcB })
+{
+    Equal((int)BuildResult.Allowed, (int)qc.TryBuild("lumber", new(4,3)), "QC lumber");
+    Equal((int)BuildResult.Allowed, (int)qc.TryBuild("quarry", new(13,3)), "QC quarry");
+    for (int i = 0; i < 8; i++) qc.AdvanceOneSecond();
+    Equal((int)BuildResult.Allowed, (int)qc.TryBuild("copper-mine", new(4,12)), "QC copper");
+    Equal((int)BuildResult.Allowed, (int)qc.TryBuild("iron-mine", new(13,12)), "QC iron");
+    for (int i = 0; i < 12; i++) qc.AdvanceOneSecond();
+    Equal((int)BuildResult.Allowed, (int)qc.TryBuild("workshop", new(6,5)), "QC workshop");
+    Equal((int)BuildResult.Allowed, (int)qc.TryBuild("crafted-warehouse", new(6,6)), "QC crafted storage");
+    long qcWorkshop = qc.BuildingAt(new(6,5))!.Id;
+    Equal(true, qc.TrySetProductionMode(qcWorkshop, ProductionMode.Quantity, 7), "QC finite order");
+    for (int i = 0; i < 120; i++)
+    {
+        var prior = qc.Inventory;
+        var before = qc.Buildings.ToDictionary(x => x.Id, x => x.LifetimeOutput);
+        long credited = qc.AdvanceOneSecond();
+        var delta = qc.Buildings.ToDictionary(x => x.TypeId, x => x.LifetimeOutput - before[x.Id]);
+        Equal(delta.Values.Sum(), credited, "QC credited totals");
+        Equal(prior.Get("wood").Quantity + delta["lumber"] - 2 * delta["workshop"], qc.Inventory.Get("wood").Quantity, "QC wood conservation");
+        Equal(prior.Get("stone").Quantity + delta["quarry"], qc.Inventory.Get("stone").Quantity, "QC stone conservation");
+        Equal(prior.Get("copper").Quantity + delta["copper-mine"], qc.Inventory.Get("copper").Quantity, "QC copper conservation");
+        Equal(prior.Get("iron").Quantity + delta["iron-mine"], qc.Inventory.Get("iron").Quantity, "QC iron conservation");
+        Equal(prior.Get("plank").Quantity + delta["workshop"], qc.Inventory.Get("plank").Quantity, "QC plank conservation");
+        Equal(true, qc.Inventory.Materials.Values.All(x => x.Quantity >= 0 && x.Quantity <= x.Capacity!.Value), "QC storage invariants");
+    }
+    Equal(7L, qc.Inventory.Get("plank").Quantity, "QC order exactly fulfilled");
+    Equal(6L, qc.Inventory.Get("copper").Quantity, "QC copper available");
+    Equal(6L, qc.Inventory.Get("iron").Quantity, "QC iron available");
+    Equal(true, qc.TryRelocate(new Dictionary<long, SettlementTile> { [qcWorkshop] = new(6,4) }), "QC relocate");
+    Equal((int)UpgradeResult.Allowed, (int)qc.TryUpgrade(qcWorkshop), "QC upgrade");
+}
+Equal(qcA.Fingerprint(), qcB.Fingerprint(), "integrated replay exact fingerprint");
+Equal(false, initialQcFingerprint == qcA.Fingerprint(), "state witness changes with progress");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
