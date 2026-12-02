@@ -1874,12 +1874,12 @@ var campaignPositions=new BattlefieldPoint[]{
     new(22000,8500),new(10000,13500),new(4500,1500),new(2000,1500),
     new(6000,1500),new(6500,6500)
 };
-ExpeditionRun PlayCampaign(int tier)
+ExpeditionRun PlayCampaign(int tier,int stopBefore=-1)
 {
     var run=campaign.BeginStarterExpedition(tier)!;
     int nextPosition=0;
     if(tier==2) Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500)),"campaign air defense");
-    while(!run.IsTerminal)
+    while(!run.IsTerminal && run.EncounterIndex!=stopBefore)
     {
         while(run.Coins>=BattleTowerCatalog.Starter.Cost && nextPosition<campaignPositions.Length)
         {
@@ -2148,6 +2148,28 @@ Equal(1,failedWriteRun.CompletedEncounters,"failed checkpoint preserves earned w
 Equal(0L,failedWriteRun.AdvanceHost(TimeSpan.FromSeconds(30)),"paused failed checkpoint remains frozen");
 
 
+// Recreate historical JSON shapes from a valid earned snapshot. Recompute the
+// envelope checksum so migration checks exercise the payload rather than corruption.
+string HistoricalSave(string source,string destination,int schema,bool legacyT2=false,bool retainFutureFlags=false)
+{
+    var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(source))!.AsObject();
+    var payload=System.Text.Json.Nodes.JsonNode.Parse(Convert.FromBase64String(envelope["Payload"]!.GetValue<string>()))!.AsObject();
+    payload["Schema"]=schema;
+    var state=payload["State"]!.AsObject();
+    if(!retainFutureFlags)
+    {
+        if(schema<3) state.Remove("BallistaUnlocked");
+        if(schema<4) state.Remove("SlowingUnlocked");
+        if(schema<5) state.Remove("AntiAirUnlocked");
+    }
+    if(legacyT2) state["Expedition"]!["Run"]!["ContentVersion"]=ExpeditionPlan.Version;
+    byte[] bytes=System.Text.Encoding.UTF8.GetBytes(payload.ToJsonString());
+    envelope["Payload"]=Convert.ToBase64String(bytes);
+    envelope["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+    File.WriteAllText(destination,envelope.ToJsonString());
+    return destination;
+}
+
 // M04.03 distinct paid base tower, independent from starter branch tiers,
 // with exact owned checkpoint restoration and prior schema compatibility.
 var ballistaSettlement=OfflineFixture(false);
@@ -2187,6 +2209,16 @@ try
     Equal(true,restoredBallista.BallistaUnlocked,"ballista entitlement persisted");
     Equal(true,ballistaRun.Towers.SequenceEqual(restoredBallista.OwnedExpedition!.Towers),"ballista tower checkpoint");
     Equal(false,restoredBallista.SyncExpeditionRewards(),"ballista checkpoint cannot double grant");
+    string current=Path.Combine(ballistaSaveDir,"civilization.json");
+    var v3Store=new SettlementSaveStore(HistoricalSave(current,Path.Combine(ballistaSaveDir,"v3.json"),3));
+    var v3=v3Store.Load()!;
+    Equal(true,v3.Session.BallistaUnlocked,"schema 3 retains earned ballista");
+    Equal(false,v3.Session.SlowingUnlocked||v3.Session.AntiAirUnlocked,"schema 3 missing flags default false");
+    Equal(true,ballistaRun.Towers.SequenceEqual(v3.Session.OwnedExpedition!.Towers),"schema 3 retains active towers");
+    Equal(2L,v3Store.Save(v3.Session,offlineAnchor,1),"schema 3 resaves as current");
+    Equal(v3.Session.Fingerprint(),v3Store.Load()!.Session.Fingerprint(),"schema 3 migrated state exact");
+    var rejectedV2=new SettlementSaveStore(HistoricalSave(current,Path.Combine(ballistaSaveDir,"invalid-v2.json"),2,retainFutureFlags:true));
+    Throws<InvalidDataException>(()=>rejectedV2.Load(),"schema 2 cannot claim ballista");
 }
 finally {if(Directory.Exists(ballistaSaveDir)) Directory.Delete(ballistaSaveDir,true);}
 
@@ -2223,6 +2255,13 @@ try
     slowOwned.AdvanceHost(TimeSpan.FromSeconds(2));slowReloaded.AdvanceHost(TimeSpan.FromSeconds(2));
     Equal(true,slowOwned.ActiveEnemies.SequenceEqual(slowReloaded.ActiveEnemies),"slowing expiry deterministic");
     Equal(false,slowReloaded.ActiveEnemies[0].Effects.Slow.Active,"slowing expires without source");
+    var v4Store=new SettlementSaveStore(HistoricalSave(Path.Combine(slowSaveDir,"civilization.json"),Path.Combine(slowSaveDir,"v4.json"),4));
+    var v4=v4Store.Load()!;
+    Equal(true,v4.Session.SlowingUnlocked,"schema 4 retains slowing entitlement");
+    Equal(false,v4.Session.AntiAirUnlocked,"schema 4 missing anti-air defaults false");
+    Equal(true,v4.Session.OwnedExpedition!.ActiveEnemies.Single().Effects.Slow.Active,"schema 4 retains sold-source slow");
+    Equal(2L,v4Store.Save(v4.Session,offlineAnchor,1),"schema 4 resaves as current");
+    Equal(v4.Session.Fingerprint(),v4Store.Load()!.Session.Fingerprint(),"schema 4 migrated state exact");
 }
 finally {if(Directory.Exists(slowSaveDir)) Directory.Delete(slowSaveDir,true);}
 
@@ -2255,6 +2294,73 @@ try
 }
 finally {if(Directory.Exists(aerialDir)) Directory.Delete(aerialDir,true);}
 aerialSavedRun.Withdraw();campaign.FinishExpedition();
+
+// Historical schema 2, legacy T2 plan pinning and an actual mixed-flight
+// wave roundtrip after eleven legitimately completed encounters.
+string migrationDir=Path.Combine(Path.GetTempPath(),"tower-migration-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(migrationDir);
+try
+{
+    string cleanPath=Path.Combine(migrationDir,"clean.json");
+    var cleanStore=new SettlementSaveStore(cleanPath);
+    var clean=OfflineFixture(false);
+    clean.AdvanceOffline(17);
+    cleanStore.Save(clean,offlineAnchor,0);
+    var v2Store=new SettlementSaveStore(HistoricalSave(cleanPath,Path.Combine(migrationDir,"v2.json"),2));
+    var v2=v2Store.Load()!;
+    Equal(clean.Fingerprint(),v2.Session.Fingerprint(),"schema 2 missing flags preserve settlement");
+    Equal(false,v2.Session.BallistaUnlocked||v2.Session.SlowingUnlocked||v2.Session.AntiAirUnlocked,"schema 2 grants no new tower");
+    Equal(2L,v2Store.Save(v2.Session,offlineAnchor,1),"schema 2 resaves as current");
+    Equal(clean.Fingerprint(),v2Store.Load()!.Session.Fingerprint(),"schema 2 migrated state exact");
+
+    var legacySeed=campaign.BeginStarterExpedition(2)!;
+    Equal((int)TowerPlacementResult.Allowed,(int)legacySeed.TryPlaceTower(starterTower,new(2000,4500)),"legacy fixture ground tower");
+    legacySeed.StartWave();legacySeed.AdvanceHost(TimeSpan.FromMilliseconds(1375));
+    string legacySource=Path.Combine(migrationDir,"legacy-source.json");
+    new SettlementSaveStore(legacySource).Save(campaign,offlineAnchor,0);
+    var legacyStore=new SettlementSaveStore(HistoricalSave(legacySource,Path.Combine(migrationDir,"legacy-v4.json"),4,legacyT2:true));
+    var legacy=legacyStore.Load()!;
+    var legacyRun=legacy.Session.OwnedExpedition!;
+    Equal(ExpeditionPlan.Version,legacyRun.Plan.ContentVersion,"legacy T2 checkpoint stays pinned");
+    Equal(false,legacy.Session.AntiAirUnlocked,"legacy T2 does not gain new entitlement");
+    Equal(true,legacySeed.ActiveEnemies.SequenceEqual(legacyRun.ActiveEnemies),"legacy T2 exact active enemies");
+    Equal(legacySeed.Coins,legacyRun.Coins,"legacy T2 exact coins");
+    Equal(2L,legacyStore.Save(legacy.Session,offlineAnchor,1),"legacy T2 current envelope");
+    Equal(ExpeditionPlan.Version,legacyStore.Load()!.Session.OwnedExpedition!.Plan.ContentVersion,"resave preserves legacy plan");
+    var invalidAir=new SettlementSaveStore(HistoricalSave(legacySource,Path.Combine(migrationDir,"invalid-air-v4.json"),4));
+    Throws<InvalidDataException>(()=>invalidAir.Load(),"schema 4 cannot claim new flight plan");
+    legacySeed.Withdraw();campaign.FinishExpedition();
+
+    var mixedRun=PlayCampaign(2,11);
+    Equal(11,mixedRun.CompletedEncounters,"mixed fixture earns first eleven encounters");
+    foreach(var tower in mixedRun.Towers.ToArray())
+        Equal(true,mixedRun.TrySellTower(tower.Id),"remove tower to observe flight and ground simultaneously");
+    Equal(true,mixedRun.StartWave(),"start first mixed-flight wave");
+    mixedRun.AdvanceHost(TimeSpan.FromMilliseconds(1375));
+    Equal(true,mixedRun.ActiveEnemies.Any(e=>mixedRun.Plan.Enemies[e.TypeId].Movement==EnemyMovement.Flying),"live flying enemy");
+    Equal(true,mixedRun.ActiveEnemies.Any(e=>mixedRun.Plan.Enemies[e.TypeId].Movement==EnemyMovement.Ground),"live ground enemy");
+    string mixedPath=Path.Combine(migrationDir,"mixed.json");
+    var mixedStore=new SettlementSaveStore(mixedPath);
+    mixedStore.Save(campaign,offlineAnchor,0);
+    var mixedSession=mixedStore.Load()!.Session;
+    var mixedRestored=mixedSession.OwnedExpedition!;
+    Equal(ExpeditionPlan.AirVersion,mixedRestored.Plan.ContentVersion,"mixed checkpoint plan");
+    Equal(true,mixedRun.ActiveEnemies.SequenceEqual(mixedRestored.ActiveEnemies),"mixed active enemies restore exactly");
+    Equal(mixedRun.BankedRewards,mixedRestored.BankedRewards,"mixed prior rewards restore");
+    Equal(mixedRun.AtRiskRewards,mixedRestored.AtRiskRewards,"mixed at-risk rewards restore");
+    Equal(false,mixedSession.SyncExpeditionRewards(),"mixed checkpoint no duplicate bank");
+    foreach(int ms in new[]{25,75,300,1250})
+    {
+        Equal(mixedRun.AdvanceHost(TimeSpan.FromMilliseconds(ms)),mixedRestored.AdvanceHost(TimeSpan.FromMilliseconds(ms)),"mixed deterministic tick budget");
+        Equal(true,mixedRun.ActiveEnemies.SequenceEqual(mixedRestored.ActiveEnemies),"mixed deterministic movement");
+        Equal(mixedRun.Health,mixedRestored.Health,"mixed deterministic health");
+        Equal(mixedRun.Coins,mixedRestored.Coins,"mixed deterministic coins");
+    }
+    mixedRun.Withdraw();mixedRestored.Withdraw();
+    campaign.FinishExpedition();mixedSession.FinishExpedition();
+    Equal(campaign.Fingerprint(),mixedSession.Fingerprint(),"mixed withdrawal restores same earned settlement");
+}
+finally {if(Directory.Exists(migrationDir)) Directory.Delete(migrationDir,true);}
 
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
