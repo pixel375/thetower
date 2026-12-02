@@ -1,7 +1,7 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01.01 IN PROGRESS; CI verification pending. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
-The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01.01 in progress; other passes not started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
+Status: DEVELOPMENT AUTHORIZED — M01.01 IN PROGRESS; CI verification pending; M01.02 reversible preparation only. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01.01 in progress; preliminary M01.02 utility work committed; no later pass accepted. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
 
@@ -41,14 +41,16 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 - Primary decision IDs: Q-01, Q-02, Q-12, S-02
 - Deliverable and acceptance evidence: Pin Godot .NET and SDK; document repository structure, dependency/asset licenses, SteamOS pull/build/run, Linux/Windows export and CI cost limits; test clean builds and report failures.
 - Evidence: Bootstrap source and workflow committed at 2054006748e12bbf30aa53b2b3bd826d9bc1a986; all 11 new files read back. Godot 4.7.2 .NET editor + Godot.NET.Sdk 4.7.2 selected; .NET 10 SDK feature-band roll-forward allows serviced SDK patches, not a bit-for-bit reproducible toolchain. GL Compatibility renderer is a provisional startup choice, not the final Q-03 visual decision. No actual native builds verified yet: current execution environment lacks Godot and dotnet; GitHub combined status returned no statuses, and the available workflow-run lookup is PR-only. CI is configured, not proven successful. Review Actions run/logs and fix any failures before closing M01.01; no change to security/provenance or suspended-run requirements.
+- Follow-up evidence: Follow-up source pass at 5ff393bc2b578a24cc9d9a4a75844a73dd5585ab: explicit Godot solution and independent Tower.Core project/reference; provisional SplitMix64 seeded RNG and unbiased bounded draw; integer elapsed-time tick-budget utility (0/1/2/4x, exact fractional carry, explicit overflow); no final tick rate or authoritative command protocol selected. Dependency-free .NET regression console added to Linux/Windows CI; bootstrap smoke now constructs actual UI, checks four English translation keys and invokes referenced core RNG; update helpers tolerate untracked generated Godot sidecars while refusing tracked edits, with fast-forward-only pull. All 14 changed/new source paths read back on main; independent JavaScript BigInt reference calculation matched 3 RNG golden vectors and 30-tick fragmented-time fixture, translation key sets and project references matched. These are static/reference checks, not C# execution. No dotnet/Godot in current container; outbound git unavailable; connected GitHub combined status empty and PR-only run lookup cannot confirm push-triggered Actions. Public web run lookup inaccessible. Native build, C# test, exported startup and actual SteamOS hardware evidence remain pending. M01.01 remains IN PROGRESS; M01.02 reversible preparation only, not accepted. Q-07 conditional security acceptance, authoritative content packaging/command ordering and REV-06 save policy remain unresolved; no gameplay or trusted issuance implemented. Smoke argument is internal and must be removed or excluded before commercial builds.
 
 #### M01.02 — Independent deterministic core and content contracts
 
-- Status: NOT STARTED
+- Status: PREPARATION ONLY — reversible core utilities and fixtures committed, acceptance pending M01.01 and Q-07 gates
 - Dependencies: M01.01
 - Primary decision IDs: Q-04, Q-07, Q-11
 - Deliverable and acceptance evidence: Define versioned IDs, schemas, ordered commands, RNG streams, fixed numeric conventions, packaged-release content boundary and localization keys; repeat fixtures across platforms; no loose gameplay overrides or shipping developer tools.
 - Evidence: pending (commit, test command/results, runtime/owner validation where required).
+- Preliminary evidence: see M01.01 follow-up. Final content contracts, ordering, localization and release-integrity acceptance remain open.
 
 #### M01.03 — Persistence, authority interfaces and save model
 
@@ -450,4 +452,4 @@ Conditional: Steam Community Market and Trading Cards, competitive online leader
 
 ## Completion tracking
 
-M01 and M01.01 IN PROGRESS; remaining 44 passes and 12 milestones not started. Next action: verify M01.01 native builds and smoke tests, fix regressions, then continue M01.02 subject to remaining architecture gates.
+M01 and M01.01 IN PROGRESS; M01.02 PREPARATION ONLY; remaining 43 passes and 12 milestones not started. Next action: verify M01.01 native builds and smoke tests, fix regressions, then continue M01.02 subject to remaining architecture gates.
