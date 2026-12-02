@@ -1,6 +1,6 @@
 # The Tower — Master implementation TODO
 
-Status: DEVELOPMENT AUTHORIZED — M01.01 bootstrap committed; build verification pending.
+Status: DEVELOPMENT AUTHORIZED — M01.01 bootstrap hardened; native build verification pending; M01.02 reversible preparation.
 Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
 
 ## Current status and session handoff
@@ -14,7 +14,7 @@ Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptan
 - [ ] Confirm practical Q-07 acceptance and trusted-reward feasibility direction before affected architecture commitments; no conditional requirements waived.
 - [ ] Resolve active/suspended civilization policy before committing save schema (REV-06).
 - Current pass: M01.01 — IN PROGRESS. Verify CI/native exports and close acceptance before M01.02.
-- Technical bootstrap committed; actual native builds and smoke tests remain unverified. No real backend, Steam integration or gameplay systems implemented.
+- Technical bootstrap and independent core primitives committed; actual native builds and C# tests remain unverified. No real backend, Steam integration or gameplay systems implemented.
 
 ## Decision/risk queue
 
@@ -67,6 +67,8 @@ Dependencies: Authorization. Acceptance: Pin Godot .NET and SDK; document reposi
 - [x] Create Godot .NET bootstrap project, build presets, scripts, third-party register and CI workflow; verify repository readback.
 - [ ] Verify actual Linux and Windows editor build, startup smoke, export and exported startup smoke; inspect Actions logs and fix failures.
 - Evidence: Bootstrap source and workflow committed at 2054006748e12bbf30aa53b2b3bd826d9bc1a986; all 11 new files read back. Godot 4.7.2 .NET editor + Godot.NET.Sdk 4.7.2 selected; .NET 10 SDK feature-band roll-forward allows serviced SDK patches, not a bit-for-bit reproducible toolchain. GL Compatibility renderer is a provisional startup choice, not the final Q-03 visual decision. No actual native builds verified yet: current execution environment lacks Godot and dotnet; GitHub combined status returned no statuses, and the available workflow-run lookup is PR-only. CI is configured, not proven successful. Review Actions run/logs and fix any failures before closing M01.01; no change to security/provenance or suspended-run requirements.
+- [x] Harden solution/project references, localization smoke, update scripts and CI core-test gate; static readback checks.
+- Evidence follow-up: Follow-up source pass at 5ff393bc2b578a24cc9d9a4a75844a73dd5585ab: explicit Godot solution and independent Tower.Core project/reference; provisional SplitMix64 seeded RNG and unbiased bounded draw; integer elapsed-time tick-budget utility (0/1/2/4x, exact fractional carry, explicit overflow); no final tick rate or authoritative command protocol selected. Dependency-free .NET regression console added to Linux/Windows CI; bootstrap smoke now constructs actual UI, checks four English translation keys and invokes referenced core RNG; update helpers tolerate untracked generated Godot sidecars while refusing tracked edits, with fast-forward-only pull. All 14 changed/new source paths read back on main; independent JavaScript BigInt reference calculation matched 3 RNG golden vectors and 30-tick fragmented-time fixture, translation key sets and project references matched. These are static/reference checks, not C# execution. No dotnet/Godot in current container; outbound git unavailable; connected GitHub combined status empty and PR-only run lookup cannot confirm push-triggered Actions. Public web run lookup inaccessible. Native build, C# test, exported startup and actual SteamOS hardware evidence remain pending. M01.01 remains IN PROGRESS; M01.02 reversible preparation only, not accepted. Q-07 conditional security acceptance, authoritative content packaging/command ordering and REV-06 save policy remain unresolved; no gameplay or trusted issuance implemented. Smoke argument is internal and must be removed or excluded before commercial builds.
 
 #### M01.02 — Independent deterministic core and content contracts
 
@@ -77,6 +79,8 @@ Dependencies: M01.01. Acceptance: Define versioned IDs, schemas, ordered command
 - [ ] Q-11 — Localization-ready English-first architecture. Implement or establish documented compliance with the full specification in GAME_PLAN.md; verify in this pass and applicable later gates.
 - [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
 - Evidence: pending.
+- [x] Reversible preliminary core utilities and regression fixtures committed; independent reference calculations checked, C# execution pending. No affected Q-07 decisions finalized.
+- [ ] Complete M01.01 acceptance before finalizing M01.02 content schema, versioned commands, integrity boundary or localization architecture.
 
 #### M01.03 — Persistence, authority interfaces and save model
 
