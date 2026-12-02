@@ -50,7 +50,7 @@ public sealed class BattlefieldRoute
     });
 }
 
-public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false);
+public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false, int KillCoins = 2);
 public readonly record struct ScheduledEnemy(int Tick, string EnemyId);
 public sealed class ExpeditionEncounter
 {
@@ -91,7 +91,7 @@ public sealed class ExpeditionPlan
         foreach (var enemy in enemies)
         {
             StableId.Require(enemy.Id, nameof(enemies));
-            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 ||
+            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || (enemy.FinalBoss && enemy.KillCoins != 0) ||
                 !map.TryAdd(enemy.Id, enemy)) throw new ArgumentException("Invalid enemy definition.");
         }
         var waves = encounters.ToArray();
@@ -114,7 +114,7 @@ public sealed class ExpeditionPlan
 
     public static ExpeditionPlan Starter { get; } = new(BattlefieldRoute.Starter, new ExpeditionEnemyDefinition[]
     {
-        new("scout", 12, 450, 4), new("guard", 24, 250, 8), new("final-guardian", 180, 180, 60, true)
+        new("scout", 12, 450, 4), new("guard", 24, 250, 8, false, 4), new("final-guardian", 180, 180, 60, true, 0)
     }, StarterEncounters());
 
     private static IEnumerable<ExpeditionEncounter> StarterEncounters()

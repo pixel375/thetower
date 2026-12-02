@@ -1,6 +1,6 @@
 # The Tower — Master implementation TODO
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural work IN PROGRESS.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural specialization verified; permanent crafting open; M03.03 IN PROGRESS.
 Canonical requirements: [GAME_PLAN.md](GAME_PLAN.md). Sequence and pass acceptance: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Findings and decisions: [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md). Baseline commit 689e08e00e0e4d0bf493684e2185741d297df818. All 204 unique decisions mapped exactly once to a primary task/pass; cross-cutting regression remains mandatory. Every unchecked item is pending, not an assertion that it is feasible or implemented.
 
 ## Current status and session handoff
@@ -850,3 +850,7 @@ Pass / status / commit SHA / completed decision IDs / exact tests and results / 
 
 - [x] Pass 4 UI follow-up: explicit preview-only 5/5/5 eligibility fixture; selecting a tower switches bottom bar to independent branch upgrades, contextual progress/sell and temporary colored tier markers. Invalid next tiers disabled with reasons; exact upgraded investment refund. Native smoke checks selected upgrade transaction and sale. No attack effects, permanent crafting or actual tier unlocks. New CI pending; owner balancing remains open.
 - [ ] Verify latest CI, then threshold-independent attack/targeting foundation; discuss tower progression before permanent recipes.
+
+- [x] M03.02 structural pass 2 verified at fb6fb10c9c422ba00d6e9bf7ef241067b2ddd4f9, Actions run 46860249869: both native jobs and aggregate success, 8,793 assertions/platform, 159 keys, 24 witness checks, 194 export files/platform, zero warnings/errors, native upgrade smoke and PHP/SQLite/MariaDB checks.
+- [x] M03.03 first combat core: deterministic ground physical attacks after movement/breach in stable tower ID order; eligible range, First/Last/Strongest/Weakest/Closest, stable enemy ID ties, cooldown, actual damage/kill/coin attribution, ordinary scout 2 and guard 4 coins, final boss zero, no breach coins or unattributed test-damage coin credit. Preview A damage +2/tier, B attack interval -1 tick/tier, C range +400mm/tier; base damage4, interval8 ticks, radius3600mm. All values provisional. No LOS obstacles, armor/shields/regeneration, aerial, status effects, wave bonus or permanent rewards yet. No permanent tower thresholds decided. New CI pending.
+- [ ] Verify CI; add visual shots, selected targeting/stats/range, basic defenses. Permanent tier balancing still required.

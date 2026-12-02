@@ -3,9 +3,9 @@ namespace Tower.Core;
 public enum ExpeditionPhase { Preparation, Active, Completed, Failed }
 public sealed record ExpeditionEnemy(long Id, string TypeId, int Health, int Distance);
 
-/// <summary>Fixed-tick battlefield simulation foundation. No tower targeting, XP,
-/// reward issuance, player entitlement or persistence. ApplyDamage is a combat-reducer
-/// seam for future tower attacks, not a player command or authority boundary.</summary>
+/// <summary>Fixed-tick battlefield preview. No permanent reward issuance, XP,
+/// player entitlement or persistence. ApplyDamage remains a test reducer seam,
+/// never a player-facing action or source of attributed kill coins.</summary>
 public sealed class ExpeditionRun
 {
     public const int TicksPerSecond = 10;
@@ -22,6 +22,8 @@ public sealed class ExpeditionRun
     public int Coins { get; private set; } = BattleTowerCatalog.PreviewStartingCoins;
     private readonly List<BattleTower> towers = new();
     private long nextTowerId = 1;
+    private readonly List<TowerShot> recentShots = new();
+    public IReadOnlyList<TowerShot> RecentShots => recentShots.AsReadOnly();
     private readonly HashSet<string> loadout;
     private readonly Dictionary<string, TowerTiers> unlockedTiers = new(StringComparer.Ordinal);
     public IReadOnlyList<BattleTower> Towers => towers.AsReadOnly();
@@ -106,6 +108,15 @@ public sealed class ExpeditionRun
         return TowerUpgradeResult.Allowed;
     }
 
+    public bool TrySetTargetPriority(long id, TargetPriority priority)
+    {
+        if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed || !Enum.IsDefined(priority)) return false;
+        int index = towers.FindIndex(t => t.Id == id);
+        if (index < 0) return false;
+        towers[index] = towers[index] with { Priority = priority };
+        return true;
+    }
+
     public bool TrySellTower(long id)
     {
         if (Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) return false;
@@ -148,6 +159,7 @@ public sealed class ExpeditionRun
     {
         if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
         if (Phase != ExpeditionPhase.Active || Speed == 0) return 0;
+        recentShots.Clear();
         long budget = clock.Accumulate(elapsed, Speed);
         long executed = 0;
         while (executed < budget && Phase == ExpeditionPhase.Active)
@@ -183,6 +195,39 @@ public sealed class ExpeditionRun
         return (int)(((long)health * maximumDamage + maximumHealth - 1) / maximumHealth);
     }
 
+    private void ResolveTowerAttacks()
+    {
+        for (int i = 0; i < towers.Count; i++)
+        {
+            var tower = towers[i];
+            if (tower.CooldownTicks > 0)
+            {
+                tower = tower with { CooldownTicks = tower.CooldownTicks - 1 };
+                towers[i] = tower;
+                if (tower.CooldownTicks > 0) continue;
+            }
+            var stats = TowerCombat.Stats(tower.Tiers);
+            var enemy = TowerCombat.SelectTarget(Plan.Route, tower.Position, stats.Range, tower.Priority, active);
+            if (enemy == null) continue;
+            int damage = Math.Min(enemy.Health, stats.Damage);
+            bool killed = damage == enemy.Health;
+            int earned = killed ? Plan.Enemies[enemy.TypeId].KillCoins : 0;
+            int nextCoins = checked(Coins + earned);
+            var nextTower = tower with {
+                CooldownTicks = stats.IntervalTicks,
+                DamageDealt = checked(tower.DamageDealt + damage),
+                Kills = checked(tower.Kills + (killed ? 1 : 0)),
+                CoinsEarned = checked(tower.CoinsEarned + earned)
+            };
+            if (!ApplyDamage(enemy.Id, damage)) throw new InvalidOperationException("Invalid ordered attack.");
+            Coins = nextCoins;
+            towers[i] = nextTower;
+            // Bounded visual-only tail; discarding VFX never discards simulation work.
+            if (recentShots.Count == 256) recentShots.RemoveAt(0);
+            recentShots.Add(new(tower.Id, enemy.Id, tower.Position, Plan.Route.PositionAt(enemy.Distance), damage, killed));
+        }
+    }
+
     private void AdvanceTick()
     {
         var wave = Plan.Encounters[EncounterIndex];
@@ -193,7 +238,7 @@ public sealed class ExpeditionRun
             active.Add(new(nextEnemyId++, def.Id, def.Health, 0));
         }
 
-        // Stable instance order. Movement and breach occur before future attack phase.
+        // Stable instance order. Movement/breach first, then attacks by tower id.
         for (int i = 0; i < active.Count;)
         {
             var enemy = active[i];
@@ -213,6 +258,7 @@ public sealed class ExpeditionRun
             }
         }
 
+        ResolveTowerAttacks();
         EncounterTick++;
         if (Spawned != wave.Spawns.Count || active.Count != 0) return;
         if (wave.Final && !finalBossDefeated)

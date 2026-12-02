@@ -1105,5 +1105,48 @@ Equal((int)TowerUpgradeResult.InsufficientCoins,(int)costlyTierRun.TryUpgradeTow
 Equal(default(TowerTiers),costlyTierRun.Towers[0].Tiers,"unaffordable upgrade no mutation");
 Equal((int)TowerUpgradeResult.RunEnded,(int)placementTerminal.TryUpgradeTower(1,0),"terminal upgrade rejected");
 
+// Preview targeting and actual ordered attacks.
+var targetRoute = BattlefieldRoute.Starter;
+var targetEnemies = new ExpeditionEnemy[] { new(4,"scout",8,3000), new(2,"guard",20,5000), new(1,"scout",5,1000), new(3,"scout",5,3000), new(5,"guard",24,25000) };
+var targetOrigin = new BattlefieldPoint(3000,5000);
+Equal(2L,TowerCombat.SelectTarget(targetRoute,targetOrigin,3600,TargetPriority.First,targetEnemies)!.Id,"first eligible");
+Equal(1L,TowerCombat.SelectTarget(targetRoute,targetOrigin,3600,TargetPriority.Last,targetEnemies)!.Id,"last eligible");
+Equal(2L,TowerCombat.SelectTarget(targetRoute,targetOrigin,3600,TargetPriority.Strongest,targetEnemies)!.Id,"strongest eligible");
+Equal(1L,TowerCombat.SelectTarget(targetRoute,targetOrigin,3600,TargetPriority.Weakest,targetEnemies)!.Id,"weakest tie by id");
+Equal(3L,TowerCombat.SelectTarget(targetRoute,targetOrigin,3600,TargetPriority.Closest,targetEnemies)!.Id,"closest tie by id");
+Equal(true,TowerCombat.SelectTarget(targetRoute,targetOrigin,100,TargetPriority.First,targetEnemies)==null,"out of range");
+Equal(new TowerCombatStats(14,6,3600),TowerCombat.Stats(new(5,2,0)),"preview branch effects");
+var attackRun = new ExpeditionRun(ExpeditionPlan.Starter);
+Equal((int)TowerPlacementResult.Allowed,(int)attackRun.TryPlaceTower(starterTower,new(3000,4500)),"attack tower placement");
+Equal((int)TargetPriority.First,(int)attackRun.Towers[0].Priority,"default targeting");
+Equal(true,attackRun.TrySetTargetPriority(1,TargetPriority.Closest),"target preference changes");
+Equal(false,attackRun.TrySetTargetPriority(1,(TargetPriority)99),"invalid priority rejected");
+Equal(false,attackRun.TrySetTargetPriority(999,TargetPriority.First),"unknown tower priority rejected");
+Equal(90,attackRun.Coins,"no targeting fee");
+attackRun.StartWave();
+attackRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(8,attackRun.ActiveEnemies[0].Health,"first actual shot");
+Equal(4L,attackRun.Towers[0].DamageDealt,"credited actual damage");
+Equal(1,attackRun.RecentShots.Count,"actual shot event");
+attackRun.SetSpeed(0);
+var pausedAttackTower=attackRun.Towers[0];
+attackRun.AdvanceHost(TimeSpan.FromSeconds(10));
+Equal(pausedAttackTower,attackRun.Towers[0],"paused cooldown and stats");
+Equal(90,attackRun.Coins,"no coins while paused");
+attackRun.SetSpeed(1);
+for(int i=0;i<250&&attackRun.Phase==ExpeditionPhase.Active;i++) attackRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(true,attackRun.Towers[0].Kills>0,"actual kills");
+Equal(attackRun.Towers[0].Kills*2,attackRun.Towers[0].CoinsEarned,"ordinary kill coins");
+Equal(90+(int)attackRun.Towers[0].CoinsEarned,attackRun.Coins,"coin conservation");
+Equal(0,ExpeditionPlan.Starter.Enemies["final-guardian"].KillCoins,"final boss no kill coins");
+var attackSpeed1=new ExpeditionRun(ExpeditionPlan.Starter);
+var attackSpeed4=new ExpeditionRun(ExpeditionPlan.Starter);
+foreach(var ar in new[]{attackSpeed1,attackSpeed4}) { ar.TryPlaceTower(starterTower,new(3000,4500)); ar.StartWave(); }
+attackSpeed4.SetSpeed(4);
+attackSpeed1.AdvanceHost(TimeSpan.FromSeconds(4)); attackSpeed4.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(string.Join(";",attackSpeed1.ActiveEnemies),string.Join(";",attackSpeed4.ActiveEnemies),"attack speed equivalence enemies");
+Equal(attackSpeed1.Towers[0],attackSpeed4.Towers[0],"attack speed equivalence tower stats");
+Equal(attackSpeed1.Coins,attackSpeed4.Coins,"attack speed equivalence coins");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

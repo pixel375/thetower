@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural work IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural specialization verified; permanent crafting open; M03.03 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped QC verified at 3e662d28; M03.01 started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -159,7 +159,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M03.03 — Targeting, damage and foundational enemy roles
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — starter physical attacks and targeting core; CI pending.
 - Dependencies: M03.01–02
 - Primary decision IDs: I-09, I-10, I-11, I-12, L-01, L-02, L-03, L-04, L-05
 - Deliverable and acceptance evidence: First/Last/Strongest/Weakest/Closest, LOS and attack eligibility, defined defenses, status stacking and three movement types; implement basic subset first and extend at M06; deterministic ordering and attribution tests.
@@ -660,3 +660,9 @@ M03.02 structural pass 1 verified at 4ce00e90fe9ef52cb0c752d0ee0f2660fb148572, A
 M03.02 structural pass 2 core: defensive copy of per-tower independent permanent eligibility snapshot; missing eligibility locks upgrades. Approved three sequential branches and 5-2-0 deployment constraints, no universal HQ mapping. Atomic run-local upgrade purchases, paused purchases, investment-inclusive refunds, terminal rejection. Exhaustive 216 vectors and valid transitions plus transaction regression tests. Preview-only price 5×tier; no real permanent recipes, HQ thresholds or combat effects. Core CI pending; UI integration next.
 
 Pass 4 UI follow-up: explicit preview-only 5/5/5 eligibility fixture; selecting a tower switches bottom bar to independent branch upgrades, contextual progress/sell and temporary colored tier markers. Invalid next tiers disabled with reasons; exact upgraded investment refund. Native smoke checks selected upgrade transaction and sale. No attack effects, permanent crafting or actual tier unlocks. New CI pending; owner balancing remains open.
+
+### M03.03 pass 1
+
+M03.02 structural pass 2 verified at fb6fb10c9c422ba00d6e9bf7ef241067b2ddd4f9, Actions run 46860249869: both native jobs and aggregate success, 8,793 assertions/platform, 159 keys, 24 witness checks, 194 export files/platform, zero warnings/errors, native upgrade smoke and PHP/SQLite/MariaDB checks.
+
+M03.03 first combat core: deterministic ground physical attacks after movement/breach in stable tower ID order; eligible range, First/Last/Strongest/Weakest/Closest, stable enemy ID ties, cooldown, actual damage/kill/coin attribution, ordinary scout 2 and guard 4 coins, final boss zero, no breach coins or unattributed test-damage coin credit. Preview A damage +2/tier, B attack interval -1 tick/tier, C range +400mm/tier; base damage4, interval8 ticks, radius3600mm. All values provisional. No LOS obstacles, armor/shields/regeneration, aerial, status effects, wave bonus or permanent rewards yet. No permanent tower thresholds decided. New CI pending.
