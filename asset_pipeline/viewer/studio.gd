@@ -519,8 +519,12 @@ func _toggle_pause() -> void:
 func _replay_action() -> void:
 	time = 0.0
 	for player in view_a.players:
-		if player.is_playing():
-			player.seek(0.0,true)
+		if imported and clip.selected > 0:
+			var chosen := clip.get_item_text(clip.selected)
+			if player.has_animation(chosen):
+				player.stop()
+				player.play(chosen)
+				player.seek(0.0,true)
 	_pose_concepts()
 
 func _add_effect(view: Dictionary, actor: Node3D) -> void:
@@ -586,8 +590,11 @@ func _apply_clips() -> void:
 			player.stop()
 		else:
 			var name_selected := clip.get_item_text(clip.selected)
-			if player.has_animation(name_selected) and player.current_animation != name_selected:
-				player.play(name_selected)
+			if player.has_animation(name_selected):
+				if name_selected.to_lower().contains("work"):
+					player.get_animation(name_selected).loop_mode = Animation.LOOP_LINEAR
+				if player.current_animation != name_selected:
+					player.play(name_selected)
 
 func _process(delta: float) -> void:
 	if style == null or rebuilding or view_a.is_empty():
