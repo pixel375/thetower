@@ -6,7 +6,7 @@ cd "$root"
 mode="${1:-run}"
 if [[ "$mode" == update ]]; then
   [[ "$(git branch --show-current)" == main ]] || { echo "Switch to main first." >&2; exit 1; }
-  [[ -z "$(git status --porcelain)" ]] || { echo "Working tree is not clean; preserve your changes first." >&2; exit 1; }
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Tracked files have changes; preserve your changes first." >&2; exit 1; }
   git pull --ff-only origin main
   mode=run
 fi
