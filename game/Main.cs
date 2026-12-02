@@ -244,7 +244,7 @@ public partial class Main : Control
             _=>""
         };
         string MaterialCost(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>string.Join(" · ",
-            amounts.Select(a=>$"{pinNames[a.Id]} {a.Quantity}"));
+            amounts.Select(a=>$"{pinNames[a.ResourceId]} {a.Quantity}"));
         void RefreshHeadquarters()
         {
             hqMiningCost.Text=MaterialCost(SettlementProgression.HeadquartersCost(session.HeadquartersLevel));
