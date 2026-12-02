@@ -51,7 +51,7 @@ public sealed class BattlefieldRoute
 }
 
 public sealed record ExpeditionEnemyDefinition(string Id, int Health, int MovementPerTick, int MaximumBreachDamage, bool FinalBoss = false, int KillCoins = 2,
-    int Armor = 0, int Shield = 0, int RegenerationPerSecond = 0);
+    int Armor = 0, int Shield = 0, int RegenerationPerSecond = 0, EnemyMovement Movement = EnemyMovement.Ground);
 public readonly record struct ScheduledEnemy(int Tick, string EnemyId);
 public sealed class ExpeditionEncounter
 {
@@ -79,20 +79,29 @@ public sealed class ExpeditionEncounter
 /// <summary>Starter level-one tier-one fixed content. Values are illustrative, not final balance.</summary>
 public sealed class ExpeditionPlan
 {
-    public const string Version = "starter-expedition-v3";
+    public const string Version = "starter-expedition-v4";
     public BattlefieldRoute Route { get; }
     public IReadOnlyDictionary<string, ExpeditionEnemyDefinition> Enemies { get; }
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
+    public IReadOnlyList<BattlefieldObstacle> Obstacles { get; }
 
     public ExpeditionPlan(BattlefieldRoute route, IEnumerable<ExpeditionEnemyDefinition> enemies,
-        IEnumerable<ExpeditionEncounter> encounters)
+        IEnumerable<ExpeditionEncounter> encounters, IEnumerable<BattlefieldObstacle>? obstacles = null)
     {
         Route = route ?? throw new ArgumentNullException(nameof(route));
+        var solids = (obstacles ?? Array.Empty<BattlefieldObstacle>()).ToArray();
+        foreach(var o in solids)
+            if(o.HalfWidth is <=0 or >4000 || o.Height is <=0 or >10000 ||
+                o.Center.X < o.HalfWidth || o.Center.X > 24000-o.HalfWidth ||
+                o.Center.Z < o.HalfWidth || o.Center.Z > 16000-o.HalfWidth ||
+                BattleTowerCatalog.OverlapsRoute(route,o.Center,o.HalfWidth))
+                throw new ArgumentException("Invalid obstacle footprint.",nameof(obstacles));
+        Obstacles=Array.AsReadOnly(solids);
         var map = new Dictionary<string, ExpeditionEnemyDefinition>(StringComparer.Ordinal);
         foreach (var enemy in enemies)
         {
             StableId.Require(enemy.Id, nameof(enemies));
-            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || enemy.Armor < 0 || enemy.Shield < 0 || enemy.RegenerationPerSecond < 0 || (enemy.FinalBoss && enemy.KillCoins != 0) ||
+            if (enemy.Health <= 0 || enemy.MovementPerTick <= 0 || enemy.MaximumBreachDamage <= 0 || enemy.KillCoins < 0 || enemy.Armor < 0 || enemy.Shield < 0 || enemy.RegenerationPerSecond < 0 || !Enum.IsDefined(enemy.Movement) || (enemy.Movement==EnemyMovement.AdvancedFlying && route.Points[0]==route.Points[^1]) || (enemy.FinalBoss && enemy.KillCoins != 0) ||
                 !map.TryAdd(enemy.Id, enemy)) throw new ArgumentException("Invalid enemy definition.");
         }
         var waves = encounters.ToArray();
@@ -116,7 +125,7 @@ public sealed class ExpeditionPlan
     public static ExpeditionPlan Starter { get; } = new(BattlefieldRoute.Starter, new ExpeditionEnemyDefinition[]
     {
         new("scout", 12, 450, 4), new("guard", 24, 250, 8, false, 4, Armor: 1, Shield: 6), new("final-guardian", 180, 180, 60, true, 0, Armor: 2, Shield: 20, RegenerationPerSecond: 1)
-    }, StarterEncounters());
+    }, StarterEncounters(), new BattlefieldObstacle[] { new(new(12000,6000),900,2200) });
 
     private static IEnumerable<ExpeditionEncounter> StarterEncounters()
     {

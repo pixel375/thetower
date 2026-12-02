@@ -1,7 +1,7 @@
 namespace Tower.Core;
 
 public enum TowerPlacementResult { Allowed, UnknownTower, NotInLoadout, OutsideMap, PathOrObstacle, Occupied, InsufficientCoins, RunEnded }
-public sealed record BattleTowerDefinition(string Id, int HalfWidth, int Cost);
+public sealed record BattleTowerDefinition(string Id, int HalfWidth, int Cost, bool TargetsGround = true, bool TargetsAir = false, bool Indirect = false);
 public sealed record BattleTower(long Id, string TypeId, BattlefieldPoint Position, int InvestedCoins, TowerTiers Tiers = default,
     TargetPriority Priority = TargetPriority.First, int CooldownTicks = 0, long Kills = 0, long DamageDealt = 0, long CoinsEarned = 0);
 
@@ -13,7 +13,9 @@ public static class BattleTowerCatalog
     public const int PathHalfWidth = 675;
     public static BattleTowerDefinition Starter { get; } = new("starter-projectile", 550, 30);
 
-    public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : null;
+    // Explicit test/preview catalog entry; not a permanent unlock or starter loadout grant.
+    public static BattleTowerDefinition DualPurpose { get; } = new("preview-dual",550,40,true,true);
+    public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : id == DualPurpose.Id ? DualPurpose : null;
 
     // Integer coordinates and axis-aligned square footprints; touching edges is legal.
     internal static bool Overlaps(BattlefieldPoint a, int halfA, BattlefieldPoint b, int halfB)

@@ -61,6 +61,7 @@ public sealed class ExpeditionRun
         if (point.X < half || point.X > 24000 - half || point.Z < half || point.Z > 16000 - half)
             return TowerPlacementResult.OutsideMap;
         if (BattleTowerCatalog.OverlapsRoute(Plan.Route, point, half) ||
+            Plan.Obstacles.Any(o=>BattleTowerCatalog.Overlaps(point,half,o.Center,o.HalfWidth)) ||
             BattleTowerCatalog.Overlaps(point, half, Plan.Route.Points[0], 800) ||
             BattleTowerCatalog.Overlaps(point, half, Plan.Route.Points[^1], 1150))
             return TowerPlacementResult.PathOrObstacle;
@@ -208,7 +209,7 @@ public sealed class ExpeditionRun
                 if (tower.CooldownTicks > 0) continue;
             }
             var stats = TowerCombat.Stats(tower.Tiers);
-            var enemy = TowerCombat.SelectTarget(Plan.Route, tower.Position, stats.Range, tower.Priority, active);
+            var enemy = TowerCombat.SelectTarget(Plan.Route, tower.Position, stats.Range, tower.Priority, active, Plan, BattleTowerCatalog.Find(tower.TypeId)!);
             if (enemy == null) continue;
             var definition = Plan.Enemies[enemy.TypeId];
             var hit = EnemyDefense.ResolvePhysical(stats.Damage, definition.Armor, enemy.Health, enemy.Shield);
@@ -234,7 +235,7 @@ public sealed class ExpeditionRun
             towers[i] = nextTower;
             // Bounded visual-only tail; discarding VFX never discards simulation work.
             if (recentShots.Count == 256) recentShots.RemoveAt(0);
-            recentShots.Add(new(tower.Id, enemy.Id, tower.Position, Plan.Route.PositionAt(enemy.Distance), damage, killed));
+            recentShots.Add(new(tower.Id, enemy.Id, tower.Position, BattlefieldGeometry.PositionAt(Plan.Route,definition.Movement,enemy.Distance), damage, killed, BattlefieldGeometry.EnemyHeight(definition.Movement)));
         }
     }
 
@@ -254,8 +255,9 @@ public sealed class ExpeditionRun
             var enemy = active[i];
             var def = Plan.Enemies[enemy.TypeId];
             enemy = EnemyDefense.Regenerate(enemy, def);
-            int distance = (int)Math.Min((long)Plan.Route.Length, (long)enemy.Distance + def.MovementPerTick);
-            if (distance < Plan.Route.Length)
+            int routeLength=BattlefieldGeometry.TravelLength(Plan.Route,def.Movement);
+            int distance = (int)Math.Min((long)routeLength, (long)enemy.Distance + def.MovementPerTick);
+            if (distance < routeLength)
             {
                 active[i++] = enemy with { Distance = distance };
                 continue;

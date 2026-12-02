@@ -1210,5 +1210,51 @@ shieldBreachRun.AdvanceHost(TimeSpan.FromSeconds(40));
 Equal(96,shieldBreachRun.Health,"breach based on health only despite shield");
 Equal(120,shieldBreachRun.Coins,"breach no coins");
 
+// Geometry and three approved movement categories, with independent aerial targeting.
+var losSolid=new BattlefieldObstacle(new(3000,4500),500,2200);
+Equal(false,BattlefieldGeometry.HasLineOfSight(new(3000,6000),1100,new(3000,3000),550,[losSolid]),"solid blocks ground line");
+Equal(true,BattlefieldGeometry.HasLineOfSight(new(1000,6000),1100,new(1000,3000),550,[losSolid]),"clear line");
+Equal(true,BattlefieldGeometry.HasLineOfSight(new(3000,6000),3000,new(3000,3000),3050,[losSolid]),"flight above solid");
+Equal(false,BattlefieldGeometry.HasLineOfSight(new(3500,6000),1100,new(3500,3000),550,[losSolid]),"touching edge blocks");
+Equal(38000,BattlefieldGeometry.TravelLength(BattlefieldRoute.Starter,EnemyMovement.Flying),"normal flight route length");
+Equal(24332,BattlefieldGeometry.TravelLength(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying),"direct flight length");
+Equal(new BattlefieldPoint(24000,7000),BattlefieldGeometry.PositionAt(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying,24332),"direct flight exact destination");
+Equal(new BattlefieldPoint(12000,5000),BattlefieldGeometry.PositionAt(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying,12166),"direct midpoint");
+Equal(new BattlefieldPoint(8000,4000),BattlefieldGeometry.PositionAt(BattlefieldRoute.Starter,EnemyMovement.Flying,9000),"normal flight follows path");
+var airWaves=Enumerable.Range(0,10).Select(_=>new ExpeditionEncounter(false,[new(0,"flight-normal"),new(0,"flight-advanced")]))
+    .Append(new ExpeditionEncounter(true,[new(0,"flight-normal"),new(1,"flight-boss")]));
+var airDefs=new ExpeditionEnemyDefinition[]{new("flight-normal",12,450,2,Movement:EnemyMovement.Flying),
+    new("flight-advanced",12,200,2,Movement:EnemyMovement.AdvancedFlying),new("flight-boss",4,100,1,true,0)};
+var airPlan=new ExpeditionPlan(BattlefieldRoute.Starter,airDefs,airWaves);
+var groundOnlyRun=new ExpeditionRun(airPlan);
+groundOnlyRun.TryPlaceTower(starterTower,new(2000,4500)); groundOnlyRun.StartWave();
+groundOnlyRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(2,groundOnlyRun.ActiveEnemies.Count,"two flying categories spawned");
+Equal(0L,groundOnlyRun.Towers[0].DamageDealt,"ground tower cannot attack air");
+Equal(450,groundOnlyRun.ActiveEnemies[0].Distance,"normal flying movement");
+Equal(200,groundOnlyRun.ActiveEnemies[1].Distance,"advanced flying slower fixture");
+var dualRun=new ExpeditionRun(airPlan,selectedLoadout:[BattleTowerCatalog.DualPurpose.Id]);
+Equal((int)TowerPlacementResult.Allowed,(int)dualRun.TryPlaceTower(BattleTowerCatalog.DualPurpose.Id,new(2000,4500)),"dual placement");
+dualRun.StartWave(); dualRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(4L,dualRun.Towers[0].DamageDealt,"dual targets both flying categories");
+Equal(2L,dualRun.RecentShots[0].EnemyId,"first uses actual remaining route distance");
+Equal(3050,dualRun.RecentShots[0].TargetHeight,"aerial shot elevation");
+var onlyNormal=new ExpeditionEnemy(1,"flight-normal",12,450);
+var onlyAdvanced=new ExpeditionEnemy(2,"flight-advanced",12,200);
+Equal(1L,TowerCombat.SelectTarget(airPlan.Route,new(2000,4500),3600,TargetPriority.First,[onlyNormal],airPlan,BattleTowerCatalog.DualPurpose)!.Id,"normal air eligible");
+Equal(2L,TowerCombat.SelectTarget(airPlan.Route,new(2000,4500),3600,TargetPriority.First,[onlyAdvanced],airPlan,BattleTowerCatalog.DualPurpose)!.Id,"advanced air eligible");
+var obstacleWaves=Enumerable.Range(0,10).Select(_=>new ExpeditionEncounter(false,[new(0,"scout")]))
+    .Append(new ExpeditionEncounter(true,[new(0,"scout"),new(1,"final-guardian")]));
+var obstaclePlan=new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.Starter.Enemies.Values,obstacleWaves,[new(new(3000,4500),1200,2200)]);
+var blockedRun=new ExpeditionRun(obstaclePlan);
+Equal((int)TowerPlacementResult.PathOrObstacle,(int)blockedRun.CheckPlacement(starterTower,new(3000,4500)),"obstacle placement blocked");
+blockedRun.TryPlaceTower(starterTower,new(3000,6500)); blockedRun.StartWave();
+blockedRun.AdvanceHost(TimeSpan.FromMilliseconds(700));
+Equal(0L,blockedRun.Towers[0].DamageDealt,"direct attacks blocked in actual tick");
+var behindEnemy=new ExpeditionEnemy(1,"scout",12,3000);
+Equal(true,TowerCombat.SelectTarget(obstaclePlan.Route,new(3000,6500),3600,TargetPriority.First,[behindEnemy],obstaclePlan,BattleTowerCatalog.Starter)==null,"blocked eligible enemy excluded");
+Equal(1L,TowerCombat.SelectTarget(obstaclePlan.Route,new(3000,6000),3600,TargetPriority.First,[behindEnemy],obstaclePlan,BattleTowerCatalog.Starter with {Indirect=true})!.Id,"indirect bypass seam");
+Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.Starter.Enemies.Values,obstacleWaves,[new(new(3000,3000),500,2000)]),"obstacle on path rejected");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
