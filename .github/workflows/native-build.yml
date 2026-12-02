@@ -9,6 +9,7 @@ on:
       - 'tests/**'
       - 'scripts/**'
       - 'global.json'
+      - '.gitattributes'
       - '.github/workflows/native-build.yml'
   workflow_dispatch:
 permissions:
