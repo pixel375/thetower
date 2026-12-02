@@ -80,6 +80,7 @@ var catalog = PrototypeContent.Parse(fixture);
 Equal("test.bar", catalog.Resources.Keys.First(), "ordinal catalog iteration");
 Equal(2L, catalog.Recipes["test.recipe"].Inputs[0].Quantity, "recipe quantity");
 Equal(catalog.SourceSha256, PrototypeContent.Parse(fixture).SourceSha256, "repeatable content hash");
+Equal(catalog.SourceSha256, PrototypeContent.Parse(fixture.Replace("\n", "\r\n")).SourceSha256, "cross-platform line endings");
 Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2")), "unknown schema");
 Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": \"1\"")), "schema type");
 Throws<FormatException>(() => PrototypeContent.Parse(fixture.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"schemaVersion\": 1")), "duplicate field");
