@@ -102,3 +102,31 @@ jobs:
           if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Export smoke test timed out.' }
           if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'TOWER_BOOTSTRAP_SMOKE_OK' -Quiet)) { throw 'Export smoke test failed.' }
       # No artifact upload or release publication: public repository policy.
+
+  report-status:
+    name: Record native build result on tested commit
+    needs: build
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Publish aggregate build status
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          set -euo pipefail
+          case "$BUILD_RESULT" in
+            success) state=success; description="Linux and Windows checks passed" ;;
+            failure) state=failure; description="At least one native build or regression check failed" ;;
+            *) state=error; description="Native validation did not finish: $BUILD_RESULT" ;;
+          esac
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" \
+            -f context="tower/native-validation" \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
