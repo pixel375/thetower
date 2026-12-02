@@ -693,5 +693,23 @@ func _smoke() -> void:
 		push_error("Trigger must not zoom")
 		get_tree().quit(1)
 		return
+	_filter_families("wood extraction")
+	if _family_id() != 2 or action.item_count != 3:
+		push_error("Family filter/action menu failed")
+		get_tree().quit(1)
+		return
+	action.select(1)
+	time = 0.5
+	_pose_concepts()
+	if view_a.moving.is_empty() or absf(view_a.moving[0].rotation.z) < 0.1 or not view_a.effects[0].visible:
+		push_error("Work preview failed")
+		get_tree().quit(1)
+		return
+	action.select(0)
+	_pose_concepts()
+	if absf(view_a.moving[0].rotation.z) > 0.001 or view_a.effects[0].visible:
+		push_error("Idle reset failed")
+		get_tree().quit(1)
+		return
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
