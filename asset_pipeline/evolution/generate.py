@@ -44,24 +44,64 @@ def track(obj,name,action):
     t=obj.animation_data.nla_tracks.new();t.name=name
     strip=t.strips.new(name,1,action);strip.extrapolation="NOTHING";t.mute=True
 
+def radial_body(m,name,profile,mat,parent=None,sides=12):
+    return m.rings(name,[[(radius*math.cos(math.tau*k/sides),radius*math.sin(math.tau*k/sides),z)
+                         for k in range(sides)] for z,radius in profile],mat,parent)
+
+def recolor(obj,mat):
+    if obj.type=="MESH":
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+
 def tower_build(industrial):
-    m=Tower("A");apply_palette(m.materials);extra_materials(m)
-    m.root.name="REF05_tower_"+("industrial" if industrial else "mechanical")
-    aim=m.build(); recoil=next(o for o in aim.children if o.name=="recoil_slide")
-    # Keep every original timber structural member, bow and deck.
-    for x in (-.29,.29):
-        for y in (-.29,.29):
-            m.box("Fitted steel joint collar",(x,y,.70),(.154,.154,.065),"steel",bevel=.012)
-    gear(m,"Launcher winding gear",(.135,-.17,.125),.075,recoil,axis=(1,0,0))
-    gear(m,"Launcher reduction gear",(-.135,-.17,.125),.075,recoil,axis=(1,0,0))
+    # Replace the support architecture and launcher envelope, rather than decorate
+    # the same timber trestle. Retain only the actual bow/recoil mechanism and sockets.
+    m=Facility("A");extra_materials(m)
+    m.root.name="REF05_R2_tower_"+("industrial" if industrial else "mechanical")
+    aim=Tower.build(m);recoil=next(o for o in aim.children if o.name=="recoil_slide")
+    for obj in list(m.root.children):
+        if obj.type=="MESH" and not obj.name.startswith("Integrated"):
+            bpy.data.objects.remove(obj,do_unlink=True)
     if industrial:
-        for x in (-.29,.29):
-            m.beam("Bolted side reinforcement",(x,-.25,.29),(x,.25,.69),.045,.038,"steel",bevel=.008)
-        m.box("Compact protected drive",(0,-.18,.120),(.22,.19,.13),"paint",recoil,bevel=.023)
-        m.cylinder("Drive end cap",(0,-.281,.120),.068,.034,"steel",recoil,axis=(0,1,0),sides=20)
-        for x in (-.12,.12):
-            m.cylinder("Drive housing fastener",(x,-.18,.19),.017,.014,"brass",recoil,sides=12,bevel=0)
-    # Reuse the actual Attack clip; add a restrained closed idle tilt to the same assembly.
+        # A tall enclosed tapered turret, broad armored shoulder and visible
+        # heavy traversal collar. Cool painted steel is the dominant body material.
+        radial_body(m,"Heavy masonry pedestal",[(.17,.42),(.23,.46),(.36,.40),(.42,.32)],"stone",sides=12)
+        radial_body(m,"Tapered armored turret body",[(.34,.32),(.40,.34),(.78,.30),(.94,.40),(.99,.40)],"paint",sides=8)
+        radial_body(m,"Broad steel shoulder ring",[(.91,.41),(.95,.46),(1.00,.46),(1.035,.38)],"steel",sides=12)
+        radial_body(m,"Rotating bearing",[(1.025,.26),(1.065,.29),(1.10,.25)],"rubber",sides=20)
+        for x in (-.25,.25):
+            m.sweep("Raised structural armor rib",[(x,.22,.39,.043,.052),(x,.24,.55,.048,.052),(x,.25,.76,.048,.052),(x,.28,.92,.047,.055)],"steel",sides=8)
+        m.box("Large forward access hatch",(0,.318,.57),(.22,.065,.29),"rubber",bevel=.025)
+        m.box("Ochre access panel",(0,.356,.57),(.15,.025,.22),"brass",bevel=.018)
+        aim.location.z=1.10
+        # Big armored upper housing behind the curved bow, not a tiny added motor.
+        m.rings("Rounded armored launcher housing",[
+            [(w*math.cos(math.tau*k/12),y,h*math.sin(math.tau*k/12)+.125) for k in range(12)]
+            for y,w,h in [(-.31,.115,.075),(-.25,.22,.12),(-.08,.23,.12),(.07,.16,.09)]
+        ],"paint",recoil)
+        for x in (-.205,.205):
+            m.cylinder("Large exposed traverse actuator",(x,-.16,.115),.072,.11,"steel",recoil,axis=(1,0,0),sides=16)
+        for obj in recoil.children:
+            if obj.type=="MESH" and obj.name.startswith(("Bow limb","Launcher stock","Stock top")):
+                recolor(obj,m.materials["steel"])
+    else:
+        # Low, wide stone-and-metal bastion, open front frame and prominent
+        # side winding wheels. Warm ochre is a dominant material, not a trim dot.
+        radial_body(m,"Octagonal masonry bastion",[(.17,.44),(.23,.45),(.42,.38),(.49,.34)],"stone",sides=8)
+        radial_body(m,"Warm masonry upper band",[(.42,.39),(.46,.42),(.51,.37)],"stone_edge",sides=8)
+        for x in (-.30,.30):
+            m.sweep("Massive curved steel support",[(x,.18,.45,.075,.075),(x,.18,.60,.078,.078),(x*.88,.18,.76,.072,.074),(x*.72,.18,.83,.07,.07)],"steel",sides=10)
+            m.beam("Rear timber support",(x,-.24,.45),(x*.8,-.20,.82),.12,.12,"wood_dark",bevel=.017)
+        m.box("Broad ochre deck",(0,0,.83),(.81,.74,.11),"brass",bevel=.025)
+        m.cylinder("Mechanical traverse bearing",(0,0,.905),.24,.075,"steel",sides=20)
+        aim.location.z=.94
+        for x in (-.30,.30):
+            gear(m,"Large visible bastion winding wheel",(x,.21,.60),.14,m.root,axis=(0,1,0))
+        for obj in recoil.children:
+            if obj.type=="MESH" and obj.name.startswith("Bow limb"):
+                recolor(obj,m.materials["brass"])
+        m.box("Broad ochre launcher saddle",(0,-.08,.116),(.32,.34,.15),"brass",recoil,bevel=.025)
+    # Existing recoil action stays; distinct idle movement and original muzzle socket.
     attack=recoil.animation_data.action
     track(recoil,"Attack",attack)
     for frame,angle in [(1,0),(23,.018),(46,0),(69,-.018),(END,0)]:
@@ -74,23 +114,47 @@ def tower_build(industrial):
 
 def lumber_build(industrial):
     m=Facility("lumber");extra_materials(m)
-    m.root.name="REF05_lumber_"+("industrial" if industrial else "mechanical")
+    m.root.name="REF05_R2_lumber_"+("industrial" if industrial else "mechanical")
     m.build_facility()
-    drum=m.controls[0]
-    # Keep original arched timber portal, suspended hook and sled.
-    gear(m,"Winch toothed drive",(0,-.104,0),.108,drum)
-    m.cylinder("Steel axle collar",(0,-.128,0),.047,.033,"steel",drum,axis=(0,1,0),sides=20)
-    for x in (-.33,.33):
-        m.box("Reinforced arch shoe",(x,-.24,.18),(.13,.13,.09),"steel",bevel=.018)
+    drum,hook,sled=m.controls
+    # Reuse the animated loading assembly; replace the entire frame architecture.
+    for obj in list(m.root.children):
+        if obj.type=="MESH" and obj.name.startswith(("Continuous laminated","Portal tie","Curved outrigger","Fitted iron foot","Curved teal crown")):
+            bpy.data.objects.remove(obj,do_unlink=True)
     if industrial:
-        # Motor and power-transfer enclosure fitted to the rear arch, not a new facility.
-        m.box("Rounded motor shell",(-.22,-.305,.43),(.22,.20,.18),"paint",bevel=.033)
-        m.cylinder("Motor end cap",(-.22,-.408,.43),.077,.037,"steel",axis=(0,1,0),sides=20)
-        for z in (.395,.43,.465):
-            m.box("Cooling fin",(-.22,-.306,z),(.238,.15,.016),"steel",bevel=.004)
-        m.beam("Motor coupling",(-.22,-.205,.43),(-.245,-.095,.46),.055,.055,"steel")
-        for x in (-.025,.27):
-            m.beam("Steel sled wear rail",(x,-.31,.170),(x,.28,.170),.025,.024,"steel",bevel=.005)
+        # Heavy portal crane: tall square-ish tapered steel legs, broad enclosed
+        # teal overhead beam and a large side machine cabin. Logs remain visible.
+        for x in (-.33,.33):
+            for y in (-.24,.18):
+                m.sweep("Tapered steel gantry leg",[(x,y,.14,.068,.063),(x,y,.32,.064,.06),(x*.94,y,.67,.05,.055),(x*.88,y,.91,.055,.055)],"steel",sides=8)
+                m.box("Heavy crane foot",(x,y,.15),(.15,.14,.09),"paint",bevel=.016)
+        m.box("Massive painted overhead gantry",(0,-.035,.93),(.78,.57,.17),"paint",bevel=.04)
+        m.box("Visible steel lifting beam",(0,.24,.84),(.73,.105,.11),"steel",bevel=.022)
+        m.box("Operator cabin",(-.28,-.25,.57),(.28,.29,.32),"paint",bevel=.035)
+        m.box("Cabin dark glazing",(-.28,-.092,.63),(.21,.025,.16),"rubber",bevel=.02)
+        m.box("Cabin bright window",(-.28,-.077,.64),(.16,.012,.11),"steel",bevel=.015)
+        m.box("Large motor housing",(.25,-.25,.60),(.29,.29,.26),"paint",bevel=.035)
+        m.cylinder("Motor face",(.25,-.095,.60),.10,.035,"steel",axis=(0,1,0),sides=16)
+        m.box("High-visibility gantry fascia",(0,.26,.94),(.65,.055,.066),"brass",bevel=.012)
+        for obj in sled.children:
+            if obj.type=="MESH" and obj.name.startswith("U-shaped"):
+                recolor(obj,m.materials["steel"])
+    else:
+        # Open A-frame with large timber-and-steel inclined legs and an
+        # unmistakable exposed ochre lifting wheel. Keep negative space around logs.
+        for y in (-.22,.16):
+            for x in (-.34,.34):
+                m.sweep("Heavy inclined timber truss",[(x,y,.14,.074,.073),(x*.87,y,.34,.071,.07),(x*.48,y,.68,.062,.062),(0,y,1.00,.062,.061)],"wood_dark",sides=10)
+            m.beam("Broad ochre cross brace",(-.25,y,.49),(.25,y,.49),.084,.085,"brass",bevel=.012)
+        m.box("Tall timber ridge",(0,-.03,1.01),(.16,.53,.13),"wood_light",bevel=.022)
+        m.beam("Steel upper hoist beam",(0,-.28,.85),(0,.22,.85),.115,.095,"steel",bevel=.014)
+        m.torus("Large exposed lifting wheel",(0,.22,.73),.18,.027,"brass",m.root)
+        for a in range(4):
+            angle=math.tau*a/4
+            m.beam("Prominent lifting wheel spoke",(0,.22,.73),(.15*math.cos(angle),.22,.73+.15*math.sin(angle)),.038,.038,"steel",bevel=.007)
+    # Large moving wheel on the existing drum, front-facing and readable.
+    gear(m,"Oversized moving winch drive",(0,.20,0),.16 if industrial else .17,drum)
+    m.cylinder("Broad drive hub",(0,.22,0),.065,.035,"steel",drum,axis=(0,1,0),sides=16)
     return m,["Idle","Work","Blocked"],None
 
 def choose(model,state):
@@ -123,9 +187,9 @@ def measure(model,kind,states,aim):
     half=.55 if aim else .5
     assert abs(lo.z)<.002 and max(abs(lo.x),abs(lo.y),abs(hi.x),abs(hi.y),radius)<=half,(kind,lo,hi,radius)
     assert hi.z<=(1.45 if aim else 1.15),(kind,hi)
-    return {"kind":kind,"status":"CANDIDATE","art_revision":1,"triangles":tri,"mesh_objects":len(meshes),
+    return {"kind":kind,"status":"CANDIDATE","art_revision":2,"triangles":tri,"mesh_objects":len(meshes),
         "bounds_min":list(lo),"bounds_max":list(hi),"yaw_radius":radius,"clips":states,"half_width":half,
-        "mapping":"art-only additive technology study; no tier/unlock assignment"}
+        "mapping":"art-only architectural progression study; no tier/unlock assignment"}
 
 # Approximate linear-RGB color-vision simulations (full dichromacy endpoints).
 MATRICES={
