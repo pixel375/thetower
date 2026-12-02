@@ -1,0 +1,453 @@
+# The Tower — Development roadmap
+
+Status: PLANNING ONLY — no implementation authorized. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. All passes NOT STARTED. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
+
+## Rules of execution
+
+1. Before M01: obtain explicit owner authorization, resolve privacy preference, clarify Q-07 practical acceptance and record the security feasibility direction. Other open choices are stage-gated (review register); no need to finalize all content numbers before prototype.
+2. Work on main for private prototyping. Review previous pass and dependencies; select next bounded pass; implement only approved behavior; test and correct; commit; verify readback and actual test evidence; update TODO and roadmap. Do not report tests that were not run. Keep source, build and test references reproducible.
+3. Every pass includes relevant regression, content validation, save/data-integrity, security boundary, accessible UI/Help and performance checks as applicable. Preserve local ordinary offline play. Use isolated mock trusted service before real authority gates; no real collectible issuance or public collectible testing without M09 readiness.
+4. Every milestone ends with consolidated QC, outstanding blockers and owner hands-on acceptance at major playable milestones (M04, integrated alpha/beta and release). Critical defects block progression; minor known issues require explicit acceptance if carried forward.
+5. The listed primary requirement mapping prevents omission, not a one-time-only implementation rule; cross-cutting requirements recur in later tests and gate checks. Superseding decisions control. Numeric examples are provisional unless specifically approved. Material deviations, feature cuts, spending and external publication require owner approval.
+6. Feasibility work in M01 must assess provenance + shared hosting, not simply move the security problem to M09. If independently secure verification is infeasible, stop restricted issuance and obtain a revised owner decision; do not weaken P-12. Feature freeze before final beta; release candidate changes essential only.
+
+## Milestones
+
+| Milestone | Focus | Entry dependency | Deliverable | Exit acceptance |
+|---|---|---|---|---|
+| M01 | Technical foundation | Owner authorization; privacy and Q-07 practical criterion review | Buildable deterministic core and early technical-risk evidence; no production infrastructure. | Owner authorizes implementation; clean checkout builds on supported Linux/Windows; tests run; schemas and service boundaries documented; security/hosting spike results recorded (not assumed solved). |
+| M02 | Playable settlement | M01 | Small settlement with player construction, extraction, inventory, basic recipes and individual upgrades. | Starting region permits first unlocks without deadlock; resource conservation, placement/limits, capacity, upgrade ownership and UI tested. |
+| M03 | Playable expedition | M01; M02 interfaces | One complete standard expedition with readable tower defense and valid progression constraints. | L1T1-style 10 ordinary waves and final boss encounter; placement, targeting, pause/speeds, upgrades, rewards, win/fail/withdraw tests; no double banking. |
+| M04 | Interconnected first playable prototype | M02 and M03 | First end-to-end playable milestone; owner playtest required. | S-01/S-03: mining→unlock→fight→bank→reinvest; saves, offline production, commander and two-way progression; native builds and hands-on owner gate. |
+| M05 | Industrial expansion | M04 owner acceptance | Expanded land, production chains, infrastructure and economic monitoring. | Deterministic active/offline equivalence and conservation; proportional multi-input/power allocation; no circular recipe or inaccessible progression; no passive collectibles. |
+| M06 | Combat expansion | M04; M05 dependencies as needed | Expanded expedition levels, maps, enemy/tower variants and endless. | All configured tiers follow approved wave/encounter rules; deterministic replay, damage/status/LOS tests; meaningful difficulty/reward niches and performance stress. |
+| M07 | Commanders and collectibles | M04, M06; authority interfaces from M01 | Full internal collectible mechanics with isolated mock service. | All six rarity definitions, compatible mods, roles, fusion, chests, ownership/transfers/deletion invariants and probability tests; no test economy leakage. |
+| M08 | Long-term progression | M05–M07 | Research/capabilities, industrial contracts, milestones and integrated progression. | Dependency graph, repeatability, gem/key/XP and trade-cycle invariants tested; no duplicate research paths or forced wait; owner reviews pacing. |
+| M09 | Trusted online infrastructure | M01 feasibility work, M07/M08; owner approval before real hosting | Production-ready verified issuance, authentication and ownership operations within budget. | Independent progression provenance, deterministic verifier parity, invalid state rejection, concurrent/idempotent transactions, disconnect/recovery, host load, privacy/support and real Steam auth verified; no issuance if gate fails. |
+| M10 | Visual and interface refinement | M04 onward; full pass after M05–M09 | Original assets, animations, audio, accessible UI, performance and Help. | Representative late-game Deck/desktop runtime evidence, readability, licensed asset register, localization-ready UI, approved interface and input checks. |
+| M11 | Alpha/beta quality control | M05–M10; M09 required for public collectible tests | Feature-complete private alpha then approved closed beta; feature freeze before final beta. | Full regression/security/performance/compatibility matrix; owner playtest; no critical issues; isolated test data; frozen scope and documented residual defects. |
+| M12 | Commercial preparation | M10; M11 readiness; owner approval for public activity | Approved brand, pre-release translations, demo and Steam distribution preparation. | Verified entitlement/import, demo restrictions, translations, cloud/Steam features, store materials and legal/asset checks; pricing and publication approved separately. |
+| M13 | Release candidate | M11, M12 and all required gates | Consolidated traceability, final go/no-go and sustainable support. | Every required decision verified or explicitly revised by owner; critical issues closed; release artifacts, migration/recovery and explicit commercial authorization. |
+
+## Bounded implementation passes
+
+### M01 — Technical foundation
+
+#### M01.01 — Repository, toolchain and repeatable native builds
+
+- Status: NOT STARTED
+- Dependencies: Authorization
+- Primary decision IDs: Q-01, Q-02, Q-12, S-02
+- Deliverable and acceptance evidence: Pin Godot .NET and SDK; document repository structure, dependency/asset licenses, SteamOS pull/build/run, Linux/Windows export and CI cost limits; test clean builds and report failures.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M01.02 — Independent deterministic core and content contracts
+
+- Status: NOT STARTED
+- Dependencies: M01.01
+- Primary decision IDs: Q-04, Q-07, Q-11
+- Deliverable and acceptance evidence: Define versioned IDs, schemas, ordered commands, RNG streams, fixed numeric conventions, packaged-release content boundary and localization keys; repeat fixtures across platforms; no loose gameplay overrides or shipping developer tools.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M01.03 — Persistence, authority interfaces and save model
+
+- Status: NOT STARTED
+- Dependencies: M01.02
+- Primary decision IDs: Q-05
+- Deliverable and acceptance evidence: Define civilization identity, revision ancestry, atomic local snapshots, transactions, checkpoint and cloud boundaries, ownership references, tombstones and clock policy; crash/retry fixtures and explicit multi-civilization suspension decision REV-06.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M01.04 — Trusted reward feasibility spike (no production deployment)
+
+- Status: NOT STARTED
+- Dependencies: M01.02–03
+- Primary decision IDs: Q-06
+- Deliverable and acceptance evidence: Assess independently validated start-state provenance and eligible sessions, PHP/MariaDB verifier parity or permitted portable runtime, request budget, concurrency and provider limits; document measured or untested evidence, options and go/no-go. REV-02/03/04/05. No paid infrastructure.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M01.05 — Regression harness, diagnostics and milestone QC
+
+- Status: NOT STARTED
+- Dependencies: M01.01–04
+- Primary decision IDs: Q-10
+- Deliverable and acceptance evidence: Unit/integration/headless simulation harness, deterministic fixtures, consent-based sanitized JSON diagnostics, test isolation, benchmark instrumentation and automated validation; demonstrate reproducible tests.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Owner authorizes implementation; clean checkout builds on supported Linux/Windows; tests run; schemas and service boundaries documented; security/hosting spike results recorded (not assumed solved). Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M02 — Playable settlement
+
+#### M02.01 — Settlement terrain, grid and starting region
+
+- Status: NOT STARTED
+- Dependencies: M01
+- Primary decision IDs: D-01, D-02, D-05, D-06, D-07, D-10, Q-03
+- Deliverable and acceptance evidence: Initial authored region, stable plot/deposit identities, protected deposits, no depletion, fixed HQ, valid owned-tile placement, basic clearing only, fixed-angle 2.5D camera; compare original assets/readability with reference.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M02.02 — Starting civilization and material registry
+
+- Status: NOT STARTED
+- Dependencies: M02.01
+- Primary decision IDs: E-01, E-10, E-12, F-10
+- Deliverable and acceptance evidence: HQ + Tower Research Center + Commanders Center preplaced; starter stock and capacity rules; raw vs crafted warehouses, uncapped expedition materials; validate starting progression graph and over-capacity retention.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M02.03 — Extraction, building construction and limits
+
+- Status: NOT STARTED
+- Dependencies: M02.02
+- Primary decision IDs: F-01, F-02, F-03, F-04, F-06, F-07, F-08, F-09, F-11, F-12, D-08
+- Deliverable and acceptance evidence: Instant purchase, extraction deposit/player cap vs non-extraction HQ cap; automatic collection, relocation retains upgrades, safe demolition; linear purchased-node production and additive bonuses/richness; validate conservation and refund behavior.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M02.04 — Building progression and management centers
+
+- Status: NOT STARTED
+- Dependencies: M02.03
+- Primary decision IDs: N-02, N-03, N-04, N-05, N-06, N-07, N-09, N-12, H-10
+- Deliverable and acceptance evidence: HQ <= player; ten-level upgrade tier bands; derived level 1 + purchased nodes; independent branches, HQ-only recipe/building availability, no center stat gate; resolve HQ tab presentation and show accurate next costs.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M02.05 — Basic manufacturing and input/storage conservation
+
+- Status: NOT STARTED
+- Dependencies: M02.02–04
+- Primary decision IDs: G-01, G-02, G-03
+- Deliverable and acceptance evidence: One active recipe/facility, continuous first then order/target modes, deterministic partial batches and output reservation; use early proportional allocation interface (G-09) and no required roads/power for primitive content.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M02.06 — Settlement interaction, HUD and construction UX
+
+- Status: NOT STARTED
+- Dependencies: M02.01–05
+- Primary decision IDs: O-01, O-02, O-03, O-04, O-08
+- Deliverable and acceptance evidence: World-first corner controls, three center shortcuts, ordinary buildings selected physically, resource pins/inventory detail, contextual upgrades and placement previews; mouse/controller input foundations.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Starting region permits first unlocks without deadlock; resource conservation, placement/limits, capacity, upgrade ownership and UI tested. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M03 — Playable expedition
+
+#### M03.01 — Battlefield, movement paths and wave scheduler
+
+- Status: NOT STARTED
+- Dependencies: M01
+- Primary decision IDs: C-01, C-02, C-03, C-04, C-05, C-06, C-07, C-11, C-12, M-04, M-05
+- Deliverable and acceptance evidence: Compact fixed map, predetermined path and waves, 10 ordinary waves + final encounter, manual default/persisted auto, pause/1x/2x/4x, preview, remaining-HP breach damage; deterministic ordered spawn completion.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M03.02 — Tower content and permanent crafting interface
+
+- Status: NOT STARTED
+- Dependencies: M02; M03.01
+- Primary decision IDs: I-01, I-02, I-03, I-04, I-05, I-06, I-07, I-08, C-08, C-09, C-10, E-06, N-10
+- Deliverable and acceptance evidence: Base vs branch IDs, deterministic recipes, limited distinct loadout, unlimited affordable fit, 5–2–0, run coins, instant placement/upgrade/sell including paused; no direct relocation, no profitable sell loops.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M03.03 — Targeting, damage and foundational enemy roles
+
+- Status: NOT STARTED
+- Dependencies: M03.01–02
+- Primary decision IDs: I-09, I-10, I-11, I-12, L-01, L-02, L-03, L-04, L-05
+- Deliverable and acceptance evidence: First/Last/Strongest/Weakest/Closest, LOS and attack eligibility, defined defenses, status stacking and three movement types; implement basic subset first and extend at M06; deterministic ordering and attribution tests.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M03.04 — HQ base and combat attribute framework
+
+- Status: NOT STARTED
+- Dependencies: M02; M03.03
+- Primary decision IDs: H-01, H-02, H-03, H-04, H-05, H-06, H-07, H-08, H-09, H-12
+- Deliverable and acceptance evidence: Persistent HQ snapshot, passive base, HP/regen active-wave delay, seven permanent attributes, additive applicable boosts, no run-local repairs; zero-health failure and correct damage/regen timing.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M03.05 — Boss encounters, standard reward settlement and HUD
+
+- Status: NOT STARTED
+- Dependencies: M03.01–04
+- Primary decision IDs: L-06, L-07, L-08, L-09, L-10, L-11, B-02, B-03, O-09
+- Deliverable and acceptance evidence: Mandatory final boss defeat and encounter resolution, mini-boss breach survival, ordinary kill coins only, wave/encounter banking, final payout once, proper unfinished forfeiture, persistent top HUD and contextual bottom/sidebar; mock restricted eligibility only.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** L1T1-style 10 ordinary waves and final boss encounter; placement, targeting, pause/speeds, upgrades, rewards, win/fail/withdraw tests; no double banking. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M04 — Interconnected first playable prototype
+
+#### M04.01 — Connect the two gameplay systems
+
+- Status: NOT STARTED
+- Dependencies: M02/M03
+- Primary decision IDs: A-01, A-02, B-01, H-11, E-02, E-04, E-05, E-07
+- Deliverable and acceptance evidence: Separate screens, no settlement management while active/suspended, production continues, HQ level gates combat; prove both directional resource dependencies, earned-only currencies and non-passive XP; initial sources/sinks with no random tower unlock.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M04.02 — Starter commander, ordinary offline production and recovery
+
+- Status: NOT STARTED
+- Dependencies: M04.01; M01.03
+- Primary decision IDs: J-01, J-11, P-02, F-05, B-06, O-11, O-12
+- Deliverable and acceptance evidence: Fixed identical starter zero mods and role exclusivity, one free deployment and no duplicate entitlement; offline catch-up, wave checkpoints, resume/quit and cloud-ready revisions; simulate crash, overcapacity, clock change, duplicate receipts and safe report.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M04.03 — First playable prototype acceptance
+
+- Status: NOT STARTED
+- Dependencies: M04.01–02
+- Primary decision IDs: S-01, S-03, O-05, O-06
+- Deliverable and acceptance evidence: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** S-01/S-03: mining→unlock→fight→bank→reinvest; saves, offline production, commander and two-way progression; native builds and hands-on owner gate. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M05 — Industrial expansion
+
+#### M05.01 — Land expansion, biomes and settlement events
+
+- Status: NOT STARTED
+- Dependencies: M04
+- Primary decision IDs: D-03, D-04, D-11, D-12
+- Deliverable and acceptance evidence: Adjacent gem/player-level gates, special victory gates, stable seeded plots, hidden richness, beneficial events only; stable opportunity ID and offline warning seam, no actual collectible issuance; guaranteed early resources.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M05.02 — Expanded manufacturing chains and facility upgrades
+
+- Status: NOT STARTED
+- Dependencies: M04; M05.01
+- Primary decision IDs: G-10, G-11
+- Deliverable and acceptance evidence: Raw→refined→components with HQ-only availability and purchased node effects, dependency inspection; no unreachable ingredients or duplicate displayed-level bonus.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M05.03 — Electricity and deterministic proportional allocation
+
+- Status: NOT STARTED
+- Dependencies: M05.02
+- Primary decision IDs: G-04, G-05, G-06, G-07, G-08, G-09
+- Deliverable and acceptance evidence: Shared grid, proportional shortage, renewable-first fuel dispatch, no battery mechanic initially; one recipe mode, multi-input allocation, output-blocked consumption, active/offline parity and no negative stock.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M05.04 — Optional transport, regional benefits and industry statistics
+
+- Status: NOT STARTED
+- Dependencies: M05.01–03
+- Primary decision IDs: D-09, N-11, G-12
+- Deliverable and acceptance evidence: Optional connections and visual transport, unconnected production works, localized bonuses without mandatory routing, actual supply/demand and bottleneck dashboard, gross/net offline reports.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Deterministic active/offline equivalence and conservation; proportional multi-input/power allocation; no circular recipe or inaccessible progression; no passive collectibles. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M06 — Combat expansion
+
+#### M06.01 — Expedition levels, five tiers and map variety
+
+- Status: NOT STARTED
+- Dependencies: M04
+- Primary decision IDs: B-04, B-05, M-01, M-02, M-03, M-09
+- Deliverable and acceptance evidence: HQ sole ordinary level gate plus tier victories, independent higher-level T1 interpretation, five tiers and fixed maps, meaningful short/long choices; specialized modes deferred.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M06.02 — Expanded towers, enemies and encounter content
+
+- Status: NOT STARTED
+- Dependencies: M03; M06.01
+- Primary decision IDs: M-06, M-07
+- Deliverable and acceptance evidence: Expand tower specializations, aerial/LOS/defense variety, predefined boss/ordinary spawns and resource-specific level/tier reward curves; validate all I/L/C requirements as well as M-04/05, no new modes or random wave promises.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M06.03 — Endless and expedition selection/results/records
+
+- Status: NOT STARTED
+- Dependencies: M06.01–02
+- Primary decision IDs: M-08, M-10, M-11, M-12
+- Deliverable and acceptance evidence: Voluntary resource-only continuation, multiplicative bounded difficulty, no bosses or XP/gems/keys/chests; persistent records and victory counted once, preview/selection/results, correct ordinary vs encounter counters.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** All configured tiers follow approved wave/encounter rules; deterministic replay, damage/status/LOS tests; meaningful difficulty/reward niches and performance stress. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M07 — Commanders and collectibles
+
+#### M07.01 — Commander instance definitions, rarities, paths and assignments
+
+- Status: NOT STARTED
+- Dependencies: M04; M01.03
+- Primary decision IDs: J-02, J-03, J-04, J-06, J-07, J-08, J-09, J-10
+- Deliverable and acceptance evidence: Six rarity model, fixed immutable original rolls, rarity ceilings, three unrestricted paths, paid run upgrades and local unlocks, slot/compatibility and role semantics; no unapproved rerolls.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M07.02 — Chests, keys, discovery sources and probability tables
+
+- Status: NOT STARTED
+- Dependencies: M07.01
+- Primary decision IDs: E-08, E-09, K-01, K-02, K-03, K-04, K-08, K-09, K-10, L-12
+- Deliverable and acceptance evidence: One key type, six ordinary chest types available regardless of level, found chest pays once, one mod per mod chest, fixed definitions, source-weighting, final boss/first victory rolls, physical stable treasure and bounds; finalize numerical tables before trusted issuance.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M07.03 — Commander fusion, recycling and mod management
+
+- Status: NOT STARTED
+- Dependencies: M07.01–02
+- Primary decision IDs: J-05, J-12, K-05, K-06, K-11, K-12
+- Deliverable and acceptance evidence: Three matching commanders→next rarity; weighted random inheritance, destroyed inputs/new ID/default unlocks, irreversible mods, favorites/confirmation, no mod tier fusion or pity; test compatibility, expected-value loops and exact transactions in mock.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M07.04 — Account storage, civilization binding and ownership model
+
+- Status: NOT STARTED
+- Dependencies: M07.01–03; M01.03
+- Primary decision IDs: P-01, P-03, P-04, P-05, P-06
+- Deliverable and acceptance evidence: Stable ownership generation; regular items transferable internally, chests bound, no duplicate instance, preserve eligible items atomically on deletion, reset unlocks on external sale; mock only; market not implemented.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** All six rarity definitions, compatible mods, roles, fusion, chests, ownership/transfers/deletion invariants and probability tests; no test economy leakage. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M08 — Long-term progression
+
+#### M08.01 — Material exchange, contracts and industrial milestones
+
+- Status: NOT STARTED
+- Dependencies: M05–M07
+- Primary decision IDs: E-03, E-11, K-07
+- Deliverable and acceptance evidence: Trade rates/rounding/circular exchange tests, generated obtainable contracts consume materials, reroll/XP/gem/key safeguards, no passive chest rolls; restricted rewards use mock trusted criteria only.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M08.02 — Research, capabilities and long-term technological pacing
+
+- Status: NOT STARTED
+- Dependencies: M08.01
+- Primary decision IDs: N-01, N-08, A-03, A-05
+- Deliverable and acceptance evidence: Resolve general capability ownership/location, no duplicate universal research or formal ages; keep old content useful; achievements and milestone definitions, progression graph and pacing; random rewards reserved to approved commander system.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Dependency graph, repeatability, gem/key/XP and trade-cycle invariants tested; no duplicate research paths or forced wait; owner reviews pacing. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M09 — Trusted online infrastructure
+
+#### M09.01 — Authentication and independent eligibility validation
+
+- Status: NOT STARTED
+- Dependencies: M01.04; M07/M08; owner approval
+- Primary decision IDs: P-07, P-08, Q-08
+- Deliverable and acceptance evidence: Verify Steam identity/entitlement, approved build/rules versions, server-owned starting eligibility and independently validated actions; reject stale, forged, replayed and modified inputs; no insecure client-trust fallback.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M09.02 — Authoritative transactions and production isolation
+
+- Status: NOT STARTED
+- Dependencies: M09.01; M07.04
+- Primary decision IDs: P-11, P-12
+- Deliverable and acceptance evidence: Choose one authority per record, PHP/MariaDB/Steam integration where feasible, secure credentials, issuance, keys, chests, fusion, moves, deletion, idempotency/receipts, failure/retry/reconciliation; separate environments; no real issuance until acceptance.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M09.03 — Connectivity, discoveries and cloud conflict recovery
+
+- Status: NOT STARTED
+- Dependencies: M09.01–02
+- Primary decision IDs: P-09, P-10
+- Deliverable and acceptance evidence: Verified disconnect pauses, reconnect same validated session or permanently downgrade; endless not interrupted; explicit offline plot warning and later independently verified unused opportunity; no auto retrocredits, protect banked rewards, restore/deletion/ownership conflict tests.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M09.04 — Hosting/security/operational acceptance
+
+- Status: NOT STARTED
+- Dependencies: M09.01–03
+- Primary decision IDs: Cross-cutting validation only; Q-06 (cross-cutting)
+- Deliverable and acceptance evidence: Actual host CPU/RAM/request/DB/concurrency measurements, parity/security tests, backup/restore, privacy, logging, support, abuse policy; Q-07 conditional requirement tested; block public collectible tests/release on failure. No spending or insecure fallback.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Independent progression provenance, deterministic verifier parity, invalid state rejection, concurrent/idempotent transactions, disconnect/recovery, host load, privacy/support and real Steam auth verified; no issuance if gate fails. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M10 — Visual and interface refinement
+
+#### M10.01 — Production art, visual consistency and atmosphere
+
+- Status: NOT STARTED
+- Dependencies: M04 onward
+- Primary decision IDs: A-04, A-06
+- Deliverable and acceptance evidence: Original stylized industrial assets, tech evolution, animation and sound; minimal story, no copied assets; readability at zoom and licensing register.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M10.02 — Usability, accessibility, notifications and settings
+
+- Status: NOT STARTED
+- Dependencies: M04 onward
+- Primary decision IDs: O-07, O-10
+- Deliverable and acceptance evidence: Nonintrusive alerts, configurable settings, UI scale, reduced motion, readable status labels, remapping, safe display changes; update Help and test on Deck.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M10.03 — Scalability, performance and final presentation QC
+
+- Status: NOT STARTED
+- Dependencies: M05–M09
+- Primary decision IDs: Q-09
+- Deliverable and acceptance evidence: Representative and stress scenes, 60 FPS target ordinary/30 exceptional, frame-time/memory/tick throughput, no altered authoritative simulation or arbitrary gameplay caps; real Deck validation.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Representative late-game Deck/desktop runtime evidence, readability, licensed asset register, localization-ready UI, approved interface and input checks. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M11 — Alpha/beta quality control
+
+#### M11.01 — Alpha/beta acceptance and feature freeze
+
+- Status: NOT STARTED
+- Dependencies: M05–M10
+- Primary decision IDs: Cross-cutting validation only; R-08 (cross-cutting)
+- Deliverable and acceptance evidence: All required implemented systems verified against task ledger; private alpha, closed beta with approval; no public collectible testing before M09, no critical issues, explicit freeze, owner playtest; document noncritical risks.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Full regression/security/performance/compatibility matrix; owner playtest; no critical issues; isolated test data; frozen scope and documented residual defects. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M12 — Commercial preparation
+
+#### M12.01 — Private codename to cleared commercial brand
+
+- Status: NOT STARTED
+- Dependencies: Owner-led naming session; M10
+- Primary decision IDs: R-05, R-07
+- Deliverable and acceptance evidence: Separate owner-approved name research and clearance; configurable title, authentic screenshots/trailer, organic marketing, no publication or paid outreach without approval.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M12.02 — Free demo and validated entitlement/save transfer
+
+- Status: NOT STARTED
+- Dependencies: M11; M09 boundary
+- Primary decision IDs: R-03
+- Deliverable and acceptance evidence: Starter only, no keys/regular collectibles, T2 ceiling, curated content, full-game-only labels, unlimited playtime, validated ordinary import, no duplicate rewards; resolve exact caps/deletion.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M12.03 — Localization and Steam features
+
+- Status: NOT STARTED
+- Dependencies: M10/M11
+- Primary decision IDs: R-04, R-06
+- Deliverable and acceptance evidence: English initial, reviewed multilingual release, accurate store declarations; Steam Cloud/auth/achievements/stats/Input/presence; conditional cards/market deferred; native compatibility and offline tests.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+#### M12.04 — Commercial price, revenue model and materials
+
+- Status: NOT STARTED
+- Dependencies: M12.01–03
+- Primary decision IDs: R-01, R-02
+- Deliverable and acceptance evidence: Owner approves final price at/below provisional USD 14.99, 30–40% eligible sale target, regional policy, free updates, no microtransactions/paid DLC, no market dependence; verify platform eligibility and assets.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Verified entitlement/import, demo restrictions, translations, cloud/Steam features, store materials and legal/asset checks; pricing and publication approved separately. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+### M13 — Release candidate
+
+#### M13.01 — Release readiness and scope compliance
+
+- Status: NOT STARTED
+- Dependencies: All M01–M12
+- Primary decision IDs: R-08, S-04
+- Deliverable and acceptance evidence: Consolidated A–S acceptance, approved changes only, freeze, all required gates and regression evidence, save migration/recovery, owner authorization, no paid Early Access initially; post-launch free updates and sustainable support.
+- Evidence: pending (commit, test command/results, runtime/owner validation where required).
+
+**Milestone QC:** Every required decision verified or explicitly revised by owner; critical issues closed; release artifacts, migration/recovery and explicit commercial authorization. Record actual evidence, unresolved issues, and owner approval where applicable before advancing.
+
+## Explicitly deferred / excluded
+
+Conditional: Steam Community Market and Trading Cards, competitive online leaderboards, multiplayer/co-op/PvP, additional platforms, optional future technologies and specialized expedition modes. No initial Workshop/gameplay modding, paid DLC, microtransactions, paid Early Access initially, mandatory online ordinary gameplay, mandatory tutorial, story campaign, direct tower relocation, advanced land preparation, functional construction timers/workers, formal ages, mandatory logistics, passive collectible farming, mod tier fusion, pity rolls or additional movement categories. Do not turn conditional work into a launch dependency. Review actual exclusions in GAME_PLAN.md.
+
+## Completion tracking
+
+All 45 passes and all 13 milestones NOT STARTED. A–S interview finished; design documentation review is not implementation completion. Next action: owner review and authorization; then M01.01.
