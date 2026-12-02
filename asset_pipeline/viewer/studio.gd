@@ -619,9 +619,9 @@ func _read_evolution_catalog() -> void:
 	evolution_count = 0
 	evolution_start = -1
 	evolution_status = "REF-05 not installed"
-	var root_path := OS.get_evolution("TOWER_EVOLUTION_ROOT")
+	var root_path := OS.get_environment("TOWER_EVOLUTION_ROOT")
 	if root_path.is_empty():
-		var home := OS.get_evolution("HOME")
+		var home := OS.get_environment("HOME")
 		if home.is_empty():
 			return
 		root_path = home.path_join("tower-build-cache/evolution-catalog")
