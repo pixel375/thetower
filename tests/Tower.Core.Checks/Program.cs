@@ -1309,5 +1309,115 @@ poisonRun.StartWave(); poisonRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
 Equal(true,poisonRun.ActiveEnemies[0].Effects.Poison.Active,"actual poison applied");
 Equal(false,poisonRun.ActiveEnemies[0].Effects.Burn.Active,"poison separate from burn");
 
+// M03.03 consolidated combat QC. Keep fixtures isolated from permanent content.
+ExpeditionPlan QcEffectPlan(int health, int armor, int shield, int reward)
+{
+    var waves=Enumerable.Range(0,10).Select(_=>new ExpeditionEncounter(false,[new(0,"qc-unit")]))
+        .Append(new ExpeditionEncounter(true,[new(0,"qc-unit"),new(1,"qc-boss")]));
+    return new ExpeditionPlan(BattlefieldRoute.Starter,
+        [new("qc-unit",health,100,2,KillCoins:reward,Armor:armor,Shield:shield),
+         new("qc-boss",4,100,1,true,0)],waves);
+}
+var qcLive=new ExpeditionRun(QcEffectPlan(3,3,0,7),selectedLoadout:[burnId]);
+Equal((int)TowerPlacementResult.Allowed,(int)qcLive.TryPlaceTower(burnId,new(2000,4500)),"QC live burn placement");
+qcLive.StartWave();
+qcLive.AdvanceHost(TimeSpan.FromMilliseconds(1000));
+Equal(1,qcLive.ActiveEnemies.Single().Health,"QC live target survives two armored shots");
+Equal(2L,qcLive.Towers.Single().DamageDealt,"QC pre-pulse actual damage");
+qcLive.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(0,qcLive.ActiveEnemies.Count,"QC pulse alone defeats target");
+Equal(0,qcLive.RecentShots.Count,"QC no direct attack on pulse kill tick");
+Equal(3L,qcLive.Towers.Single().DamageDealt,"QC pulse credits actual remaining health only");
+Equal(1L,qcLive.Towers.Single().Kills,"QC pulse kill attributed");
+Equal(7L,qcLive.Towers.Single().CoinsEarned,"QC pulse reward attributed");
+Equal(97,qcLive.Coins,"QC live pulse coin conservation");
+
+var qcSold=new ExpeditionRun(QcEffectPlan(3,3,2,7),selectedLoadout:[burnId]);
+Equal((int)TowerPlacementResult.Allowed,(int)qcSold.TryPlaceTower(burnId,new(2000,4500)),"QC sold burn placement");
+qcSold.StartWave(); qcSold.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(1,qcSold.ActiveEnemies.Single().Shield,"QC direct armored hit shield");
+Equal(true,qcSold.TrySellTower(qcSold.Towers.Single().Id),"QC sell active effect source");
+Equal(105,qcSold.Coins,"QC sale floor refund");
+qcSold.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(2,qcSold.ActiveEnemies.Single().Health,"QC sold pulse bypasses armor after shield");
+Equal(0,qcSold.ActiveEnemies.Single().Shield,"QC sold pulse shield absorbed");
+Equal(105,qcSold.Coins,"QC surviving target grants no coins");
+qcSold.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(0,qcSold.ActiveEnemies.Count,"QC sold source pulse kills");
+Equal(112,qcSold.Coins,"QC sold source grants exactly one reward");
+Equal(0,qcSold.Towers.Count,"QC no resurrection of sold source");
+qcSold.AdvanceHost(TimeSpan.FromSeconds(10));
+Equal(112,qcSold.Coins,"QC no duplicate reward in preparation");
+
+var qcMixed=new ExpeditionRun(QcEffectPlan(6,3,0,7),selectedLoadout:[burnId,poisonId]);
+Equal((int)TowerPlacementResult.Allowed,(int)qcMixed.TryPlaceTower(burnId,new(2000,4500)),"QC mixed burn placement");
+Equal((int)TowerPlacementResult.Allowed,(int)qcMixed.TryPlaceTower(poisonId,new(3200,4500)),"QC mixed poison placement");
+qcMixed.StartWave(); qcMixed.AdvanceHost(TimeSpan.FromSeconds(1));
+Equal(2,qcMixed.ActiveEnemies.Single().Health,"QC simultaneous effects before pulse");
+Equal(true,qcMixed.ActiveEnemies.Single().Effects.Burn.Active && qcMixed.ActiveEnemies.Single().Effects.Poison.Active,"QC both effects active");
+qcMixed.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(0,qcMixed.ActiveEnemies.Count,"QC simultaneous pulses resolve target once");
+Equal(1L,qcMixed.Towers[0].Kills,"QC burn resolves before poison");
+Equal(0L,qcMixed.Towers[1].Kills,"QC poison cannot kill removed enemy");
+Equal(4L,qcMixed.Towers[0].DamageDealt,"QC burn exact damage");
+Equal(2L,qcMixed.Towers[1].DamageDealt,"QC poison no overkill credit");
+Equal(67,qcMixed.Coins,"QC no double simultaneous reward");
+
+var qcReplayWaves=Enumerable.Range(0,10).Select(_=>new ExpeditionEncounter(false,[new(0,"qc-replay"),new(9,"qc-replay")]))
+    .Append(new ExpeditionEncounter(true,[new(0,"qc-replay"),new(9,"qc-replay-boss")]));
+var qcReplayPlan=new ExpeditionPlan(BattlefieldRoute.Starter,
+    [new("qc-replay",18,80,2,KillCoins:3,Armor:1,Shield:2,RegenerationPerSecond:1),
+     new("qc-replay-boss",32,60,10,true,0,Armor:1,Shield:4,RegenerationPerSecond:1)],qcReplayWaves);
+ExpeditionRun QcReplayRun()
+{
+    var run=new ExpeditionRun(qcReplayPlan,selectedLoadout:[burnId,poisonId,slowId],
+        permanentTierSnapshot:new Dictionary<string,TowerTiers>{{burnId,new(2,0,0)}});
+    Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(burnId,new(2000,4500)),"QC replay burn placement");
+    Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(poisonId,new(3200,4500)),"QC replay poison placement");
+    Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(slowId,new(4400,4500)),"QC replay slow placement");
+    Equal((int)TowerUpgradeResult.Allowed,(int)run.TryUpgradeTower(1,0),"QC replay damage upgrade");
+    Equal(true,run.TrySetTargetPriority(2,TargetPriority.Weakest),"QC replay priority");
+    run.SetAuto(true); run.StartWave();
+    return run;
+}
+void QcEqualRun(ExpeditionRun a, ExpeditionRun b)
+{
+    Equal((int)a.Phase,(int)b.Phase,"QC replay phase");
+    Equal(a.EncounterIndex,b.EncounterIndex,"QC replay encounter");
+    Equal(a.EncounterTick,b.EncounterTick,"QC replay encounter tick");
+    Equal(a.Spawned,b.Spawned,"QC replay spawn count");
+    Equal(a.CompletedEncounters,b.CompletedEncounters,"QC replay completed encounters");
+    Equal(a.Health,b.Health,"QC replay HQ");
+    Equal(a.Coins,b.Coins,"QC replay coins");
+    Equal(true,a.ActiveEnemies.SequenceEqual(b.ActiveEnemies),"QC replay enemy state including shields/effects");
+    Equal(true,a.Towers.SequenceEqual(b.Towers),"QC replay tower state including cooldown/attribution");
+}
+var qcCoarse=QcReplayRun();
+var qcFine=QcReplayRun();
+var qcFast=QcReplayRun();
+qcFast.SetSpeed(4);
+// One simulated second partitioned into 1000ms, 37+...+1ms, or 250ms at 4x.
+for(int i=0;i<180;i++)
+{
+    qcCoarse.AdvanceHost(TimeSpan.FromSeconds(1));
+    for(int j=0;j<27;j++) qcFine.AdvanceHost(TimeSpan.FromMilliseconds(37));
+    qcFine.AdvanceHost(TimeSpan.FromMilliseconds(1));
+    qcFast.AdvanceHost(TimeSpan.FromMilliseconds(250));
+    QcEqualRun(qcCoarse,qcFine); QcEqualRun(qcCoarse,qcFast);
+    Equal(120-qcCoarse.Towers.Sum(t=>t.InvestedCoins)+qcCoarse.Towers.Sum(t=>(int)t.CoinsEarned),
+        qcCoarse.Coins,"QC replay spend and earned coin conservation");
+    if(qcCoarse.Phase is ExpeditionPhase.Completed or ExpeditionPhase.Failed) break;
+}
+Equal((int)ExpeditionPhase.Completed,(int)qcCoarse.Phase,"QC mixed replay completes all encounters");
+Equal(11,qcCoarse.CompletedEncounters,"QC replay all eleven encounters");
+Equal(100,qcCoarse.Health,"QC replay no breaches");
+Equal(22L,qcCoarse.Towers.Sum(t=>t.Kills),"QC replay one kill per enemy");
+Equal(63L,qcCoarse.Towers.Sum(t=>t.CoinsEarned),"QC replay ordinary kills only; zero boss coins");
+Equal(88,qcCoarse.Coins,"QC replay final run-local balance");
+Equal((int)TowerPlacementResult.RunEnded,(int)qcCoarse.TryPlaceTower(burnId,new(6000,4500)),"QC completed run rejects spend");
+Equal(false,qcCoarse.TrySellTower(1),"QC completed run rejects refund");
+Equal((int)TowerUpgradeResult.RunEnded,(int)qcCoarse.TryUpgradeTower(1,0),"QC completed run rejects upgrade");
+Equal(88,qcCoarse.Coins,"QC terminal commands preserve balance");
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
