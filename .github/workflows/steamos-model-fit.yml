@@ -1,0 +1,37 @@
+name: SteamOS P7 model footprint fitting
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/fitting/**'
+      - '.github/workflows/steamos-model-fit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-model-fit
+  cancel-in-progress: false
+jobs:
+  fit:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '6fe12bacb59a0c7a5ca81a73a65de6c76e5babcb'
+          path: _reviewed_main
+          persist-credentials: false
+      - name: Check fitting formula fixtures
+        run: python3 -m unittest discover -s asset_pipeline/fitting -p 'test_*.py'
+      - name: Measure imported rest geometry and propose fitting profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          test "$(git -C _reviewed_main rev-parse HEAD)" = '6fe12bacb59a0c7a5ca81a73a65de6c76e5babcb'
+          python3 asset_pipeline/fitting/fit.py --root "$TOWER_BUILD_CACHE" --main-dir _reviewed_main --main-sha '6fe12bacb59a0c7a5ca81a73a65de6c76e5babcb' --revision "$GITHUB_SHA" --godot "$GODOT_STUDIO_BIN" | tee "$RUNNER_TEMP/tower-fit.log"
+          grep -F 'ASSET_FIT_OK models=42 profiles=27' "$RUNNER_TEMP/tower-fit.log"

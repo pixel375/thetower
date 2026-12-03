@@ -7,4 +7,4 @@ source "$HOME/Applications/TowerToolchain/environment.sh"
 xdg-open "$TOWER_BUILD_CACHE/playtest-art-review/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["board"])' "$TOWER_BUILD_CACHE/playtest-art-review/current.json")"
 ```
 
-No manual review required to continue ordinary gameplay development. Manual feedback is required for subjective visual approval and targeted appearance changes. Audio audition, real gameplay testing and release gates remain open. Native readiness verification pending.
+No manual review required to continue ordinary gameplay development. Manual feedback is required for subjective visual approval and targeted appearance changes. Audio audition, real gameplay testing and release gates remain open. Native readiness run 47197939638 passed. Owner feedback supersedes the prior stop condition: P7 sizing and fitting refinement takes priority; defer artistic redesign.

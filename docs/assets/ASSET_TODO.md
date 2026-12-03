@@ -390,5 +390,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P6.07 prototype readiness and handoff
 - [x] Re-review main 11f377fb31944133d049c57bdc0b4645d51d5786; industrial-chain QC did not change active asset/material roster. Consolidate current registry, QC, compatibility, subset and board evidence into local asset-readiness/current.json; verify matching revisions, package identities and board hash. Release-ready remains false.
-- [ ] Verify native readiness run. Initial asset production and technical packaging complete after pass; stop repetitive asset work unless new gameplay needs or concrete defects arise.
+- [x] Native readiness run 47197939638 passed. Initial technical asset production complete. Owner subsequently reports models are broadly too small and poorly fitted; reopen focused sizing refinement.
 - [ ] Owner visual review: use local board or gameplay screenshots to identify desired corrections. No final art approval inferred. Actual audio listening, native gameplay integration, performance profiling, release rights/content and approval remain open.
+
+## P7.01 sizing first (owner direction 2026-12-03)
+- [x] Owner reports most/all models too small, require better fit; defer major art-style changes. Main 6fe12bacb59a0c7a5ca81a73a65de6c76e5babcb still normalizes uniform scale by min of horizontal and vertical limits, so raw GLB scale alone cancels out.
+- [x] Native imported mesh bounds and conservative rest-pose aim-yaw envelope for all 42 playtest models; proposed footprint-first uniform scale profiles for 27 structure/tower bindings (including expedition HQ alias). Preserve gameplay footprint and IDs; flag narrow or yaw-limited geometry for model revision. Actual animations and live fit remain unverified.
+- [ ] Verify native fit report; use per-asset measurements to choose geometry corrections and coordinated main-side fitting changes. Review enemy/terrain/deposit sizing, star/health bar/muzzle clearance; no art-style overhaul yet.
