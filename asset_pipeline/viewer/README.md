@@ -81,3 +81,6 @@ Performance lab now renders a dedicated 1280x800 or 1920x1080 target independent
 
 ## v0.15 — Real LOD pilot
 Performance lab has independent Geometry option: LOD0 full, LOD1 reduced, LOD2 far detail. Six benchmark reference models have candidate reduced GLBs in separate local lod-catalog after native generation passes. Exact source generations/hashes must match current reference catalog, otherwise use full geometry until rebuild. Use Static batching and identical resolution/shadow/animation settings for LOD comparisons; upload reports. Decimation retains original materials/nodes/clips and conservatively keeps tiny surfaces; output ratios vary. Native run 47016140125 pending. No actual graphical performance claim, automatic distance switching or source art changes.
+
+## v0.16 — Prototype civic buildings
+A04 Tower Research and Commanders entries load from the separate local civic-catalog after native generation passes. Two 2x2 management buildings with distinct shapes and idle animations. No new graphics configurations. Further LOD and performance lab expansion deferred in favor of playable asset coverage.
