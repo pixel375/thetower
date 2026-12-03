@@ -16,6 +16,8 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"blender"))
 from build import validate
 from catalog import atomic_json, digest, size_tree
+sys.path.insert(0,str(HERE.parent/"review"))
+from cache import restore, store, recipe_for, seed_from_current
 
 MODELS=("ref03_hq","ref03_raw-warehouse")
 VIEWS={"close":512,"normal":384,"far":384,"icon64":64,"icon32":32}
@@ -75,6 +77,8 @@ def main():
     fingerprint["facility_sha256"]=digest(HERE.parent/"extraction"/"generate.py")
     fingerprint["palette_sha256"]=digest(HERE.parent/"style"/"settlement.py")
     fingerprint["validation_sha256"]=digest(HERE.parent/"blender"/"build.py")
+    fingerprint["asset_cache_sha256"]=digest(HERE.parent/"review"/"cache.py")
+    recipe=recipe_for(fingerprint,"generate.py",VIEWS)
     key=hashlib.sha256(json.dumps(fingerprint,sort_keys=True).encode()).hexdigest()
     root=args.root.resolve()
     gens=root/"generations"
@@ -82,6 +86,7 @@ def main():
     with (root/"catalog.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         target=gens/key
+        asset_cache=root/"asset-cache"
         if target.exists():
             manifest=verify(target,key)
             print("REF03_CACHE_HIT",key)
@@ -96,10 +101,16 @@ def main():
                 entries=[]
                 for name in MODELS:
                     raw=work/(name+".glb")
-                    subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
-                        "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("ref03_"),"--output",str(raw)],check=True,timeout=600)
+                    hit=restore(asset_cache,name,recipe,VIEWS,work)
+                    if not hit:
+                        seeded=seed_from_current(root,name,recipe,"generate.py",VIEWS,work,verify)
+                        if not seeded:
+                            subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
+                                "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("ref03_"),"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
                     assert "Idle" in stats["animations"],stats
+                    for view,pixels in VIEWS.items():check_png(work/name/(view+".png"),pixels)
+                    if not hit:store(asset_cache,name,recipe,VIEWS,work)
                     dest=batch/"models"/raw.name
                     raw.rename(dest)
                     hashes={}
