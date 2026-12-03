@@ -126,3 +126,8 @@ Owner confirmed game runs on SteamOS and reported no victory screen after final 
 ## M04.03 development pass 21 — result screen build repair
 
 Native run 47040301503 on c7424f18 failed compilation on both platforms: new defeat-screen fixture called internal HeadquartersCombatSnapshot.Legacy from game assembly (CS0117). Use the public ExpeditionRun maximumHealth constructor argument instead; retain the one-health defeat fixture and all victory/withdrawal checks. Improve Linux editor/native playtest smoke output to always emit captured logs before rejecting nonzero process status (previous errexit could hide failing assertions). No behavior, art, economy or save changes. New native verification pending; do not advance scope until terminal result tests pass.
+
+
+## M04.03 development pass 22 — valid final encounter fixture
+
+Run 47040762093 on f91899a1 passed 10,491 core assertions and native compilation both platforms, but both native editor smoke runs threw Invalid encounter composition: the new fixture's final encounter contained only a boss. Correct fixture to include a scout at tick 0 and exactly one boss at tick 10, as required by existing ExpeditionPlan validation; do not loosen the production rule. Assert exact 10-wave bank (200 gold, 50 XP), final bonus (40 gold, 20 XP, one key, three gems), 11 completed encounters, and print explicit TOWER_TERMINAL_RESULTS_OK after existing withdrawal, victory, terminal reentry and defeat checks. No gameplay/reward/save changes. Native verification pending; no expanded scope on unverified results screen.

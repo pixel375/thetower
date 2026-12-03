@@ -1708,7 +1708,9 @@ public partial class Main : Control
                 new("scout",1,100,1),new("final-guardian",1,100,1,true,0)};
             var resultWaves=new System.Collections.Generic.List<ExpeditionEncounter>();
             for(int i=0;i<10;i++) resultWaves.Add(new(false,new ScheduledEnemy[]{new(0,"scout")},completionCoins:10));
-            resultWaves.Add(new(true,new ScheduledEnemy[]{new(0,"final-guardian")}));
+            // Standard final encounters must contain ordinary enemies as well
+            // as exactly one final boss. Preserve the production validator.
+            resultWaves.Add(new(true,new ScheduledEnemy[]{new(0,"scout"),new(10,"final-guardian")}));
             var resultPlan=new ExpeditionPlan(BattlefieldRoute.Starter,resultEnemies,resultWaves);
             var resultRun=new ExpeditionRun(resultPlan,previewRewards:true);
             var resultView=new ExpeditionView();
@@ -1731,7 +1733,9 @@ public partial class Main : Control
             var expectedTotal=resultRun.BankedRewards+resultRun.CompletionRewards;
             string totalText=string.Format(Tr("expedition.gold_reward_line"),Tr("expedition.result_total"),
                 expectedTotal.Resources,expectedTotal.Xp,expectedTotal.Keys,expectedTotal.Gems);
-            if(resultRun.Phase!=ExpeditionPhase.Completed || resultRun.CompletionRewards==default ||
+            if(resultRun.Phase!=ExpeditionPhase.Completed || resultRun.CompletedEncounters!=11 ||
+                resultRun.BankedRewards!=new PreviewRewards(200,50,0,0) ||
+                resultRun.CompletionRewards!=new PreviewRewards(40,20,1,3) ||
                 !resultView.ResultsVisible || resultView.ResultsTitle!=Tr("expedition.victory_title") ||
                 resultView.ResultsTotal!=totalText || resultView.BossBarVisible ||
                 resultView.AdvancePreview(System.TimeSpan.FromSeconds(1))!=0)
@@ -1759,6 +1763,7 @@ public partial class Main : Control
                 defeatView.ResultsTitle!=Tr("expedition.defeat_title") || defeatRun.CompletionRewards!=default)
             {GD.PushError("Defeat result screen failed.");GetTree().Quit(1);return;}
             RemoveChild(defeatView);defeatView.QueueFree();
+            GD.Print("TOWER_TERMINAL_RESULTS_OK victory=240gold/70xp/1key/3gems defeat=verified withdrawal=verified");
             world.SetWorldInteraction(true);
             var effectView=new ExpeditionView();
             string burnSmokeId=BattleTowerCatalog.BurnPreview.Id;
