@@ -11,7 +11,7 @@ def clips(kind):return ("Idle","Move")
 class Prototype(Facility):
     def __init__(self,k):
         super().__init__(k);self.root.name="P3_"+k
-        for name,color in [("steel","75858B"),("dark","343E43"),("copper","C37C48"),("amber","D5A04E"),("blue","70BDD1"),("red","A75E54"),("cream","DBCCAB"),("hide","8C694B"),("chitin","617A48"),("shell","4A5350"),("flesh","9C6980"),("energy","8DBCE8")]:
+        for name,color in [("steel","75858B"),("dark","343E43"),("copper","C37C48"),("amber","D5A04E"),("brass","B48B50"),("blue","70BDD1"),("red","A75E54"),("cream","DBCCAB"),("hide","8C694B"),("chitin","617A48"),("shell","4A5350"),("flesh","9C6980"),("energy","8DBCE8")]:
             m=bpy.data.materials.new(name);m.use_nodes=True;m.diffuse_color=rgb(color)
             p=m.node_tree.nodes.get("Principled BSDF");p.inputs["Base Color"].default_value=m.diffuse_color;p.inputs["Roughness"].default_value=.66
             self.materials[name]=m
