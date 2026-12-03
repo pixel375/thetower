@@ -788,7 +788,7 @@ Equal(1L, recipeResult.Get("plank").Quantity, "recipe creates exact output");
 Equal(4L, recipeStock.Get("wood").Quantity, "recipe input immutable");
 Equal((int)ManufacturingStatus.MissingInputs, (int)SettlementManufacturing.CheckMaterials(recipeResult.TryBatch([new("wood",2)],[])!), "input deficiency");
 Equal((int)ManufacturingStatus.OutputFull, (int)SettlementManufacturing.CheckMaterials(recipeStock.WithCapacity("plank",0)), "zero output capacity");
-Equal(SettlementManufacturing.CheckMaterials(recipeStock),SettlementManufacturing.CheckMaterials(recipeStock,authoredRecipe),"descriptor preflight parity");
+Equal((int)SettlementManufacturing.CheckMaterials(recipeStock),(int)SettlementManufacturing.CheckMaterials(recipeStock,authoredRecipe),"descriptor preflight parity");
 Equal(recipeResult.Get("plank").Quantity,recipeStock.TryBatch(authoredRecipe.Inputs,authoredRecipe.Outputs)!.Get("plank").Quantity,"descriptor transaction parity");
 
 // Three production modes plus pause: real session, exact quantities and no material loss on replacement.
