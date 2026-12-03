@@ -566,7 +566,9 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(12, startingStock.Materials.Count, "starting catalog");
+Equal(14, startingStock.Materials.Count, "starting catalog");
+Equal(0L,startingStock.Get("copper-wire").Quantity,"wire starts empty");
+Equal(0L,startingStock.Get("iron-plate").Quantity,"plates start empty");
 Equal(0L,startingStock.Get("refined-fuel").Quantity,"fuel starts empty");
 Equal(0L,startingStock.Get("refined-fuel").Capacity!.Value,"fuel requires liquid storage");
 Equal(0L,startingStock.Get("copper-ingot").Quantity,"copper ingot starts empty");
@@ -790,12 +792,13 @@ Equal("make-plank",authoredRecipe.Id,"stable workshop recipe ID");
 Equal(6,authoredRecipe.Work,"unchanged work requirement");
 Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
 Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
-Equal(5,SettlementManufacturing.Recipes.Count,"five compiled recipes enabled");
+Equal(7,SettlementManufacturing.Recipes.Count,"seven compiled recipes enabled");
 Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
 Equal(2,SettlementManufacturing.EligibleRecipes("smelter",1).Count,"two eligible smelter recipes");
 Equal(true,SettlementManufacturing.FindRecipe("workshop","smelt-iron")==null,"recipe cannot cross facility types");
 Equal("refine-fuel",SettlementManufacturing.RecipeFor("oil-refinery").Id,"refinery recipe enabled");
-Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("manufacturing-plant"),"unknown recipe rejected");
+Equal(2,SettlementManufacturing.EligibleRecipes("manufacturing-plant",1).Count,"two factory recipes");
+Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("lumber-mill"),"unknown recipe rejected");
 // Atomic recipe accounting independent of extraction credit.
 var recipeStock = SettlementInventory.CreateNew();
 var recipeResult = recipeStock.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
@@ -2345,6 +2348,13 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<12)
+    {
+        state["Rules"]="settlement-industry-v16";
+        state["InventoryVersion"]="settlement-materials-v7";
+        state["Quantities"]!.AsObject().Remove("copper-wire");
+        state["Quantities"]!.AsObject().Remove("iron-plate");
+    }
     if(schema<11)
     {
         state["Rules"]="settlement-industry-v15";
@@ -2583,6 +2593,41 @@ try
     Equal(0L,reloadedFuel.Inventory.Get("oil").Quantity,"oil exhausted");
     var forgedFuel=new SettlementSaveStore(HistoricalSave(fuelPath,Path.Combine(fuelDir,"invalid-v10.json"),10));
     Throws<InvalidDataException>(()=>forgedFuel.Load(),"old schema cannot claim refinery");
+
+    // Manufacturing Plant consumes actual earlier outputs, with an independent
+    // order and recipe identity. Keep the smelter paused to observe exact debit.
+    Equal(true,reloadedFuel.TrySetProductionMode(smeltId,ProductionMode.Paused,0),"isolate ingot supply");
+    string componentPath=Path.Combine(fuelDir,"components.json");
+    var componentStore=new SettlementSaveStore(componentPath);
+    Equal(1L,componentStore.Save(reloadedFuel,offlineAnchor,0),"pre-factory save");
+    var componentLive=new SettlementSaveStore(HistoricalSave(componentPath,Path.Combine(fuelDir,"v11.json"),11)).Load()!.Session;
+    Equal(reloadedFuel.Fingerprint(),componentLive.Fingerprint(),"v11 migration preserves refinery, fuel and selected smelter");
+    Equal((int)BuildResult.Allowed,(int)componentLive.TryBuild("manufacturing-plant",new(7,4)),"paid factory");
+    long factory=componentLive.BuildingAt(new(7,4))!.Id;
+    long copperBefore=componentLive.Inventory.Get("copper-ingot").Quantity;
+    long ironBefore=componentLive.Inventory.Get("iron-ingot").Quantity;
+    Equal(true,copperBefore>=1 && ironBefore>=1,"earned component inputs");
+    Equal(true,componentLive.TrySetManufacturingOrder(factory,"make-copper-wire",ProductionMode.Quantity,1),"wire order");
+    componentLive.AdvanceOffline(12);
+    Equal(1L,componentLive.Inventory.Get("copper-wire").Quantity,"exact wire output");
+    Equal(copperBefore-1,componentLive.Inventory.Get("copper-ingot").Quantity,"exact copper debit");
+    Equal(ironBefore,componentLive.Inventory.Get("iron-ingot").Quantity,"wire does not use iron");
+    Equal(false,componentLive.TrySetManufacturingOrder(factory,"smelt-iron",ProductionMode.Continuous,0),"cross-facility recipe refused");
+    Equal(true,componentLive.TrySetManufacturingOrder(factory,"make-iron-plate",ProductionMode.TargetInventory,1),"plate target");
+    componentLive.AdvanceOneSecond();
+    Equal(1,componentLive.BuildingAt(new(7,4))!.ElapsedSeconds,"plate partial work");
+    Equal(2L,componentStore.Save(componentLive,offlineAnchor.AddSeconds(60),1),"factory checkpoint");
+    var componentReloaded=componentStore.Load()!.Session;
+    Equal(componentLive.Fingerprint(),componentReloaded.Fingerprint(),"factory recipe and work restored");
+    for(int sec=0;sec<60;sec++)componentLive.AdvanceOneSecond();
+    componentReloaded.AdvanceOffline(60);
+    Equal(componentLive.Fingerprint(),componentReloaded.Fingerprint(),"component online/offline parity");
+    Equal(1L,componentReloaded.Inventory.Get("iron-plate").Quantity,"plate target exact");
+    Equal(ironBefore-1,componentReloaded.Inventory.Get("iron-ingot").Quantity,"exact iron debit");
+    Equal(1L,componentReloaded.Inventory.Get("copper-wire").Quantity,"earlier output retained");
+    Equal((int)ManufacturingStatus.TargetReached,(int)componentReloaded.CheckManufacturing(factory),"plate target reached");
+    var forgedFactory=new SettlementSaveStore(HistoricalSave(componentPath,Path.Combine(fuelDir,"invalid-v11.json"),11));
+    Throws<InvalidDataException>(()=>forgedFactory.Load(),"old schema cannot claim factory");
 }
 finally{if(Directory.Exists(fuelDir))Directory.Delete(fuelDir,true);}
 

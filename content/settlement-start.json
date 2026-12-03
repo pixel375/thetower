@@ -1,5 +1,5 @@
 {
-  "version": "settlement-materials-v7",
+  "version": "settlement-materials-v8",
   "materials": [
     {
       "id": "wood",
@@ -51,6 +51,18 @@
     },
     {
       "id": "iron-ingot",
+      "category": "crafted",
+      "stock": 0,
+      "capacity": 4
+    },
+    {
+      "id": "copper-wire",
+      "category": "crafted",
+      "stock": 0,
+      "capacity": 4
+    },
+    {
+      "id": "iron-plate",
       "category": "crafted",
       "stock": 0,
       "capacity": 4

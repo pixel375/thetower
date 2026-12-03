@@ -222,7 +222,7 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "oil", "refined-fuel", "gold" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "copper-wire", "iron-plate", "oil", "refined-fuel", "gold" })
         {
             var stock = session.Inventory.Get(id);
             if (id == "plank")
@@ -242,6 +242,8 @@ public partial class Main : Control
                 "copper-ingot" => Tr("settlement.mat_copper_ingot"),
                 "iron-ingot" => Tr("settlement.mat_iron_ingot"),
                 "refined-fuel" => Tr("settlement.mat_refined_fuel"),
+                "copper-wire" => Tr("settlement.mat_copper_wire"),
+                "iron-plate" => Tr("settlement.mat_iron_plate"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
@@ -292,6 +294,7 @@ public partial class Main : Control
             "liquid-storage-tank" => Tr("settlement.build_liquid_tank"),
             "smelter" => Tr("settlement.build_smelter"),
             "oil-refinery" => Tr("settlement.build_refinery"),
+            "manufacturing-plant" => Tr("settlement.build_factory"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -723,7 +726,7 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                if(typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery")
+                if(typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant")
                 {
                     if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
                     {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
@@ -1215,7 +1218,7 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 12 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            tracked.GetChildCount() == 14 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
@@ -1972,6 +1975,22 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(refineryId);
             if(plantOk)GD.Print("TOWER_P1_REFINERY_OK");
+            plantOk &= plantSession.TrySetManufacturingOrder(smelterId,"smelt-iron",ProductionMode.Quantity,1);
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType(SettlementManufacturing.FactoryId);plantView.InspectTile(new(7,5));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long factoryId=plantSession.BuildingAt(new(7,5))?.Id??0;
+            plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-copper-wire",ProductionMode.Quantity,1);
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("copper-wire").Quantity==1 &&
+                plantSession.Inventory.Get("copper-ingot").Quantity==0;
+            plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-iron-plate",ProductionMode.Quantity,1);
+            for(int sec=0;sec<15;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("iron-plate").Quantity==1 &&
+                plantSession.Inventory.Get("iron-ingot").Quantity==0;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(factoryId);
+            if(plantOk)GD.Print("TOWER_P1_MANUFACTURING_PLANT_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");

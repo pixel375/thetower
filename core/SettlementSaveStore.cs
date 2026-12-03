@@ -11,7 +11,7 @@ public sealed record LoadedSettlement(long Revision,DateTimeOffset AnchorUtc,Set
 /// is corruption detection, not authentication or server-side ownership proof.</summary>
 public sealed class SettlementSaveStore
 {
-    private const int Schema=11;
+    private const int Schema=12;
     private const int MaxBytes=1_048_576;
     private static readonly JsonSerializerOptions Json=new()
     {
@@ -55,7 +55,7 @@ public sealed class SettlementSaveStore
             if(!string.Equals(digest,envelope.Sha256,StringComparison.Ordinal)) return null;
             var payload=JsonSerializer.Deserialize<Payload>(envelope.Payload,Json);
             if(payload==null || payload.State==null || payload.Revision<1 || payload.AnchorUtc.Offset!=TimeSpan.Zero) return null;
-            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or Schema)) throw new NotSupportedException("Unsupported save schema.");
+            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or Schema)) throw new NotSupportedException("Unsupported save schema.");
             if(payload.Schema==2 && payload.State.BallistaUnlocked) return null;
             if(payload.Schema<4 && payload.State.SlowingUnlocked) return null;
             if(payload.Schema<5 && (payload.State.AntiAirUnlocked || payload.State.Expedition?.Run?.ContentVersion==ExpeditionPlan.AirVersion)) return null;
@@ -114,7 +114,18 @@ public sealed class SettlementSaveStore
                     state.Buildings==null || state.Buildings.Any(b=>b==null || b.TypeId==SettlementManufacturing.RefineryId))return null;
                 var quantities=new Dictionary<string,long>(state.Quantities,StringComparer.Ordinal)
                     {[SettlementManufacturing.RefinedFuelId]=0};
-                state=state with {Rules=SettlementSession.RulesVersion,InventoryVersion="settlement-materials-v7",Quantities=quantities};
+                state=state with {Rules="settlement-industry-v16",InventoryVersion="settlement-materials-v7",Quantities=quantities};
+            }
+            if(payload.Schema<12)
+            {
+                if(state.Rules!="settlement-industry-v16" || state.InventoryVersion!="settlement-materials-v7" ||
+                    state.RegionVersion!="settlement-region-v4" || state.Quantities==null ||
+                    state.Quantities.Count!=12 || state.Quantities.ContainsKey("copper-wire") ||
+                    state.Quantities.ContainsKey("iron-plate") || state.Buildings==null ||
+                    state.Buildings.Any(b=>b==null || b.TypeId==SettlementManufacturing.FactoryId))return null;
+                var quantities=new Dictionary<string,long>(state.Quantities,StringComparer.Ordinal)
+                    {["copper-wire"]=0,["iron-plate"]=0};
+                state=state with {Rules=SettlementSession.RulesVersion,InventoryVersion="settlement-materials-v8",Quantities=quantities};
             }
             var session=SettlementSession.RestoreSaveState(state);
             return new(bytes,new(payload.Revision,payload.AnchorUtc,session,recovered),digest);

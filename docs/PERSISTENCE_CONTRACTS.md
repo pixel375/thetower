@@ -58,3 +58,9 @@ Schema 10 verification: native run 47176385036 on 51204547 passed both platforms
 
 ### Schema 11 — refined fuel and refinery
 Exact historical schema 10 industry v15/material v6 (or sequentially migrated earlier state) adds zero refined fuel, moves to industry v16/material v7, region unchanged. Reject historical refinery records and future fuel stock. Existing RecipeId, orders, credits, oil and ingots remain intact. Fuel capacity is derived per liquid material from current tanks, retaining overcapacity after demolition. Native verification pending.
+
+
+Schema 11 verified: run 47188178414 passed both platforms, 10,785 core assertions, native refinery and crash recovery.
+
+### Schema 12 — first manufactured components
+Exact schema 11 industry v16/material v7 migrates to industry v17/material v8 with zero copper wire and iron plate, preserving selected recipes, fuel stock, credits and existing industry. Reject historical factory records or future component stock; capacity derived from authored crafted stock and warehouses. Native verification pending.

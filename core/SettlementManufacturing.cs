@@ -44,8 +44,15 @@ public static class SettlementManufacturing
     public static ManufacturingRecipe FuelRecipe {get;} =
         new("refine-fuel",RefineryId,10,Array.AsReadOnly(new MaterialAmount[]{new("oil",2)}),
             new MaterialAmount(RefinedFuelId,1),1);
+    public const string FactoryId="manufacturing-plant";
+    public static ManufacturingRecipe WireRecipe {get;} =
+        new("make-copper-wire",FactoryId,8,Array.AsReadOnly(new MaterialAmount[]{new("copper-ingot",1)}),
+            new MaterialAmount("copper-wire",1),1);
+    public static ManufacturingRecipe PlateRecipe {get;} =
+        new("make-iron-plate",FactoryId,10,Array.AsReadOnly(new MaterialAmount[]{new("iron-ingot",1)}),
+            new MaterialAmount("iron-plate",1),1);
     public static IReadOnlyList<ManufacturingRecipe> Recipes {get;} =
-        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe,FuelRecipe});
+        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe,FuelRecipe,WireRecipe,PlateRecipe});
     public static ManufacturingRecipe? FindRecipe(string buildingId) =>
         Recipes.FirstOrDefault(r=>r.BuildingId==buildingId);
     public static ManufacturingRecipe RecipeFor(string buildingId) =>
