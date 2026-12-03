@@ -1,0 +1,8 @@
+# P3 — V0.2 enemy and boss production
+Placeholder art only, substantial commercial redesign still required. P2 run 47044625046/job 144041214084 verified 16/16 new towers and Studio playback; generation 643b5b8eb33d23757de4820ace084fab791d807f2ab07fe3eb3ebd73ece5cbea. Arrow Tower provisional REF01 A reuse; P2 base coverage complete.
+
+## P3.01 ground
+T1 Crawler, Giant Insect, Runner. T2 Wild Beast, Armored Beast, Raider. T3 Mechanical Walker, Armored Vehicle, Combat Robot. T4 Advanced Combat Robot, Experimental Organism, Energy Entity. Exact names from MASTER_CONTENT_ASSET_LIST_V0.2.md. Shared oval/ring body shapes, jointed limb modules, insect and quadruped families, biped and robot family, track and walker components, organic tendrils and energy containment rings. All 12 independent named candidate models; no gameplay mapping to P0 enemies, stats, unlock or resistance mechanics. In-place Idle and Move rocking motion only, not a full gait/locomotion rig. Provisional dimensions <=0.7m horizontal half extent, <=1.5m height, selection/effect anchors. Some hovering elements are intentional art choices, no movement rule changes. Separate ground-enemy-catalog, normal/icon previews, native sample/loop/import validation and Studio v0.22. Run 47045156305 awaits confirmation. No changes to gameplay, graphics configuration or P0 handoff.
+
+## Next
+P3.02 eight low/high-air identities; P3.03 eight working mini/final bosses, reuse compatible family geometry but distinct scale and primary silhouette. Traits/resistances remain shared presentation systems later. No new commercial approval.
