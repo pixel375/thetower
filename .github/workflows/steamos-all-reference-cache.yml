@@ -45,7 +45,7 @@ jobs:
           work="$(mktemp -d "$RUNNER_TEMP/tower-all-ref.XXXXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
           export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
-          export TOWER_REF_ROOT="$TOWER_BUILD_CACHE/reference-catalog"
+          export TOWER_REFERENCE_ROOT="$TOWER_BUILD_CACHE/reference-catalog"
           export TOWER_EXTRACTION_ROOT="$TOWER_BUILD_CACHE/extraction-catalog"
           export TOWER_LANDMARK_ROOT="$TOWER_BUILD_CACHE/landmark-catalog"
           export TOWER_ENVIRONMENT_ROOT="$TOWER_BUILD_CACHE/environment-catalog"
