@@ -1,0 +1,40 @@
+name: SteamOS P0 asset handoff
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/handoff/**'
+      - '.github/workflows/steamos-asset-handoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-asset-handoff
+  cancel-in-progress: false
+jobs:
+  handoff:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Export current validated prototypes and verify import
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-handoff.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          export TOWER_HANDOFF_ROOT="$TOWER_BUILD_CACHE/p0-handoff"
+          python3 asset_pipeline/handoff/export.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$work/export.log"
+          grep -F 'P0_HANDOFF_READY count=33 icons=33 effects=8' "$work/export.log"
+          mkdir "$work/probe"
+          printf 'config_version=5\n[application]\nconfig/name="Tower P0 handoff probe"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n' > "$work/probe/project.godot"
+          cp asset_pipeline/handoff/probe.gd "$work/probe/probe.gd"
+          timeout 90 "$GODOT_STUDIO_BIN" --headless --path "$work/probe" --script res://probe.gd 2>&1 | tee "$work/probe.log"
+          grep -F 'P0_HANDOFF_IMPORT_OK count=33 icons=33 effects=8' "$work/probe.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/probe.log"; then exit 1; fi
