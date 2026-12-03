@@ -28,7 +28,7 @@ jobs:
           source "$HOME/Applications/TowerToolchain/environment.sh"
           export TOWER_DEPOSIT_ROOT="$TOWER_BUILD_CACHE/deposit-catalog"
           python3 asset_pipeline/deposits/publish.py --root "$TOWER_DEPOSIT_ROOT" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-deposit.log"
-          grep -F 'P1_SETTLEMENT_CATALOG_READY count=2' "$RUNNER_TEMP/tower-deposit.log"
+          grep -F 'P1_DEPOSIT_CATALOG_READY count=2' "$RUNNER_TEMP/tower-deposit.log"
       - name: Verify Studio discovery and playback
         shell: bash
         run: |
