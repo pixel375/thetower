@@ -1,0 +1,31 @@
+name: SteamOS reduced geometry LOD references
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/lod/**'
+      - '.github/workflows/steamos-lod.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-lod
+  cancel-in-progress: false
+jobs:
+  lod:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Generate and validate reduced geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/lod/publish.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
+          python3 asset_pipeline/lod/publish.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-lod-reuse.log"
+          grep -F 'LOD_CATALOG_READY count=12' "$RUNNER_TEMP/tower-lod-reuse.log"
