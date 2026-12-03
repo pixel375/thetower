@@ -226,3 +226,10 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [ ] A05 combat coverage: heavy-ballista, slowing-tower, anti-air-tower and fixed starter-commander (live BattleTowerCatalog.cs and StarterCommander.cs); verify actual enemy roster and make missing enemy/boss variants and effects. Separate preview-only combat IDs from required playtest roster.
 - [ ] Coordinate explicit prototype-only art handoff with main development, including actual placement, animation, game launch and playable loop testing. Prototype artwork need not pass commercial-art approval to be considered for a separately authorized prototype build; no automatic main merge. Commercial release approval stays separate.
 - [ ] Defer automatic LOD switching, dynamic instancing, further graphics presets, adaptive shadows, fine-grained profiling and cosmetic overhaul until after initial playable coverage unless a real playtest blocker arises. Maintain basic model integrity and animation checks.
+
+## Accelerated production — V0.2 inventory
+- [x] Preserve owner's proposed 34-section inventory in MASTER_CONTENT_ASSET_LIST_V0.2.md; reserve unknown/TBD sections and do not infer gameplay mechanics.
+- [x] Plan kit-based P0–P6 coverage in ACCELERATED_ASSET_PRODUCTION.md; pause new graphics configuration and benchmark work.
+- [x] A04 civic models validated in run 47020557929; published local catalog and Studio preview.
+- [ ] P0: re-read current main roster; map existing candidates, identify missing implemented entities, produce next coherent asset batches, coordinate first prototype handoff with gameplay development. No waiting for all future proposed content.
+- [ ] P1–P5 broad base coverage, shared recipes for models/icons/projectiles/effects/audio. P6 refinement after playtests and design decisions. No per-tier variant explosion or commercial approval inferred.
