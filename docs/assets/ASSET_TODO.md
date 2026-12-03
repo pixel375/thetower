@@ -354,5 +354,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P5.08 optional music sketches
 - [x] Seven original procedural stereo PCM16 WAV candidates; five short background loop sketches and two one-shot result cues. Separate music-catalog, explicit frame loop metadata, 419 registry IDs.
-- [ ] Verify native import/loop configuration and complete registry. Listening, musical continuity, final arrangement, mixing and owner approval remain open; not automatically enabled in game.
+- [x] Native run 47176563613 passed music import/loop configuration and 419-ID registry. Listening, musical continuity, final arrangement, mixing and owner approval remain open; not automatically enabled in game.
 - [ ] Consolidated asset quality-control pass, then bounded art refinement and runtime handoff. Retain original P0 bindings and do not merge the assets branch wholesale.
+
+## P6.01 consolidated technical QC
+- [x] Add read-only structural audit for all 419 IDs: GLB metadata and geometry statistics, PNG/SVG dimensions, WAV and loop metadata, source provenance, exact registry identities and P0 compatibility. Report duplicate hashes and largest models for targeted later review. Negative fixtures for PNG, SVG and WAV.
+- [ ] Verify native QC run and inspect actual reported measurements; repair any technical failures. No visual approval or performance certification.
+- [ ] P6.02 staged prototype runtime package and compatibility review; prioritize actual playtest blockers, defer broad optimization/graphics changes and artistic polish to evidence-driven review.

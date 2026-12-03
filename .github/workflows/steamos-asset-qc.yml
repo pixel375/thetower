@@ -1,0 +1,32 @@
+name: SteamOS consolidated prototype asset QC
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/qc/**'
+      - '.github/workflows/steamos-asset-qc.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-asset-qc
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run negative audit fixtures
+        run: python3 -m unittest discover -s asset_pipeline/qc -p 'test_*.py'
+      - name: Resolve registry and audit candidate payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE"
+          python3 asset_pipeline/qc/consolidated.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-asset-qc.log"
+          grep -F 'ASSET_QC_OK count=419 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-qc.log"
