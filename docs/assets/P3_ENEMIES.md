@@ -10,3 +10,9 @@ P3.02 eight low/high-air identities; P3.03 eight working mini/final bosses, reus
 Initial run 47045156305 generated first five candidates but stopped on missing brass material in Raider shield recipe. Added brass to shared palette (bfeb3b1); corrected native run 47045251057 requires completion before publication is claimed.
 
 Corrected run 47045251057 generated nine models, including Raider, then failed on missing ivory armor material in Advanced Combat Robot. Added ivory and checked remaining recipe material references (5c69690). Revalidation run 47045538064; no publication claim until all twelve and Studio pass.
+
+## Ground verification complete
+Run 47045538064/job 144044261934 passed all 12 ground candidates, sampled animation and bounds, actual imports and Studio smoke. Generation 1e79a632e0778dfcebb3274ce8243ceef26e7ed76e380b138057c2ba179e1483. Both material defects corrected. Ground placeholder coverage complete.
+
+## P3.02 flying enemies
+Low-air: Flying Insect, Recon Drone, Combat Drone, Energy Drone. High-air: Large Flying Creature, Armored Aircraft, Assault Gunship, Experimental Aircraft. Eight new original recipes reuse curved organic shapes, swept wings, tapered fuselage, thrusters and existing verified palette. Role-specific silhouettes; in-place Idle/Move banking only (not full wing/rotor animation), no flight simulation or targeting changes. Visual height relative to root is provisional and actual altitude remains game-controlled. Separate immutable air-enemy-catalog, source, 256px normal and 64px icon previews, native sampled envelope/anchor/clip checks and Studio v0.23. Native run 47045807020; completion must be verified. P0 handoff and main unchanged. Next P3.03 eight bosses.
