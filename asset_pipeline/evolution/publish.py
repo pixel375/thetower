@@ -17,7 +17,7 @@ sys.path.insert(0,str(HERE.parent/"blender"))
 from catalog import atomic_json, digest, size_tree
 from readability import assess
 sys.path.insert(0,str(HERE.parent/"review"))
-from cache import restore, store
+from cache import restore, store, recipe_for, seed_from_current
 
 MODELS=tuple("ref05_"+k for k in ("tower-mechanical","tower-industrial","lumber-mechanical","lumber-industrial"))
 VIEWS={"close":512,"normal":384,"far":384,"icon64":64,"icon32":32}
@@ -88,9 +88,7 @@ def main():
     fingerprint["asset_cache_sha256"]=digest(HERE.parent/"review"/"cache.py")
     key=hashlib.sha256(json.dumps(fingerprint,sort_keys=True).encode()).hexdigest()
     # Art bytes depend on the generator, shared geometry and palette, not publisher/probe code.
-    recipe={"schema":1,"blender":bv,"generator":digest(HERE/"generate.py"),
-        "shared_style":fingerprint["shared_style_sha256"],"facility":fingerprint["facility_sha256"],
-        "palette":fingerprint["palette_sha256"],"views":VIEWS}
+    recipe=recipe_for(fingerprint,"generate.py",VIEWS)
     root=args.root.resolve()
     gens=root/"generations"
     gens.mkdir(parents=True,exist_ok=True)
@@ -113,7 +111,7 @@ def main():
                 for name in MODELS:
                     raw=work/(name+".glb")
                     hit=restore(asset_cache,name,recipe,VIEWS,work)
-                    if not hit:
+                    if not hit and not seed_from_current(root,name,recipe,"generate.py",VIEWS,work,verify):
                         subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
                             "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("ref05_"),"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
