@@ -241,3 +241,9 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [ ] Identify remaining live settlement and enemy model coverage, then deliver the next batch. Coordinate explicit playable prototype integration; no automatic main merge.
 
 First native run 47036537270 failed on Blender Object.parent_recursive (not present in 4.5.1). Fixed by checking aim.children_recursive; source .blend now saved at Idle rest. Corrected run 47036650713 queued at last check; do not claim publication until validated.
+
+## P0 batch 02 — settlement and enemies
+- [x] Batch 01 corrected run 47036650713 passed all eight models, import/motion/socket checks and Studio. Owner considers models ugly low-poly placeholders; V2 substantial redesign mandatory, not final art.
+- [x] Live roster verified: four missing 1x1 settlement types and five missing enemy IDs. Nine new candidate recipes, shared structures/chassis/animations, lightweight previews, no graphics settings. See P0_WORLD.md.
+- [ ] Verify 47040660453 generation and native Studio v0.18 playback; fix any failure. No publication claim until success.
+- [ ] Essential projectile/effect/icon mapping and explicit prototype game handoff; actual launch/playtest. Further V0.2 breadth and commercial refinement afterwards.
