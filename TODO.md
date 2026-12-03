@@ -1038,3 +1038,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Oil Pump and Liquid Storage Tank activated provisionally, oil separate from solid storage. Schema 9 native verification pending; refinery and electricity not yet implemented. Next smelter and recipe selection foundation.
 
 - P1 Smelter active with provisional copper/iron recipes, one selected per facility, coal consumed at completion. Schema 10 migration and native smoke pending. Next generic recipe selection UI review and refinery/manufacturing chains; final balance and power deferred.
+
+- Smelter run 47172762045 failed both bootstrap audits before compilation; remove the two retired recipe labels without weakening validation. Native schema-10 and smelter acceptance remain pending. See M04 prototype acceptance notes; do not advance content before green native QC.

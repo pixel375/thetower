@@ -91,9 +91,7 @@ settlement.hq_progress,HQ {0} · Player {1} · T{2}
 settlement.player_level_locked,Increase player level to upgrade HQ
 settlement.reserve_start,Reserve materials for wood and stone production
 settlement.build_workshop,Woodworking workshop
-settlement.plank_recipe,Recipe: 2 wood → 1 plank
 settlement.build_stone_plant,Stone Processing Plant
-settlement.processed_stone_recipe,Recipe: 2 stone → 1 processed stone
 settlement.manufacturing_stats,Produced: {0} · Work: {1}/{2}
 settlement.manufacturing_inputs,Waiting for raw materials
 settlement.manufacturing_full,Output storage full
