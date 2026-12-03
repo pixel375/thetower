@@ -7,8 +7,9 @@ func _fail(message: String) -> void:
 	quit(1)
 func _run() -> void:
 	var directory := OS.get_environment("TOWER_EFFECT_DIR")
+	var expected := int(OS.get_environment("TOWER_EFFECT_COUNT"))
 	var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("manifest.json")))
-	if not parsed is Dictionary or parsed.get("schema")!=1 or parsed["effects"].size()!=21:
+	if not parsed is Dictionary or parsed.get("schema")!=1 or expected<=0 or parsed["effects"].size()!=expected:
 		_fail("Invalid effect manifest")
 		return
 	var count := 0
@@ -66,5 +67,5 @@ func _run() -> void:
 			_fail("SpriteFrames "+str(e["id"]))
 			return
 		print("P5_EFFECT_OK ",e["id"]," raster_variants=",hashes.size())
-	print("P5_EFFECT_IMPORT_OK count=21 frames=",count)
+	print("P5_EFFECT_IMPORT_OK count=",expected," frames=",count)
 	quit(0)

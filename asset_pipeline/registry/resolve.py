@@ -48,21 +48,24 @@ def main():
                 require(bind not in bindings,f"Duplicate binding {bind}")
                 bindings[bind]=row["id"]
     for kind,field in (("resource_icons","icons"),("effects","effects")):
-        rows=source[kind];cat=rows[0]["catalog"];ptr,man,folder=pointer(root,cat)
-        require(ptr[field]==man[field],f"Pointer mismatch {cat}")
-        records={e["id"]:e for e in man[field]}
-        require(len(records)==len(man[field]) and set(records)=={r.get("legacy_id",r["id"]) for r in rows},f"Registry coverage mismatch {cat}")
-        for row in rows:
-            legacy=row.get("legacy_id",row["id"]);e=records[legacy]
-            path=e["file"] if kind=="resource_icons" else e["atlas"]
-            sha=e["sha256"] if kind=="resource_icons" else e["atlas_sha256"]
-            add(row["id"],cat,ptr,folder,folder/path,sha,legacy,e.get("display_name",legacy.replace("-"," ").title()))
-            if kind=="effects":
-                resolved[row["id"]]["frame_count"]=e["frame_count"]
-                resolved[row["id"]]["frame_size"]=e["frame_size"]
-                resolved[row["id"]]["fps"]=e["fps"]
-                resolved[row["id"]]["loop_suggestion"]=e["loop_suggestion"]
-                for frame in e["frames"]:require(digest(root,folder/frame["file"])==frame["sha256"],f"Frame hash {row['id']}")
+        by_catalog=defaultdict(list)
+        for row in source[kind]:by_catalog[row["catalog"]].append(row)
+        for cat,rows in by_catalog.items():
+            ptr,man,folder=pointer(root,cat)
+            require(ptr[field]==man[field],f"Pointer mismatch {cat}")
+            records={e["id"]:e for e in man[field]}
+            require(len(records)==len(man[field]) and set(records)=={r.get("legacy_id",r["id"]) for r in rows},f"Registry coverage mismatch {cat}")
+            for row in rows:
+                legacy=row.get("legacy_id",row["id"]);e=records[legacy]
+                path=e["file"] if kind=="resource_icons" else e["atlas"]
+                sha=e["sha256"] if kind=="resource_icons" else e["atlas_sha256"]
+                add(row["id"],cat,ptr,folder,folder/path,sha,legacy,e.get("display_name",legacy.replace("-"," ").title()))
+                if kind=="effects":
+                    resolved[row["id"]]["frame_count"]=e["frame_count"]
+                    resolved[row["id"]]["frame_size"]=e["frame_size"]
+                    resolved[row["id"]]["fps"]=e["fps"]
+                    resolved[row["id"]]["loop_suggestion"]=e["loop_suggestion"]
+                    for frame in e["frames"]:require(digest(root,folder/frame["file"])==frame["sha256"],f"Frame hash {row['id']}")
     for alias in source["gameplay_aliases"]:
         require(alias["binding"] not in bindings and alias["target"] in resolved,"Invalid alias")
         bindings[alias["binding"]]=alias["target"]

@@ -333,5 +333,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] P5.03 projectile run 47164075766 passed all fourteen models and Studio.
 - [x] 21 eight-frame combat effect sprite recipes, native Godot raster atlas and SpriteFrames checks.
 - [x] Stable asset naming convention category.name.asset-type[.variant], 348 registry IDs (145 model + 145 derived icon + 37 resource icon + 21 effect), existing P0 bindings/alias retained. See ASSET_ID_REGISTRY.md. No file renames or game-side migration.
-- [ ] Confirm corrected run 47168360091; initial run 47168046852 hid native error, diagnostic run 47168226920 revealed JSON numeric array comparison mismatch, fixed by explicit dimension comparisons at 8c8f37c. Registry resolution and effect validation not yet confirmed.
+- [x] Corrected run 47168360091 passed combat effect import and stable registry verification.
 - [ ] P5.05 eleven reward effects; extend registry, then UI and audio. Actual gameplay integration and artistic refinement remain separate.
+
+## P5.05 reward effects
+- [x] Eleven reward animation recipes; shared sprite exporter; separate reward-effect-catalog; 359 registered IDs. Neutral rarity glow for runtime tint.
+- [ ] Verify combined combat/reward workflow on SteamOS before claiming the new catalog ready.
+- [ ] UI assets and audio next; no gameplay integration or artistic approval implied.

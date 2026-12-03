@@ -1723,6 +1723,50 @@
     {
       "id": "effect.coin-drop.sprite",
       "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.chest-opening.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.rarity-glow.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.commander-reveal.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.mod-reveal.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.coin-reward.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.gem-reward.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.key-reward.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.resource-reward.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.xp-reward.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.level-up.sprite",
+      "catalog": "reward-effect-catalog"
+    },
+    {
+      "id": "effect.tier-unlock.sprite",
+      "catalog": "reward-effect-catalog"
     }
   ],
   "gameplay_aliases": [

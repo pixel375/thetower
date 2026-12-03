@@ -124,16 +124,17 @@ def frame(spec,i):
     else:raise ValueError(kind)
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'+s+'</svg>\n').encode()
 def sha(data):return hashlib.sha256(data).hexdigest()
-def main():
+def main(specs=SPECS, render=frame):
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--godot",required=True);p.add_argument("--revision",required=True);a=p.parse_args()
     assert re.fullmatch("[0-9a-f]{40}",a.revision)
-    assert len(SPECS)==21 and len({s[0] for s in SPECS})==21
+    count=len(specs)
+    assert count>0 and len({s[0] for s in specs})==count
     payload={};entries=[]
-    for spec in SPECS:
+    for spec in specs:
         slug,kind,palette,loop=spec
         files=[]
         for i in range(N):
-            path=f"{slug}/{i:02}.svg";raw=frame(spec,i);payload[path]=raw;files.append({"file":path,"sha256":sha(raw)})
+            path=f"{slug}/{i:02}.svg";raw=render(spec,i);payload[path]=raw;files.append({"file":path,"sha256":sha(raw)})
         assert len({f["sha256"] for f in files})>=2,slug  # symmetric loop frames may intentionally repeat
         entries.append({"id":f"effect.{slug}.sprite","display_name":slug.replace("-"," ").title(),"frames":files,"atlas":f"{slug}/atlas.png","frame_size":[SIZE,SIZE],"frame_count":N,"fps":12,"loop_suggestion":loop,"visual_only":True})
     key=sha(json.dumps(entries,sort_keys=True).encode())
@@ -146,10 +147,10 @@ def main():
         (folder/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         (work/"project.godot").write_text('config_version=5\n[application]\nconfig/name="Combat effect validation"\n')
         (work/"probe.gd").write_bytes(Path(__file__).with_name("probe.gd").read_bytes())
-        env=dict(os.environ,TOWER_EFFECT_DIR=str(folder),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
+        env=dict(os.environ,TOWER_EFFECT_DIR=str(folder),TOWER_EFFECT_COUNT=str(count),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
         result=subprocess.run([a.godot,"--headless","--path",str(work),"--script","res://probe.gd"],env=env,check=False,timeout=100,capture_output=True,text=True)
         print(result.stdout);print(result.stderr)
-        assert result.returncode==0 and "P5_EFFECT_IMPORT_OK count=21 frames=168" in result.stdout and "SCRIPT ERROR" not in result.stderr
+        assert result.returncode==0 and f"P5_EFFECT_IMPORT_OK count={count} frames={count*N}" in result.stdout and "SCRIPT ERROR" not in result.stderr
         for e in entries:e["atlas_sha256"]=sha((folder/e["atlas"]).read_bytes())
         (folder/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         # Rasterized atlas bytes are included in the immutable identity.
@@ -162,5 +163,5 @@ def main():
             for e in entries:assert sha((target/e["atlas"]).read_bytes())==e["atlas_sha256"]
         else:os.rename(folder,target)
         tmp=work/"current.json";tmp.write_text(json.dumps(dict(manifest,verified_revision=a.revision),indent=2)+"\n");os.replace(tmp,a.root/"current.json")
-    print("P5_EFFECT_CATALOG_READY count=21",key)
+    print(f"P5_EFFECT_CATALOG_READY count={count}",key)
 if __name__=="__main__":main()

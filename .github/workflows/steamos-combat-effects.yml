@@ -1,9 +1,10 @@
-name: SteamOS P5 combat effects and asset registry
+name: SteamOS P5 effects and asset registry
 on:
   push:
     branches: [assets/development]
     paths:
       - 'asset_pipeline/combat_effects/**'
+      - 'asset_pipeline/reward_effects/**'
       - 'asset_pipeline/registry/**'
       - '.github/workflows/steamos-combat-effects.yml'
   workflow_dispatch:
@@ -29,10 +30,18 @@ jobs:
           python3 asset_pipeline/combat_effects/generate.py --root "$TOWER_BUILD_CACHE/combat-effect-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-combat-effects.log"
           grep -F 'P5_EFFECT_IMPORT_OK count=21 frames=168' "$RUNNER_TEMP/tower-combat-effects.log"
           grep -F 'P5_EFFECT_CATALOG_READY count=21' "$RUNNER_TEMP/tower-combat-effects.log"
+      - name: Generate and import reward effect sprite atlases
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/reward_effects/generate.py --root "$TOWER_BUILD_CACHE/reward-effect-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-reward-effects.log"
+          grep -F 'P5_EFFECT_IMPORT_OK count=11 frames=88' "$RUNNER_TEMP/tower-reward-effects.log"
+          grep -F 'P5_EFFECT_CATALOG_READY count=11' "$RUNNER_TEMP/tower-reward-effects.log"
       - name: Verify permanent asset registry and existing catalog bindings
         shell: bash
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/tower-asset-registry.log"
-          grep -F 'ASSET_REGISTRY_OK count=348 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-registry.log"
+          grep -F 'ASSET_REGISTRY_OK count=359 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-registry.log"
