@@ -281,3 +281,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Eight flying enemy recipes with exact low/high-air proposal labels, reusable family components and basic in-place banking. Studio v0.23, separate local catalog; no flight rules, gameplay changes or graphics configuration.
 - [ ] Confirm native run 47045807020; fix failures before claiming availability.
 - [ ] P3.03 eight proposed boss models, then P4 HQ and power facilities.
+
+## P3 boss batch
+- [x] Flying enemy run 47045807020 passed all eight models and Studio, 20/20 regular enemy proposals now validated.
+- [x] Eight mini/final boss model recipes, shared ground family modules and distinct boss geometry/scale, basic clips; separate boss-catalog and Studio v0.24.
+- [ ] Confirm native run 47046897629; correct failures before P3 closure.
+- [ ] P4.01 HQ T2–T4 and six power facilities. Keep gameplay contracts provisional, no commercial-art approval or optimization expansion.
