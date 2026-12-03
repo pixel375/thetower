@@ -1022,3 +1022,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Bounded carried manufacturing fairness credits and explicit input reserves implemented in isolated planner. Next verify native tests, add target-aware demand constraints and plan atomic save/online/offline integration; owner balance choices remain open.
 
 - [ ] Replace temporary upgrade mesh markers with compact above-entity tier stars, using actual attained state, including restoration/upgrade/removal and readability checks. Confirm base/unupgraded and multi-branch display convention before implementation. Reuse each base model initially; defer tier-specific model variants (owner revision 2026-12-03, GAME_PLAN.md). No change to gameplay unlocks.
+
+- Implemented initial tier stars for ordinary buildings and towers; provisional highest applied branch convention, base zero stars. Native smoke and manual visual review pending. HQ era stars deferred.

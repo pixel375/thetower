@@ -1799,6 +1799,49 @@ public partial class Main : Control
             }
             RemoveChild(effectView);
             effectView.QueueFree();
+            world.SetWorldInteraction(false);
+            var starSession=new SettlementSession();
+            var starWorld=new SettlementView {Session=starSession};
+            AddChild(starWorld);
+            starWorld.SelectBuildType("lumber");starWorld.InspectTile(new(4,3));
+            bool starOk=starWorld.BuildSelected()==BuildResult.Allowed;
+            long starBuilding=starSession.BuildingAt(new(4,3))?.Id??0;
+            starOk &= starWorld.BuildingStarCount(starBuilding)==0;
+            starWorld.SelectBuildType("quarry");starWorld.InspectTile(new(13,3));
+            starOk &= starWorld.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<24;sec++)starWorld.AdvanceIndustrialSecond();
+            starWorld.SelectBuildType(null);starWorld.InspectTile(new(4,3));
+            starOk &= starWorld.UpgradeSelected()==UpgradeResult.Allowed && starWorld.BuildingStarCount(starBuilding)==1;
+            starOk &= starWorld.UpgradeSelected()==UpgradeResult.HeadquartersTier && starWorld.BuildingStarCount(starBuilding)==1;
+            starOk &= starWorld.BeginMove();starWorld.InspectTile(new(3,4));
+            starOk &= starWorld.ConfirmMove() && starWorld.BuildingStarCount(starBuilding)==1;
+            RemoveChild(starWorld);starWorld.QueueFree();
+            var reopenedStars=new SettlementView{Session=starSession};AddChild(reopenedStars);
+            starOk &= reopenedStars.BuildingStarCount(starBuilding)==1;
+            reopenedStars.InspectTile(new(3,4));
+            starOk &= reopenedStars.DemolishSelected(starBuilding) && reopenedStars.BuildingStarCount(starBuilding)==0;
+            RemoveChild(reopenedStars);reopenedStars.QueueFree();
+            var tierRun=new ExpeditionRun(ExpeditionPlan.Starter,
+                permanentTierSnapshot:new System.Collections.Generic.Dictionary<string,TowerTiers>
+                    {[BattleTowerCatalog.Starter.Id]=new(5,5,5)});
+            var tierView=new ExpeditionView();tierView.ConfigureOwnedRun(tierRun);AddChild(tierView);
+            starOk &= tierView.PlaceTower(new BattlefieldPoint(3000,6000))==TowerPlacementResult.Allowed;
+            long tierTower=tierRun.Towers.Single().Id;
+            starOk &= tierView.TowerStarCount(tierTower)==0;
+            for(int i=0;i<2;i++)
+                starOk &= tierView.UpgradeTower(tierTower,1)==TowerUpgradeResult.Allowed && tierView.TowerStarCount(tierTower)==i+1;
+            for(int i=0;i<5;i++)
+                starOk &= tierView.UpgradeTower(tierTower,0)==TowerUpgradeResult.Allowed &&
+                    tierView.TowerStarCount(tierTower)==System.Math.Max(2,i+1);
+            starOk &= tierRun.Towers.Single().Tiers==new TowerTiers(5,2,0);
+            starOk &= tierView.UpgradeTower(tierTower,0)!=TowerUpgradeResult.Allowed && tierView.TowerStarCount(tierTower)==5;
+            RemoveChild(tierView);tierView.QueueFree();
+            var reopenedTierView=new ExpeditionView();reopenedTierView.ConfigureOwnedRun(tierRun);AddChild(reopenedTierView);
+            starOk &= reopenedTierView.TowerStarCount(tierTower)==5 && reopenedTierView.SellTower(tierTower) &&
+                reopenedTierView.TowerStarCount(tierTower)==0;
+            RemoveChild(reopenedTierView);reopenedTierView.QueueFree();
+            if(!starOk){GD.PushError("Tier star upgrade/relocation/reopen/removal smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_TIER_STARS_OK building=1 tower=5 branch=5-2-0");
             world.SetWorldInteraction(true);
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&

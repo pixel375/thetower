@@ -129,6 +129,8 @@ public partial class ExpeditionView : Control
     private BattlefieldPoint? cursorPoint;
     private readonly Dictionary<long, Node3D> towerNodes = new();
     private readonly Dictionary<long,P0Visual> towerArt=new(),enemyArt=new();
+    private readonly Dictionary<long,Label3D> towerStars=new();
+    public int TowerStarCount(long id)=>towerStars.TryGetValue(id,out var label)&&label.Visible?label.Text.Length:0;
     private readonly List<Sprite3D> muzzleSprites=new(),impactSprites=new();
     public int RenderedTowers => towerNodes.Count;
     public string CoinText => coins.Text;
@@ -546,12 +548,7 @@ public partial class ExpeditionView : Control
                 Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
             }
             }
-        for(int branch=0;branch<3;branch++)
-        {
-            Color color=branch switch {0=>new Color("#bd8660"),1=>new Color("#7facca"),_=>new Color("#8fb87a")};
-            for(int tier=1;tier<=tower.Tiers.At(branch);tier++)
-                Box(root,new(-.38f+branch*.38f,.4f+tier*.13f,.47f),new(.26f,.1f,.12f),color);
-        }
+        towerStars.Add(tower.Id,TierStars.Create(root,1.8f,TierStars.TowerTier(tower.Tiers)));
     }
 
     public void InspectTower(BattlefieldPoint point)
@@ -570,14 +567,8 @@ public partial class ExpeditionView : Control
     public TowerUpgradeResult UpgradeTower(long id, int branch)
     {
         var result = Run.TryUpgradeTower(id, branch);
-        if (result == TowerUpgradeResult.Allowed && towerNodes.TryGetValue(id, out var root))
-        {
-            var tower = Run.Towers.First(t => t.Id == id);
-            int tier = tower.Tiers.At(branch);
-            // Temporary visible tier markers, not final art or combat effects.
-            Color color = branch switch { 0 => new Color("#bd8660"), 1 => new Color("#7facca"), _ => new Color("#8fb87a") };
-            Box(root, new(-.38f+branch*.38f,.4f+tier*.13f,.47f), new(.26f,.1f,.12f),color);
-        }
+        if (result == TowerUpgradeResult.Allowed && towerStars.TryGetValue(id, out var stars))
+            TierStars.Update(stars,TierStars.TowerTier(Run.Towers.First(t=>t.Id==id).Tiers));
         RefreshHud();
         return result;
     }
@@ -586,6 +577,7 @@ public partial class ExpeditionView : Control
     {
         if (!Run.TrySellTower(id)) return false;
         towerArt.Remove(id);
+        towerStars.Remove(id);
         if (towerNodes.Remove(id, out var root))
         {
             root.Visible = false;

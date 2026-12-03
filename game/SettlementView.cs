@@ -15,6 +15,8 @@ public partial class SettlementView : Node3D
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
     private readonly Dictionary<long,P0Visual> buildingArt=new();
+    private readonly Dictionary<long,Label3D> buildingStars=new();
+    public int BuildingStarCount(long id)=>buildingStars.TryGetValue(id,out var label)&&label.Visible?label.Text.Length:0;
     // Immutable per-world resources; all visual instances retain their own
     // transforms, selection and lifetime. Never mutate a cached mesh/material.
     private readonly Dictionary<Vector3,BoxMesh> boxMeshes=new();
@@ -131,8 +133,7 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
         }
-        for(int i=0;i<building.PurchasedNodes;i++)
-            Box(new Vector3(0,1.08f+.12f*i,0),new Vector3(.56f,.12f,.56f),new Color("#d6b676"),root);
+        buildingStars.Add(building.Id,TierStars.Create(root,1.65f,building.PurchasedNodes));
     }
     public UpgradeResult UpgradeSelected()
     {
@@ -140,9 +141,7 @@ public partial class SettlementView : Node3D
         var result = Session.TryUpgrade(b.Id);
         if (result == UpgradeResult.Allowed)
         {
-            // Small visual marker on the existing instance, retained through relocation.
-            Box(new Vector3(0, 1.08f + .12f * b.PurchasedNodes, 0), new Vector3(.56f, .12f, .56f),
-                new Color("#d6b676"), buildingNodes[b.Id]);
+            TierStars.Update(buildingStars[b.Id],Session.BuildingAt(b.Tile)!.PurchasedNodes);
             InventoryChanged?.Invoke();
             InspectTile(b.Tile);
         }
@@ -174,6 +173,7 @@ public partial class SettlementView : Node3D
     {
         if (SelectedBuilding?.Id != expectedId || !Session.TryDemolish(expectedId)) return false;
         buildingArt.Remove(expectedId);
+        buildingStars.Remove(expectedId);
         if (buildingNodes.Remove(expectedId, out var node))
         {
             node.Visible = false;
