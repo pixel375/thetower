@@ -190,7 +190,7 @@ func _make_population(count: int,animate: bool) -> Dictionary:
 		population.add_child(model)
 		model_count+=1
 		model.position=Vector3((i%side-(side-1)*.5)*spacing,0,(floori(float(i)/side)-(side-1)*.5)*spacing)
-		var moving := _moving_nodes(model) if animate else []
+		var moving: Array = _moving_nodes(model) if animate else []
 		for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 			meshes+=1
 			if mesh.mesh!=null:
@@ -247,19 +247,19 @@ func _make_population(count: int,animate: bool) -> Dictionary:
 func _moving_nodes(model: Node3D) -> Array:
 	var moving: Array=[]
 	for player: AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
-		var root := player.get_node_or_null(player.root_node)
+		var root: Node = player.get_node_or_null(player.root_node)
 		if root==null: return [model]
 		for clip_name in player.get_animation_list():
 			var anim := player.get_animation(clip_name)
 			for i in range(anim.get_track_count()):
 				var path := anim.track_get_path(i)
-				var target := root.get_node_or_null(NodePath(path.get_concatenated_names()))
+				var target: Node = root.get_node_or_null(NodePath(path.get_concatenated_names()))
 				if target==null or not (target==model or model.is_ancestor_of(target)): return [model]
 				moving.append(target)
 	return moving
 
 func _can_batch(mesh: MeshInstance3D,moving: Array) -> bool:
-	if mesh.mesh==null or mesh.skin!=null or mesh.mesh.get_blend_shape_count()>0 or mesh.material_override!=null or not mesh.is_visible_in_tree(): return false
+	if mesh.mesh==null or mesh.skin!=null or (mesh.mesh is ArrayMesh and mesh.mesh.get_blend_shape_count()>0) or mesh.material_override!=null or mesh.material_overlay!=null or not mesh.is_visible_in_tree(): return false
 	for i in range(mesh.mesh.get_surface_count()):
 		if mesh.get_surface_override_material(i)!=null: return false
 	for node in moving:
