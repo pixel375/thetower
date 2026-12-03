@@ -40,8 +40,11 @@ set -euo pipefail
 git rev-parse HEAD > "$HOME/launch-witness"
 EOF
 cp "$(dirname "$script")/../.gitignore" "$tmp/upstream/.gitignore"
-mkdir -p "$tmp/upstream/game"
+mkdir -p "$tmp/upstream/game/i18n"
 echo fixture > "$tmp/upstream/game/Main.cs"
+cp "$script" "$tmp/upstream/scripts/install-steamos-playtest.sh"
+# Simulate an older commit which did not ignore the generated CSV sidecar.
+sed -i '\|^/game/i18n/bootstrap.csv.import$|d' "$tmp/upstream/.gitignore"
 git -C "$tmp/upstream" add .
 git -C "$tmp/upstream" commit -qm initial
 bash "$script" --install
@@ -52,29 +55,45 @@ bash "$launcher" --run
 test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
 source_dir="$HOME/.local/share/the-tower-playtest/source"
 echo 'uid://fixture' > "$source_dir/game/Main.cs.uid"
+echo '[remap]' > "$source_dir/game/i18n/bootstrap.csv.import"
 echo update > "$tmp/upstream/version.txt"
+# New remote launcher must install itself on ordinary update.
+echo '# launcher update witness' >> "$tmp/upstream/scripts/install-steamos-playtest.sh"
 git -C "$tmp/upstream" add .
 git -C "$tmp/upstream" commit -qm update
 bash "$launcher" --run
 test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
-source_dir="$HOME/.local/share/the-tower-playtest/source"
-echo dirty >> "$source_dir/version.txt"
-rm "$HOME/launch-witness"
-if bash "$launcher" --run </dev/null; then echo "dirty checkout unexpectedly launched" >&2; exit 1; fi
-test ! -e "$HOME/launch-witness"
-grep -q dirty "$source_dir/version.txt"
-git -C "$source_dir" restore version.txt
-git -C "$source_dir" commit --allow-empty -qm local
-if bash "$launcher" --run </dev/null; then echo "local commit unexpectedly launched" >&2; exit 1; fi
-test ! -e "$HOME/launch-witness"
-echo preserved > "$source_dir/local-notes.txt"
-bash "$launcher" --recover
-test ! -e "$source_dir"
+grep -q 'launcher update witness' "$launcher"
 shopt -s nullglob
+backups=("$HOME/.local/share/the-tower-playtest"/source-backup.*/source)
+test "${#backups[@]}" = 0
+test -f "$source_dir/game/i18n/bootstrap.csv.import"
+# Real edits and unknown files are preserved automatically; current main launches.
+echo dirty >> "$source_dir/version.txt"
+echo preserved > "$source_dir/local-notes.txt"
+rm "$HOME/launch-witness"
+bash "$launcher" --run
+test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
 backups=("$HOME/.local/share/the-tower-playtest"/source-backup.*/source)
 test "${#backups[@]}" = 1
 grep -q preserved "${backups[0]}/local-notes.txt"
+grep -q dirty "${backups[0]}/version.txt"
 test -f "${backups[0]}/game/Main.cs.uid"
+# Local commits are also preserved, not reset.
+git -C "$source_dir" commit --allow-empty -qm local
+local_head="$(git -C "$source_dir" rev-parse HEAD)"
+bash "$launcher" --run
+test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
+backups=("$HOME/.local/share/the-tower-playtest"/source-backup.*/source)
+test "${#backups[@]}" = 2
+found=0
+for saved in "${backups[@]}"; do
+    if [[ "$(git -C "$saved" rev-parse HEAD)" == "$local_head" ]]; then found=1; fi
+done
+test "$found" = 1
+# Explicit recovery remains available.
+bash "$launcher" --recover
+test ! -e "$source_dir"
 bash "$launcher" --run
 test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
 echo TOWER_STEAMOS_LAUNCHER_OK

@@ -20,6 +20,7 @@ obj/
 
 # Generated translations are rebuilt from committed CSV source.
 /game/i18n/*.translation
+/game/i18n/bootstrap.csv.import
 
 # Godot generates C# script UID sidecars on import; this prototype has no UID-based C# scene references.
 /game/*.cs.uid

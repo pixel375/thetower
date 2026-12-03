@@ -7,6 +7,29 @@ launcher="$HOME/.local/bin/the-tower-playtest"
 checkout="$base/source"
 die(){ printf 'The Tower: %s\n' "$*" >&2; exit 1; }
 
+preserve_checkout(){
+    [[ -d "$checkout/.git" && ! -L "$checkout" ]] || die "Unexpected checkout; refusing recovery."
+    local backup
+    backup="$(mktemp -d "$base/source-backup.XXXXXXXX")"
+    mv -- "$checkout" "$backup/source"
+    printf 'Previous checkout preserved at: %s/source\n' "$backup"
+}
+
+# Update the installed launcher atomically, even when it is currently running.
+refresh_launcher(){
+    local candidate="$1" temporary
+    [[ -f "$candidate" && ! -L "$candidate" ]] || die "Updated launcher missing."
+    bash -n "$candidate"
+    mkdir -p -- "$(dirname "$launcher")"
+    if [[ -f "$launcher" ]] && cmp -s "$candidate" "$launcher"; then return; fi
+    temporary="$(mktemp "$(dirname "$launcher")/.the-tower-playtest.XXXXXXXX")"
+    if ! install -m 0755 -- "$candidate" "$temporary" || ! mv -fT -- "$temporary" "$launcher"; then
+        rm -f -- "$temporary"
+        die "Could not refresh installed launcher."
+    fi
+    printf 'Desktop launcher updated.\n'
+}
+
 case "${1:---install}" in
 --install)
     command -v xdg-user-dir >/dev/null || die "xdg-user-dir is required in desktop mode."
@@ -17,7 +40,7 @@ case "${1:---install}" in
     [[ "$launcher" =~ ^/[a-zA-Z0-9_./\ -]+$ ]] || die "Unsupported special character in home path."
     mkdir -p -- "$(dirname "$launcher")" "$desktop" "$HOME/.local/share/applications"
     if [[ "$(realpath "$0")" != "$(realpath -m "$launcher")" ]]; then
-        install -m 0755 -- "$0" "$launcher"
+        refresh_launcher "$0"
     fi
     entry="$HOME/.local/share/applications/the-tower-playtest.desktop"
     cat > "$entry" <<EOF
@@ -41,10 +64,7 @@ EOF
     exec 9>"$base/launch.lock"
     flock -n 9 || die "Close the running game or update before recovery."
     if [[ -e "$checkout" ]]; then
-        [[ -d "$checkout/.git" && ! -L "$checkout" ]] || die "Unexpected checkout; refusing recovery."
-        backup="$(mktemp -d "$base/source-backup.XXXXXXXX")"
-        mv -- "$checkout" "$backup/source"
-        printf 'Previous checkout preserved at: %s/source\n' "$backup"
+        preserve_checkout
     fi
     printf 'Recovery complete. Launch The Tower again to clone current main.\n'
     ;;
@@ -63,19 +83,42 @@ EOF
     if [[ ! -e "$checkout" ]]; then
         git clone --single-branch --branch main -- "$repo" "$checkout"
     fi
-    [[ -d "$checkout/.git" ]] || die "Playtest source path is not a dedicated Git checkout."
+    [[ -d "$checkout/.git" && ! -L "$checkout" ]] || die "Playtest source path is not a dedicated Git checkout."
     cd "$checkout"
     [[ "$(git remote get-url origin)" == "$repo" ]] || die "Unexpected source remote; refusing update."
-    [[ "$(git branch --show-current)" == main ]] || die "Playtest checkout is not on main."
-    changes="$(git status --porcelain --untracked-files=normal)"
-    if [[ -n "$changes" ]]; then
-        printf 'Changed files:\n%s\n' "$changes" >&2
-        die "Playtest checkout has local changes. Run the installed launcher with --recover to preserve the entire checkout and start fresh."
-    fi
+    # Local excludes cover sidecars even on older commits, before a pull can
+    # install the corresponding .gitignore. Never ignore actual source edits.
+    exclude="$(git rev-parse --git-path info/exclude)"
+    mkdir -p -- "$(dirname "$exclude")"
+    for pattern in '/game/i18n/bootstrap.csv.import' '/game/i18n/*.translation' '/game/*.cs.uid' '/game/p0_assets/' '/.p0-stage-*/'; do
+        if ! grep -qxF -- "$pattern" "$exclude" 2>/dev/null; then
+            printf '\n%s\n' "$pattern" >> "$exclude"
+        fi
+    done
     git fetch --no-tags origin refs/heads/main
-    git merge-base --is-ancestor HEAD FETCH_HEAD || die "Local history is ahead or divergent; refusing to reset."
-    git merge --ff-only FETCH_HEAD
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]] || die "Source update did not reach remote main."
+    target="$(git rev-parse FETCH_HEAD)"
+    changes="$(git status --porcelain --untracked-files=normal)"
+    if [[ -n "$changes" || "$(git branch --show-current)" != main ]] || ! git merge-base --is-ancestor HEAD "$target"; then
+        printf 'Playtest checkout has local changes or diverged. Preserving it automatically.\n%s\n' "$changes"
+        cd "$base"
+        preserve_checkout
+        git clone --single-branch --branch main -- "$repo" "$checkout"
+        cd "$checkout"
+        # Remote may advance between fetch and clone. The clone is the new target.
+        target="$(git rev-parse HEAD)"
+    else
+        # A newly tracked file may collide with an ignored generated file.
+        # Git must not silently overwrite it. Preserve the old checkout instead.
+        if ! git merge --ff-only --no-overwrite-ignore "$target"; then
+            cd "$base"
+            preserve_checkout
+            git clone --single-branch --branch main -- "$repo" "$checkout"
+            cd "$checkout"
+            target="$(git rev-parse HEAD)"
+        fi
+    fi
+    [[ "$(git rev-parse HEAD)" == "$target" ]] || die "Source update did not reach remote main."
+    refresh_launcher "$checkout/scripts/install-steamos-playtest.sh"
     printf 'Starting The Tower from main commit %s\n' "$(git rev-parse --short HEAD)"
     # Reuse the repository's pinned-toolchain importer/build/launch script.
     bash scripts/dev.sh run
