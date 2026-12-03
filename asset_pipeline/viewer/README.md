@@ -72,3 +72,6 @@ After the SteamOS REF05 workflow passes, reopen the launcher/Refresh models. Sou
 
 ## A02 review tools
 Open ~/tower-build-cache/review/index.html in a browser for all 19 current reference assets, native-size icons and actual exported structural counts. inventory.json contains source and GLB hashes; review-status.json and immutable history snapshots track exact prototype review identity. These are local review records, not a release approval system. Native checks passed 46995581802. Studio v0.12 itself is unchanged in this hardening pass.
+
+## v0.13 — Performance lab
+Header button opens an independent benchmark scene. Choose requested resolution, shadows and animations, then Run 100 / 300 / 1000. The lab uses six actual reference models, full geometry, shared imported resources and fixed mixed populations. It temporarily requests an uncapped window with VSync disabled, restores prior window settings on completion, and writes a local JSON report under user://reports. Use Back to Studio to return. Frame time is wall-clock process-frame interval, not GPU-only time. Headless test outputs null graphics values. See docs/assets/A03_PERFORMANCE_LAB.md for limitations; no graphical result or LOD certification yet. Native smoke run 47005340216 pending.
