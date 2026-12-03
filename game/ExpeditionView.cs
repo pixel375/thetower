@@ -38,6 +38,8 @@ public partial class ExpeditionView : Control
     public Func<bool>? CheckpointBoundary { get; set; }
     public event Action? ReturnRequested;
     public event Action? SaveExitRequested;
+    public event Action<bool>? AutoPreferenceChanged;
+    public void SetAutoControl(bool enabled)=>auto.ButtonPressed=enabled;
     private Button? saveExitControl;
     public void ActivateSaveExitControl()=>saveExitControl?.EmitSignal(Button.SignalName.Pressed);
     private Node3D terrain = null!;
@@ -189,7 +191,13 @@ public partial class ExpeditionView : Control
         start.Pressed += () => StartWave();
         rows.AddChild(start);
         auto = new CheckButton { Text = Tr("expedition.auto") };
-        auto.Toggled += enabled => { Run.SetAuto(enabled); RefreshHud(); };
+        auto.Toggled += enabled =>
+        {
+            if(Run.IsTerminal) return;
+            Run.SetAuto(enabled);
+            AutoPreferenceChanged?.Invoke(enabled);
+            RefreshHud();
+        };
         rows.AddChild(auto);
         var speeds = new HBoxContainer();
         rows.AddChild(speeds);

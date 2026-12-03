@@ -2399,6 +2399,14 @@ foreach(string strategy in new[]{"undefended","commander-only","basic-defense"})
             Equal(beforeGold,observation.Inventory.Get("gold").Quantity,"failed observation wave no gold");
             Equal(beforeXp,observation.Experience,"failed observation wave no XP");
         }
+        else if(strategy=="undefended")
+        {
+            // Owner decision A: survival, not kill participation, qualifies.
+            var full=ExpeditionRewardPreview.Wave(run.Headquarters);
+            Equal(beforeGold+full.Resources,observation.Inventory.Get("gold").Quantity,"undefended survived wave earns full gold");
+            Equal(beforeXp+full.Xp,observation.Experience,"undefended survived wave earns full XP");
+            Equal(0,run.Towers.Count,"undefended wave no deployments");
+        }
         Console.WriteLine($"TOWER_BALANCE_BASELINE strategy={strategy} encounter={index+1} ticks={ticks} healthBefore={beforeHealth} healthAfter={run.Health} coins={run.Coins} kills={run.Towers.Sum(t=>t.Kills)} gold={observation.Inventory.Get("gold").Quantity} xp={observation.Experience} phase={run.Phase}");
     }
     var phase=run.Phase;

@@ -76,6 +76,41 @@ public partial class Main : Control
                 return;
             }
         }
+        string? preferencePath=smoke?null:ProjectSettings.GlobalizePath(qaMode==null
+            ?"user://wave-preference-v1.txt":$"user://qa-wave-preference-{qaId}.txt");
+        bool autoPreference=session.OwnedExpedition?.Auto??false;
+        if(preferencePath!=null)
+        {
+            try
+            {
+                if(System.IO.File.Exists(preferencePath))
+                {
+                    string stored=System.IO.File.ReadAllText(preferencePath);
+                    if(stored=="auto") autoPreference=true;
+                    else if(stored=="manual") autoPreference=false;
+                    else GD.PushWarning("Invalid local wave preference; using safe default or restored run.");
+                }
+            }
+            catch(System.Exception ex) when(ex is System.IO.IOException or System.UnauthorizedAccessException)
+            { GD.PushWarning("Local wave preference could not be read."); }
+        }
+        void SetAutoPreference(bool enabled)
+        {
+            autoPreference=enabled;
+            if(preferencePath==null) return;
+            string staging=preferencePath+".tmp";
+            try
+            {
+                using(var stream=new System.IO.FileStream(staging,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.None))
+                {
+                    stream.Write(System.Text.Encoding.ASCII.GetBytes(enabled?"auto":"manual"));
+                    stream.Flush(flushToDisk:true);
+                }
+                System.IO.File.Move(staging,preferencePath,true);
+            }
+            catch(System.Exception ex) when(ex is System.IO.IOException or System.UnauthorizedAccessException)
+            { GD.PushWarning("Local wave preference could not be saved."); }
+        }
         var world = new SettlementView { Session = session };
         AddChild(world);
         if(!smoke)
@@ -916,6 +951,7 @@ public partial class Main : Control
             closing.ProgressChanged -= SyncOwnedRewards;
             closing.CheckpointBoundary=null;
             closing.SaveExitRequested -= SafeExit;
+            closing.AutoPreferenceChanged -= SetAutoPreference;
             RemoveChild(closing);
             closing.QueueFree();
             world.SetWorldInteraction(true);
@@ -930,6 +966,7 @@ public partial class Main : Control
             if (expedition != null) return;
             var owned=session.BeginStarterExpedition(expeditionTier.Selected+1);
             if(owned==null) return;
+            owned.SetAuto(autoPreference);
             ShowOwnedExpedition(owned);
             Persist();
         }
@@ -948,6 +985,7 @@ public partial class Main : Control
             expedition.CheckpointBoundary=SaveWaveBoundary;
             expedition.ReturnRequested += CloseExpedition;
             expedition.SaveExitRequested += SafeExit;
+            expedition.AutoPreferenceChanged += SetAutoPreference;
             AddChild(expedition);
         }
         expeditionButton.Pressed += OpenExpedition;
@@ -1003,7 +1041,7 @@ public partial class Main : Control
                     Require(seeded.PlaceTower(new BattlefieldPoint(4000,1500))==TowerPlacementResult.Allowed,"deploy ordinary tower");
                     if(qaMode=="crash-seed")
                     {
-                        seeded.Run.SetAuto(true);
+                        seeded.SetAutoControl(true);
                         Require(seeded.StartWave(),"start automatic wave");
                         for(int tick=0;tick<1000 && seeded.Run.CompletedEncounters==0;tick++)
                             seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
@@ -1032,6 +1070,7 @@ public partial class Main : Control
                     Require(seeded.StartWave(),"start second wave");
                     seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
                     Require(seeded.Run.EncounterTick==13 && seeded.Run.Phase==ExpeditionPhase.Active,"mid-wave checkpoint");
+                    seeded.SetAutoControl(true);
                     seeded.ActivateSaveExitControl();
                     return;
                 }
@@ -1043,7 +1082,8 @@ public partial class Main : Control
                     Require(crashRun.Run.CompletedEncounters==1 && crashRun.Run.EncounterTick==0 && crashRun.Run.Speed==0 && crashRun.Run.Auto,"crash recovered last wave boundary not unsaved ticks");
                     Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20 && !session.SyncExpeditionRewards(),"crash bank restored exactly once");
                     Require(crashRun.RenderedTowers==2 && crashRun.RenderedEnemies==0,"crash checkpoint visuals");
-                    crashRun.Run.SetAuto(false);crashRun.SetSpeed(1);
+                    Require(autoPreference,"auto preference persisted independently after crash");
+                    crashRun.SetAutoControl(false);crashRun.SetSpeed(1);
                     crashRun.AdvancePreview(System.TimeSpan.FromSeconds(30));
                     Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"crash resumed wave bank once");
                     crashRun.ActivateReturnControl();crashRun.ConfirmWithdrawalControl();crashRun.ActivateReturnControl();
@@ -1058,6 +1098,8 @@ public partial class Main : Control
                     Require(expedition!=null,"restored battlefield");
                     var restored=expedition!;
                     Require(restored.Run.EncounterTick==13 && restored.Run.Speed==0 && restored.Run.Phase==ExpeditionPhase.Active,"paused exact checkpoint");
+                    Require(autoPreference && restored.Run.Auto,"auto preference and checkpoint survive restart");
+                    restored.SetAutoControl(false);
                     Require(restored.RenderedTowers==2 && restored.RenderedEnemies==restored.Run.ActiveEnemies.Count,"restored battle visuals");
                     Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20 && !session.SyncExpeditionRewards(),"no repeated reward");
                     Require(restored.PlaceTower(new BattlefieldPoint(6000,4500),StarterCommander.Id)==TowerPlacementResult.CommanderAlreadyPlaced,"no second commander");
@@ -1068,6 +1110,7 @@ public partial class Main : Control
                     SafeExit();return;
                 }
                 Require(recovered && !session.ManagementLocked,"corrupt primary restored valid backup");
+                Require(!autoPreference,"manual preference survives another restart independently of backup");
                 Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"backup preserves banked progress");
                 Require(world.RenderedExtractionBuildings==2,"backup restored buildings");
                 SafeExit();return;
@@ -1407,6 +1450,11 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            battlefield.SetAutoControl(true);
+            if(!autoPreference || !battlefield.Run.Auto)
+            {
+                GD.PushError("Auto preference UI toggle smoke failed.");GetTree().Quit(1);return;
+            }
             int beforeConfirmTick=battlefield.Run.EncounterTick;
             var beforeConfirmRisk=battlefield.Run.AtRiskRewards;
             battlefield.ActivateReturnControl();
@@ -1443,6 +1491,11 @@ public partial class Main : Control
             }
             expeditionButton.EmitSignal(Button.SignalName.Pressed);
             var linkedBattle=expedition;
+            if(linkedBattle==null || !linkedBattle.Run.Auto)
+            {
+                GD.PushError("Auto preference across expedition smoke failed.");GetTree().Quit(1);return;
+            }
+            linkedBattle.SetAutoControl(false);
             if(linkedBattle==null || !linkedBattle.StartWave())
             {
                 GD.PushError("Connected expedition reentry failed.");
