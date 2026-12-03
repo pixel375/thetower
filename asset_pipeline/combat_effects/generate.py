@@ -147,9 +147,9 @@ def main():
         (work/"project.godot").write_text('config_version=5\n[application]\nconfig/name="Combat effect validation"\n')
         (work/"probe.gd").write_bytes(Path(__file__).with_name("probe.gd").read_bytes())
         env=dict(os.environ,TOWER_EFFECT_DIR=str(folder),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
-        result=subprocess.run([a.godot,"--headless","--path",str(work),"--script","res://probe.gd"],env=env,check=True,timeout=100,capture_output=True,text=True)
+        result=subprocess.run([a.godot,"--headless","--path",str(work),"--script","res://probe.gd"],env=env,check=False,timeout=100,capture_output=True,text=True)
         print(result.stdout);print(result.stderr)
-        assert "P5_EFFECT_IMPORT_OK count=21 frames=168" in result.stdout and "SCRIPT ERROR" not in result.stderr
+        assert result.returncode==0 and "P5_EFFECT_IMPORT_OK count=21 frames=168" in result.stdout and "SCRIPT ERROR" not in result.stderr
         for e in entries:e["atlas_sha256"]=sha((folder/e["atlas"]).read_bytes())
         (folder/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         # Rasterized atlas bytes are included in the immutable identity.
