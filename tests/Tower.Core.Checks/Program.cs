@@ -2628,6 +2628,33 @@ try
     Equal((int)ManufacturingStatus.TargetReached,(int)componentReloaded.CheckManufacturing(factory),"plate target reached");
     var forgedFactory=new SettlementSaveStore(HistoricalSave(componentPath,Path.Combine(fuelDir,"invalid-v11.json"),11));
     Throws<InvalidDataException>(()=>forgedFactory.Load(),"old schema cannot claim factory");
+
+    // Exercise the complete live chain concurrently, from actual extraction
+    // and previously earned stock. No direct inventory mutations or grants.
+    Equal((int)BuildResult.Allowed,(int)componentReloaded.TryBuild("oil-pump",new(15,1)),"mixed chain restart pump");
+    Equal(true,componentReloaded.TrySetManufacturingOrder(smeltId,"smelt-copper",ProductionMode.Continuous,0),"mixed chain smelting");
+    Equal(true,componentReloaded.TrySetManufacturingOrder(factory,"make-copper-wire",ProductionMode.TargetInventory,4),"mixed chain wire target");
+    Equal(true,componentReloaded.TrySetProductionMode(refinery,ProductionMode.TargetInventory,8),"mixed chain fuel target");
+    string mixedPath=Path.Combine(fuelDir,"mixed-chain.json");
+    var mixedStore=new SettlementSaveStore(mixedPath);
+    Equal(1L,mixedStore.Save(componentReloaded,offlineAnchor,0),"mixed chain checkpoint");
+    var mixedOnline=mixedStore.Load()!.Session;
+    var mixedOffline=mixedStore.Load()!.Session;
+    for(int sec=0;sec<600;sec++)mixedOnline.AdvanceOneSecond();
+    var mixedReport=mixedOffline.AdvanceOffline(600);
+    Equal(mixedOnline.Fingerprint(),mixedOffline.Fingerprint(),"all live chains online/offline parity");
+    Equal(600L,mixedReport.SimulatedSeconds+mixedReport.SkippedIdleSeconds,"mixed chain elapsed accounting");
+    Equal(4L,mixedOffline.Inventory.Get("copper-wire").Quantity,"mixed wire exact target");
+    Equal(8L,mixedOffline.Inventory.Get("refined-fuel").Quantity,"mixed fuel exact target");
+    Equal(1L,mixedOffline.Inventory.Get("iron-plate").Quantity,"prior component unchanged");
+    Equal(true,mixedReport.FullMaterials.Contains("copper-wire") && mixedReport.FullMaterials.Contains("refined-fuel"),"both storage bottlenecks reported");
+    Equal(true,mixedOffline.Inventory.Materials.Values.All(x=>x.Quantity>=0 &&
+        (x.Capacity is not long cap || x.Quantity<=cap)),"combined chain stock conserved within capacity");
+    Equal((int)ManufacturingStatus.TargetReached,(int)mixedOffline.CheckManufacturing(factory),"mixed component target status");
+    Equal((int)ManufacturingStatus.TargetReached,(int)mixedOffline.CheckManufacturing(refinery),"mixed fuel target status");
+    Equal(true,mixedReport.SkippedIdleSeconds>0,"fully stalled mixed chain skips idle time");
+    Equal(2L,mixedStore.Save(mixedOffline,offlineAnchor.AddSeconds(600),1),"mixed settled checkpoint");
+    Equal(mixedOffline.Fingerprint(),mixedStore.Load()!.Session.Fingerprint(),"mixed chain durable recovery");
 }
 finally{if(Directory.Exists(fuelDir))Directory.Delete(fuelDir,true);}
 

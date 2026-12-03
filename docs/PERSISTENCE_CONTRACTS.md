@@ -64,3 +64,6 @@ Schema 11 verified: run 47188178414 passed both platforms, 10,785 core assertion
 
 ### Schema 12 — first manufactured components
 Exact schema 11 industry v16/material v7 migrates to industry v17/material v8 with zero copper wire and iron plate, preserving selected recipes, fuel stock, credits and existing industry. Reject historical factory records or future component stock; capacity derived from authored crafted stock and warehouses. Native verification pending.
+
+
+Schema 12 verified on native run 47189755086, both platforms (10,808 core assertions, manufacturing plant, native persistence and crash recovery). Consolidated mixed-chain save/online/offline test added; verification pending. No schema change in QC pass.

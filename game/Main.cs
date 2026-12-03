@@ -216,9 +216,13 @@ public partial class Main : Control
         stockPanel.Visible = false;
         var pinLabels = new System.Collections.Generic.Dictionary<string, Label>();
         var pinNames = new System.Collections.Generic.Dictionary<string, string>();
-        var stockRows = new VBoxContainer();
+        // The growing resource catalog must remain accessible on small screens.
+        var stockScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            FollowFocus=true, SizeFlagsVertical=SizeFlags.ExpandFill };
+        stockPanel.AddChild(stockScroll);
+        var stockRows = new VBoxContainer { SizeFlagsHorizontal=SizeFlags.ExpandFill };
         stockRows.AddThemeConstantOverride("separation", 8);
-        stockPanel.AddChild(stockRows);
+        stockScroll.AddChild(stockRows);
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
@@ -847,9 +851,13 @@ public partial class Main : Control
         // Position detail panels below the current HUD height, not a fixed viewport pixel.
         void PositionInventory()
         {
-            stockPanel.OffsetTop = hud.Position.Y + hud.Size.Y + 8;
-            stockPanel.OffsetBottom = stockPanel.OffsetTop;
+            // Leave room above the build toggle, and preserve a usable viewport
+            // even when the player pins many resources in the HUD.
+            float bottom=System.Math.Max(120,Size.Y-76);
+            stockPanel.OffsetTop=System.Math.Min(hud.Position.Y+hud.Size.Y+8,bottom-100);
+            stockPanel.OffsetBottom=bottom;
         }
+        Resized += PositionInventory;
         hud.Resized += PositionInventory;
         PositionInventory();
         var statistics = new AcceptDialog { Title = Tr("settlement.statistics") };
@@ -1218,6 +1226,8 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
+            stockRows.GetParent()==stockScroll && stockScroll.GetParent()==stockPanel && stockScroll.FollowFocus &&
+            stockPanel.OffsetBottom-stockPanel.OffsetTop>=100 &&
             tracked.GetChildCount() == 14 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
@@ -2002,6 +2012,7 @@ public partial class Main : Control
                 RefundText(new MaterialAmount[]{new("processed-stone",1)})!="Processed stone 1")
             {GD.PushError("Generic industrial material cost/refund smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_GENERIC_CONSTRUCTION_COST_OK");
+            GD.Print("TOWER_INDUSTRIAL_INVENTORY_SCROLL_OK");
             world.SetWorldInteraction(true);
             // Exercise the actual settlement management controls, rather than
             // only applying production orders through the isolated core fixture.
