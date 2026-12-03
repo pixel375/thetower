@@ -3051,5 +3051,80 @@ Throws<OverflowException>(()=>SettlementPower.Balance(new[]{new PowerDemand(1,lo
 Throws<ArgumentOutOfRangeException>(()=>SettlementPower.ScaleWork(1,1000001),"invalid efficiency rejected");
 Throws<ArgumentOutOfRangeException>(()=>SettlementPower.ScaleWork(1,1,1000000),"invalid work remainder rejected");
 Throws<ArgumentOutOfRangeException>(()=>SettlementPower.ScaleWork(-1,1),"negative work rejected");
+// Isolated fuel dispatch fixtures. Inventory credits below are test inputs,
+// not live grants. Actual gameplay will supply earned stock and authored rates.
+var dispatchStock=SettlementInventory.CreateNew().TryBatch([], [new("coal",3)])!;
+var coalGenerators=new FuelGenerator[]{new(9,"coal",60,40),new(3,"coal",60,40)};
+var dispatchIdle=PowerFuelDispatch.Plan(dispatchStock,Array.Empty<PowerDemand>(),0,coalGenerators);
+Equal(0L,dispatchIdle.Delivery.Served,"idle generation zero");
+Equal(0,dispatchIdle.Debits.Count,"idle fuel debit zero");
+Equal(true,ReferenceEquals(dispatchStock,dispatchIdle.ProjectedInventory),"idle inventory unchanged");
+var dispatchRenew=PowerFuelDispatch.Plan(dispatchStock,powerDemands,110,coalGenerators);
+Equal(0,dispatchRenew.Debits.Count,"renewables avoid fuel debit");
+Equal(100L,dispatchRenew.Delivery.RenewableUsed,"renewables cover load");
+var dispatchMixed=PowerFuelDispatch.Plan(dispatchStock,powerDemands,50,coalGenerators);
+Equal(50L,dispatchMixed.Delivery.FuelRequested,"dispatch residual load only");
+Equal(3L,dispatchMixed.Generators[0].FacilityId,"stable ID dispatch order");
+Equal(50L,dispatchMixed.Generators[0].Generated,"first generator partial load");
+Equal(2L,dispatchMixed.Generators[0].FuelDebited,"whole fuel debit covers generated load");
+Equal(30L,dispatchMixed.Generators[0].NextCredit,"unconsumed fuel equivalent retained");
+Equal(0L,dispatchMixed.Generators[1].Generated,"no surplus fuel generation");
+Equal(1L,dispatchMixed.ProjectedInventory.Get("coal").Quantity,"exact shared fuel debit");
+Equal(3L,dispatchStock.Get("coal").Quantity,"planner never mutates input");
+var dispatchReverse=PowerFuelDispatch.Plan(dispatchStock,powerDemands.Reverse(),50,coalGenerators.Reverse());
+Equal(dispatchMixed.Delivery,dispatchReverse.Delivery,"dispatch input order independent");
+Equal(true,dispatchMixed.Generators.SequenceEqual(dispatchReverse.Generators),"generator order independent");
+var dispatchNext=PowerFuelDispatch.Plan(dispatchMixed.ProjectedInventory,new[]{new PowerDemand(1,30)},0,
+    new[]{coalGenerators[1] with {Credit=dispatchMixed.Generators[0].NextCredit},coalGenerators[0]});
+Equal(30L,dispatchNext.Delivery.Served,"prepaid fuel supplies next load");
+Equal(0,dispatchNext.Debits.Count,"partial fuel not double charged");
+Equal(0L,dispatchNext.Generators[0].NextCredit,"prepaid fuel exhausted");
+var dispatchReserve=PowerFuelDispatch.Plan(dispatchStock,powerDemands,0,coalGenerators,
+    new Dictionary<string,long>{{"coal",2}});
+Equal(40L,dispatchReserve.Delivery.Served,"reserved stock not burned");
+Equal(400000,dispatchReserve.Delivery.Efficiency,"fuel shortage common efficiency");
+Equal(2L,dispatchReserve.ProjectedInventory.Get("coal").Quantity,"protected fuel stock");
+Equal(0L,dispatchReserve.Generators[1].AffordableAtTurn,"no shared fuel double spend");
+var dispatchCreditOnly=PowerFuelDispatch.Plan(SettlementInventory.CreateNew(),powerDemands,0,
+    new[]{new FuelGenerator(1,"coal",60,40,19)});
+Equal(19L,dispatchCreditOnly.Delivery.Served,"only prepaid fuel after depletion");
+Equal(0,dispatchCreditOnly.Debits.Count,"no stock means no debit");
+var dispatchCreditIdle=PowerFuelDispatch.Plan(SettlementInventory.CreateNew(),Array.Empty<PowerDemand>(),0,
+    new[]{new FuelGenerator(1,"coal",60,40,19)});
+Equal(19L,dispatchCreditIdle.Generators[0].NextCredit,"idle preserves unconsumed fuel");
+var dispatchOtherStock=dispatchStock.AddWarehouseCapacity(MaterialCategory.Liquid,8).TryBatch([], [new("refined-fuel",2)])!;
+var dispatchOther=PowerFuelDispatch.Plan(dispatchOtherStock,powerDemands,0,
+    new[]{new FuelGenerator(1,"coal",40,40),new FuelGenerator(2,"refined-fuel",80,60)});
+Equal(100L,dispatchOther.Delivery.Served,"mixed fuels cover load");
+Equal(2L,dispatchOther.ProjectedInventory.Get("coal").Quantity,"coal debit separate");
+Equal(1L,dispatchOther.ProjectedInventory.Get("refined-fuel").Quantity,"liquid fuel debit separate");
+var dispatchLargeStock=SettlementInventory.CreateNew().WithCapacity("coal",long.MaxValue).TryBatch([], [new("coal",long.MaxValue)])!;
+var dispatchLarge=PowerFuelDispatch.Plan(dispatchLargeStock,new[]{new PowerDemand(1,long.MaxValue)},0,
+    new[]{new FuelGenerator(1,"coal",long.MaxValue,long.MaxValue)});
+Equal(long.MaxValue,dispatchLarge.Delivery.Served,"dispatch large arithmetic safe");
+Equal(1L,dispatchLarge.Debits.Single().Quantity,"large fuel ratio exact");
+long dispatchTotal=0,dispatchPaid=0,dispatchCarry=0;
+var dispatchSeriesStock=dispatchStock;
+for(int n=0;n<12;n++)
+{
+    var tick=PowerFuelDispatch.Plan(dispatchSeriesStock,new[]{new PowerDemand(1,7)},0,
+        new[]{new FuelGenerator(1,"coal",60,40,dispatchCarry)});
+    dispatchSeriesStock=tick.ProjectedInventory;
+    dispatchTotal+=tick.Delivery.Served;
+    dispatchPaid+=tick.Generators[0].FuelDebited;
+    dispatchCarry=tick.Generators[0].NextCredit;
+    Equal(dispatchPaid*40,dispatchTotal+dispatchCarry,"cumulative fuel conservation");
+}
+Equal(84L,dispatchTotal,"repeated partial output");
+Equal(3L,dispatchPaid,"fractional demand cumulative debit");
+Equal(36L,dispatchCarry,"fractional fuel remaining");
+Throws<ArgumentException>(()=>PowerFuelDispatch.Plan(dispatchStock,powerDemands,0,
+    new[]{coalGenerators[0],coalGenerators[0]}),"duplicate generator rejected");
+Throws<ArgumentException>(()=>PowerFuelDispatch.Plan(dispatchStock,powerDemands,0,
+    new[]{new FuelGenerator(1,"gold",10,10)}),"expedition currency not fuel");
+Throws<ArgumentException>(()=>PowerFuelDispatch.Plan(dispatchStock,powerDemands,0,
+    new[]{new FuelGenerator(1,"coal",10,10,10)}),"invalid prepaid credit rejected");
+Throws<ArgumentException>(()=>PowerFuelDispatch.Plan(dispatchStock,powerDemands,0,coalGenerators,
+    new Dictionary<string,long>{{"coal",-1}}),"negative reserve rejected");
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

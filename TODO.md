@@ -1050,3 +1050,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Manufacturing Plant run 47189755086 passed both native platforms (10,808 assertions). Consolidated industrial mixed-chain test and bounded scrolling inventory committed; native verification pending. Next isolated electricity model and dispatch preparation, not yet live generation.
 
 - Industrial QC 47191317905 passed both platforms (10,825 assertions; combined chain, inventory-scroll smoke, persistence). Isolated electricity capacity/efficiency foundation implemented; native verification pending. Next fuel dispatch, shared stock contention, powered work state and integration; no live generators yet.
+
+- Electricity foundation 47197931965 passed both native platforms (10,861 assertions). Isolated fuel dispatch with exact debit/carry, shared stock and protected reserves added; native verification pending. Next industrial contention and integrated powered production state. No live generator definitions or save changes yet.

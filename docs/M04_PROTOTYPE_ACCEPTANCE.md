@@ -245,3 +245,8 @@ Run 47189755086 on 71baa3f4 passed native SteamOS and Windows, 10,808 core asser
 ## M04.03 — isolated electricity foundation
 
 Run 47191317905 on 11f377fb passed both native platforms, 10,825 core assertions, inventory-scroll smoke, mixed industrial chain parity and crash recovery. Add pure SettlementPower capacity ledger and conservative common efficiency, renewable-first residual fuel request, and fixed-denominator fractional work arithmetic. Validate zero demand, shortage, restoration, surplus, ordering, extreme integer bounds and partition invariance. No live power requirement, resource debit, generator or save format change. Native CI pending. Next fuel dispatch accounting before live integration, following G-04–G-09. Physical inventory layout review still outstanding.
+
+
+## M04.03 — isolated generator dispatch and fuel accounting
+
+Run 47197931965 on c03db935 passed SteamOS and Windows, 10,861 core assertions, inventory scroll and native recovery. Add pure renewable-first residual load dispatch, stable generator ID order, shared opening fuel and protected reserves, exact whole-unit debit with generator-local remaining fuel equivalent. Test idle, renewable-covered demand, partial load, depleted fuel, distinct fuels, shared stock, cumulative conservation, ordering and extreme arithmetic. No live generators, save schema, balance or fuel consumption changes. Native CI pending. Next reconcile industrial contention, active demand and powered work with this dispatcher before live activation.

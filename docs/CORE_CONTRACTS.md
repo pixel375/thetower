@@ -22,3 +22,6 @@ Owner clarification REV-04/A (2026-12-02): the practical integrity criterion is 
 
 ## Electricity capacity foundation (isolated)
 SettlementPower computes an integer capacity ledger with renewable-first dispatch request, no demand means no dispatch, common conservative millionth-scale efficiency, and bounded fractional work carry. FuelAvailable is caller-supplied affordable capacity, not raw nameplate; FuelRequested is a request only, never a debit or grant. No live reducer, schema, generator content or fuel accounting yet. See docs/POWER_FOUNDATION.md.
+
+
+PowerFuelDispatch is a pure projected single-second fuel ledger. Stable ID order, shared opening fuel, optional protected stock, actual residual load only. Whole-unit debit plus bounded generator-local unused fuel equivalent preserves exact cumulative fuel accounting; no grid storage. Projected inventory and credit changes must later be committed atomically with production. Rates/dispatch order provisional; no live caller or schema change.
