@@ -53,7 +53,8 @@ class Prototype(Facility):
             self.beam("Front post",(x,.25,.14),(x,.25,.64),.08,.08,"wood")
         self.box("Workshop back wall",(0,-.27,.40),(.63,.10,.51),"wood_light",bevel=.025)
         for side in (-1,1):
-            self.beam("Broad roof wing",(0,-.02,.83),(side*.38,-.02,.62),.075,.74,"teal",bevel=.018)
+            roof=self.box("Broad roof wing",(side*.19,-.02,.725),(.44,.74,.075),"teal",bevel=.018)
+            roof.rotation_euler.y=side*.505
         self.box("Saw bench",(0,.10,.33),(.55,.41,.17),"wood_dark",bevel=.024)
         pivot=self.pivot("work_control",(0,.13,.43))
         self.cylinder("Circular saw",(0,0,0),.145,.025,"steel",pivot,axis=(0,1,0),sides=24,bevel=.002)
@@ -66,7 +67,8 @@ class Prototype(Facility):
         self.plinth("warehouse")
         self.box("Finished materials hall",(0,-.12,.40),(.72,.51,.51),"wood_light",bevel=.035)
         for side in (-1,1):
-            self.beam("Sloping warehouse roof",(0,-.05,.85),(side*.40,-.05,.61),.09,.78,"teal",bevel=.025)
+            roof=self.box("Sloping warehouse roof",(side*.20,-.05,.73),(.46,.78,.09),"teal",bevel=.025)
+            roof.rotation_euler.y=side*.54
         self.box("Open loading door",(0,.15,.39),(.33,.04,.37),"wood_dark",bevel=.025)
         for x in (-.25,.25):
             self.box("Processed pallet",(x,.27,.19),(.24,.24,.09),"wood_dark",bevel=.012)
