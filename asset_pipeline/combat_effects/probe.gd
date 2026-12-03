@@ -35,7 +35,10 @@ func _run() -> void:
 			if bounds.size.x<8 or bounds.size.y<8:
 				_fail("Empty effect frame "+path)
 				return
-			var digest := HashingContext.hash(HashingContext.HASH_SHA256,image.get_data()).hex_encode()
+			var ctx := HashingContext.new()
+			ctx.start(HashingContext.HASH_SHA256)
+			ctx.update(image.get_data())
+			var digest := ctx.finish().hex_encode()
 			hashes[digest]=true
 			atlas.blit_rect(image,Rect2i(0,0,128,128),Vector2i(i*128,0))
 			count+=1
