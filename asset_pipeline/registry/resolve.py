@@ -3,7 +3,7 @@ import argparse, hashlib, json, re, os, tempfile
 from pathlib import Path
 from collections import defaultdict
 
-ID=re.compile(r"[a-z][a-z0-9-]*\.[a-z0-9]+(?:-[a-z0-9]+)*\.(?:model|icon|sprite|sound)(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?")
+ID=re.compile(r"[a-z][a-z0-9-]*\.[a-z0-9]+(?:-[a-z0-9]+)*\.(?:model|icon|sprite|sound|music)(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?")
 HEX=re.compile(r"[0-9a-f]{64}")
 def require(cond,msg):
     if not cond:raise ValueError(msg)
@@ -47,7 +47,7 @@ def main():
             if bind:
                 require(bind not in bindings,f"Duplicate binding {bind}")
                 bindings[bind]=row["id"]
-    for kind,field in (("resource_icons","icons"),("ui_icons","icons"),("effects","effects"),("sounds","sounds")):
+    for kind,field in (("resource_icons","icons"),("ui_icons","icons"),("effects","effects"),("sounds","sounds"),("music","tracks")):
         by_catalog=defaultdict(list)
         for row in source[kind]:by_catalog[row["catalog"]].append(row)
         for cat,rows in by_catalog.items():
@@ -60,8 +60,11 @@ def main():
                 path=e["file"] if kind!="effects" else e["atlas"]
                 sha=e["sha256"] if kind!="effects" else e["atlas_sha256"]
                 add(row["id"],cat,ptr,folder,folder/path,sha,legacy,e.get("display_name",legacy.replace("-"," ").title()))
-                if kind=="sounds":
+                if kind in ("sounds","music"):
                     for field_name in ("sample_rate","channels","frames","format","loop"):
+                        resolved[row["id"]][field_name]=e[field_name]
+                if kind=="music":
+                    for field_name in ("bpm","loop_begin","loop_end"):
                         resolved[row["id"]][field_name]=e[field_name]
                 if kind=="effects":
                     resolved[row["id"]]["frame_count"]=e["frame_count"]

@@ -2024,5 +2024,35 @@
       "id": "audio.chest-opening.sound",
       "catalog": "sound-catalog"
     }
+  ],
+  "music": [
+    {
+      "id": "audio.settlement-background.music",
+      "catalog": "music-catalog"
+    },
+    {
+      "id": "audio.industrial-settlement-background.music",
+      "catalog": "music-catalog"
+    },
+    {
+      "id": "audio.advanced-settlement-background.music",
+      "catalog": "music-catalog"
+    },
+    {
+      "id": "audio.expedition-background.music",
+      "catalog": "music-catalog"
+    },
+    {
+      "id": "audio.boss-battle.music",
+      "catalog": "music-catalog"
+    },
+    {
+      "id": "audio.victory.music",
+      "catalog": "music-catalog"
+    },
+    {
+      "id": "audio.defeat.music",
+      "catalog": "music-catalog"
+    }
   ]
 }

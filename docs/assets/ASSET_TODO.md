@@ -349,5 +349,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P5.07 audio cues
 - [x] 20 original deterministic procedural sound candidates (15 combat, five interface/reward). Mono PCM16 WAV at 44.1kHz, non-looping, bounded peaks and edge fades. Separate sound-catalog; 412 registry IDs.
-- [ ] Verify native WAV import, combined regressions and registry. Listening/mixing approval and game playback remain open.
+- [x] Native run 47172378685 passed WAV import, combined regressions and 412-ID registry. Listening/mixing approval and game playback remain open.
 - [ ] P5.08 optional original music sketches; no final soundtrack approval implied.
+
+## P5.08 optional music sketches
+- [x] Seven original procedural stereo PCM16 WAV candidates; five short background loop sketches and two one-shot result cues. Separate music-catalog, explicit frame loop metadata, 419 registry IDs.
+- [ ] Verify native import/loop configuration and complete registry. Listening, musical continuity, final arrangement, mixing and owner approval remain open; not automatically enabled in game.
+- [ ] Consolidated asset quality-control pass, then bounded art refinement and runtime handoff. Retain original P0 bindings and do not merge the assets branch wholesale.
