@@ -34,7 +34,7 @@ public sealed record ManufacturingBatchPlan(IReadOnlyList<long> SelectedIds,
 /// batch, no same-round reuse of newly produced ingredients, and no state changes.
 /// Optional bounded carry credits improve whole-batch rounding across rounds.
 /// Connected to the current one-recipe settlement. General multi-batch
-/// scheduling, power and complex competing target policies remain open.</summary>
+/// scheduling, power and globally optimal mixed-order scheduling remain open.</summary>
 public static class ManufacturingBatchPlanner
 {
     // Fractional entitlement carried between planning rounds, never actual
@@ -92,11 +92,24 @@ public static class ManufacturingBatchPlanner
             .ToDictionary(g=>g.Key,g=>g.Sum(x=>(decimal)x.Quantity),StringComparer.Ordinal);
         var outputDemand=eligible.GroupBy(d=>d.Recipe.Output.ResourceId,StringComparer.Ordinal)
             .ToDictionary(g=>g.Key,g=>(decimal)g.Count(),StringComparer.Ordinal);
+        // Nested constraints for inventory-target orders. For each output,
+        // requests with targets at or below T cannot collectively produce
+        // more than T minus opening stock. Higher targets may use remaining
+        // capacity; continuous/quantity orders do not have a target ceiling.
+        var targetGroups=eligible.Where(d=>d.Mode==ProductionMode.TargetInventory)
+            .GroupBy(d=>d.Recipe.Output.ResourceId,StringComparer.Ordinal)
+            .ToDictionary(g=>g.Key,g=>g.Select(d=>d.Units).Distinct().OrderBy(x=>x)
+                .Select(target=>(Target:target,
+                    Budget:Math.Max(0,target-inventory.Get(g.Key).Quantity),
+                    Count:g.Count(d=>d.Units<=target))).ToArray(),StringComparer.Ordinal);
         bool Contested(ManufacturingBatchDemand d)
         {
             if(d.Recipe.Inputs.Any(x=>inputDemand[x.ResourceId]>InputBudget(x.ResourceId)))return true;
             var stock=inventory.Get(d.Recipe.Output.ResourceId);
-            return stock.Capacity is long capacity && outputDemand[stock.Id]>(decimal)capacity-stock.Quantity;
+            if(stock.Capacity is long capacity && outputDemand[stock.Id]>(decimal)capacity-stock.Quantity)return true;
+            return d.Mode==ProductionMode.TargetInventory &&
+                targetGroups.TryGetValue(stock.Id,out var groups) &&
+                groups.Any(g=>g.Target>=d.Units && g.Count>g.Budget);
         }
         // Fractional ideals are scheduling weights, not reservations or a grant.
         // Input and output constraints have separate budgets so generated
@@ -120,6 +133,14 @@ public static class ManufacturingBatchPlanner
                 budgets[key]=Math.Max(0,limit-output.Quantity);
                 constraints.Add(key,1);
             }
+            if(demand.Mode==ProductionMode.TargetInventory && targetGroups.TryGetValue(output.Id,out var targetLimits))
+                foreach(var group in targetLimits)
+                {
+                    if(group.Target<demand.Units)continue;
+                    string key="target/"+output.Id+"/"+group.Target.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    budgets[key]=group.Budget;
+                    constraints.Add(key,1);
+                }
             requests.Add(demand.FacilityId,constraints);
         }
         var ideal=ProportionalBatchShares.Calculate(requests,budgets);
@@ -133,19 +154,26 @@ public static class ManufacturingBatchPlanner
             (fairnessCredits!=null && fairnessCredits.TryGetValue(d.FacilityId,out int credit)?credit:0)+ideal[d.FacilityId]);
         var priority=fairnessCredits==null?eligible:eligible.OrderByDescending(d=>scores[d.FacilityId]).ToArray();
         var selected=new List<long>();
+        // Gross production, separate from projected net stock. Consuming
+        // existing stock during this round cannot reopen target headroom.
+        var producedThisRound=new Dictionary<string,long>(StringComparer.Ordinal);
         var projected=inventory;
         long nextCursor=cursor;
         bool advanced=false;
         foreach(var d in priority)
         {
             var recipe=d.Recipe;
+            long produced=producedThisRound.GetValueOrDefault(recipe.Output.ResourceId);
             if(recipe.Inputs.Any(i=>remaining[i.ResourceId]<i.Quantity) ||
                 (remainingCapacity.TryGetValue(recipe.Output.ResourceId,out long space) && space<recipe.Output.Quantity) ||
+                (d.Mode==ProductionMode.TargetInventory &&
+                    Math.Max(0,d.Units-inventory.Get(recipe.Output.ResourceId).Quantity)-produced<recipe.Output.Quantity) ||
                 !Eligible(d,projected))continue;
             var next=projected.TryBatch(recipe.Inputs,recipe.Outputs)!;
             foreach(var i in recipe.Inputs)remaining[i.ResourceId]-=i.Quantity;
             if(remainingCapacity.ContainsKey(recipe.Output.ResourceId))
                 remainingCapacity[recipe.Output.ResourceId]-=recipe.Output.Quantity;
+            producedThisRound[recipe.Output.ResourceId]=checked(produced+recipe.Output.Quantity);
             projected=next;selected.Add(d.FacilityId);
             // An unrelated fully-funded facility must not overwrite the
             // remainder cursor. Advance to the first contested winner.

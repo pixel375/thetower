@@ -1030,3 +1030,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Live workshop proportional batch allocation and durable schema-6 credits implemented, CI pending. Next verify real two-workshop contention, migrations, offline parity; then target-aware shared constraints and P1 content expansion. P4 assets not a dependency.
 
 - First P1 Stone Processing Plant enabled with provisional recipe and material, real P1 asset/fallback, schema 7 historical inventory migration. Verify both native builds before extending resource/deposit catalog. Processed stone consumers, balance and power rules pending.
+
+- Generic construction cost/refund UI and proportional target constraints implemented. Verify then design safe coal/oil deposit placement and saved-region migration; avoid overwriting existing occupied tiles. No economic value changes.

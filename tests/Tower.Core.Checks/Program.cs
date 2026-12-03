@@ -997,6 +997,35 @@ Equal(3L,slotPlan.ProjectedInventory.Get("plank").Quantity,"consume one and prod
 var targetPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
     smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1}},0);
 Equal("1",string.Join(",",targetPlan.SelectedIds),"shared inventory target revalidated");
+Equal(500000,targetPlan.IdealShares[1],"shared target bounds proportional share");
+Equal(500000,targetPlan.IdealShares[6],"shared target equal share");
+Equal(1L,targetPlan.NextCursor,"target scarcity advances remainder cursor");
+var higherTargetStock=plannerStock.TryBatch([], [new("wood",4)])!;
+var nestedTargets=ManufacturingBatchPlanner.Plan(higherTargetStock,new[]{
+    smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
+    smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1},
+    smallDemand with {FacilityId=9,Mode=ProductionMode.TargetInventory,Units=2}},0);
+Equal(500000,nestedTargets.IdealShares[1],"lower nested target limits allocation");
+Equal(500000,nestedTargets.IdealShares[6],"same lower target shares");
+Equal(ProportionalBatchShares.FullShare,nestedTargets.IdealShares[9],"higher target receives remaining ideal share");
+Equal("1,9",string.Join(",",nestedTargets.SelectedIds),"nested targets preserve distinct ceilings");
+var targetOpeningStock=plannerStock.TryBatch([], [new("plank",1)])!;
+var targetAfterConsumption=ManufacturingBatchPlanner.Plan(targetOpeningStock,new[]{consumesPlank,
+    smallDemand with {Mode=ProductionMode.TargetInventory,Units=2},
+    smallDemand with {FacilityId=9,Mode=ProductionMode.TargetInventory,Units=2}},7);
+Equal(2,targetAfterConsumption.SelectedIds.Count,"same-round consumption cannot reopen target budget");
+Equal(1L,targetAfterConsumption.ProjectedInventory.Get("plank").Quantity,"gross target allocation conserved");
+var targetCreditPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{
+    smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
+    smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1}},0,
+    fairnessCredits:new Dictionary<long,int>());
+Equal(-500000,targetCreditPlan.NextFairnessCredits[1],"target winner debits fractional credit");
+Equal(500000,targetCreditPlan.NextFairnessCredits[6],"target loser earns fractional credit");
+var targetCreditNext=ManufacturingBatchPlanner.Plan(plannerStock,new[]{
+    smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
+    smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1}},targetCreditPlan.NextCursor,
+    fairnessCredits:targetCreditPlan.NextFairnessCredits);
+Equal("6",string.Join(",",targetCreditNext.SelectedIds),"reopened target prioritizes previously denied facility");
 var reservePlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand,largeDemand},0,stock=>stock.Get("wood").Quantity>=3);
 Equal(0,reservePlan.SelectedIds.Count,"reserve rejection consumes nothing");
 Equal(4L,reservePlan.ProjectedInventory.Get("wood").Quantity,"reserve remains intact");

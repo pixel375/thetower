@@ -47,7 +47,7 @@ settlement.build_quarry,Stone quarry
 settlement.build_copper,Copper mine
 settlement.build_iron,Iron mine
 settlement.build,Construct
-settlement.build_cost,{0} wood + {1} stone
+settlement.build_cost,Cost: {0}
 settlement.build_hint,Choose a facility and select a tile.
 settlement.build_ready,Ready to construct
 settlement.build_invalid,Select suitable owned land
@@ -64,7 +64,8 @@ settlement.cancel_move,Cancel
 settlement.move_hint,Select a destination and confirm move.
 settlement.move_invalid,Invalid destination; select another tile.
 settlement.demolish,Demolish
-settlement.demolish_confirm,Demolish this building? Refund: {0} wood + {1} stone.
+settlement.demolish_confirm,Demolish this building? Refund: {0}.
+settlement.no_refund,None
 settlement.warehouse_stats,+{0} capacity per eligible material
 settlement.production_stats,Lifetime output: {0} · {1} units / {2}s
 settlement.upgrade,Purchase upgrade
@@ -97,7 +98,7 @@ settlement.pin,Pin
 settlement.category_extraction,Extraction
 settlement.category_storage,Storage
 settlement.category_manufacturing,Manufacturing
-settlement.owned_cost,Owned / required: {0}/{1} wood · {2}/{3} stone
+settlement.owned_cost,Owned / required: {0}
 settlement.statistics,Statistics
 settlement.player_level,Player level {0}
 settlement.tracked,Tracked materials

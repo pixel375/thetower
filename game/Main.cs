@@ -265,7 +265,7 @@ public partial class Main : Control
         var catalogButtons = new System.Collections.Generic.Dictionary<string, Button>();
         var inspectMode = new Button { Text = Tr("settlement.inspect_mode") };
         buildColumn.AddChild(inspectMode);
-        var cost = new Label();
+        var cost = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
         buildColumn.AddChild(cost);
         var buildStatus = new Label { Text = Tr("settlement.build_hint") };
         buildColumn.AddChild(buildStatus);
@@ -368,6 +368,10 @@ public partial class Main : Control
         };
         string MaterialCost(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>string.Join(" · ",
             amounts.Select(a=>$"{pinNames[a.ResourceId]} {a.Quantity}"));
+        string OwnedMaterialCost(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>string.Join(" · ",
+            amounts.Select(a=>$"{pinNames[a.ResourceId]} {session.Inventory.Get(a.ResourceId).Quantity}/{a.Quantity}"));
+        string RefundText(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>
+            amounts.Count==0?Tr("settlement.no_refund").ToString():MaterialCost(amounts);
         void RefreshHeadquarters()
         {
             hqMiningCost.Text=MaterialCost(SettlementProgression.HeadquartersCost(session.HeadquartersLevel));
@@ -429,8 +433,7 @@ public partial class Main : Control
             if (world.SelectedBuildType is string type)
             {
                 var def = SettlementSession.Definition(type);
-                cost.Text = string.Format(Tr("settlement.owned_cost"), session.Inventory.Get("wood").Quantity, def.Costs[0].Quantity,
-                    session.Inventory.Get("stone").Quantity, def.Costs[1].Quantity);
+                cost.Text = string.Format(Tr("settlement.owned_cost"), OwnedMaterialCost(def.Costs));
             }
             else cost.Text = "";
             var result = world.SelectedBuildResult;
@@ -596,9 +599,7 @@ public partial class Main : Control
             if (world.SelectedBuilding is not ExtractionBuilding facility) return;
             pendingDemolition = facility.Id;
             var refund = session.DemolitionRefund(facility.Id);
-            long wood = 0, stone = 0;
-            foreach (var item in refund) { if (item.ResourceId == "wood") wood = item.Quantity; if (item.ResourceId == "stone") stone = item.Quantity; }
-            dialog.DialogText = string.Format(Tr("settlement.demolish_confirm"), wood, stone);
+            dialog.DialogText = string.Format(Tr("settlement.demolish_confirm"), RefundText(refund));
             dialog.PopupCentered();
         };
         dialog.Confirmed += () =>
@@ -665,7 +666,7 @@ public partial class Main : Control
                     ToggleMode = true,
                     CustomMinimumSize = new Vector2(160, 48),
                     SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    TooltipText = string.Format(Tr("settlement.build_cost"), def.Costs[0].Quantity, def.Costs[1].Quantity)
+                    TooltipText = string.Format(Tr("settlement.build_cost"), MaterialCost(def.Costs))
                 };
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
@@ -1870,6 +1871,14 @@ public partial class Main : Control
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");
+            var sampleCosts=new MaterialAmount[]{new("wood",2),new("processed-stone",3),new("copper",1)};
+            string sampleOwned=OwnedMaterialCost(sampleCosts);
+            if(MaterialCost(sampleCosts)!="Wood 2 · Processed stone 3 · Copper 1" ||
+                !sampleOwned.Contains("Processed stone "+session.Inventory.Get("processed-stone").Quantity+"/3") ||
+                RefundText(Array.Empty<MaterialAmount>())!=Tr("settlement.no_refund").ToString() ||
+                RefundText(new MaterialAmount[]{new("processed-stone",1)})!="Processed stone 1")
+            {GD.PushError("Generic industrial material cost/refund smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_GENERIC_CONSTRUCTION_COST_OK");
             world.SetWorldInteraction(true);
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
