@@ -53,7 +53,13 @@ public partial class ExpeditionView : Control
     private Node3D terrain = null!;
     private Camera3D camera = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
-    private Label rewardSummary=null!;
+    private Label rewardSummary=null!, generalNotice=null!;
+    public bool GeneralWaveInfoVisible=>composition.Visible;
+    public bool GeneralRewardsVisible=>rewardSummary.Visible;
+    public bool TowerDetailsVisible=>selectedDetails.Visible;
+    public bool PersistentCombatControlsVisible=>health.IsVisibleInTree() && wave.IsVisibleInTree() &&
+        coins.IsVisibleInTree() && pause.IsVisibleInTree() && back.IsVisibleInTree() &&
+        speedButtons.Values.All(b=>b.IsVisibleInTree());
     private ProgressBar bossHealth=null!, headquartersHealth=null!;
     public double HeadquartersHealthValue=>headquartersHealth.Value;
     private Label bossTitle=null!;
@@ -228,8 +234,8 @@ public partial class ExpeditionView : Control
         var rows = new VBoxContainer();
         side.AddChild(rows);
         rows.AddChild(new Label { Text = connected?string.Format(Tr("expedition.connected_tier"),connectedTier):Tr("expedition.preview_title") });
-        var notice = new Label { Text = connected?Tr("expedition.connected_notice"):Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
-        rows.AddChild(notice);
+        generalNotice = new Label { Text = connected?Tr("expedition.connected_notice"):Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
+        rows.AddChild(generalNotice);
         status = new Label();
         rows.AddChild(status);
         composition = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(250,0) };
@@ -817,7 +823,6 @@ public partial class ExpeditionView : Control
         back.Text=Run.IsTerminal?Tr("expedition.return"):Tr("expedition.withdraw");
         string RewardLine(string name,PreviewRewards reward)=>string.Format(connected?Tr("expedition.gold_reward_line"):Tr("expedition.reward_line"),
             name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
-        rewardSummary.Visible=Run.RewardPreviewEnabled;
         rewardSummary.Text=RewardLine(connected?Tr("expedition.banked_connected"):Tr("expedition.banked"),Run.BankedRewards)+"\n"+
             RewardLine(Tr("expedition.at_risk"),Run.AtRiskRewards+Run.PendingVictoryRewards)+"\n"+
             RewardLine(Tr("expedition.completion"),Run.CompletionRewards)+"\n"+
@@ -865,6 +870,11 @@ public partial class ExpeditionView : Control
         commanderChoice.Disabled=!Run.CanPlaceCommander;
         var selected = selectedTower is long id ? Run.Towers.FirstOrDefault(t=>t.Id==id) : null;
         bool showTower = selected != null && !terminal;
+        // O-09: contextual details replace general wave/reward information.
+        // Keep the top HUD and common battle controls available in either mode.
+        generalNotice.Visible=!showTower;
+        composition.Visible=!showTower && !terminal;
+        rewardSummary.Visible=!showTower && Run.RewardPreviewEnabled;
         sellTower.Visible = showTower && selected?.TypeId!=StarterCommander.Id;
         selectedDetails.Visible = showTower;
         targeting.Visible = showTower;

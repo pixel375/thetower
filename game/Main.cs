@@ -1446,12 +1446,16 @@ public partial class Main : Control
             }
             battlefield.InspectTower(new BattlefieldPoint(3200,6000));
             long upgradedTower = battlefield.Run.Towers[0].Id;
-            if (!battlefield.UpgradeControlsVisible || battlefield.VisibleCoverageMarkers == 0 ||
+            if (!battlefield.UpgradeControlsVisible || !battlefield.TowerDetailsVisible ||
+                battlefield.GeneralWaveInfoVisible || battlefield.GeneralRewardsVisible ||
+                !battlefield.PersistentCombatControlsVisible || battlefield.VisibleCoverageMarkers == 0 ||
                 battlefield.UpgradeTower(upgradedTower,0) != TowerUpgradeResult.NotUnlocked ||
                 battlefield.CoinText != "Coins 90" ||
                 battlefield.Run.Towers[0].Tiers != default ||
                 !battlefield.SellTower(upgradedTower) ||
-                battlefield.UpgradeControlsVisible ||
+                battlefield.UpgradeControlsVisible || battlefield.TowerDetailsVisible ||
+                !battlefield.GeneralWaveInfoVisible || !battlefield.GeneralRewardsVisible ||
+                !battlefield.PersistentCombatControlsVisible ||
                 battlefield.RenderedTowers != 0 || battlefield.CoinText != "Coins 105" ||
                 session.Fingerprint() != beforePreview)
             {
@@ -1464,6 +1468,13 @@ public partial class Main : Control
                 GD.PushError("Combat tower placement smoke failed.");
                 GetTree().Quit(1);
                 return;
+            }
+            battlefield.InspectTower(new BattlefieldPoint(3000,4500));
+            battlefield.SetPlacementMode(false);
+            if(battlefield.TowerDetailsVisible || !battlefield.GeneralWaveInfoVisible ||
+                !battlefield.GeneralRewardsVisible || !battlefield.PersistentCombatControlsVisible)
+            {
+                GD.PushError("Combat contextual sidebar deselect smoke failed.");GetTree().Quit(1);return;
             }
             battlefield.InspectTower(new BattlefieldPoint(3000,4500));
             battlefield.SetSpeed(1);
