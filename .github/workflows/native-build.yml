@@ -193,7 +193,7 @@ jobs:
         run: |
           TOWER_P0_MODE=off bash scripts/dev.sh smoke
           if [[ "${{ runner.environment }}" == self-hosted ]]; then
-            export TOWER_P0_MODE=required
+            export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required
             bash scripts/dev.sh smoke
           fi
           bash scripts/dev.sh export
