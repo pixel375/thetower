@@ -1,0 +1,38 @@
+name: SteamOS P5 combat effects and asset registry
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/combat_effects/**'
+      - 'asset_pipeline/registry/**'
+      - '.github/workflows/steamos-combat-effects.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-combat-effects
+  cancel-in-progress: false
+jobs:
+  assets:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and import combat effect sprite atlases
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/combat_effects/generate.py --root "$TOWER_BUILD_CACHE/combat-effect-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-combat-effects.log"
+          grep -F 'P5_EFFECT_IMPORT_OK count=21 frames=168' "$RUNNER_TEMP/tower-combat-effects.log"
+          grep -F 'P5_EFFECT_CATALOG_READY count=21' "$RUNNER_TEMP/tower-combat-effects.log"
+      - name: Verify permanent asset registry and existing catalog bindings
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/tower-asset-registry.log"
+          grep -F 'ASSET_REGISTRY_OK count=348 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-registry.log"
