@@ -269,3 +269,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Sixteen V0.2 tower candidate recipes, including ship and all four functional towers. REF01 starter A provisional Arrow Tower reuse. Separate tower-expansion-catalog, Studio v0.21; no new gameplay assignments, upgrade variants or graphics work.
 - [ ] Verify native run 47044625046, fix any failures before claiming availability. See P2_TOWERS.md.
 - [ ] P3 enemy and boss base roster using reusable construction kits. No wait for commercial art polish.
+
+## P3 ground enemy batch
+- [x] P2 run 47044625046 passed 16/16, Studio; all 17 proposed tower representations available with provisional Arrow reuse.
+- [x] Twelve ground enemy model recipes, shared family modules, basic Idle/Move, separate catalog and Studio v0.22. See P3_ENEMIES.md.
+- [ ] Confirm native run 47045156305; fix failures before claiming availability.
+- [ ] P3.02 eight air enemies, P3.03 eight boss identities. No commercial polish or graphics configuration.
