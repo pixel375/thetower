@@ -54,3 +54,7 @@ Add optional RecipeId on building records (empty is canonical default). Non-manu
 
 
 Schema 10 verification: native run 47176385036 on 51204547 passed both platforms (10,757 core checks, smelter production, native persistence and forced termination recovery). This is scoped prototype verification; no cloud or production authority claim.
+
+
+### Schema 11 — refined fuel and refinery
+Exact historical schema 10 industry v15/material v6 (or sequentially migrated earlier state) adds zero refined fuel, moves to industry v16/material v7, region unchanged. Reject historical refinery records and future fuel stock. Existing RecipeId, orders, credits, oil and ingots remain intact. Fuel capacity is derived per liquid material from current tanks, retaining overcapacity after demolition. Native verification pending.

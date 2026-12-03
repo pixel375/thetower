@@ -566,7 +566,9 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(11, startingStock.Materials.Count, "starting catalog");
+Equal(12, startingStock.Materials.Count, "starting catalog");
+Equal(0L,startingStock.Get("refined-fuel").Quantity,"fuel starts empty");
+Equal(0L,startingStock.Get("refined-fuel").Capacity!.Value,"fuel requires liquid storage");
 Equal(0L,startingStock.Get("copper-ingot").Quantity,"copper ingot starts empty");
 Equal(0L,startingStock.Get("iron-ingot").Quantity,"iron ingot starts empty");
 Equal(0L,startingStock.Get("oil").Quantity,"oil starts empty");
@@ -587,6 +589,7 @@ Equal(17L, craftedWarehouse.Get("wood").Capacity!.Value, "crafted warehouse not 
 Equal(0L,craftedWarehouse.Get("oil").Capacity!.Value,"solid storage cannot hold oil");
 var liquidWarehouse=craftedWarehouse.AddWarehouseCapacity(MaterialCategory.Liquid,8);
 Equal(8L,liquidWarehouse.Get("oil").Capacity!.Value,"liquid storage contributes capacity");
+Equal(8L,liquidWarehouse.Get("refined-fuel").Capacity!.Value,"fuel uses same liquid storage category");
 Equal(7L,liquidWarehouse.Get("plank").Capacity!.Value,"liquid tank not solid capacity");
 var reduced = startingStock.WithCapacity("wood", 1);
 Equal(4L, reduced.Get("wood").Quantity, "overcapacity retained");
@@ -787,11 +790,12 @@ Equal("make-plank",authoredRecipe.Id,"stable workshop recipe ID");
 Equal(6,authoredRecipe.Work,"unchanged work requirement");
 Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
 Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
-Equal(4,SettlementManufacturing.Recipes.Count,"four compiled recipes enabled");
+Equal(5,SettlementManufacturing.Recipes.Count,"five compiled recipes enabled");
 Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
 Equal(2,SettlementManufacturing.EligibleRecipes("smelter",1).Count,"two eligible smelter recipes");
 Equal(true,SettlementManufacturing.FindRecipe("workshop","smelt-iron")==null,"recipe cannot cross facility types");
-Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("oil-refinery"),"unknown recipe rejected");
+Equal("refine-fuel",SettlementManufacturing.RecipeFor("oil-refinery").Id,"refinery recipe enabled");
+Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("manufacturing-plant"),"unknown recipe rejected");
 // Atomic recipe accounting independent of extraction credit.
 var recipeStock = SettlementInventory.CreateNew();
 var recipeResult = recipeStock.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
@@ -2341,6 +2345,12 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<11)
+    {
+        state["Rules"]="settlement-industry-v15";
+        state["InventoryVersion"]="settlement-materials-v6";
+        state["Quantities"]!.AsObject().Remove("refined-fuel");
+    }
     if(schema<10)
     {
         state["Rules"]="settlement-industry-v14";
@@ -2528,6 +2538,53 @@ try
     Equal(oldStock.Fingerprint(),migratedStock.Fingerprint(),"v9 migration retains old production and empty ingots");
 }
 finally{if(Directory.Exists(smeltDir))Directory.Delete(smeltDir,true);}
+
+// Refinery: use the earned smelter output and real oil stock. Remove the
+// extractor to observe exact input debit independently of extraction.
+var fuelLive=smeltLive;
+Equal((int)BuildResult.Allowed,(int)fuelLive.TryBuild("oil-pump",new(15,1)),"refinery oil pump");
+fuelLive.AdvanceOffline(120);
+Equal((int)BuildResult.Allowed,(int)fuelLive.TryBuild("liquid-storage-tank",new(5,5)),"refinery tank");
+long fuelTank=fuelLive.BuildingAt(new(5,5))!.Id;
+fuelLive.AdvanceOffline(120);
+Equal(8L,fuelLive.Inventory.Get("oil").Quantity,"refinery input stock");
+Equal(true,fuelLive.TryDemolish(fuelLive.BuildingAt(new(15,1))!.Id),"stop oil extraction for exact debit");
+string fuelDir=Path.Combine(Path.GetTempPath(),"tower-fuel-"+Guid.NewGuid().ToString("N"));
+try
+{
+    string fuelPath=Path.Combine(fuelDir,"civilization.json");
+    var fuelStore=new SettlementSaveStore(fuelPath);
+    Equal(1L,fuelStore.Save(fuelLive,offlineAnchor,0),"pre-refinery save");
+    var migratedFuel=new SettlementSaveStore(HistoricalSave(fuelPath,Path.Combine(fuelDir,"v10.json"),10)).Load()!.Session;
+    Equal(fuelLive.Fingerprint(),migratedFuel.Fingerprint(),"v10 preserves ingots, selected recipe and oil");
+    Equal((int)BuildResult.Allowed,(int)migratedFuel.TryBuild("oil-refinery",new(7,5)),"paid refinery construction");
+    long refinery=migratedFuel.BuildingAt(new(7,5))!.Id;
+    Equal(true,migratedFuel.TrySetProductionMode(refinery,ProductionMode.Quantity,2),"finite fuel order");
+    migratedFuel.AdvanceOffline(25);
+    Equal(2L,migratedFuel.Inventory.Get("refined-fuel").Quantity,"exact fuel output");
+    Equal(4L,migratedFuel.Inventory.Get("oil").Quantity,"exact oil debit");
+    Equal((int)ManufacturingStatus.OrderComplete,(int)migratedFuel.CheckManufacturing(refinery),"fuel order complete");
+    Equal(true,migratedFuel.TryDemolish(fuelTank),"remove liquid tank");
+    Equal(0L,migratedFuel.Inventory.Get("refined-fuel").Capacity!.Value,"fuel capacity removed");
+    Equal(2L,migratedFuel.Inventory.Get("refined-fuel").Quantity,"fuel overcapacity retained");
+    Equal(true,migratedFuel.TrySetProductionMode(refinery,ProductionMode.Continuous,0),"continuous refinery");
+    Equal((int)ManufacturingStatus.OutputFull,(int)migratedFuel.CheckManufacturing(refinery),"fuel blocked without tank");
+    migratedFuel.AdvanceOffline(30);
+    Equal(4L,migratedFuel.Inventory.Get("oil").Quantity,"blocked fuel consumes no oil");
+    Equal((int)BuildResult.Allowed,(int)migratedFuel.TryBuild("liquid-storage-tank",new(5,5)),"restore liquid storage");
+    migratedFuel.AdvanceOneSecond();
+    Equal(2L,fuelStore.Save(migratedFuel,offlineAnchor.AddSeconds(300),1),"partial fuel save");
+    var reloadedFuel=fuelStore.Load()!.Session;
+    Equal(migratedFuel.Fingerprint(),reloadedFuel.Fingerprint(),"fuel partial work roundtrip");
+    for(int sec=0;sec<120;sec++)migratedFuel.AdvanceOneSecond();
+    reloadedFuel.AdvanceOffline(120);
+    Equal(migratedFuel.Fingerprint(),reloadedFuel.Fingerprint(),"fuel online/offline parity");
+    Equal(4L,reloadedFuel.Inventory.Get("refined-fuel").Quantity,"remaining oil converted");
+    Equal(0L,reloadedFuel.Inventory.Get("oil").Quantity,"oil exhausted");
+    var forgedFuel=new SettlementSaveStore(HistoricalSave(fuelPath,Path.Combine(fuelDir,"invalid-v10.json"),10));
+    Throws<InvalidDataException>(()=>forgedFuel.Load(),"old schema cannot claim refinery");
+}
+finally{if(Directory.Exists(fuelDir))Directory.Delete(fuelDir,true);}
 
 // Live shared allocation and schema-6 credit persistence with two actual
 // workshops. Earn HQ2 through ordinary completed waves, no debug grants.

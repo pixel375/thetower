@@ -39,8 +39,13 @@ public static class SettlementManufacturing
     public static ManufacturingRecipe IronRecipe {get;} =
         new("smelt-iron",SmelterId,12,Array.AsReadOnly(new MaterialAmount[]{new("iron",2),new("coal",1)}),
             new MaterialAmount("iron-ingot",1),1);
+    public const string RefineryId="oil-refinery";
+    public const string RefinedFuelId="refined-fuel";
+    public static ManufacturingRecipe FuelRecipe {get;} =
+        new("refine-fuel",RefineryId,10,Array.AsReadOnly(new MaterialAmount[]{new("oil",2)}),
+            new MaterialAmount(RefinedFuelId,1),1);
     public static IReadOnlyList<ManufacturingRecipe> Recipes {get;} =
-        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe});
+        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe,FuelRecipe});
     public static ManufacturingRecipe? FindRecipe(string buildingId) =>
         Recipes.FirstOrDefault(r=>r.BuildingId==buildingId);
     public static ManufacturingRecipe RecipeFor(string buildingId) =>

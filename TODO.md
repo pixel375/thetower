@@ -1042,3 +1042,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Smelter run 47172762045 failed both bootstrap audits before compilation; remove the two retired recipe labels without weakening validation. Native schema-10 and smelter acceptance remain pending. See M04 prototype acceptance notes; do not advance content before green native QC.
 
 - [x] Smelter localization repair and scoped schema-10/production verification: 47176385036 passed both native platforms, 10,757 assertions. Manufacturing recipe draft/Apply/reselection QC added in next pass; native verification pending before further facility activation.
+
+- Manufacturing recipe UI run 47185149550 passed both platforms (10,757 core checks, actual dropdown/draft/apply smoke). Oil Refinery provisionally enabled with refined fuel, schema 11 migration and liquid capacity reuse; native CI pending. Manufacturing Plant and electricity remain open.

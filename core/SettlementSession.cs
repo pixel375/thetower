@@ -15,7 +15,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v15";
+    public const string RulesVersion = "settlement-industry-v16";
     public const int StartingExtractionLimit = 6;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -226,7 +226,10 @@ public sealed partial class SettlementSession
         new ExtractionDefinition(SettlementManufacturing.StonePlantId, SettlementManufacturing.ProcessedStoneId,
             SettlementManufacturing.StoneRecipe.Work, Array.AsReadOnly(new MaterialAmount[]{new("wood",3),new("stone",2)})),
         new ExtractionDefinition(SettlementManufacturing.SmelterId,"copper-ingot",SettlementManufacturing.CopperRecipe.Work,
-            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2)}))
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2)})),
+        new ExtractionDefinition(SettlementManufacturing.RefineryId,SettlementManufacturing.RefinedFuelId,
+            SettlementManufacturing.FuelRecipe.Work,Array.AsReadOnly(new MaterialAmount[]{
+                new("wood",4),new("processed-stone",2),new("iron-ingot",1)}))
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
