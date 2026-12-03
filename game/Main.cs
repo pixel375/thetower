@@ -1806,6 +1806,8 @@ public partial class Main : Control
                     P0Art.BuildingFacingChecks==0 || P0Art.BuildingFacingFailures!=0))
             {GD.PushError("P0 integrated model verification failed.");GetTree().Quit(1);return;}
             GD.Print($"P0_BUILDING_FACING checks={P0Art.BuildingFacingChecks} failures={P0Art.BuildingFacingFailures}");
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required" && !ExpansionArt.Verify())
+            {GD.PushError("P1/P2 proposal package verification failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             GetTree().Quit(0);
         }

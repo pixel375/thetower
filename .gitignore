@@ -28,3 +28,7 @@ obj/
 # Local, validated generated P0 handoff; do not commit GLBs/icons/effects.
 /game/p0_assets/
 /.p0-stage-*/
+
+# Locally generated proposal-only P1/P2 models and icons.
+/game/expansion_assets/
+/.expansion-stage-*/

@@ -59,6 +59,11 @@ fi
 ulimit -c 0 || true
 import_status=0
 python3 "$root/scripts/stage-p0-assets.py"
+if [[ "${TOWER_P0_MODE:-auto}" == off ]]; then
+  TOWER_EXPANSION_MODE=off python3 "$root/scripts/stage-expansion-assets.py"
+else
+  TOWER_EXPANSION_MODE="${TOWER_EXPANSION_MODE:-${TOWER_P0_MODE:-auto}}" python3 "$root/scripts/stage-expansion-assets.py"
+fi
 "$godot" --headless --path "$root/game" --editor --import || import_status=$?
 if [[ "$import_status" == 134 || "$import_status" == 139 ]]; then
   echo "Godot import crashed (exit $import_status); retrying once with existing import cache." >&2

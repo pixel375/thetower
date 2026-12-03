@@ -90,7 +90,7 @@ EOF
     # install the corresponding .gitignore. Never ignore actual source edits.
     exclude="$(git rev-parse --git-path info/exclude)"
     mkdir -p -- "$(dirname "$exclude")"
-    for pattern in '/game/i18n/bootstrap.csv.import' '/game/i18n/*.translation' '/game/*.cs.uid' '/game/p0_assets/' '/.p0-stage-*/'; do
+    for pattern in '/game/i18n/bootstrap.csv.import' '/game/i18n/*.translation' '/game/*.cs.uid' '/game/p0_assets/' '/.p0-stage-*/' '/game/expansion_assets/' '/.expansion-stage-*/'; do
         if ! grep -qxF -- "$pattern" "$exclude" 2>/dev/null; then
             printf '\n%s\n' "$pattern" >> "$exclude"
         fi

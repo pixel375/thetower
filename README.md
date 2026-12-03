@@ -124,3 +124,6 @@ M03.03 pass 1 adds actual preview tower attacks, targeting preferences, damage/r
 
 ### P0 playtest art (SteamOS)
 The native build stages the validated local package from `~/tower-build-cache/p0-handoff` automatically, using the existing toolchain environment. Only verified asset files are copied into ignored `game/p0_assets`; no model uploads. `TOWER_P0_MODE=off` uses primitive fallbacks; `TOWER_P0_MODE=required` fails staging if package missing or invalid and verifies all resources during smoke. The desktop launcher auto-detects the package; generated visual assets are not gameplay state. Check console `P0_STAGE_READY`, `P0_ART`, and `P0_GAME_VISUALS` for generation, attached/fallback counts and missing IDs. Models remain provisional, not release art.
+
+### P1/P2 proposal asset registry
+Validated settlement, deposit and tower expansion catalogs are staged locally, separately from P0. The game can load all 27 proposed models/icons by exact group and ID; no live construction, research or combat definitions are created by art. CI verifies the resources and animation clips in editor and native export. No GLB uploads or branch merge. `TOWER_EXPANSION_MODE=off` disables staging; required P0 CI also requires expansion catalogs. Until gameplay content definitions are approved, these assets remain dormant in ordinary play.
