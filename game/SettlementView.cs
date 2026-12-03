@@ -14,6 +14,14 @@ public partial class SettlementView : Node3D
     public ExtractionBuilding? SelectedBuilding => selected is SettlementTile tile ? Session.BuildingAt(tile) : null;
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
+    // Immutable per-world resources; all visual instances retain their own
+    // transforms, selection and lifetime. Never mutate a cached mesh/material.
+    private readonly Dictionary<Vector3,BoxMesh> boxMeshes=new();
+    private readonly Dictionary<Color,StandardMaterial3D> palette=new();
+    private readonly CylinderMesh treeTrunkMesh=new() {TopRadius=.075f,BottomRadius=.12f,Height=.65f};
+    private readonly SphereMesh treeCrownMesh=new() {Radius=.40f,Height=.85f,RadialSegments=8,Rings=4};
+    public (int Meshes,int Materials) SharedVisualResourceCounts=>(boxMeshes.Count+2,palette.Count);
+    public int RenderedVegetation=>vegetation.Count;
     public long? MovingBuildingId { get; private set; }
     public bool CanConfirmMove => MovingBuildingId is long id && selected is SettlementTile tile &&
         Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile });
@@ -362,11 +370,13 @@ public partial class SettlementView : Node3D
                 _ => new Color("#ee8475")
             };
         highlight.Visible = StartingRegion.InPreview(tile) && result == PlacementResult.Allowed;
-        highlight.MaterialOverride = Material(color);
+        var material=Material(color);
+        if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
         outline.Visible = StartingRegion.InPreview(tile);
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
         outline.Scale = new Vector3(width, 1, depth);
-        foreach (var edge in outlineEdges) edge.MaterialOverride = Material(color);
+        foreach(var edge in outlineEdges)
+            if(edge.MaterialOverride!=material) edge.MaterialOverride=material;
     }
 
     public bool ClearSelectedVegetation()
@@ -381,10 +391,23 @@ public partial class SettlementView : Node3D
         return true;
     }
 
-    private static StandardMaterial3D Material(Color color) => new() { AlbedoColor = color, Roughness = .9f };
+    private StandardMaterial3D Material(Color color)
+    {
+        if(!palette.TryGetValue(color,out var material))
+        {
+            material=new StandardMaterial3D {AlbedoColor=color,Roughness=.9f};
+            palette.Add(color,material);
+        }
+        return material;
+    }
     private MeshInstance3D Box(Vector3 position, Vector3 size, Color color, Node3D? parent = null)
     {
-        var node = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = position, MaterialOverride = Material(color) };
+        if(!boxMeshes.TryGetValue(size,out var mesh))
+        {
+            mesh=new BoxMesh {Size=size};
+            boxMeshes.Add(size,mesh);
+        }
+        var node = new MeshInstance3D { Mesh = mesh, Position = position, MaterialOverride = Material(color) };
         (parent ?? this).AddChild(node);
         return node;
     }
@@ -394,13 +417,13 @@ public partial class SettlementView : Node3D
         AddChild(tree);
         var trunk = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = .075f, BottomRadius = .12f, Height = .65f },
+            Mesh = treeTrunkMesh,
             Position = new Vector3(0, .32f, 0), MaterialOverride = Material(new Color("#78543a"))
         };
         tree.AddChild(trunk);
         var crown = new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = .40f, Height = .85f, RadialSegments = 8, Rings = 4 },
+            Mesh = treeCrownMesh,
             Position = new Vector3(0, .85f, 0), MaterialOverride = Material(new Color("#32633d"))
         };
         tree.AddChild(crown);

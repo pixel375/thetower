@@ -1095,9 +1095,11 @@ public partial class Main : Control
         if (smoke)
         {
             var random = new Tower.Core.DeterministicRandom(0);
+            int initialVegetation=world.RenderedVegetation;
             bool inspection = world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.NeedsClearing &&
                 !clear.Disabled && world.ClearSelectedVegetation() && clear.Disabled &&
-                world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.Allowed;
+                world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.Allowed &&
+                world.RenderedVegetation==initialVegetation-1;
             world.SetFootprint(true);
             bool rotation = world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Occupied;
             world.RotateFootprint();
@@ -1106,6 +1108,19 @@ public partial class Main : Control
             bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
             centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center";
             world.InspectTile(new(3, 3));
+            var inspectionResources=world.SharedVisualResourceCounts;
+            for(int repeat=0;repeat<8;repeat++)
+            {
+                world.InspectTile(StartingRegion.HeadquartersOrigin);
+                world.InspectTile(new(1,5));
+                world.InspectTile(new(3,3));
+            }
+            if(world.SharedVisualResourceCounts!=inspectionResources ||
+                world.RenderedVegetation!=initialVegetation-1)
+            {
+                GD.PushError("Settlement repeated selection resource reuse or vegetation isolation failed.");
+                GetTree().Quit(1);return;
+            }
             if (!cleanHud || title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
                 explanation.Text != "Build extraction facilities and a workshop." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
@@ -1164,7 +1179,10 @@ public partial class Main : Control
             // Fresh session has no facilities prebuilt; use the live view to construct a workshop.
             world.SelectBuildType("lumber");
             world.InspectTile(new(4,3));
-            bool restored = world.BuildSelected() == BuildResult.Allowed;
+            var rebuildResources=world.SharedVisualResourceCounts;
+            bool restored = world.BuildSelected() == BuildResult.Allowed &&
+                world.SharedVisualResourceCounts==rebuildResources &&
+                world.RenderedExtractionBuildings==2;
             for (int i = 0; i < 4; i++) world.AdvanceIndustrialSecond();
             world.SelectBuildType("workshop");
             world.InspectTile(new(6,5));
