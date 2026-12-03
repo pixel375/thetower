@@ -84,3 +84,49 @@ def store(root,asset,recipe,views,source):
         os.rename(stage,entry)
     print("ASSET_CACHE_STORE",asset,key,flush=True)
     return True
+
+
+def recipe_for(fingerprint,generator,views):
+    """Canonical recipe for all reference families; preserve existing REF05 keys."""
+    recipe={"schema":1,"blender":fingerprint["blender"],
+        "generator":fingerprint["inputs"][generator],
+        "palette":fingerprint["palette_sha256"],"views":views}
+    for key,field in (("shared_style","shared_style_sha256"),("facility","facility_sha256")):
+        if field in fingerprint:recipe[key]=fingerprint[field]
+    return recipe
+
+def seed_from_current(root,asset,recipe,generator,views,work,verify):
+    """Reuse exact current art bytes only when all generation dependencies match.
+    Existing family verifier checks complete published batch before copying.
+    """
+    pointer=root/"current.json"
+    if not pointer.is_file() or pointer.resolve()!=pointer:return False
+    try:
+        current=json.loads(pointer.read_text())
+        key=current["generation"]
+        if not re.fullmatch("[0-9a-f]{64}",key):return False
+        gen=root/"generations"/key
+        if gen.resolve()!=gen:return False
+        manifest_path=gen/"manifest.json"
+        if manifest_path.resolve()!=manifest_path:return False
+        old=json.loads(manifest_path.read_text())
+        if recipe_for(old["fingerprint"],generator,views)!=recipe:return False
+        # Do not bless files from a manifest that disagrees with its pointer.
+        manifest=verify(gen,key)
+        if manifest["models"]!=current["models"]:return False
+        entry=next(e for e in manifest["models"] if e["file"]==asset+".glb")
+        pairs=[(gen/"models"/(asset+".glb"),asset+".glb",entry["sha256"])]
+        for ext in (".blend",".json"):
+            pairs.append((gen/"source"/(asset+ext),asset+ext,entry["files"][ext]))
+        for view in views:
+            pairs.append((gen/"previews"/asset/(view+".png"),asset+"/"+view+".png",entry["files"][view]))
+        for source,name,sha in pairs:
+            if source.resolve()!=source or not source.is_file() or digest(source)!=sha:return False
+    except (OSError,ValueError,KeyError,AssertionError,StopIteration) as exc:
+        print("ASSET_SEED_REJECT",asset,str(exc),flush=True);return False
+    for source,name,sha in pairs:
+        dest=work/name;dest.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(source,dest)
+        if digest(dest)!=sha:raise ValueError("Seed copy mismatch")
+    print("ASSET_SEED_HIT",asset,key,flush=True)
+    return True
