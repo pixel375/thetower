@@ -374,4 +374,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P6.04 material icon correction
 - [x] Add original processed-stone icon as a distinct cut masonry symbol; retain all 37 V0.2 resource icons and existing gameplay IDs. Total 38 resource icons, 420 registry IDs, 11 mapped live materials.
 - [x] Update QC/package expectations and independently refresh resource catalog before registry resolution in all dependent workflows; compatibility refreshes its own package to avoid workflow ordering dependency.
-- [ ] Verify all native regressions and refreshed immutable package. Actual UI adoption remains coordinated with main development; no graphics changes.
+- [x] All five correction runs passed: 47187922778, 47187923499, 47187923392, 47187923505, 47187923400. Actual UI adoption remains coordinated with main development; no graphics changes.
+
+## P6.05 targeted package optimization
+- [x] Re-review main 4c1f8ebd9ce9f3a6361207501ad18be0fc778880; oil-refinery model already exists, refined-fuel icon already exists. Eight active expansion models, 12 material mappings, no new art required.
+- [x] Opt-in local 94-payload playtest subset (41 models, 53 icons; 42 mappings including HQ alias), excludes optional music and unused content, retains full immutable 420-ID package and original legacy staging. Negative selection fixtures and repeated-export check.
+- [ ] Confirm native subset and updated compatibility workflow; record measured payload reduction. No broad mesh reduction, new graphics settings or live performance claims; wait for measured gameplay issues.
+- [ ] P6.06 targeted visual review/refinement, prioritizing live prototype assets. Keep owner approval separate from technical validation.

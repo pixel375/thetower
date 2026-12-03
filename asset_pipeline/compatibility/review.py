@@ -10,7 +10,7 @@ MATERIALS={
  "iron":"resource.iron-ore.icon","coal":"resource.coal.icon","plank":"resource.wooden-planks.icon",
  "copper-ingot":"resource.copper-ingots.icon","iron-ingot":"resource.iron-ingots.icon",
  "oil":"resource.crude-oil.icon","gold":"resource.gold.icon",
- "processed-stone":"resource.processed-stone.icon",
+ "processed-stone":"resource.processed-stone.icon","refined-fuel":"resource.refined-fuel.icon",
 }
 # Unknown future materials keep their existing fallback; no inferred aliases.
 UNMAPPED={}
