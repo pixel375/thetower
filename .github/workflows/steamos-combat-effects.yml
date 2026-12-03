@@ -6,6 +6,7 @@ on:
       - 'asset_pipeline/combat_effects/**'
       - 'asset_pipeline/reward_effects/**'
       - 'asset_pipeline/ui_icons/**'
+      - 'asset_pipeline/audio/**'
       - 'asset_pipeline/registry/**'
       - '.github/workflows/steamos-combat-effects.yml'
   workflow_dispatch:
@@ -47,10 +48,18 @@ jobs:
           python3 asset_pipeline/ui_icons/generate.py --root "$TOWER_BUILD_CACHE/ui-icon-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-ui-icons.log"
           grep -F 'P5_UI_IMPORT_OK count=33 sizes=32,64' "$RUNNER_TEMP/tower-ui-icons.log"
           grep -F 'P5_UI_ICONS_READY count=33' "$RUNNER_TEMP/tower-ui-icons.log"
+      - name: Generate and import combat and interface audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/audio/generate.py --root "$TOWER_BUILD_CACHE/sound-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-audio.log"
+          grep -F 'P5_AUDIO_IMPORT_OK count=20' "$RUNNER_TEMP/tower-audio.log"
+          grep -F 'P5_AUDIO_CATALOG_READY count=20' "$RUNNER_TEMP/tower-audio.log"
       - name: Verify permanent asset registry and existing catalog bindings
         shell: bash
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/tower-asset-registry.log"
-          grep -F 'ASSET_REGISTRY_OK count=392 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-registry.log"
+          grep -F 'ASSET_REGISTRY_OK count=412 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-registry.log"

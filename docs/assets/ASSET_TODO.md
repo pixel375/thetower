@@ -344,5 +344,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P5.06 UI/gameplay assets
 - [x] 33 original UI SVG glyphs: research, upgrade, status, rarity/tier, bar pieces, range/placement/path/footprint, shortage and selection indicators. Reuse existing model-derived and resource icons for other V0.2 categories.
 - [x] Extend registry to 392 candidate IDs; existing 34 gameplay bindings unchanged.
-- [ ] Confirm combined native UI/effects/registry workflow. UI scaling, contrast, runtime overlays and actual art approval remain separate.
+- [x] Run 47171808287 passed combined UI/effects/registry validation. UI scaling, contrast, runtime overlays and actual art approval remain separate.
 - [ ] P5.07 audio: 20 combat/interface sound cues; optional music later.
+
+## P5.07 audio cues
+- [x] 20 original deterministic procedural sound candidates (15 combat, five interface/reward). Mono PCM16 WAV at 44.1kHz, non-looping, bounded peaks and edge fades. Separate sound-catalog; 412 registry IDs.
+- [ ] Verify native WAV import, combined regressions and registry. Listening/mixing approval and game playback remain open.
+- [ ] P5.08 optional original music sketches; no final soundtrack approval implied.

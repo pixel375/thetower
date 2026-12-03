@@ -1,0 +1,3 @@
+# P5.07 — Combat and interface audio
+
+Original deterministic synthesis, no third-party samples, fonts or music. All 15 V0.2 combat cues and five interface/reward cues; 44.1kHz mono PCM16 WAV, no loop, short edge fades, bounded peak at approximately -5.2 dBFS. These are prototype cues, not mastered sound design. Native audio loading validates format, sample rate, duration and identity, not audible quality or gameplay timing. Distinct sound-catalog, stable audio.<slug>.sound IDs, no game-side playback or music policy changes. Listen and adjust loudness, repetitive cue fatigue, spatialization, mix, accessibility and volume settings during integration. Native verification pending.

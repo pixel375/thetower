@@ -1942,5 +1942,87 @@
       "legacy_id": "tower-selection",
       "catalog": "ui-icon-catalog"
     }
+  ],
+  "sounds": [
+    {
+      "id": "audio.arrow-firing.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.cannon-firing.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.machine-gun-firing.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.rocket-launching.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.sniper-firing.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.electrical-attacks.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.laser-attacks.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.explosions.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.boss-arrival.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.boss-defeat.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.hq-damage.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.hq-destruction.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.wave-completion.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.expedition-victory.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.expedition-defeat.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.button-interaction.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.selection.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.confirmation.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.error.sound",
+      "catalog": "sound-catalog"
+    },
+    {
+      "id": "audio.chest-opening.sound",
+      "catalog": "sound-catalog"
+    }
   ]
 }
