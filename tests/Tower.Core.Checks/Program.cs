@@ -883,6 +883,43 @@ for (int i = 0; i < 90; i++)
     allocationCounts[allocationCursor]++;
 }
 Equal(true, allocationCounts.Values.All(x => x == 30), "equal demand fair over time");
+ // Isolated competing-recipe planner fixtures, never live production definitions.
+var plannerStock=SettlementInventory.CreateNew();
+ManufacturingRecipe PlannerRecipe(string id,MaterialAmount[] inputs,string output)=>
+    new(id,id,1,Array.AsReadOnly(inputs),new MaterialAmount(output,1),1);
+var smallDemand=new ManufacturingBatchDemand(1,PlannerRecipe("test-small",[new("wood",2)],"plank"),ProductionMode.Continuous,0);
+var largeDemand=new ManufacturingBatchDemand(2,PlannerRecipe("test-large",[new("wood",3)],"plank"),ProductionMode.Continuous,0);
+var separateDemand=new ManufacturingBatchDemand(3,PlannerRecipe("test-separate",[new("stone",1)],"copper"),ProductionMode.Continuous,0);
+var competingDemands=new[]{smallDemand,largeDemand,separateDemand};
+var firstPlan=ManufacturingBatchPlanner.Plan(plannerStock,competingDemands,0);
+Equal("1,3",string.Join(",",firstPlan.SelectedIds),"competing inputs allocate whole batches");
+Equal(1L,firstPlan.NextCursor,"unrelated batch does not overwrite scarce-input cursor");
+Equal(2L,firstPlan.ProjectedInventory.Get("wood").Quantity,"exact first debit");
+Equal(1L,firstPlan.ProjectedInventory.Get("plank").Quantity,"exact first credit");
+Equal(1L,firstPlan.ProjectedInventory.Get("copper").Quantity,"independent output proceeds");
+Equal(4L,plannerStock.Get("wood").Quantity,"planner leaves input stock immutable");
+var secondPlan=ManufacturingBatchPlanner.Plan(plannerStock,competingDemands.Reverse(),firstPlan.NextCursor);
+Equal("2,3",string.Join(",",secondPlan.SelectedIds),"remainder rotates independent of enumeration");
+Equal(2L,secondPlan.NextCursor,"second contested winner");
+Equal(1L,secondPlan.ProjectedInventory.Get("wood").Quantity,"larger recipe exact debit");
+var blockedDemand=new ManufacturingBatchDemand(4,PlannerRecipe("test-blocked",[new("wood",3),new("iron",1)],"plank"),ProductionMode.Continuous,0);
+var blockedPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{blockedDemand,smallDemand},0);
+Equal("1",string.Join(",",blockedPlan.SelectedIds),"missing second input does not reserve first");
+var downstreamDemand=new ManufacturingBatchDemand(5,PlannerRecipe("test-downstream",[new("copper",1)],"plank"),ProductionMode.Continuous,0);
+var chainPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{separateDemand,downstreamDemand},0);
+Equal("3",string.Join(",",chainPlan.SelectedIds),"new output not consumed in same allocation round");
+var fullPlan=ManufacturingBatchPlanner.Plan(plannerStock.WithCapacity("plank",0),competingDemands,0);
+Equal("3",string.Join(",",fullPlan.SelectedIds),"full output leaves unrelated production available");
+var targetPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
+    smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1}},0);
+Equal("1",string.Join(",",targetPlan.SelectedIds),"shared inventory target revalidated");
+var reservePlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand,largeDemand},0,stock=>stock.Get("wood").Quantity>=3);
+Equal(0,reservePlan.SelectedIds.Count,"reserve rejection consumes nothing");
+Equal(4L,reservePlan.ProjectedInventory.Get("wood").Quantity,"reserve remains intact");
+Throws<ArgumentException>(()=>ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand,smallDemand},0),"duplicate facility demand refused");
+var invalidGold=new ManufacturingBatchDemand(7,PlannerRecipe("test-gold",[new("wood",1)],"gold"),ProductionMode.Continuous,0);
+Throws<ArgumentException>(()=>ManufacturingBatchPlanner.Plan(plannerStock,new[]{invalidGold},0),"planner refuses expedition currency");
+
 // Integrated settlement replay: real reducers, no injected materials or player levels.
 var qcA = new SettlementSession();
 var qcB = new SettlementSession();
