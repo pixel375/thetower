@@ -323,3 +323,8 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [ ] Confirm native run 47161888840, correct failures, continue P5.03 projectile/effect presentation.
 
 - [x] P5.02 run 47161888840 passed all 37 resource icons at both sizes and all 26 tower aiming hierarchies. Same-model upgrade and stationary-base rules remain active. P5.03 next.
+
+## P5.03 projectile batch
+- [x] Fourteen projectile and road-defense prop recipes; static GLB, previews, separate catalog, Studio v0.29. No changes to simulation or tier/aiming rules.
+- [ ] Confirm native run 47164075766; correct failures before claiming availability.
+- [ ] P5.04 twenty-one combat effects and P5.05 eleven reward effects; reusable presentation-only recipes. UI and audio follow.
