@@ -33,5 +33,10 @@ jobs:
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           test "$(git -C _reviewed_main rev-parse HEAD)" = '7da95489a909e9eb02a5319ae797745e9a58873b'
+          python3 asset_pipeline/resource_icons/generate.py --root "$TOWER_BUILD_CACHE/resource-icon-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-resource-refresh.log"
+          grep -F 'P5_RESOURCE_IMPORT_OK count=38 sizes=32,64' "$RUNNER_TEMP/tower-resource-refresh.log"
+          python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE"
+          python3 asset_pipeline/qc/consolidated.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
+          python3 asset_pipeline/runtime_package/package.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
           python3 asset_pipeline/compatibility/review.py --root "$TOWER_BUILD_CACHE" --main-dir _reviewed_main --main-sha '7da95489a909e9eb02a5319ae797745e9a58873b' | tee "$RUNNER_TEMP/tower-asset-compatibility.log"
-          grep -F 'ASSET_COMPATIBILITY_OK p0=33 alias=1 expansion=27 active=7 materials_mapped=10 materials_unmapped=1' "$RUNNER_TEMP/tower-asset-compatibility.log"
+          grep -F 'ASSET_COMPATIBILITY_OK p0=33 alias=1 expansion=27 active=7 materials_mapped=11 materials_unmapped=0' "$RUNNER_TEMP/tower-asset-compatibility.log"

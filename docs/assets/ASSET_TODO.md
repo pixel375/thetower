@@ -369,4 +369,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P6.03 main integration compatibility
 - [x] Review pinned main 7da95489a909e9eb02a5319ae797745e9a58873b; existing P0 and expansion loader formats remain distinct. Explicit mapping for 27 staged expansion assets, seven active in reviewed settlement, ten material icons; processed-stone remains unmapped. Existing P0 shot styles and symbols retained. No new gameplay unlocks or main changes.
-- [ ] Confirm native read-only compatibility workflow. Re-review main before any loader change. Coordinate prototype art adoption with main development session; retain fallback and original packages.
+- [x] Native compatibility run 47185615310 passed; main revision unchanged at correction review. Re-review main before any loader change. Coordinate prototype art adoption with main development session; retain fallback and original packages.
+
+## P6.04 material icon correction
+- [x] Add original processed-stone icon as a distinct cut masonry symbol; retain all 37 V0.2 resource icons and existing gameplay IDs. Total 38 resource icons, 420 registry IDs, 11 mapped live materials.
+- [x] Update QC/package expectations and independently refresh resource catalog before registry resolution in all dependent workflows; compatibility refreshes its own package to avoid workflow ordering dependency.
+- [ ] Verify all native regressions and refreshed immutable package. Actual UI adoption remains coordinated with main development; no graphics changes.

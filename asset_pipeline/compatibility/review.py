@@ -10,9 +10,10 @@ MATERIALS={
  "iron":"resource.iron-ore.icon","coal":"resource.coal.icon","plank":"resource.wooden-planks.icon",
  "copper-ingot":"resource.copper-ingots.icon","iron-ingot":"resource.iron-ingots.icon",
  "oil":"resource.crude-oil.icon","gold":"resource.gold.icon",
+ "processed-stone":"resource.processed-stone.icon",
 }
-# Do not silently map processed stone to bricks, concrete or raw stone.
-UNMAPPED={"processed-stone":"No dedicated icon in V0.2; retain existing text/fallback until a distinct icon is approved."}
+# Unknown future materials keep their existing fallback; no inferred aliases.
+UNMAPPED={}
 def literal(path,name):
     tree=ast.parse(path.read_text())
     matches=[n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id==name for t in n.targets)]

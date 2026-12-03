@@ -9,7 +9,7 @@ func _run() -> void:
 		return
 	var parsed: Variant=JSON.parse_string(file.get_as_text())
 	file.close()
-	if not parsed is Dictionary or parsed.get("schema")!=1 or parsed["icons"].size()!=37:
+	if not parsed is Dictionary or parsed.get("schema")!=1 or parsed["icons"].size()!=38:
 		quit(1)
 		return
 	var seen: Dictionary={}
@@ -27,5 +27,5 @@ func _run() -> void:
 				quit(1)
 				return
 		seen[entry["id"]]=true
-	print("P5_RESOURCE_IMPORT_OK count=37 sizes=32,64")
+	print("P5_RESOURCE_IMPORT_OK count=38 sizes=32,64")
 	quit(0)

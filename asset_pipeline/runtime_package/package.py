@@ -9,7 +9,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"registry"))
 from resolve import checked, digest, require, read, ID
 
-EXPECTED={"model":145,"icon":215,"sprite":32,"sound":20,"music":7}
+EXPECTED={"model":145,"icon":216,"sprite":32,"sound":20,"music":7}
 HEX=re.compile(r"[0-9a-f]{64}")
 EXT={"model":{".glb"},"icon":{".png",".svg"},"sprite":{".png"},"sound":{".wav"},"music":{".wav"}}
 FOLDERS={"model":"models","icon":"icons","sprite":"effects","sound":"sounds","music":"music"}
@@ -126,7 +126,7 @@ def build(root,revision):
         require(digest(root,registry_path)==registry_hash,"Registry changed during export")
         atomic_pointer(target/"current.json",{"schema":1,"generation":manifest["generation"],"verified_revision":revision,
            "manifest":"generations/"+manifest["generation"]+"/manifest.json","prototype_only":True,"automatic_activation":False})
-    print("RUNTIME_PACKAGE_READY count=419 models=145 bindings=34 bytes="+str(total)+" generation="+manifest["generation"],flush=True)
+    print("RUNTIME_PACKAGE_READY count=420 models=145 bindings=34 bytes="+str(total)+" generation="+manifest["generation"],flush=True)
     return dest,manifest
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--revision",required=True);a=p.parse_args()

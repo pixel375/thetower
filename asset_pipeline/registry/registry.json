@@ -1637,6 +1637,11 @@
       "id": "resource.energy-cores.icon",
       "legacy_id": "energy-cores",
       "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.processed-stone.icon",
+      "legacy_id": "processed-stone",
+      "catalog": "resource-icon-catalog"
     }
   ],
   "effects": [

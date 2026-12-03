@@ -27,6 +27,8 @@ jobs:
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/resource_icons/generate.py --root "$TOWER_BUILD_CACHE/resource-icon-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-resource-refresh.log"
+          grep -F 'P5_RESOURCE_IMPORT_OK count=38 sizes=32,64' "$RUNNER_TEMP/tower-resource-refresh.log"
           python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE"
           python3 asset_pipeline/qc/consolidated.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-asset-qc.log"
-          grep -F 'ASSET_QC_OK count=419 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-qc.log"
+          grep -F 'ASSET_QC_OK count=420 models=145 bindings=34' "$RUNNER_TEMP/tower-asset-qc.log"

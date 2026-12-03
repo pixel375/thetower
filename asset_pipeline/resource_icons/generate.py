@@ -41,6 +41,7 @@ def coil(color):
 ICONS={
 "wood":block(8,12,43,22,"#d1a06a","#a97747","#805431")+circle(44,37,12,"#dfb57a")+circle(44,37,6,"#bc854f"),
 "stone":rock("#b5bdb7","#818f91"),
+"processed-stone":block(6,12,50,12,"#c5c9c1","#929b97","#697976")+block(6,32,50,8,"#d0d4cd","#a0aba4","#778580")+line("M29 20V31M40 40V48","#687975",2),
 "copper-ore":rock("#a0a7a0","#687777","#d58c56"),
 "iron-ore":rock("#aaa6a0","#6f7679","#a95547"),
 "coal":rock("#50595e","#2e383d","#7b858a"),
@@ -80,9 +81,9 @@ ICONS={
 def main():
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--godot",required=True);p.add_argument("--revision",required=True);a=p.parse_args()
     assert re.fullmatch("[0-9a-f]{40}",a.revision)
-    assert len(ICONS)==37
+    assert len(ICONS)==38
     payload={k:('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'+v+'</svg>\n').encode() for k,v in ICONS.items()}
-    assert len(set(payload.values()))==37
+    assert len(set(payload.values()))==38
     for raw in payload.values():
         root=ET.fromstring(raw);assert len(root)>0
         assert all(e.tag.rsplit("}",1)[-1] in ("svg","polygon","rect","path","circle","ellipse") for e in root.iter())
@@ -104,5 +105,5 @@ def main():
         else:os.rename(folder,target)
         pointer=dict(manifest,verified_revision=a.revision)
         tmp=work/"current.json";tmp.write_text(json.dumps(pointer,indent=2)+"\n");os.replace(tmp,a.root/"current.json")
-    print("P5_RESOURCE_ICONS_READY count=37",key)
+    print("P5_RESOURCE_ICONS_READY count=38",key)
 if __name__=="__main__":main()

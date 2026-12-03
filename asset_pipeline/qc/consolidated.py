@@ -10,7 +10,7 @@ from export import GROUPS
 sys.path.insert(0,str(HERE.parent/"registry"))
 from resolve import checked, digest, pointer, require, read, ID
 
-EXPECTED={"model":145,"icon":215,"sprite":32,"sound":20,"music":7}
+EXPECTED={"model":145,"icon":216,"sprite":32,"sound":20,"music":7}
 def png_dimensions(path):
     with path.open("rb") as f: raw=f.read(29)
     require(len(raw)==29 and raw[:8]==b"\x89PNG\r\n\x1a\n" and raw[12:16]==b"IHDR",f"Invalid PNG {path}")
@@ -49,7 +49,7 @@ def run(root,revision):
     # Verify exact source identities, and compatibility against the existing P0 export contract.
     ids={r["id"] for r in source["models"]}|{r["icon_id"] for r in source["models"]}
     for field in ("resource_icons","ui_icons","effects","sounds","music"):ids.update(r["id"] for r in source[field])
-    require(set(assets)==ids and len(ids)==419,"Registry identity coverage")
+    require(set(assets)==ids and len(ids)==420,"Registry identity coverage")
     by_binding={r["gameplay_binding"]:r for r in source["models"] if r["gameplay_binding"]}
     require(len(by_binding)==33 and len(bindings)==34,"Binding count")
     for group,items in GROUPS.items():
@@ -104,7 +104,7 @@ def run(root,revision):
     print("ASSET_QC_COUNTS",json.dumps(dict(counts),sort_keys=True))
     print("ASSET_QC_BYTES",json.dumps(dict(sizes),sort_keys=True))
     print("ASSET_QC_TOP_TRIANGLES",json.dumps([{k:m[k] for k in ("id","triangles","surfaces")} for m in report["highest_triangle_models"][:5]]))
-    print("ASSET_QC_OK count=419 models=145 bindings=34")
+    print("ASSET_QC_OK count=420 models=145 bindings=34")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--revision",required=True);a=p.parse_args()
     require(re.fullmatch("[0-9a-f]{40}",a.revision),"Invalid audit revision")
