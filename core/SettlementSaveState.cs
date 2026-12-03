@@ -65,9 +65,10 @@ public sealed partial class SettlementSession
             if(b==null || b.Id<1 || b.Id>=state.NextId || !ids.Add(b.Id) || !tiles.Add(b.Tile) ||
                 s.Region.CheckPlacement(b.Tile,1,1)!=PlacementResult.Allowed ||
                 b.PurchasedNodes<0 || b.PurchasedNodes>2 || b.PurchasedNodes>SettlementProgression.MaximumTier(state.HeadquartersLevel) ||
-                b.LifetimeOutput<0 || b.ElapsedSeconds<0 || b.DepositId==null)
+                b.LifetimeOutput<0 || b.ElapsedSeconds<0 || b.DepositId==null || b.RecipeId==null)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
+            if(!def.IsManufacturing && b.RecipeId!="")throw new FormatException("Non-manufacturing recipe selection.");
             if(def.IsExtraction)
             {
                 var deposit=s.EligibleDeposit(def,b.Tile);
@@ -77,11 +78,13 @@ public sealed partial class SettlementSession
             }
             else if(def.IsManufacturing)
             {
-                if(state.HeadquartersLevel<SettlementManufacturing.RecipeFor(b.TypeId).MinimumHeadquartersLevel)
-                    throw new FormatException("Manufacturing facility HQ requirement.");
+                var recipe=SettlementManufacturing.FindRecipe(b.TypeId,b.RecipeId);
+                if(recipe==null || state.HeadquartersLevel<recipe.MinimumHeadquartersLevel ||
+                    (b.RecipeId!="" && recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id))
+                    throw new FormatException("Invalid manufacturing recipe selection.");
                 bool validOrder=SettlementManufacturing.ValidOrder(b.Mode,b.OrderUnits) ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0 && b.ElapsedSeconds==0);
-                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>SettlementManufacturing.RecipeFor(b.TypeId).Work+2)
+                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>recipe.Work+2)
                     throw new FormatException("Invalid saved workshop.");
             }
             else

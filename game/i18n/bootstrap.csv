@@ -43,6 +43,10 @@ settlement.mat_copper,Copper
 settlement.mat_iron,Iron
 settlement.mat_coal,Coal
 settlement.mat_oil,Oil
+settlement.mat_copper_ingot,Copper ingot
+settlement.mat_iron_ingot,Iron ingot
+settlement.build_smelter,Smelter
+settlement.generic_recipe,Recipe: {0} → {1}
 settlement.liquid_materials,Liquids
 settlement.build_oil_pump,Oil Pump
 settlement.build_liquid_tank,Liquid Storage Tank

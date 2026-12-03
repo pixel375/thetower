@@ -1036,3 +1036,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Coal Mine and coal resource enabled with safe former-rock deposit migration; oil deposit present but pumping deferred until liquid storage. Schema 8 CI pending. Provisional extraction balance and locations subject to future world-generation design.
 
 - Oil Pump and Liquid Storage Tank activated provisionally, oil separate from solid storage. Schema 9 native verification pending; refinery and electricity not yet implemented. Next smelter and recipe selection foundation.
+
+- P1 Smelter active with provisional copper/iron recipes, one selected per facility, coal consumed at completion. Schema 10 migration and native smoke pending. Next generic recipe selection UI review and refinery/manufacturing chains; final balance and power deferred.

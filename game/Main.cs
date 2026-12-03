@@ -222,7 +222,7 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "oil", "gold" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "oil", "gold" })
         {
             var stock = session.Inventory.Get(id);
             if (id == "plank")
@@ -239,6 +239,8 @@ public partial class Main : Control
                 "processed-stone" => Tr("settlement.mat_processed_stone"),
                 "coal" => Tr("settlement.mat_coal"),
                 "oil" => Tr("settlement.mat_oil"),
+                "copper-ingot" => Tr("settlement.mat_copper_ingot"),
+                "iron-ingot" => Tr("settlement.mat_iron_ingot"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
@@ -287,10 +289,14 @@ public partial class Main : Control
             "coal-mine" => Tr("settlement.build_coal"),
             "oil-pump" => Tr("settlement.build_oil_pump"),
             "liquid-storage-tank" => Tr("settlement.build_liquid_tank"),
+            "smelter" => Tr("settlement.build_smelter"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
         column.AddChild(stats);
+        var recipeChoice=new OptionButton {Visible=false};
+        column.AddChild(recipeChoice);
+        System.Collections.Generic.IReadOnlyList<ManufacturingRecipe> recipeOptions=System.Array.Empty<ManufacturingRecipe>();
         var productionControls = new HBoxContainer { Visible = false };
         column.AddChild(productionControls);
         var productionChoice = new OptionButton();
@@ -472,10 +478,20 @@ public partial class Main : Control
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
             productionControls.Visible = workshopSelected;
             // Do not overwrite the player's draft every time the live inventory refreshes.
-            if (!workshopSelected) editingWorkshop = null;
+            if (!workshopSelected) {editingWorkshop = null;recipeChoice.Visible=false;}
             else if (facility != null && editingWorkshop != facility.Id)
             {
                 editingWorkshop = facility.Id;
+                recipeOptions=SettlementManufacturing.EligibleRecipes(facility.TypeId,session.HeadquartersLevel);
+                recipeChoice.Clear();
+                var activeRecipe=SettlementManufacturing.ActiveRecipe(facility);
+                for(int index=0;index<recipeOptions.Count;index++)
+                {
+                    var option=recipeOptions[index];
+                    recipeChoice.AddItem(pinNames[option.Output.ResourceId]);
+                    if(option.Id==activeRecipe.Id)recipeChoice.Select(index);
+                }
+                recipeChoice.Visible=recipeOptions.Count>1;
                 productionChoice.Select((int)facility.Mode);
                 productionUnits.Visible = facility.Mode is ProductionMode.Quantity or ProductionMode.TargetInventory;
                 productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
@@ -541,9 +557,10 @@ public partial class Main : Control
                         ProductionMode.Paused => Tr("settlement.mode_paused"),
                         _ => Tr("settlement.mode_continuous")
                     };
-                    stats.Text = (def.Id==SettlementManufacturing.StonePlantId?
-                        Tr("settlement.processed_stone_recipe"):Tr("settlement.plank_recipe")) + "\n" + order + "\n" +
-                        string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, SettlementManufacturing.RecipeFor(facility.TypeId).Work) +
+                    var active=SettlementManufacturing.ActiveRecipe(facility);
+                    stats.Text = string.Format(Tr("settlement.generic_recipe"),MaterialCost(active.Inputs),
+                        MaterialCost(active.Outputs)) + "\n" + order + "\n" +
+                        string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
                         "\n" + statusText;
                 }
                 else stats.Text = def.WarehouseCategory != null
@@ -576,7 +593,9 @@ public partial class Main : Control
             if (world.MovingBuildingId != null || facility == null || facility.Id != editingWorkshop) return false;
             var mode = (ProductionMode)productionChoice.Selected;
             long units = mode is ProductionMode.Quantity or ProductionMode.TargetInventory ? (long)productionUnits.Value : 0;
-            bool applied = session.TrySetProductionMode(facility.Id, mode, units);
+            int selectedRecipe=recipeChoice.Selected;
+            if(selectedRecipe<0 || selectedRecipe>=recipeOptions.Count)return false;
+            bool applied = session.TrySetManufacturingOrder(facility.Id,recipeOptions[selectedRecipe].Id,mode,units);
             if (applied) RefreshManagement();
             return applied;
         }
@@ -681,7 +700,7 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                if(typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank")
+                if(typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter")
                 {
                     if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
                     {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
@@ -1173,7 +1192,7 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 9 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            tracked.GetChildCount() == 11 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
@@ -1901,6 +1920,24 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(oilId) && plantView.HasBuildingModel(tankId);
             if(plantOk)GD.Print("TOWER_P1_OIL_STORAGE_OK");
+            plantView.SelectBuildType("copper-mine");plantView.InspectTile(new(4,12));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("iron-mine");plantView.InspectTile(new(13,12));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<20;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("smelter");plantView.InspectTile(new(6,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long smelterId=plantSession.BuildingAt(new(6,4))?.Id??0;
+            plantOk &= plantSession.TrySetManufacturingOrder(smelterId,"smelt-copper",ProductionMode.Quantity,1);
+            for(int sec=0;sec<15;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("copper-ingot").Quantity==1;
+            plantOk &= plantSession.TrySetManufacturingOrder(smelterId,"smelt-iron",ProductionMode.Quantity,1);
+            for(int sec=0;sec<15;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("iron-ingot").Quantity==1;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(smelterId);
+            if(plantOk)GD.Print("TOWER_P1_SMELTER_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");

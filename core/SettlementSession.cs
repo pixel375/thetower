@@ -5,14 +5,17 @@ public sealed record ExtractionDefinition(string Id, string ResourceId, int Inte
     public bool IsManufacturing => SettlementManufacturing.FindRecipe(Id)!=null;
     public bool IsExtraction => WarehouseCategory is null && !IsManufacturing;
 }
-public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0);
+public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0)
+{
+    public string RecipeId { get; init; } = "";
+}
 public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess, ExpeditionInProgress }
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v14";
+    public const string RulesVersion = "settlement-industry-v15";
     public const int StartingExtractionLimit = 6;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -221,7 +224,9 @@ public sealed partial class SettlementSession
         new ExtractionDefinition("crafted-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Crafted, 8),
         new ExtractionDefinition(SettlementManufacturing.WorkshopId, "plank", SettlementManufacturing.RequiredWork, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
         new ExtractionDefinition(SettlementManufacturing.StonePlantId, SettlementManufacturing.ProcessedStoneId,
-            SettlementManufacturing.StoneRecipe.Work, Array.AsReadOnly(new MaterialAmount[]{new("wood",3),new("stone",2)}))
+            SettlementManufacturing.StoneRecipe.Work, Array.AsReadOnly(new MaterialAmount[]{new("wood",3),new("stone",2)})),
+        new ExtractionDefinition(SettlementManufacturing.SmelterId,"copper-ingot",SettlementManufacturing.CopperRecipe.Work,
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2)}))
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
@@ -310,7 +315,7 @@ public sealed partial class SettlementSession
             var building = buildings[i];
             if (!Definition(building.TypeId).IsManufacturing ||
                 CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
-            var recipe=SettlementManufacturing.RecipeFor(building.TypeId);
+            var recipe=SettlementManufacturing.ActiveRecipe(building);
             int work = building.ElapsedSeconds >= recipe.Work ? building.ElapsedSeconds :
                 building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
             buildings[i] = building with { ElapsedSeconds = work };
@@ -321,7 +326,7 @@ public sealed partial class SettlementSession
             var demands=due.Select(id=>
             {
                 var b=buildings.First(x=>x.Id==id);
-                return new ManufacturingBatchDemand(id,SettlementManufacturing.RecipeFor(b.TypeId),b.Mode,b.OrderUnits);
+                return new ManufacturingBatchDemand(id,SettlementManufacturing.ActiveRecipe(b),b.Mode,b.OrderUnits);
             }).ToArray();
             var types=buildings.Select(b=>b.TypeId).ToHashSet(StringComparer.Ordinal);
             bool wood=types.Contains("lumber"),stone=types.Contains("quarry");
@@ -335,7 +340,7 @@ public sealed partial class SettlementSession
             foreach(long id in plan.SelectedIds)
             {
                 int index=buildings.FindIndex(x=>x.Id==id);
-                var b=buildings[index];var recipe=SettlementManufacturing.RecipeFor(b.TypeId);
+                var b=buildings[index];var recipe=SettlementManufacturing.ActiveRecipe(b);
                 bool complete=b.Mode==ProductionMode.Quantity && b.OrderUnits==1;
                 updates.Add((index,b with
                 {
@@ -487,6 +492,8 @@ public sealed partial class SettlementSession
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
             w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput);
             w.Int64(building.PurchasedNodes); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
+            w.Int64(building.RecipeId.Length==0?0:1);
+            if(building.RecipeId.Length!=0)w.Id(building.RecipeId);
         }
     });
 
@@ -575,13 +582,24 @@ public sealed partial class SettlementSession
     // Reapplying an unchanged setting is idempotent. No material transfers occur here.
     public bool TrySetProductionMode(long id, ProductionMode mode, long units)
     {
-        if(ManagementLocked) return false;
-        int index = buildings.FindIndex(b => b.Id == id);
-        if (index < 0 || !Definition(buildings[index].TypeId).IsManufacturing ||
-            !SettlementManufacturing.ValidOrder(mode, units)) return false;
-        var b = buildings[index];
-        if (b.Mode == mode && b.OrderUnits == units) return true;
-        buildings[index] = b with { Mode = mode, OrderUnits = units, ElapsedSeconds = 0 };
+        var b=buildings.FirstOrDefault(x=>x.Id==id);
+        return b!=null && TrySetManufacturingOrder(id,b.RecipeId,mode,units);
+    }
+
+    // Validate the recipe and order together, then replace both atomically.
+    // Switching recipes discards unpaid work and old order/credit; completed
+    // output and lifetime total remain. Reapplying identical settings is a no-op.
+    public bool TrySetManufacturingOrder(long id,string recipeId,ProductionMode mode,long units)
+    {
+        if(ManagementLocked || recipeId==null || !SettlementManufacturing.ValidOrder(mode,units))return false;
+        int index=buildings.FindIndex(b=>b.Id==id);
+        if(index<0)return false;
+        var b=buildings[index];
+        var recipe=SettlementManufacturing.FindRecipe(b.TypeId,recipeId);
+        if(recipe==null || recipe.MinimumHeadquartersLevel>HeadquartersLevel)return false;
+        string canonical=recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id?"":recipe.Id;
+        if(b.RecipeId==canonical && b.Mode==mode && b.OrderUnits==units)return true;
+        buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0};
         manufacturingCredits.Remove(id);
         return true;
     }
@@ -591,7 +609,7 @@ public sealed partial class SettlementSession
         var building = buildings.FirstOrDefault(b => b.Id == id);
         if (building is null || !Definition(building.TypeId).IsManufacturing)
             throw new ArgumentException("Unknown manufacturing instance.", nameof(id));
-        var recipe=SettlementManufacturing.RecipeFor(building.TypeId);
+        var recipe=SettlementManufacturing.ActiveRecipe(building);
         var goal = SettlementManufacturing.CheckGoal(building.Mode, building.OrderUnits, Inventory.Get(recipe.Output.ResourceId).Quantity);
         if (goal != ManufacturingStatus.Ready) return goal;
         var status = SettlementManufacturing.CheckMaterials(Inventory,recipe);

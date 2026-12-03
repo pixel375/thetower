@@ -4,8 +4,8 @@ public enum ManufacturingStatus { Ready, MissingInputs, OutputFull, StartingAcce
 public enum ProductionMode { Continuous, Quantity, TargetInventory, Paused }
 
 /// <summary>Authored one-output-unit batch. This is a compiled recipe, not a
-/// player-supplied input or a production entitlement. Multi-output recipes and
-/// recipe selection are not supported yet.</summary>
+/// player-supplied input or a production entitlement. One active recipe per
+/// facility; multi-output batches are not supported yet.</summary>
 public sealed record ManufacturingRecipe(string Id,string BuildingId,int Work,
     IReadOnlyList<MaterialAmount> Inputs,MaterialAmount Output,int MinimumHeadquartersLevel)
 {
@@ -32,12 +32,27 @@ public static class SettlementManufacturing
     public static ManufacturingRecipe StoneRecipe {get;} =
         new("process-stone",StonePlantId,8,Array.AsReadOnly(new MaterialAmount[]{new("stone",2)}),
             new MaterialAmount(ProcessedStoneId,1),1);
+    public const string SmelterId="smelter";
+    public static ManufacturingRecipe CopperRecipe {get;} =
+        new("smelt-copper",SmelterId,10,Array.AsReadOnly(new MaterialAmount[]{new("copper",2),new("coal",1)}),
+            new MaterialAmount("copper-ingot",1),1);
+    public static ManufacturingRecipe IronRecipe {get;} =
+        new("smelt-iron",SmelterId,12,Array.AsReadOnly(new MaterialAmount[]{new("iron",2),new("coal",1)}),
+            new MaterialAmount("iron-ingot",1),1);
     public static IReadOnlyList<ManufacturingRecipe> Recipes {get;} =
-        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe});
+        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe});
     public static ManufacturingRecipe? FindRecipe(string buildingId) =>
         Recipes.FirstOrDefault(r=>r.BuildingId==buildingId);
     public static ManufacturingRecipe RecipeFor(string buildingId) =>
         FindRecipe(buildingId) ?? throw new ArgumentException("Unknown manufacturing recipe.",nameof(buildingId));
+    public static IReadOnlyList<ManufacturingRecipe> EligibleRecipes(string buildingId,int hqLevel)=>
+        Array.AsReadOnly(Recipes.Where(r=>r.BuildingId==buildingId && r.MinimumHeadquartersLevel<=hqLevel).ToArray());
+    // Empty ID is canonical storage for the first authored recipe; old saves
+    // therefore retain their original recipe without synthetic orders.
+    public static ManufacturingRecipe? FindRecipe(string buildingId,string recipeId)=>
+        recipeId==""?FindRecipe(buildingId):Recipes.FirstOrDefault(r=>r.BuildingId==buildingId && r.Id==recipeId);
+    public static ManufacturingRecipe ActiveRecipe(ExtractionBuilding building)=>
+        FindRecipe(building.TypeId,building.RecipeId) ?? throw new ArgumentException("Unknown active manufacturing recipe.");
 
     // A temporary numeric UI/validation bound, not a final economic limit.
     public const long MaximumRequestedUnits = 1_000_000;

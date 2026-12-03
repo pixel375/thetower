@@ -47,3 +47,7 @@ Region v4 reuses two former permanently protected rock tiles; schema 7 and earli
 
 ### Schema 9 — liquid storage and oil
 Preserve enum identities Raw/Crafted/Expedition; append Liquid. Migrate exact schema-8 industry v13/material v4/region v4 (including sequential older migrations) by adding zero oil and moving to industry v14/material v5, unchanged region v4. Reject future oil pump, tank, oil binding or stock in older schemas. Liquid capacity derived only from actual tank records; base zero, overcapacity stock retained. No new separate save ledger. Verification pending.
+
+
+### Schema 10 — selected manufacturing recipe and ingots
+Add optional RecipeId on building records (empty is canonical default). Non-manufacturing records must have empty selection; alternate must match compiled facility recipe and HQ, and active recipe defines work bound. Schema 9 and earlier cannot contain nonempty RecipeId, smelter or ingot entries; migrate exact v9 catalog by adding zero ingots and updating industry v15/material v6, unchanged region. Persist selection with existing order, credit, inventory and offline anchor. Verification pending.

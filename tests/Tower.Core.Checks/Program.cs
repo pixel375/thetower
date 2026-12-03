@@ -566,7 +566,9 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(9, startingStock.Materials.Count, "starting catalog");
+Equal(11, startingStock.Materials.Count, "starting catalog");
+Equal(0L,startingStock.Get("copper-ingot").Quantity,"copper ingot starts empty");
+Equal(0L,startingStock.Get("iron-ingot").Quantity,"iron ingot starts empty");
 Equal(0L,startingStock.Get("oil").Quantity,"oil starts empty");
 Equal(0L,startingStock.Get("oil").Capacity!.Value,"no oil storage before tank");
 Equal((int)MaterialCategory.Liquid,(int)startingStock.Get("oil").Category,"distinct liquid category");
@@ -785,9 +787,10 @@ Equal("make-plank",authoredRecipe.Id,"stable workshop recipe ID");
 Equal(6,authoredRecipe.Work,"unchanged work requirement");
 Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
 Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
-Equal(2,SettlementManufacturing.Recipes.Count,"workshop and stone plant recipes enabled");
+Equal(4,SettlementManufacturing.Recipes.Count,"four compiled recipes enabled");
 Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
-Equal(true,SettlementManufacturing.FindRecipe("smelter")==null,"unapproved smelter remains dormant");
+Equal(2,SettlementManufacturing.EligibleRecipes("smelter",1).Count,"two eligible smelter recipes");
+Equal(true,SettlementManufacturing.FindRecipe("workshop","smelt-iron")==null,"recipe cannot cross facility types");
 Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("oil-refinery"),"unknown recipe rejected");
 // Atomic recipe accounting independent of extraction credit.
 var recipeStock = SettlementInventory.CreateNew();
@@ -2338,6 +2341,15 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<10)
+    {
+        state["Rules"]="settlement-industry-v14";
+        state["InventoryVersion"]="settlement-materials-v5";
+        state["Quantities"]!.AsObject().Remove("copper-ingot");
+        state["Quantities"]!.AsObject().Remove("iron-ingot");
+        if(!retainFutureFlags)
+            foreach(var row in state["Buildings"]!.AsArray())row!.AsObject().Remove("RecipeId");
+    }
     if(schema<9)
     {
         state["Rules"]="settlement-industry-v13";
@@ -2463,6 +2475,59 @@ try
     Throws<InvalidDataException>(()=>oldOil.Load(),"older schema cannot claim oil pump");
 }
 finally{if(Directory.Exists(oilDir))Directory.Delete(oilDir,true);}
+
+// Smelter selection: real extraction, paid construction, switching without
+// charging unpaid work, recipe-specific quantity targets and durable state.
+var smeltLive=OfflineFixture(false);
+smeltLive.AdvanceOffline(120);
+Equal((int)BuildResult.Allowed,(int)smeltLive.TryBuild("stone-processing-plant",new(6,6)),"smelter prerequisite");
+smeltLive.AdvanceOffline(120);
+foreach(var build in new[]{("copper-mine",new SettlementTile(4,12)),("iron-mine",new SettlementTile(13,12)),("coal-mine",new SettlementTile(1,14))})
+{
+    Equal((int)BuildResult.Allowed,(int)smeltLive.TryBuild(build.Item1,build.Item2),"smelter input extractor");
+    smeltLive.AdvanceOffline(120);
+}
+Equal((int)BuildResult.Allowed,(int)smeltLive.TryBuild("smelter",new(6,4)),"paid smelter");
+long smeltId=smeltLive.BuildingAt(new(6,4))!.Id;
+Equal(true,smeltLive.TrySetManufacturingOrder(smeltId,"smelt-copper",ProductionMode.Quantity,1),"copper order");
+smeltLive.AdvanceOffline(20);
+Equal(1L,smeltLive.Inventory.Get("copper-ingot").Quantity,"copper output exact");
+Equal(0L,smeltLive.Inventory.Get("iron-ingot").Quantity,"no iron grant");
+Equal(true,smeltLive.TrySetManufacturingOrder(smeltId,"smelt-copper",ProductionMode.Continuous,0),"start new copper work");
+smeltLive.AdvanceOneSecond();
+var beforeSwitch=smeltLive.Inventory;
+Equal(1,smeltLive.BuildingAt(new(6,4))!.ElapsedSeconds,"unpaid work accumulated");
+Equal(false,smeltLive.TrySetManufacturingOrder(smeltId,"make-plank",ProductionMode.Continuous,0),"cross-facility recipe refused");
+Equal(true,smeltLive.TrySetManufacturingOrder(smeltId,"smelt-iron",ProductionMode.TargetInventory,2),"switch recipe and order atomically");
+Equal(0,smeltLive.BuildingAt(new(6,4))!.ElapsedSeconds,"switch resets unpaid work");
+Equal(true,ReferenceEquals(beforeSwitch,smeltLive.Inventory),"switch does not debit stock");
+smeltLive.AdvanceOneSecond();
+string beforeRepeat=smeltLive.Fingerprint();
+Equal(true,smeltLive.TrySetManufacturingOrder(smeltId,"smelt-iron",ProductionMode.TargetInventory,2),"identical order allowed");
+Equal(beforeRepeat,smeltLive.Fingerprint(),"identical order preserves work");
+string smeltDir=Path.Combine(Path.GetTempPath(),"tower-smelt-"+Guid.NewGuid().ToString("N"));
+try
+{
+    string smeltPath=Path.Combine(smeltDir,"civilization.json");
+    var smeltStore=new SettlementSaveStore(smeltPath);
+    Equal(1L,smeltStore.Save(smeltLive,offlineAnchor,0),"selected smelter saved");
+    var smeltReloaded=smeltStore.Load()!.Session;
+    Equal(smeltLive.Fingerprint(),smeltReloaded.Fingerprint(),"active recipe and partial work restore");
+    Equal("smelt-iron",smeltReloaded.BuildingAt(new(6,4))!.RecipeId,"chosen recipe restored");
+    smeltReloaded.AdvanceOffline(120);
+    for(int sec=0;sec<120;sec++)smeltLive.AdvanceOneSecond();
+    Equal(smeltLive.Fingerprint(),smeltReloaded.Fingerprint(),"smelting online/offline parity");
+    Equal(2L,smeltReloaded.Inventory.Get("iron-ingot").Quantity,"iron target exact");
+    Equal(1L,smeltReloaded.Inventory.Get("copper-ingot").Quantity,"completed copper preserved");
+    var forgedSmelt=new SettlementSaveStore(HistoricalSave(smeltPath,Path.Combine(smeltDir,"invalid-v9.json"),9));
+    Throws<InvalidDataException>(()=>forgedSmelt.Load(),"old schema cannot claim smelter");
+    var oldStock=OfflineFixture(false);
+    string oldStockPath=Path.Combine(smeltDir,"old-stock.json");
+    new SettlementSaveStore(oldStockPath).Save(oldStock,offlineAnchor,0);
+    var migratedStock=new SettlementSaveStore(HistoricalSave(oldStockPath,Path.Combine(smeltDir,"v9.json"),9)).Load()!.Session;
+    Equal(oldStock.Fingerprint(),migratedStock.Fingerprint(),"v9 migration retains old production and empty ingots");
+}
+finally{if(Directory.Exists(smeltDir))Directory.Delete(smeltDir,true);}
 
 // Live shared allocation and schema-6 credit persistence with two actual
 // workshops. Earn HQ2 through ordinary completed waves, no debug grants.

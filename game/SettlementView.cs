@@ -133,7 +133,7 @@ public partial class SettlementView : Node3D
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
         if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.94f,1.4f,
-            expansion:building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank") is P0Visual art)
+            expansion:building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank" or "smelter") is P0Visual art)
             buildingArt[building.Id]=art;
         else
         {
