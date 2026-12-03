@@ -28,3 +28,6 @@ PowerFuelDispatch is a pure projected single-second fuel ledger. Stable ID order
 
 
 IndustrialPowerAdmission is an isolated conservative preflight. Existing whole-batch allocation selects feasible potential candidates, protects exact selected ingredients plus external reserves, and requests power only for selected powered candidates. Fuel dispatch uses opening inventory; no manufactured output or hypothetical fairness credit commits. Returned reserves are ephemeral. This is not yet the final G-09 cross-class allocation or live production reducer.
+
+
+IndustrialPoweredTick is an isolated immutable projection of actual dispatch and admitted work; recipe debits and outputs commit together only at completion. Bound progress and fractional carry, clear completed finite orders, freeze deferred operations. The provisional completion cursor is not a final durable fairness policy. No live caller yet.

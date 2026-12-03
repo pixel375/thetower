@@ -3197,5 +3197,80 @@ Throws<ArgumentException>(()=>IndustrialPowerAdmission.Plan(admissionStock,
     new[]{copperCandidate,copperCandidate},0,new[]{admissionGenerator}),"duplicate manufacturing candidate rejected");
 Throws<ArgumentException>(()=>IndustrialPowerAdmission.Plan(admissionStock,
     new[]{copperCandidate},0,new[]{admissionGenerator with {FacilityId=11}}),"overlapping generator and operation ID rejected");
+// Atomic isolated tick: paid fuel, fractional work and actual recipe
+// completion in one immutable projection. Real authored recipes, test stock.
+var poweredCopper=new PoweredOperation(copperCandidate,1,9);
+var poweredIron=new PoweredOperation(ironCandidate,1,11);
+var halfTick=IndustrialPoweredTick.Plan(admissionStock,new[]{poweredCopper,poweredIron},
+    0,new[]{admissionGenerator});
+Equal(500000,halfTick.Admission.Fuel.Delivery.Efficiency,"powered tick common half efficiency");
+Equal(9,halfTick.Operations[0].Progress,"half work not a completed integer");
+Equal(500000,halfTick.Operations[0].Remainder,"half work retained");
+Equal(11,halfTick.Operations[1].Progress,"second operation same efficiency");
+Equal(false,halfTick.Operations.Any(x=>x.Completed),"no premature batch completion");
+Equal(2L,halfTick.ProjectedInventory.Get("coal").Quantity,"fuel debit only before completion");
+Equal(4L,halfTick.ProjectedInventory.Get("copper").Quantity,"unpaid recipe ingredients unchanged");
+Equal(0L,halfTick.ProjectedInventory.Get("copper-ingot").Quantity,"no premature output");
+Equal(0L,halfTick.NextCursor,"hypothetical winners do not rotate cursor");
+var resumedCopper=poweredCopper with {Progress=halfTick.Operations[0].Progress,Remainder=halfTick.Operations[0].Remainder};
+var resumedIron=poweredIron with {Progress=halfTick.Operations[1].Progress,Remainder=halfTick.Operations[1].Remainder};
+var blackoutTick=IndustrialPoweredTick.Plan(halfTick.ProjectedInventory,new[]{resumedCopper,resumedIron},0,
+    new[]{admissionGenerator});
+Equal(0,blackoutTick.Admission.Fuel.Delivery.Efficiency,"protected ingredients prevent further fuel debit");
+Equal(500000,blackoutTick.Operations[0].Remainder,"blackout retains fractional work");
+Equal(false,blackoutTick.Operations.Any(x=>x.Completed),"blackout completes no unfinished batch");
+var renewedTick=IndustrialPoweredTick.Plan(blackoutTick.ProjectedInventory,new[]{resumedIron,resumedCopper},
+    80,new[]{admissionGenerator});
+Equal(true,renewedTick.Operations.All(x=>x.Completed),"restored power completes both batches");
+Equal(1L,renewedTick.ProjectedInventory.Get("copper-ingot").Quantity,"actual copper output");
+Equal(1L,renewedTick.ProjectedInventory.Get("iron-ingot").Quantity,"actual iron output");
+Equal(0L,renewedTick.ProjectedInventory.Get("coal").Quantity,"exact fuel plus recipe debits");
+Equal(2L,renewedTick.ProjectedInventory.Get("copper").Quantity,"exact copper ingredient debit");
+Equal(0L,renewedTick.ProjectedInventory.Get("iron").Quantity,"exact iron ingredient debit");
+Equal(500000,renewedTick.Operations[0].Remainder,"continuous fractional excess retained");
+Equal(11L,renewedTick.NextCursor,"actual completion advances provisional rotation");
+Equal(3L,admissionStock.Get("coal").Quantity,"atomic projection never mutates opening stock");
+var finiteCopper=poweredCopper with {Candidate=copperCandidate with {Batch=copperCandidate.Batch with
+    {Mode=ProductionMode.Quantity,Units=1}},NominalWork=3,Remainder=123};
+var finiteTick=IndustrialPoweredTick.Plan(admissionStock,new[]{finiteCopper},40,new[]{admissionGenerator});
+Equal(true,finiteTick.Operations[0].Completed,"finite powered order completes");
+Equal(0L,finiteTick.Operations[0].OrderUnits,"finite order decremented");
+Equal(0,finiteTick.Operations[0].Progress,"completed finite order clears excess work");
+Equal(0,finiteTick.Operations[0].Remainder,"completed finite order clears fractional excess");
+var pausedTick=IndustrialPoweredTick.Plan(admissionStock,new[]{poweredCopper with {Candidate=pausedCopper}},0,
+    new[]{admissionGenerator});
+Equal(false,pausedTick.Operations[0].Admitted,"paused candidate excluded");
+Equal(9,pausedTick.Operations[0].Progress,"paused progress frozen");
+Equal(0,pausedTick.Admission.Fuel.Debits.Count,"paused operation burns no fuel");
+var fullTick=IndustrialPoweredTick.Plan(admissionStock.WithCapacity("copper-ingot",0),
+    new[]{poweredCopper},0,new[]{admissionGenerator});
+Equal(false,fullTick.Operations[0].Admitted,"full output prevents powered work");
+Equal(0,fullTick.Admission.Fuel.Debits.Count,"full output burns no fuel");
+var recoveryTick=IndustrialPoweredTick.Plan(circularStock,
+    new[]{new PoweredOperation(poweredRefinery with {RequiredPower=0},1,9)},0,
+    new[]{new FuelGenerator(32,"refined-fuel",40,40)});
+Equal(1L,recoveryTick.ProjectedInventory.Get("refined-fuel").Quantity,"ordinary recovery batch completes without power");
+Equal(0L,recoveryTick.Admission.Fuel.Delivery.Served,"new fuel not dispatched in same second");
+var nextPoweredFactory=new IndustrialPowerCandidate(new ManufacturingBatchDemand(33,
+    SettlementManufacturing.WireRecipe,ProductionMode.Continuous,0),40);
+var recoveryStock=recoveryTick.ProjectedInventory.TryBatch([], [new("copper-ingot",1)])!;
+var recoveredTick=IndustrialPoweredTick.Plan(recoveryStock,
+    new[]{new PoweredOperation(nextPoweredFactory,1,7)},0,
+    new[]{new FuelGenerator(32,"refined-fuel",40,40)});
+Equal(40L,recoveredTick.Admission.Fuel.Delivery.Served,"previous tick fuel restores generation");
+Equal(1L,recoveredTick.ProjectedInventory.Get("copper-wire").Quantity,"powered downstream output");
+Equal(0L,recoveredTick.ProjectedInventory.Get("refined-fuel").Quantity,"recovery fuel debit exact");
+var poweredTarget=poweredCopper with {Candidate=copperCandidate with {Batch=copperCandidate.Batch with
+    {Mode=ProductionMode.TargetInventory,Units=1}}};
+var reachedStock=admissionStock.TryBatch([], [new("copper-ingot",1)])!;
+var reachedTick=IndustrialPoweredTick.Plan(reachedStock,new[]{poweredTarget},0,new[]{admissionGenerator});
+Equal(false,reachedTick.Operations[0].Admitted,"met target prevents demand");
+Equal(0, reachedTick.Admission.Fuel.Debits.Count,"met target consumes no fuel");
+Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
+    new[]{poweredCopper with {Progress=10}},0,new[]{admissionGenerator}),"out-of-range work rejected");
+Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
+    new[]{poweredCopper with {Remainder=1000000}},0,new[]{admissionGenerator}),"out-of-range fraction rejected");
+Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
+    new[]{poweredCopper with {NominalWork=4}},0,new[]{admissionGenerator}),"invalid work rate rejected");
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

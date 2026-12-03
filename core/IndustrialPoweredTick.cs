@@ -1,0 +1,84 @@
+namespace Tower.Core;
+
+/// <summary>Isolated per-operation state. Work is accrued but unpaid recipe
+/// progress; fractional remainder is expressed in millionths of work.
+/// Caller owns the authored recipe, upgrade rate and durable identity.</summary>
+public sealed record PoweredOperation(IndustrialPowerCandidate Candidate,int NominalWork,
+    int Progress=0,int Remainder=0);
+public sealed record PoweredOperationResult(long FacilityId,bool Admitted,bool Completed,
+    int Progress,int Remainder,long OrderUnits);
+public sealed record IndustrialPoweredTickPlan(IndustrialPowerAdmissionPlan Admission,
+    IReadOnlyList<PoweredOperationResult> Operations,SettlementInventory ProjectedInventory,long NextCursor);
+
+/// <summary>Pure atomic single-second projection. Admission is conservative:
+/// potential complete batches fit opening inputs, capacity and order targets.
+/// Dispatch protects their ingredients. Only actual completed work exchanges
+/// ingredients for output. No live mutation or persistent credit changes.
+/// </summary>
+public static class IndustrialPoweredTick
+{
+    public static IndustrialPoweredTickPlan Plan(SettlementInventory inventory,
+        IEnumerable<PoweredOperation> operations,long renewableAvailable,
+        IEnumerable<FuelGenerator> generators,long cursor=0,
+        IReadOnlyDictionary<long,int>? fairnessCredits=null,
+        IReadOnlyDictionary<string,long>? inputReserves=null)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(operations);
+        ArgumentNullException.ThrowIfNull(generators);
+        var rows=operations.ToArray();
+        foreach(var row in rows)
+        {
+            if(row==null || row.Candidate==null || row.Candidate.Batch==null ||
+                row.Candidate.Batch.Recipe==null || row.NominalWork is <1 or >3 ||
+                row.Candidate.Batch.Recipe.Work<row.NominalWork ||
+                row.Progress<0 || row.Progress>=row.Candidate.Batch.Recipe.Work ||
+                row.Remainder<0 || row.Remainder>=SettlementPower.FullEfficiency ||
+                (row.Candidate.RequiredPower==0 && row.Remainder!=0) ||
+                (row.Candidate.Batch.Mode==ProductionMode.Quantity &&
+                 row.Candidate.Batch.Units==0 && (row.Progress!=0 || row.Remainder!=0)))
+                throw new ArgumentException("Invalid powered operation state.",nameof(operations));
+        }
+        var byId=rows.ToDictionary(x=>x.Candidate.Batch.FacilityId);
+        var admission=IndustrialPowerAdmission.Plan(inventory,rows.Select(x=>x.Candidate),
+            renewableAvailable,generators,cursor,fairnessCredits,inputReserves);
+        var results=new Dictionary<long,PoweredOperationResult>();
+        var projected=admission.Fuel.ProjectedInventory;
+        long nextCursor=cursor;
+        bool completedAny=false;
+        // Retain admission order for the actual subset. Admission proves
+        // aggregate affordability against opening stock; do not read newly
+        // manufactured output as an ingredient or use reopened output space.
+        foreach(long id in admission.AdmittedIds)
+        {
+            var row=byId[id];var batch=row.Candidate.Batch;
+            int efficiency=row.Candidate.RequiredPower==0?SettlementPower.FullEfficiency:
+                admission.Fuel.Delivery.Efficiency;
+            var work=SettlementPower.ScaleWork(row.NominalWork,efficiency,row.Remainder);
+            long total=(long)row.Progress+work.Completed;
+            bool completed=total>=batch.Recipe.Work;
+            long units=batch.Units;
+            int remainder=work.Remainder;
+            if(completed)
+            {
+                projected=projected.TryBatch(batch.Recipe.Inputs,batch.Recipe.Outputs) ??
+                    throw new InvalidOperationException("Admitted recipe became unaffordable.");
+                total-=batch.Recipe.Work;
+                if(batch.Mode==ProductionMode.Quantity && --units==0)
+                {total=0;remainder=0;}
+                // Advance only for real output, never hypothetical selection
+                // or fractional progress. Provisional rotation, not the live
+                // fractional fairness ledger or a cross-class fairness proof.
+                if(!completedAny){nextCursor=id;completedAny=true;}
+            }
+            results.Add(id,new(id,true,completed,(int)total,remainder,units));
+        }
+        foreach(long id in admission.DeferredIds)
+        {
+            var row=byId[id];
+            results.Add(id,new(id,false,false,row.Progress,row.Remainder,row.Candidate.Batch.Units));
+        }
+        return new IndustrialPoweredTickPlan(admission,
+            Array.AsReadOnly(results.Values.OrderBy(x=>x.FacilityId).ToArray()),projected,nextCursor);
+    }
+}

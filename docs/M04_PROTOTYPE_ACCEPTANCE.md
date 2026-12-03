@@ -255,3 +255,8 @@ Run 47197931965 on c03db935 passed SteamOS and Windows, 10,861 core assertions, 
 ## M04.03 — shared industrial power admission
 
 Run 47200763344 on 6fe12bac passed both platforms, 10,910 assertions, native manufacturing and recovery. Add isolated potential-batch admission combining the current proportional planner with fuel dispatch using protected recipe ingredients and opening inventory. Tests cover mixed powered/unpowered candidates, blocked/paused operations, shared coal, protected stock, renewable priority, stable ordering, scarce fuel and circular refinery dependency. Conservative policy may underutilize scarce fuel; final fairness and actual atomic powered completion remain pending. No live state, schema, balance or building changes. Native CI pending. Next powered work/completion projection.
+
+
+## M04.03 — isolated atomic powered production
+
+Run 47201703274 on 120b5592 passed both native platforms, 10,946 core assertions and native crash recovery. Add single-second immutable powered tick projection, actual fuel debit, common fractional work, real batch completion, finite-order cleanup, paused/blocked freeze, and ordinary fuel recovery. Tests cover shortage, blackout, restoration, exact ingredient accounting, finite/target orders and prior-tick fuel. Conservative admission and provisional actual-completion cursor remain isolated; no final fairness, live generator/consumer, schema or balance changes. Native CI pending. Next persistent integration design and contention QC.
