@@ -1016,3 +1016,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - P1/P2 resource registry verified in 47045293572 (27 models/icons, 55 clips). Manufacturing descriptor groundwork in next pass: current workshop only; general competing recipe allocation, P1 resource/deposit migration and approved/provisional recipe table remain outstanding. No P1/P2 live content yet.
 
 - Isolated competing-recipe batch planner added; verify deterministic fixtures and design full G-09 proportional redistribution/per-resource remainder handling before enabling new recipes. Windows descriptor build passed; SteamOS runner queued. No live economy changes.
+
+- Proportional manufacturing fractional planning added, independent of live settlement. Verify and then implement durable whole-batch rounding of shares and explicit reserve/target constraints. Do not enable expansion recipes before allocation/save integration.

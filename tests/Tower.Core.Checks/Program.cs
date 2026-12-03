@@ -894,6 +894,43 @@ var competingDemands=new[]{smallDemand,largeDemand,separateDemand};
 var firstPlan=ManufacturingBatchPlanner.Plan(plannerStock,competingDemands,0);
 Equal("1,3",string.Join(",",firstPlan.SelectedIds),"competing inputs allocate whole batches");
 Equal(1L,firstPlan.NextCursor,"unrelated batch does not overwrite scarce-input cursor");
+Equal(800000,firstPlan.IdealShares[1],"small demand receives proportional fraction");
+Equal(800000,firstPlan.IdealShares[2],"large demand receives same fraction of requested input");
+Equal(ProportionalBatchShares.FullShare,firstPlan.IdealShares[3],"independent demand fully funded");
+Equal(0,ManufacturingBatchPlanner.Plan(plannerStock,Array.Empty<ManufacturingBatchDemand>(),0).IdealShares.Count,"empty plan has no shares");
+var shareConstraints=new Dictionary<long,IReadOnlyDictionary<string,long>>
+{
+    [1]=new Dictionary<string,long>{{"wood",4},{"iron",4}},
+    [2]=new Dictionary<string,long>{{"wood",3}},
+    [3]=new Dictionary<string,long>{{"stone",2}}
+};
+var shareBudgets=new Dictionary<string,long>{{"wood",4},{"iron",1},{"stone",2}};
+var bottleneckShares=ProportionalBatchShares.Calculate(shareConstraints,shareBudgets);
+Equal(250000,bottleneckShares[1],"iron bottleneck limits coupled recipe");
+Equal(ProportionalBatchShares.FullShare,bottleneckShares[2],"unused wood redistributed");
+Equal(ProportionalBatchShares.FullShare,bottleneckShares[3],"independent stone receives full share");
+var reverseShares=ProportionalBatchShares.Calculate(shareConstraints.Reverse().ToDictionary(x=>x.Key,x=>x.Value),shareBudgets);
+Equal(true,bottleneckShares.All(x=>reverseShares[x.Key]==x.Value),"fractional allocation order independent");
+var hugeShare=ProportionalBatchShares.Calculate(new Dictionary<long,IReadOnlyDictionary<string,long>>
+{
+    [1]=new Dictionary<string,long>{{"wood",long.MaxValue}},
+    [2]=new Dictionary<string,long>{{"wood",long.MaxValue}}
+},new Dictionary<string,long>{{"wood",long.MaxValue}});
+Equal(500000,hugeShare[1],"large integer budget no overflow");
+Equal(500000,hugeShare[2],"large integer demand no overflow");
+var zeroShare=ProportionalBatchShares.Calculate(shareConstraints,new Dictionary<string,long>{{"wood",0},{"iron",1},{"stone",2}});
+Equal(0,zeroShare[1],"zero stock freezes constrained demand");
+Equal(0,zeroShare[2],"zero stock freezes competing demand");
+Equal(ProportionalBatchShares.FullShare,zeroShare[3],"zero stock does not block independent demand");
+var thirds=ProportionalBatchShares.Calculate(new Dictionary<long,IReadOnlyDictionary<string,long>>
+{
+    [1]=new Dictionary<string,long>{{"wood",1}},
+    [2]=new Dictionary<string,long>{{"wood",1}},
+    [3]=new Dictionary<string,long>{{"wood",1}}
+},new Dictionary<string,long>{{"wood",1}});
+Equal(333333,thirds[1],"fractional share rounds down");
+Equal(999999,thirds.Values.Sum(),"fractional budget not exceeded");
+Throws<ArgumentException>(()=>ProportionalBatchShares.Calculate(shareConstraints,new Dictionary<string,long>{{"wood",4}}),"missing budget rejected");
 Equal(2L,firstPlan.ProjectedInventory.Get("wood").Quantity,"exact first debit");
 Equal(1L,firstPlan.ProjectedInventory.Get("plank").Quantity,"exact first credit");
 Equal(1L,firstPlan.ProjectedInventory.Get("copper").Quantity,"independent output proceeds");
@@ -910,6 +947,11 @@ var chainPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{separateDemand,d
 Equal("3",string.Join(",",chainPlan.SelectedIds),"new output not consumed in same allocation round");
 var fullPlan=ManufacturingBatchPlanner.Plan(plannerStock.WithCapacity("plank",0),competingDemands,0);
 Equal("3",string.Join(",",fullPlan.SelectedIds),"full output leaves unrelated production available");
+Equal(1,fullPlan.IdealShares.Count,"blocked factories excluded from demand");
+var scarceOutput=ManufacturingBatchPlanner.Plan(plannerStock.WithCapacity("plank",1),new[]{smallDemand,smallDemand with {FacilityId=6}},0);
+Equal(500000,scarceOutput.IdealShares[1],"output capacity limits proportional share");
+Equal(500000,scarceOutput.IdealShares[6],"shared capacity distributed equally");
+Equal(1,scarceOutput.SelectedIds.Count,"whole-batch capacity conserved");
 var targetPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
     smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1}},0);
 Equal("1",string.Join(",",targetPlan.SelectedIds),"shared inventory target revalidated");

@@ -23,7 +23,8 @@ public static class WholeBatchAllocation
 public sealed record ManufacturingBatchDemand(long FacilityId, ManufacturingRecipe Recipe,
     ProductionMode Mode,long Units);
 public sealed record ManufacturingBatchPlan(IReadOnlyList<long> SelectedIds,
-    SettlementInventory ProjectedInventory,long NextCursor);
+    SettlementInventory ProjectedInventory,long NextCursor,
+    IReadOnlyDictionary<long,int> IdealShares);
 
 /// <summary>Pure whole-batch planning seam for future competing recipes.
 /// Fully funded demands need no rationing. Oversubscribed input/output groups
@@ -76,6 +77,31 @@ public static class ManufacturingBatchPlanner
             var stock=inventory.Get(d.Recipe.Output.ResourceId);
             return stock.Capacity is long capacity && outputDemand[stock.Id]>(decimal)capacity-stock.Quantity;
         }
+        // Fractional ideals are diagnostics, not reservations or a grant.
+        // Input and output constraints have separate budgets so generated
+        // output cannot fund same-round input and consumption cannot enlarge
+        // the initial output-capacity estimate.
+        var budgets=new Dictionary<string,long>(StringComparer.Ordinal);
+        var requests=new Dictionary<long,IReadOnlyDictionary<string,long>>();
+        foreach(var demand in eligible)
+        {
+            var constraints=new Dictionary<string,long>(StringComparer.Ordinal);
+            foreach(var input in demand.Recipe.Inputs)
+            {
+                string key="in/"+input.ResourceId;
+                budgets[key]=inventory.Get(input.ResourceId).Quantity;
+                constraints.Add(key,input.Quantity);
+            }
+            var output=inventory.Get(demand.Recipe.Output.ResourceId);
+            if(output.Capacity is long limit)
+            {
+                string key="out/"+output.Id;
+                budgets[key]=Math.Max(0,limit-output.Quantity);
+                constraints.Add(key,1);
+            }
+            requests.Add(demand.FacilityId,constraints);
+        }
+        var ideal=ProportionalBatchShares.Calculate(requests,budgets);
         var remaining=inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal);
         var selected=new List<long>();
         var projected=inventory;
@@ -92,6 +118,6 @@ public static class ManufacturingBatchPlanner
             // remainder cursor. Advance to the first contested winner.
             if(!advanced && Contested(d)){nextCursor=d.FacilityId;advanced=true;}
         }
-        return new ManufacturingBatchPlan(selected.AsReadOnly(),projected,nextCursor);
+        return new ManufacturingBatchPlan(selected.AsReadOnly(),projected,nextCursor,ideal);
     }
 }
