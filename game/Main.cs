@@ -1875,7 +1875,7 @@ public partial class Main : Control
             string sampleOwned=OwnedMaterialCost(sampleCosts);
             if(MaterialCost(sampleCosts)!="Wood 2 · Processed stone 3 · Copper 1" ||
                 !sampleOwned.Contains("Processed stone "+session.Inventory.Get("processed-stone").Quantity+"/3") ||
-                RefundText(Array.Empty<MaterialAmount>())!=Tr("settlement.no_refund").ToString() ||
+                RefundText(System.Array.Empty<MaterialAmount>())!=Tr("settlement.no_refund").ToString() ||
                 RefundText(new MaterialAmount[]{new("processed-stone",1)})!="Processed stone 1")
             {GD.PushError("Generic industrial material cost/refund smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_GENERIC_CONSTRUCTION_COST_OK");
