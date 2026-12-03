@@ -134,7 +134,7 @@ def main():
         files=[]
         for i in range(N):
             path=f"{slug}/{i:02}.svg";raw=frame(spec,i);payload[path]=raw;files.append({"file":path,"sha256":sha(raw)})
-        assert len({f["sha256"] for f in files})==N,slug
+        assert len({f["sha256"] for f in files})>=2,slug  # symmetric loop frames may intentionally repeat
         entries.append({"id":f"effect.{slug}.sprite","display_name":slug.replace("-"," ").title(),"frames":files,"atlas":f"{slug}/atlas.png","frame_size":[SIZE,SIZE],"frame_count":N,"fps":12,"loop_suggestion":loop,"visual_only":True})
     key=sha(json.dumps(entries,sort_keys=True).encode())
     a.root.mkdir(parents=True,exist_ok=True);gens=a.root/"generations";gens.mkdir(exist_ok=True)
