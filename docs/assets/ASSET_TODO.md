@@ -315,3 +315,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Nine collectible/discovery/currency recipes with neutral rarity accent material, model-derived icons, independent local catalog and Studio v0.28.
 - [ ] Confirm native run 47159868647; correct any failure before claiming availability. Chest opening animation/reward effects later.
 - [ ] P5.02 37 resource icons, then projectile/effect/audio presentation. Same model across upgrades; no new per-tier variants.
+
+## P5.02 resources and aiming rule
+- [x] Collectibles native run 47159868647 passed all nine and Studio.
+- [x] All 37 original resource icon recipes and native 32/64px import checks; no unnecessary separate resource GLBs.
+- [x] Owner rule documented: stationary base/root, attachment-only yaw, recoil below aim; native 26-candidate hierarchy probe added. Game-side implementation separate.
+- [ ] Confirm native run 47161888840, correct failures, continue P5.03 projectile/effect presentation.
