@@ -47,7 +47,7 @@ def main():
             if bind:
                 require(bind not in bindings,f"Duplicate binding {bind}")
                 bindings[bind]=row["id"]
-    for kind,field in (("resource_icons","icons"),("effects","effects")):
+    for kind,field in (("resource_icons","icons"),("ui_icons","icons"),("effects","effects")):
         by_catalog=defaultdict(list)
         for row in source[kind]:by_catalog[row["catalog"]].append(row)
         for cat,rows in by_catalog.items():
@@ -57,8 +57,8 @@ def main():
             require(len(records)==len(man[field]) and set(records)=={r.get("legacy_id",r["id"]) for r in rows},f"Registry coverage mismatch {cat}")
             for row in rows:
                 legacy=row.get("legacy_id",row["id"]);e=records[legacy]
-                path=e["file"] if kind=="resource_icons" else e["atlas"]
-                sha=e["sha256"] if kind=="resource_icons" else e["atlas_sha256"]
+                path=e["file"] if kind!="effects" else e["atlas"]
+                sha=e["sha256"] if kind!="effects" else e["atlas_sha256"]
                 add(row["id"],cat,ptr,folder,folder/path,sha,legacy,e.get("display_name",legacy.replace("-"," ").title()))
                 if kind=="effects":
                     resolved[row["id"]]["frame_count"]=e["frame_count"]

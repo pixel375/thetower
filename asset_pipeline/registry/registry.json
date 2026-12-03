@@ -1775,5 +1775,172 @@
       "target": "building.hq.model.t1",
       "status": "provisional reuse; actual handoff alias expedition-hq->hq"
     }
+  ],
+  "ui_icons": [
+    {
+      "id": "ui.research.icon",
+      "legacy_id": "research",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.upgrade.icon",
+      "legacy_id": "upgrade",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.burning.icon",
+      "legacy_id": "burning",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.poison.icon",
+      "legacy_id": "poison",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.slowing.icon",
+      "legacy_id": "slowing",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.freezing.icon",
+      "legacy_id": "freezing",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.electrical.icon",
+      "legacy_id": "electrical",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.shield.icon",
+      "legacy_id": "shield",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.regeneration.icon",
+      "legacy_id": "regeneration",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.booster-aura.icon",
+      "legacy_id": "booster-aura",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.armor-reduction.icon",
+      "legacy_id": "armor-reduction",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.rarity-indicator.icon",
+      "legacy_id": "rarity-indicator",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.tier-star.icon",
+      "legacy_id": "tier-star",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.health-bar-track.icon",
+      "legacy_id": "health-bar-track",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.health-bar-fill.icon",
+      "legacy_id": "health-bar-fill",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.shield-bar-track.icon",
+      "legacy_id": "shield-bar-track",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.shield-bar-fill.icon",
+      "legacy_id": "shield-bar-fill",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.experience-bar-track.icon",
+      "legacy_id": "experience-bar-track",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.experience-bar-fill.icon",
+      "legacy_id": "experience-bar-fill",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.production-bar-track.icon",
+      "legacy_id": "production-bar-track",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.production-bar-fill.icon",
+      "legacy_id": "production-bar-fill",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.tower-range.icon",
+      "legacy_id": "tower-range",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.booster-range.icon",
+      "legacy_id": "booster-range",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.valid-placement.icon",
+      "legacy_id": "valid-placement",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.invalid-placement.icon",
+      "legacy_id": "invalid-placement",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.building-footprint.icon",
+      "legacy_id": "building-footprint",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.land-plot-boundary.icon",
+      "legacy_id": "land-plot-boundary",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.enemy-path.icon",
+      "legacy_id": "enemy-path",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.power-shortage.icon",
+      "legacy_id": "power-shortage",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.storage-full.icon",
+      "legacy_id": "storage-full",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.material-shortage.icon",
+      "legacy_id": "material-shortage",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.building-selection.icon",
+      "legacy_id": "building-selection",
+      "catalog": "ui-icon-catalog"
+    },
+    {
+      "id": "ui.tower-selection.icon",
+      "legacy_id": "tower-selection",
+      "catalog": "ui-icon-catalog"
+    }
   ]
 }

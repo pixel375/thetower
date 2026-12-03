@@ -338,5 +338,11 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P5.05 reward effects
 - [x] Eleven reward animation recipes; shared sprite exporter; separate reward-effect-catalog; 359 registered IDs. Neutral rarity glow for runtime tint.
-- [ ] Verify combined combat/reward workflow on SteamOS before claiming the new catalog ready.
+- [x] Combined combat/reward run 47171224350 passed native import and all 359 registry IDs.
 - [ ] UI assets and audio next; no gameplay integration or artistic approval implied.
+
+## P5.06 UI/gameplay assets
+- [x] 33 original UI SVG glyphs: research, upgrade, status, rarity/tier, bar pieces, range/placement/path/footprint, shortage and selection indicators. Reuse existing model-derived and resource icons for other V0.2 categories.
+- [x] Extend registry to 392 candidate IDs; existing 34 gameplay bindings unchanged.
+- [ ] Confirm combined native UI/effects/registry workflow. UI scaling, contrast, runtime overlays and actual art approval remain separate.
+- [ ] P5.07 audio: 20 combat/interface sound cues; optional music later.
