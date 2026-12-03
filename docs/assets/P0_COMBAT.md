@@ -4,3 +4,6 @@ Shared foundation, support, traversal bearing, recoil and material palette; larg
 Next: verify generation and Studio playback; review exact live enemy/settlement catalog files, fill missing playable models. Explicitly coordinate prototype handoff to gameplay main and launch tests. V0.2 full list remains provisional.
 
 First native run 47036537270 failed on Blender Object.parent_recursive (not present in 4.5.1). Fixed by checking aim.children_recursive; source .blend now saved at Idle rest. Corrected run 47036650713 queued at last check; do not claim publication until validated.
+
+## Verified delivery and owner feedback
+Corrected native run 47036650713 succeeded: eight assets published in generation f6680fa1242d0439409626e4290e6a7dc1cebb1503e655d8b82f3a23b713b7ff, native import/footprint/socket/clip checks and STUDIO_COMBAT_OK count=8 passed. Owner described the models as ugly low-poly and asked whether they are placeholders, then requested continued work. Treat these as temporary playtest-only placeholders; visual quality explicitly NOT accepted for commercial release. V2 refinement requires substantial shape/proportion/material/animation redesign, not just superficial texture changes. Continue broad coverage without delaying playtest for art polish; no automatic commercial approval.
