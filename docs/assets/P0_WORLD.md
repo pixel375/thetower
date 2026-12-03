@@ -8,3 +8,6 @@ Nine recipes: timber copper mine, reinforced iron mine, crafted warehouse, plank
 Once verified, current named model-bearing gameplay roster should have candidate coverage, subject to explicit mapping and actual game import. Next: essential projectiles/effects/icons and prototype handoff; avoid a prolonged preview-only phase. No planned future content required for first playable build. Keep user V0.2 inventory and unresolved mappings separate.
 
 Initial run 47040660453 generated both mines, then correctly rejected the crafted warehouse's oversized roof (beam orientation). Explicit roof panel rotation and dimensions now applied to warehouse and workshop; corrected run 47040774471 queued. Do not claim catalog publication before all nine and Studio pass.
+
+## Verified delivery
+Corrected run 47040774471 / job 144028263828 succeeded: all nine generated, checked and imported, Studio v0.18 playback passed. Generation 03ae974ba36860997fbdd8984aedde8fe94a6303a8493c1fdd59ad9e333f7403. Prototype only; no commercial art approval. See P0_HANDOFF.md for next integration.
