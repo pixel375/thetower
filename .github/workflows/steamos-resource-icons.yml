@@ -1,0 +1,43 @@
+name: SteamOS P5 resource icons and tower aiming contract
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/resource_icons/**'
+      - '.github/workflows/steamos-resource-icons.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-resource-icons
+  cancel-in-progress: false
+jobs:
+  assets:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and import all resource icons
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/resource_icons/generate.py --root "$TOWER_BUILD_CACHE/resource-icon-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-resource-icons.log"
+          grep -F 'P5_RESOURCE_IMPORT_OK count=37 sizes=32,64' "$RUNNER_TEMP/tower-resource-icons.log"
+          grep -F 'P5_RESOURCE_ICONS_READY count=37' "$RUNNER_TEMP/tower-resource-icons.log"
+      - name: Verify stationary tower base and independent aiming attachment
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-aim.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          printf 'config_version=5\n[application]\nconfig/name="Tower aim validation"\n' > "$work/project.godot"
+          cp asset_pipeline/resource_icons/aim_probe.gd "$work/probe.gd"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          timeout 100 "$GODOT_STUDIO_BIN" --headless --path "$work" --script res://probe.gd 2>&1 | tee "$work/aim.log"
+          grep -F 'TOWER_AIM_CONTRACT_READY count=26' "$work/aim.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/aim.log"; then exit 1; fi
