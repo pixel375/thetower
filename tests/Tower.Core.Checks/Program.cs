@@ -566,7 +566,10 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(8, startingStock.Materials.Count, "starting catalog");
+Equal(9, startingStock.Materials.Count, "starting catalog");
+Equal(0L,startingStock.Get("oil").Quantity,"oil starts empty");
+Equal(0L,startingStock.Get("oil").Capacity!.Value,"no oil storage before tank");
+Equal((int)MaterialCategory.Liquid,(int)startingStock.Get("oil").Category,"distinct liquid category");
 Equal(0L,startingStock.Get("coal").Quantity,"coal starts empty");
 Equal(0L,startingStock.Get("processed-stone").Quantity,"new crafted resource starts empty");
 Equal(4L, startingStock.Get("wood").Quantity, "starting wood");
@@ -579,6 +582,10 @@ Equal(4L, rawWarehouse.Get("plank").Capacity!.Value, "raw warehouse not crafted 
 var craftedWarehouse = rawWarehouse.AddWarehouseCapacity(MaterialCategory.Crafted, 3);
 Equal(7L, craftedWarehouse.Get("plank").Capacity!.Value, "crafted warehouse capacity");
 Equal(17L, craftedWarehouse.Get("wood").Capacity!.Value, "crafted warehouse not raw capacity");
+Equal(0L,craftedWarehouse.Get("oil").Capacity!.Value,"solid storage cannot hold oil");
+var liquidWarehouse=craftedWarehouse.AddWarehouseCapacity(MaterialCategory.Liquid,8);
+Equal(8L,liquidWarehouse.Get("oil").Capacity!.Value,"liquid storage contributes capacity");
+Equal(7L,liquidWarehouse.Get("plank").Capacity!.Value,"liquid tank not solid capacity");
 var reduced = startingStock.WithCapacity("wood", 1);
 Equal(4L, reduced.Get("wood").Quantity, "overcapacity retained");
 Equal(true, reduced.TryBatch([], [new("wood", 1)]) is null, "blocked production above capacity");
@@ -2331,6 +2338,13 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<9)
+    {
+        state["Rules"]="settlement-industry-v13";
+        state["RegionVersion"]="settlement-region-v4";
+        state["InventoryVersion"]="settlement-materials-v4";
+        state["Quantities"]!.AsObject().Remove("oil");
+    }
     if(schema<8)
     {
         state["Rules"]="settlement-industry-v12";
@@ -2409,6 +2423,46 @@ try
     Throws<InvalidDataException>(()=>forgedCoal.Load(),"old schema cannot include coal mine");
 }
 finally{if(Directory.Exists(coalDir))Directory.Delete(coalDir,true);}
+
+// P1 oil: actual processed-stone requirement, separate tank capacity,
+// overcapacity retention, schema migration and offline/online parity.
+var oilLive=OfflineFixture(false);
+oilLive.AdvanceOffline(120);
+Equal((int)BuildResult.InsufficientMaterials,(int)oilLive.CheckBuild("oil-pump",new(15,1)),"processed stone required");
+Equal((int)BuildResult.Allowed,(int)oilLive.TryBuild("stone-processing-plant",new(6,6)),"oil prerequisite plant");
+oilLive.AdvanceOffline(120);
+string oilDir=Path.Combine(Path.GetTempPath(),"tower-oil-"+Guid.NewGuid().ToString("N"));
+try
+{
+    string oilPath=Path.Combine(oilDir,"civilization.json");
+    var oilStore=new SettlementSaveStore(oilPath);
+    Equal(1L,oilStore.Save(oilLive,offlineAnchor,0),"pre-oil snapshot");
+    var migratedOilStore=new SettlementSaveStore(HistoricalSave(oilPath,Path.Combine(oilDir,"v8.json"),8));
+    var migratedOil=migratedOilStore.Load()!.Session;
+    Equal(oilLive.Fingerprint(),migratedOil.Fingerprint(),"v8 migration preserves state");
+    Equal((int)BuildResult.Allowed,(int)migratedOil.TryBuild("oil-pump",new(15,1)),"paid oil pump");
+    migratedOil.AdvanceOffline(60);
+    Equal(0L,migratedOil.Inventory.Get("oil").Quantity,"no extraction without tank");
+    Equal((int)BuildResult.Allowed,(int)migratedOil.TryBuild("liquid-storage-tank",new(5,5)),"paid liquid tank");
+    long tank=migratedOil.BuildingAt(new(5,5))!.Id;
+    migratedOil.AdvanceOffline(120);
+    Equal(8L,migratedOil.Inventory.Get("oil").Quantity,"oil fills liquid tank");
+    Equal((int)UpgradeResult.Allowed,(int)migratedOil.TryUpgrade(tank),"liquid tank upgrade");
+    migratedOil.AdvanceOffline(120);
+    Equal(12L,migratedOil.Inventory.Get("oil").Quantity,"upgraded liquid storage");
+    Equal(true,migratedOil.TryDemolish(tank),"liquid tank demolition");
+    Equal(0L,migratedOil.Inventory.Get("oil").Capacity!.Value,"removed tank capacity");
+    Equal(12L,migratedOil.Inventory.Get("oil").Quantity,"demolition preserves overcapacity stock");
+    Equal(2L,migratedOilStore.Save(migratedOil,offlineAnchor.AddSeconds(300),1),"v9 oil save");
+    var oilReloaded=migratedOilStore.Load()!.Session;
+    Equal(migratedOil.Fingerprint(),oilReloaded.Fingerprint(),"overcapacity oil roundtrip");
+    for(int sec=0;sec<600;sec++)migratedOil.AdvanceOneSecond();
+    oilReloaded.AdvanceOffline(600);
+    Equal(migratedOil.Fingerprint(),oilReloaded.Fingerprint(),"oil online offline parity");
+    var oldOil=new SettlementSaveStore(HistoricalSave(Path.Combine(oilDir,"v8.json"),Path.Combine(oilDir,"invalid-v8.json"),8));
+    Throws<InvalidDataException>(()=>oldOil.Load(),"older schema cannot claim oil pump");
+}
+finally{if(Directory.Exists(oilDir))Directory.Delete(oilDir,true);}
 
 // Live shared allocation and schema-6 credit persistence with two actual
 // workshops. Earn HQ2 through ordinary completed waves, no debug grants.

@@ -105,11 +105,17 @@ public partial class SettlementView : Node3D
         long credited = Session.AdvanceOneSecond();
         foreach(var b in Session.Buildings)
             if(buildingArt.TryGetValue(b.Id,out var visual))
-                visual.State(b.TypeId==SettlementManufacturing.WorkshopId
+            {
+                var def=SettlementSession.Definition(b.TypeId);
+                var stock=def.IsExtraction?Session.Inventory.Get(def.ResourceId):null;
+                visual.State(def.IsManufacturing
                     ?Session.CheckManufacturing(b.Id)==ManufacturingStatus.Ready?"Work":"Blocked"
+                    :stock!=null && stock.Quantity>=stock.Capacity!.Value?"Blocked"
                     :prior.TryGetValue(b.Id,out int elapsed) && elapsed!=b.ElapsedSeconds?"Work":"Idle");
+            }
         IndustrialSecondAdvanced?.Invoke();
-        if (credited != 0 || SelectedBuilding?.TypeId == SettlementManufacturing.WorkshopId)
+        if (credited != 0 || (SelectedBuilding is ExtractionBuilding selectedFacility &&
+            SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing))
             InventoryChanged?.Invoke();
         if (credited != 0 && selected is SettlementTile tile) UpdateHighlight(tile);
         return credited;
@@ -127,7 +133,7 @@ public partial class SettlementView : Node3D
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
         if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.94f,1.4f,
-            expansion:building.TypeId is "coal-mine" or "stone-processing-plant") is P0Visual art)
+            expansion:building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank") is P0Visual art)
             buildingArt[building.Id]=art;
         else
         {

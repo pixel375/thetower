@@ -222,11 +222,13 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "gold" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "oil", "gold" })
         {
             var stock = session.Inventory.Get(id);
             if (id == "plank")
                 stockRows.AddChild(new Label { Text = Tr("settlement.crafted_materials") });
+            if (stock.Category == MaterialCategory.Liquid)
+                stockRows.AddChild(new Label { Text = Tr("settlement.liquid_materials") });
             if (stock.Category == MaterialCategory.Expedition)
                 stockRows.AddChild(new Label { Text = Tr("settlement.expedition_materials") });
             string name = id switch
@@ -236,6 +238,7 @@ public partial class Main : Control
                 "gold" => Tr("settlement.mat_gold"),
                 "processed-stone" => Tr("settlement.mat_processed_stone"),
                 "coal" => Tr("settlement.mat_coal"),
+                "oil" => Tr("settlement.mat_oil"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
@@ -282,6 +285,8 @@ public partial class Main : Control
             "workshop" => Tr("settlement.build_workshop"),
             "stone-processing-plant" => Tr("settlement.build_stone_plant"),
             "coal-mine" => Tr("settlement.build_coal"),
+            "oil-pump" => Tr("settlement.build_oil_pump"),
+            "liquid-storage-tank" => Tr("settlement.build_liquid_tank"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -544,6 +549,9 @@ public partial class Main : Control
                 else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
                     : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
+                if(def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
+                    extractionStock.Quantity>=extractionStock.Capacity!.Value)
+                    stats.Text+="\n"+Tr("settlement.extraction_full");
                 upgrade.Text = Tr("settlement.upgrade");
                 var result = session.CheckUpgrade(facility.Id);
                 upgrade.Disabled = result != UpgradeResult.Allowed;
@@ -673,7 +681,7 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                if(typeId is "stone-processing-plant" or "coal-mine")
+                if(typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank")
                 {
                     if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
                     {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
@@ -1165,8 +1173,8 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 8 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
-            catalogButtons.Count == 5 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
+            tracked.GetChildCount() == 9 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
         // Smoke exercises a disposable in-memory preview; it never writes saves or grants resources.
@@ -1880,6 +1888,19 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(coalId);
             if(plantOk)GD.Print("TOWER_P1_COAL_MINE_OK");
+            plantView.SelectBuildType("oil-pump");plantView.InspectTile(new(15,1));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long oilId=plantSession.BuildingAt(new(15,1))?.Id??0;
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("oil").Quantity==0 && plantSession.Inventory.Get("oil").Capacity==0;
+            plantView.SelectBuildType("liquid-storage-tank");plantView.InspectTile(new(6,6));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long tankId=plantSession.BuildingAt(new(6,6))?.Id??0;
+            for(int sec=0;sec<60;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("oil").Quantity==8;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(oilId) && plantView.HasBuildingModel(tankId);
+            if(plantOk)GD.Print("TOWER_P1_OIL_STORAGE_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");

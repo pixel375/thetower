@@ -43,3 +43,7 @@ Historical schemas 2–6 must have industry v11 and material catalog v2 with exa
 
 ### Schema 8 — coal and protected deposit conversion
 Region v4 reuses two former permanently protected rock tiles; schema 7 and earlier must contain region v3, no coal stock/facilities and no occupancy on the converted rock tiles. After prior schema migration, add zero coal to the exact v3 inventory, update industry v13/material v4/region v4, derive coal capacity from restored raw warehouses. Preserve all existing deposit IDs and neighboring preview generation. Oil remains nonextractable. Native verification pending.
+
+
+### Schema 9 — liquid storage and oil
+Preserve enum identities Raw/Crafted/Expedition; append Liquid. Migrate exact schema-8 industry v13/material v4/region v4 (including sequential older migrations) by adding zero oil and moving to industry v14/material v5, unchanged region v4. Reject future oil pump, tank, oil binding or stock in older schemas. Liquid capacity derived only from actual tank records; base zero, overcapacity stock retained. No new separate save ledger. Verification pending.

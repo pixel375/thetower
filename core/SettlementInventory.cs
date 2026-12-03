@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Tower.Core;
 
-public enum MaterialCategory { Raw, Crafted, Expedition }
+public enum MaterialCategory { Raw, Crafted, Expedition, Liquid }
 public sealed record MaterialStock(string Id, MaterialCategory Category, long Quantity, long? Capacity);
 
 /// <summary>Immutable ordinary settlement inventory. No currencies, collectible grants,
@@ -46,7 +46,7 @@ public sealed class SettlementInventory
             var category = f["category"].GetString() switch
             {
                 "raw" => MaterialCategory.Raw, "crafted" => MaterialCategory.Crafted,
-                "expedition" => MaterialCategory.Expedition, _ => throw new FormatException("Unknown category.")
+                "expedition" => MaterialCategory.Expedition, "liquid" => MaterialCategory.Liquid, _ => throw new FormatException("Unknown category.")
             };
             long? capacity = f["capacity"].ValueKind == JsonValueKind.Null ? null : f["capacity"].GetInt64();
             long quantity = f["stock"].GetInt64();
@@ -81,10 +81,10 @@ public sealed class SettlementInventory
         return new SettlementInventory(Version, entries.Values.Select(s => s.Id == id ? s with { Capacity = capacity } : s));
     }
 
-    // Raw and crafted warehouse contributions are independent and per material.
+    // Raw, crafted and liquid storage contributions are independent and per material.
     public SettlementInventory AddWarehouseCapacity(MaterialCategory category, long increment)
     {
-        if (category is not (MaterialCategory.Raw or MaterialCategory.Crafted) || increment <= 0)
+        if (category is not (MaterialCategory.Raw or MaterialCategory.Crafted or MaterialCategory.Liquid) || increment <= 0)
             throw new ArgumentException("Invalid warehouse contribution.");
         return new SettlementInventory(Version, entries.Values.Select(s => s.Category == category
             ? s with { Capacity = checked(s.Capacity!.Value + increment) } : s));

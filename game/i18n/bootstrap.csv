@@ -42,6 +42,11 @@ settlement.mat_stone,Stone
 settlement.mat_copper,Copper
 settlement.mat_iron,Iron
 settlement.mat_coal,Coal
+settlement.mat_oil,Oil
+settlement.liquid_materials,Liquids
+settlement.build_oil_pump,Oil Pump
+settlement.build_liquid_tank,Liquid Storage Tank
+settlement.extraction_full,Storage full or unavailable
 settlement.mat_plank,Plank
 settlement.mat_processed_stone,Processed stone
 settlement.inspect_mode,Inspect terrain

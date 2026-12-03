@@ -1,5 +1,5 @@
 {
-  "version": "settlement-materials-v4",
+  "version": "settlement-materials-v5",
   "materials": [
     {
       "id": "wood",
@@ -42,6 +42,12 @@
       "category": "crafted",
       "stock": 0,
       "capacity": 4
+    },
+    {
+      "id": "oil",
+      "category": "liquid",
+      "stock": 0,
+      "capacity": 0
     },
     {
       "id": "gold",

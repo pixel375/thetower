@@ -1034,3 +1034,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Generic construction cost/refund UI and proportional target constraints implemented. Verify then design safe coal/oil deposit placement and saved-region migration; avoid overwriting existing occupied tiles. No economic value changes.
 
 - Coal Mine and coal resource enabled with safe former-rock deposit migration; oil deposit present but pumping deferred until liquid storage. Schema 8 CI pending. Provisional extraction balance and locations subject to future world-generation design.
+
+- Oil Pump and Liquid Storage Tank activated provisionally, oil separate from solid storage. Schema 9 native verification pending; refinery and electricity not yet implemented. Next smelter and recipe selection foundation.
