@@ -94,7 +94,7 @@ def run(root,revision):
         else:raise ValueError(f"Unknown representation {kind}")
     require(dict(counts)==EXPECTED,f"Representation counts {counts}")
     report={"schema":1,"revision":revision,"prototype_only":True,"release_ready":False,"visual_review_complete":False,"graphics_measurement":False,
-        "counts":dict(counts),"bytes_by_type":dict(sizes),"total_bytes":sum(sizes.values()),"catalogs":len(catalogs),"bindings":len(bindings),
+        "registry_sha256":digest(root,root/"asset-registry"/"current.json"),"counts":dict(counts),"bytes_by_type":dict(sizes),"total_bytes":sum(sizes.values()),"catalogs":len(catalogs),"bindings":len(bindings),
         "audio_seconds":{k:round(v,3) for k,v in audio_seconds.items()},
         "models":models,"largest_models":sorted(models,key=lambda m:m["bytes"],reverse=True)[:15],
         "highest_triangle_models":sorted(models,key=lambda m:m["triangles"],reverse=True)[:15],

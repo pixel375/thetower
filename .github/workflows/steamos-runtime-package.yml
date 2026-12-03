@@ -1,0 +1,42 @@
+name: SteamOS unified prototype runtime asset package
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/runtime_package/**'
+      - '.github/workflows/steamos-runtime-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-runtime-package
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run package and QC fixtures
+        run: |
+          python3 -m unittest discover -s asset_pipeline/qc -p 'test_*.py'
+          python3 -m unittest discover -s asset_pipeline/runtime_package -p 'test_*.py'
+      - name: Audit source registry and export immutable prototype package
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE"
+          python3 asset_pipeline/qc/consolidated.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
+          python3 asset_pipeline/runtime_package/package.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-runtime-package.log"
+          grep -F 'RUNTIME_PACKAGE_READY count=419 models=145 bindings=34' "$RUNNER_TEMP/tower-runtime-package.log"
+      - name: Verify idempotent export of the same generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/runtime_package/package.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-runtime-package-repeat.log"
+          diff "$RUNNER_TEMP/tower-runtime-package.log" "$RUNNER_TEMP/tower-runtime-package-repeat.log"

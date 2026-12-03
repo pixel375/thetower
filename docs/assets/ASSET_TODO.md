@@ -359,5 +359,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P6.01 consolidated technical QC
 - [x] Add read-only structural audit for all 419 IDs: GLB metadata and geometry statistics, PNG/SVG dimensions, WAV and loop metadata, source provenance, exact registry identities and P0 compatibility. Report duplicate hashes and largest models for targeted later review. Negative fixtures for PNG, SVG and WAV.
-- [ ] Verify native QC run and inspect actual reported measurements; repair any technical failures. No visual approval or performance certification.
+- [x] Native QC run 47177038979 passed all 419 IDs, 145 GLBs, 34 bindings and three fixtures. Payload 43,266,014 bytes; highest triangle model commander-control-center (10,012). No visual approval or performance certification.
 - [ ] P6.02 staged prototype runtime package and compatibility review; prioritize actual playtest blockers, defer broad optimization/graphics changes and artistic polish to evidence-driven review.
+
+## P6.02 unified prototype runtime package
+- [x] Build isolated immutable 419-file candidate package with stable filenames, manifest, per-file hashes, source provenance, presentation metadata, 34 P0 compatibility mappings and explicit opt-in flags. Fresh QC required; atomic current pointer and exact file inventory; no legacy P0 mutation.
+- [ ] Confirm native package and repeat-export test. No automatic activation or main integration.
+- [ ] P6.03 compare live main content/loaders against package; staged integration with main development session. Defer broad optimization until playtest evidence.
