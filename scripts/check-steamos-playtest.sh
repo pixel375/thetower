@@ -39,6 +39,9 @@ set -euo pipefail
 [[ "$1" == run ]]
 git rev-parse HEAD > "$HOME/launch-witness"
 EOF
+cp "$(dirname "$script")/../.gitignore" "$tmp/upstream/.gitignore"
+mkdir -p "$tmp/upstream/game"
+echo fixture > "$tmp/upstream/game/Main.cs"
 git -C "$tmp/upstream" add .
 git -C "$tmp/upstream" commit -qm initial
 bash "$script" --install
@@ -47,6 +50,8 @@ test -x "$launcher"
 grep -F "Exec=/usr/bin/env bash \"$launcher\" --run" "$HOME/Desktop/The Tower.desktop"
 bash "$launcher" --run
 test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
+source_dir="$HOME/.local/share/the-tower-playtest/source"
+echo 'uid://fixture' > "$source_dir/game/Main.cs.uid"
 echo update > "$tmp/upstream/version.txt"
 git -C "$tmp/upstream" add .
 git -C "$tmp/upstream" commit -qm update
@@ -62,4 +67,14 @@ git -C "$source_dir" restore version.txt
 git -C "$source_dir" commit --allow-empty -qm local
 if bash "$launcher" --run </dev/null; then echo "local commit unexpectedly launched" >&2; exit 1; fi
 test ! -e "$HOME/launch-witness"
+echo preserved > "$source_dir/local-notes.txt"
+bash "$launcher" --recover
+test ! -e "$source_dir"
+shopt -s nullglob
+backups=("$HOME/.local/share/the-tower-playtest"/source-backup.*/source)
+test "${#backups[@]}" = 1
+grep -q preserved "${backups[0]}/local-notes.txt"
+test -f "${backups[0]}/game/Main.cs.uid"
+bash "$launcher" --run
+test "$(cat "$HOME/launch-witness")" = "$(git -C "$tmp/upstream" rev-parse HEAD)"
 echo TOWER_STEAMOS_LAUNCHER_OK

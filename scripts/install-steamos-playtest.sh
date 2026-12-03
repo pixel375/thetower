@@ -34,6 +34,20 @@ EOF
     install -m 0755 -- "$entry" "$desktop/The Tower.desktop"
     printf 'Installed desktop shortcut: %s\n' "$desktop/The Tower.desktop"
     ;;
+--recover)
+    # Explicitly requested recovery. Preserve the ENTIRE old checkout,
+    # including unknown generated files and any real edits, without reset.
+    mkdir -p -- "$base"
+    exec 9>"$base/launch.lock"
+    flock -n 9 || die "Close the running game or update before recovery."
+    if [[ -e "$checkout" ]]; then
+        [[ -d "$checkout/.git" && ! -L "$checkout" ]] || die "Unexpected checkout; refusing recovery."
+        backup="$(mktemp -d "$base/source-backup.XXXXXXXX")"
+        mv -- "$checkout" "$backup/source"
+        printf 'Previous checkout preserved at: %s/source\n' "$backup"
+    fi
+    printf 'Recovery complete. Launch The Tower again to clone current main.\n'
+    ;;
 --run)
     # Keep errors readable when launched from a KDE terminal.
     trap 'status=$?; if ((status != 0)); then printf "\nThe Tower did not start or exited with an error (%s).\n" "$status" >&2; if [[ -t 0 ]]; then read -r -p "Press Enter to close..." _ || true; fi; fi' EXIT
@@ -53,7 +67,11 @@ EOF
     cd "$checkout"
     [[ "$(git remote get-url origin)" == "$repo" ]] || die "Unexpected source remote; refusing update."
     [[ "$(git branch --show-current)" == main ]] || die "Playtest checkout is not on main."
-    [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || die "Playtest checkout has local changes; preserve them before updating."
+    changes="$(git status --porcelain --untracked-files=normal)"
+    if [[ -n "$changes" ]]; then
+        printf 'Changed files:\n%s\n' "$changes" >&2
+        die "Playtest checkout has local changes. Run the installed launcher with --recover to preserve the entire checkout and start fresh."
+    fi
     git fetch --no-tags origin refs/heads/main
     git merge-base --is-ancestor HEAD FETCH_HEAD || die "Local history is ahead or divergent; refusing to reset."
     git merge --ff-only FETCH_HEAD
@@ -62,5 +80,5 @@ EOF
     # Reuse the repository's pinned-toolchain importer/build/launch script.
     bash scripts/dev.sh run
     ;;
-*) die "Usage: bash install-steamos-playtest.sh [--install|--run]" ;;
+*) die "Usage: bash install-steamos-playtest.sh [--install|--run|--recover]" ;;
 esac
