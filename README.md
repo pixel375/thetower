@@ -28,6 +28,16 @@ bash scripts/dev.sh update
 
 This fast-forward pulls main, imports, builds and runs without discarding tracked edits. Untracked generated Godot files do not by themselves block updates; Git still refuses conflicting untracked files. Other modes: smoke, export. Export goes to dist/linux and requires matching templates. Ensure the .NET SDK is on PATH. Do not run an unreviewed downloaded shell script.
 
+## SteamOS desktop playtest launcher
+
+From an existing trusted main checkout (update it first), run:
+
+```bash
+bash scripts/install-steamos-playtest.sh
+```
+
+This installs **The Tower (Playtest)** on your KDE desktop and application menu. Click it to fetch current main, fast-forward a dedicated user-local checkout, import, compile and launch. If KDE asks, mark the shortcut trusted. Uses the already-provisioned `~/Applications/TowerToolchain/environment.sh`; no sudo or system changes. Source is separate from runner and asset workspaces at `~/.local/share/the-tower-playtest/source`. Local modifications, divergent history, wrong remote or failed build stop the launch. A terminal shows output and errors. Existing game saves are not reset; back them up before testing development builds. Only models integrated into main are updated by this launcher; it does not merge the asset development branch. The launcher follows latest main, not necessarily the latest green CI build.
+
 ## Windows (PowerShell)
 
 ```powershell

@@ -59,6 +59,8 @@ jobs:
         run: |
           python3 scripts/check_bootstrap.py
           python3 tests/settlement_entry_checks.py
+          bash -n scripts/install-steamos-playtest.sh
+          bash scripts/check-steamos-playtest.sh
       - name: Bootstrap localization and project boundary checks (hosted)
         if: runner.environment != 'self-hosted'
         shell: pwsh
