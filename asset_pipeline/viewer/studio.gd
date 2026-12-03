@@ -93,11 +93,12 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.12")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.13")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
 	_button(header,"Export report",_export_report)
+	_button(header,"Performance lab",func(): get_tree().change_scene_to_file("res://Performance.tscn"))
 	_button(header,"Quit",func(): get_tree().quit())
 	var main := HBoxContainer.new()
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
