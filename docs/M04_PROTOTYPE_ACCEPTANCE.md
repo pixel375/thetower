@@ -220,3 +220,8 @@ Run 47171505465 on d11ac126 passed both native platforms, 10,724 assertions, oil
 ## M04.03 — smelter localization QC repair
 
 Run 47172762045 on c4631f30 failed the strict bootstrap translation audit on both SteamOS and Windows before compilation: settlement.plank_recipe and settlement.processed_stone_recipe were unused after switching to the generic compiled-recipe display. Remove only those obsolete CSV entries; keep strict translation key equality and all existing generic recipe localization intact. No recipe, economy, save schema or gameplay changes. Native schema-10 migration, smelter production, model and UI verification remain pending on this correction. Do not advance to refinery/manufacturing content until native CI succeeds. No owner action required for this repair.
+
+
+## M04.03 — manufacturing recipe interface QC
+
+Verified run 47176385036 on 51204547 passed SteamOS and Windows: 10,757 core assertions, 279 translation keys, native smelter production/model smoke, persistence/crash recovery and 194-file exports. Add a compact draft recipe input/output preview only when selection differs from the active recipe; keep actual production stats separate. Clear draft on deselection, guard hidden/locked Apply, retain draft on stock refresh. Actual settlement smoke now covers paid smelter construction, selecting alternate recipe without changing state, preview/refresh, hidden Apply refusal, explicit pause+recipe Apply and single-/multi-recipe reselection. No recipe values, save schema or economy changes. Native CI and physical layout review pending. Next refinery/manufacturing chains only after this QC.

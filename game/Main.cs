@@ -296,6 +296,8 @@ public partial class Main : Control
         column.AddChild(stats);
         var recipeChoice=new OptionButton {Visible=false};
         column.AddChild(recipeChoice);
+        var recipePreview=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        column.AddChild(recipePreview);
         System.Collections.Generic.IReadOnlyList<ManufacturingRecipe> recipeOptions=System.Array.Empty<ManufacturingRecipe>();
         var productionControls = new HBoxContainer { Visible = false };
         column.AddChild(productionControls);
@@ -478,7 +480,11 @@ public partial class Main : Control
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
             productionControls.Visible = workshopSelected;
             // Do not overwrite the player's draft every time the live inventory refreshes.
-            if (!workshopSelected) {editingWorkshop = null;recipeChoice.Visible=false;}
+            if (!workshopSelected)
+            {
+                editingWorkshop=null;recipeChoice.Visible=false;
+                recipeOptions=System.Array.Empty<ManufacturingRecipe>();
+            }
             else if (facility != null && editingWorkshop != facility.Id)
             {
                 editingWorkshop = facility.Id;
@@ -495,6 +501,19 @@ public partial class Main : Control
                 productionChoice.Select((int)facility.Mode);
                 productionUnits.Visible = facility.Mode is ProductionMode.Quantity or ProductionMode.TargetInventory;
                 productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
+            }
+            recipePreview.Visible=false;
+            recipePreview.Text="";
+            if(workshopSelected && facility!=null && recipeChoice.Selected>=0 &&
+                recipeChoice.Selected<recipeOptions.Count)
+            {
+                var draft=recipeOptions[recipeChoice.Selected];
+                if(draft.Id!=SettlementManufacturing.ActiveRecipe(facility).Id)
+                {
+                    recipePreview.Text=string.Format(Tr("settlement.recipe_after_apply"),
+                        MaterialCost(draft.Inputs),MaterialCost(draft.Outputs));
+                    recipePreview.Visible=true;
+                }
             }
             bool selectedHq=!moving && world.SelectedManagement=="hq";
             if(selectedHq && !hqTabs.Visible) hqTabs.CurrentTab=0;
@@ -590,7 +609,8 @@ public partial class Main : Control
         bool ApplyProduction()
         {
             var facility = world.SelectedBuilding;
-            if (world.MovingBuildingId != null || facility == null || facility.Id != editingWorkshop) return false;
+            if (!center.Visible || !productionControls.Visible || session.ManagementLocked ||
+                world.MovingBuildingId != null || facility == null || facility.Id != editingWorkshop) return false;
             var mode = (ProductionMode)productionChoice.Selected;
             long units = mode is ProductionMode.Quantity or ProductionMode.TargetInventory ? (long)productionUnits.Value : 0;
             int selectedRecipe=recipeChoice.Selected;
@@ -599,6 +619,7 @@ public partial class Main : Control
             if (applied) RefreshManagement();
             return applied;
         }
+        recipeChoice.ItemSelected += _=>RefreshManagement();
         applyProduction.Pressed += () => ApplyProduction();
         upgradeOverview.Pressed += () =>
         {
@@ -1950,6 +1971,43 @@ public partial class Main : Control
             {GD.PushError("Generic industrial material cost/refund smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_GENERIC_CONSTRUCTION_COST_OK");
             world.SetWorldInteraction(true);
+            // Exercise the actual settlement management controls, rather than
+            // only applying production orders through the isolated core fixture.
+            world.SelectBuildType(SettlementManufacturing.StonePlantId);world.InspectTile(new(6,6));
+            bool recipeUiOk=world.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<48;sec++)world.AdvanceIndustrialSecond();
+            world.SelectBuildType(SettlementManufacturing.SmelterId);world.InspectTile(new(6,4));
+            recipeUiOk &= world.BuildSelected()==BuildResult.Allowed;
+            long uiSmelterId=session.BuildingAt(new(6,4))?.Id??0;
+            recipeUiOk &= uiSmelterId>0 && center.Visible && recipeChoice.Visible &&
+                recipeChoice.ItemCount==2 && recipeChoice.Selected==0 && !recipePreview.Visible;
+            if(!recipeUiOk){GD.PushError("Smelter management UI setup failed.");GetTree().Quit(1);return;}
+            string beforeDraft=session.Fingerprint();
+            recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
+            recipeUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Iron 2") &&
+                recipePreview.Text.Contains("Iron ingot 1") &&
+                session.Fingerprint()==beforeDraft && stats.Text.Contains("Copper 2");
+            RefreshManagement();
+            recipeUiOk &= recipeChoice.Selected==1 && recipePreview.Visible;
+            productionChoice.Select((int)ProductionMode.Paused);
+            center.Visible=false;
+            applyProduction.EmitSignal(Button.SignalName.Pressed);
+            recipeUiOk &= session.Fingerprint()==beforeDraft;
+            center.Visible=true;
+            applyProduction.EmitSignal(Button.SignalName.Pressed);
+            var selectedSmelter=session.BuildingAt(new(6,4));
+            recipeUiOk &= selectedSmelter?.RecipeId=="smelt-iron" &&
+                selectedSmelter?.Mode==ProductionMode.Paused && !recipePreview.Visible &&
+                stats.Text.Contains("Iron 2");
+            world.SelectBuildType(null);world.ClearInspection();RefreshManagement();
+            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && !ApplyProduction();
+            world.InspectTile(new(6,5));
+            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && recipeChoice.ItemCount==1;
+            world.InspectTile(new(6,4));
+            recipeUiOk &= recipeChoice.Visible && recipeChoice.Selected==1 && !recipePreview.Visible &&
+                productionChoice.Selected==(int)ProductionMode.Paused;
+            if(!recipeUiOk){GD.PushError("Manufacturing recipe draft/apply/reselection smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_MANUFACTURING_RECIPE_UI_OK");
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
                 (!P0Art.VerifyPackage() || P0Art.AttachedCount==0 || P0Art.FallbackCount!=0 ||

@@ -51,3 +51,6 @@ Preserve enum identities Raw/Crafted/Expedition; append Liquid. Migrate exact sc
 
 ### Schema 10 — selected manufacturing recipe and ingots
 Add optional RecipeId on building records (empty is canonical default). Non-manufacturing records must have empty selection; alternate must match compiled facility recipe and HQ, and active recipe defines work bound. Schema 9 and earlier cannot contain nonempty RecipeId, smelter or ingot entries; migrate exact v9 catalog by adding zero ingots and updating industry v15/material v6, unchanged region. Persist selection with existing order, credit, inventory and offline anchor. Verification pending.
+
+
+Schema 10 verification: native run 47176385036 on 51204547 passed both platforms (10,757 core checks, smelter production, native persistence and forced termination recovery). This is scoped prototype verification; no cloud or production authority claim.
