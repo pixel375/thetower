@@ -309,3 +309,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## Initial upgrade visual rule
 - [x] Record owner direction: same model per tower/building type across its own upgrade tiers; star count indicates current tier. HQ civilization designs remain separate. No additional tier model variants required for prototype; REF05 optional research only.
 - [ ] Coordinate game-side star overlay using actual upgrade state, separate from civilization/unlock tiers; verify readability, selection and overlap during playtesting. No main code changed in this note pass.
+
+## P5.01 collectible batch
+- [x] Corrected infrastructure run 47158621649 and biome run 47158201758 passed. P4 validated placeholder coverage complete.
+- [x] Nine collectible/discovery/currency recipes with neutral rarity accent material, model-derived icons, independent local catalog and Studio v0.28.
+- [ ] Confirm native run 47159868647; correct any failure before claiming availability. Chest opening animation/reward effects later.
+- [ ] P5.02 37 resource icons, then projectile/effect/audio presentation. Same model across upgrades; no new per-tier variants.
