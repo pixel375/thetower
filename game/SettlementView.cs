@@ -36,9 +36,33 @@ public partial class SettlementView : Node3D
     }
     public bool WorldInteractionEnabled { get; private set; } = true;
     public bool HasCurrentCamera => camera.Current;
+    private Label worldReticle=null!;
+    public Control? GamepadMenuFocus {get;set;}
+    public bool WorldCursorActive=>worldReticle!=null && worldReticle.Visible;
+    private void EndWorldCursor(bool focusMenu)
+    {
+        if(worldReticle!=null) worldReticle.Visible=false;
+        if(focusMenu && GamepadMenuFocus?.IsVisibleInTree()==true) GamepadMenuFocus.GrabFocus();
+    }
+    public bool HandleWorldGamepad(JoyButton button)
+    {
+        if(!WorldInteractionEnabled || camera==null) return false;
+        if(button==JoyButton.Y)
+        {
+            if(WorldCursorActive) EndWorldCursor(true);
+            else {GetViewport().GuiReleaseFocus();worldReticle.Visible=true;}
+            return true;
+        }
+        if(!WorldCursorActive) return false;
+        if(button==JoyButton.B){EndWorldCursor(true);return true;}
+        if(button!=JoyButton.A) return false;
+        InspectTile(new SettlementTile(Mathf.FloorToInt(focus.X),Mathf.FloorToInt(focus.Z)));
+        return true;
+    }
     public void SetWorldInteraction(bool enabled)
     {
         WorldInteractionEnabled = enabled;
+        if(!enabled) EndWorldCursor(false);
         Visible = enabled;
         if (enabled) camera.MakeCurrent();
     }
@@ -230,6 +254,7 @@ public partial class SettlementView : Node3D
         ResetCamera();
         camera.Current = true;
         foreach(var building in Session.Buildings) DrawExtraction(building);
+        worldReticle=WorldReticle.Create(this);
     }
 
     private void DrawCenter(SettlementTile origin, Color color, bool research)
@@ -276,6 +301,7 @@ public partial class SettlementView : Node3D
         }
         if (!WorldInteractionEnabled) return;
         var focused = GetViewport().GuiGetFocusOwner();
+        if(WorldCursorActive && focused!=null) EndWorldCursor(false);
         if (focused is LineEdit || focused is TextEdit) return;
         bool arrows = focused == null;
         float x = 0, z = 0;
@@ -300,6 +326,9 @@ public partial class SettlementView : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         if (camera == null || !WorldInteractionEnabled) return;
+        if(@event is InputEventJoypadButton joy && joy.Pressed && HandleWorldGamepad(joy.ButtonIndex))
+        {GetViewport().SetInputAsHandled();return;}
+        if(@event is InputEventMouseButton mousePress && mousePress.Pressed) EndWorldCursor(false);
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
         {
             var right = camera.GlobalTransform.Basis.X; right.Y = 0;

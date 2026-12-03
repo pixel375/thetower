@@ -120,6 +120,47 @@ public partial class ExpeditionView : Control
     public string CompositionText => composition.Text;
     public bool CanStart => !start.Disabled;
     public bool HasCurrentCamera => camera.Current;
+    private Label worldReticle=null!;
+    public bool WorldCursorActive=>worldReticle!=null && worldReticle.Visible;
+    private void EndWorldCursor(bool focusMenu)
+    {
+        if(worldReticle!=null) worldReticle.Visible=false;
+        if(focusMenu)
+        {
+            Control target=Run.IsTerminal?back:selectedTower!=null?targeting:towerChoice;
+            if(target is BaseButton button && button.Disabled) target=back;
+            if(target.IsVisibleInTree()) target.GrabFocus();
+        }
+    }
+    private void UpdateWorldCursorPoint()
+    {
+        cursorPoint=new BattlefieldPoint(Mathf.RoundToInt(focus.X*1000),Mathf.RoundToInt(focus.Z*1000));
+        RefreshPlacement();
+    }
+    public bool HandleWorldGamepad(JoyButton button)
+    {
+        if(withdrawalPending || Run.IsTerminal || camera==null) return false;
+        if(button==JoyButton.Y)
+        {
+            if(WorldCursorActive) EndWorldCursor(true);
+            else {GetViewport().GuiReleaseFocus();worldReticle.Visible=true;UpdateWorldCursorPoint();}
+            return true;
+        }
+        if(!WorldCursorActive) return false;
+        if(button==JoyButton.B)
+        {
+            if(placing) SetPlacementMode(false);
+            EndWorldCursor(true);return true;
+        }
+        if(button!=JoyButton.A) return false;
+        UpdateWorldCursorPoint();
+        if(cursorPoint is BattlefieldPoint point)
+        {
+            if(placing) PlaceTower(snap.ButtonPressed?BattleTowerCatalog.Snap(point):point,placementType);
+            else InspectTower(point);
+        }
+        return true;
+    }
 
     public override void _Ready()
     {
@@ -221,6 +262,7 @@ public partial class ExpeditionView : Control
         AddChild(helpDialog);
         battleHelp.Pressed+=()=>
         {
+            EndWorldCursor(false);
             if(Run.Phase==ExpeditionPhase.Active) SetSpeed(0);
             helpDialog.DialogText=Tr("expedition.help_controls")+"\n\n"+
                 Tr("settlement.help_gamepad")+"\n\n"+Tr("expedition.help_combat")+"\n\n"+Tr("expedition.help_rewards");
@@ -256,6 +298,7 @@ public partial class ExpeditionView : Control
         {
             if(withdrawalPending) return;
             if(Run.IsTerminal){ReturnRequested?.Invoke();return;}
+            EndWorldCursor(false);
             speedBeforeWithdrawal=Run.Speed;
             withdrawalPending=true;
             SetSpeed(0);
@@ -370,6 +413,7 @@ public partial class ExpeditionView : Control
             shotTracers.Add(tracer);
         }
         foreach(var tower in Run.Towers) DrawTower(tower);
+        worldReticle=WorldReticle.Create(this);
         SyncEnemies();
         auto.SetPressedNoSignal(Run.Auto);
         if(Run.Speed!=0) resumeSpeed=Run.Speed;
@@ -611,6 +655,7 @@ public partial class ExpeditionView : Control
         AdvancePreview(TimeSpan.FromSeconds(delta));
         if(withdrawalPending) return;
         var focused = GetViewport().GuiGetFocusOwner();
+        if(WorldCursorActive && focused!=null) EndWorldCursor(false);
         if (focused is LineEdit || focused is TextEdit) return;
         bool arrows=focused==null;
         float x=0,z=0;
@@ -623,12 +668,19 @@ public partial class ExpeditionView : Control
         var axis=keyboard+CameraGamepad.Pan();
         if(axis.LengthSquared()>1) axis=axis.Normalized();
         camera.Size=Math.Clamp(camera.Size*CameraGamepad.ZoomFactor(delta),9f,42f);
-        if(axis!=Vector2.Zero) Pan(axis*camera.Size*(float)delta*.65f);
+        if(axis!=Vector2.Zero)
+        {
+            Pan(axis*camera.Size*(float)delta*.65f);
+            if(WorldCursorActive) UpdateWorldCursorPoint();
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
         if(withdrawalPending) return;
+        if(@event is InputEventJoypadButton joy && joy.Pressed && HandleWorldGamepad(joy.ButtonIndex))
+        {GetViewport().SetInputAsHandled();return;}
+        if(@event is InputEventMouseButton mousePress && mousePress.Pressed) EndWorldCursor(false);
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
         {
             Pan(-motion.Relative*camera.Size/Math.Max(1f,GetViewportRect().Size.Y));
@@ -636,8 +688,11 @@ public partial class ExpeditionView : Control
         }
         else if (@event is InputEventMouseMotion hover)
         {
-            cursorPoint = PointAt(hover.Position);
-            RefreshPlacement();
+            if(!WorldCursorActive)
+            {
+                cursorPoint = PointAt(hover.Position);
+                RefreshPlacement();
+            }
         }
         else if (@event is InputEventMouseButton click && click.Pressed && click.ButtonIndex == MouseButton.Right)
         {
@@ -779,6 +834,7 @@ public partial class ExpeditionView : Control
         }
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
         bool terminal=Run.IsTerminal;
+        if(terminal) EndWorldCursor(false);
         pause.Disabled=terminal;
         auto.Disabled=terminal;
         towerChoice.Disabled=terminal;

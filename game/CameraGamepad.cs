@@ -3,8 +3,8 @@ using System;
 
 namespace Tower.Game;
 
-/// <summary>Camera-only gamepad input. Never consumes triggers, face buttons,
-/// D-pad menu actions or the Steam Input pointer. No synthetic mouse clicks.</summary>
+/// <summary>Camera input and explicit world reticle. No trigger remapping
+/// or synthetic mouse events; ordinary GUI navigation remains separate.</summary>
 internal static class CameraGamepad
 {
     public static Vector2 Pan()
@@ -27,5 +27,27 @@ internal static class CameraGamepad
         int direction=(Input.IsJoyButtonPressed(device,JoyButton.LeftShoulder)?1:0)-
             (Input.IsJoyButtonPressed(device,JoyButton.RightShoulder)?1:0);
         return MathF.Exp(direction*1.35f*(float)delta);
+    }
+}
+
+internal static class WorldReticle
+{
+    public static Label Create(Node owner)
+    {
+        var layer=new CanvasLayer {Layer=3};
+        owner.AddChild(layer);
+        var label=new Label {
+            Text="+",HorizontalAlignment=HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Center,
+            MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false
+        };
+        label.AddThemeFontSizeOverride("font_size",32);
+        label.AddThemeColorOverride("font_outline_color",new Color("#243038"));
+        label.AddThemeConstantOverride("outline_size",5);
+        layer.AddChild(label);
+        label.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        label.OffsetLeft=-20;label.OffsetRight=20;
+        label.OffsetTop=-24;label.OffsetBottom=24;
+        return label;
     }
 }

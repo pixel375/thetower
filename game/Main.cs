@@ -834,6 +834,7 @@ public partial class Main : Control
         var buildTogglePanel = Corner(LayoutPreset.BottomLeft, 16, -60, 180, -16);
         var buildToggle = new Button { Text = Tr("settlement.open_build") };
         buildTogglePanel.AddChild(buildToggle);
+        world.GamepadMenuFocus=buildToggle;
         void CloseConstruction()
         {
             buildPanel.Visible = false;
@@ -1138,6 +1139,13 @@ public partial class Main : Control
         if (smoke)
         {
             var random = new Tower.Core.DeterministicRandom(0);
+            world.ResetCamera();
+            if(!world.HandleWorldGamepad(JoyButton.Y) || !world.WorldCursorActive ||
+                !world.HandleWorldGamepad(JoyButton.A) || world.SelectedTile!=new SettlementTile(8,8) ||
+                !world.HandleWorldGamepad(JoyButton.B) || world.WorldCursorActive)
+            {
+                GD.PushError("Settlement gamepad world reticle smoke failed.");GetTree().Quit(1);return;
+            }
             int initialVegetation=world.RenderedVegetation;
             bool inspection = world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.NeedsClearing &&
                 !clear.Disabled && world.ClearSelectedVegetation() && clear.Disabled &&
@@ -1543,6 +1551,26 @@ public partial class Main : Control
                 GD.PushError("Single free commander deployment smoke failed.");GetTree().Quit(1);return;
             }
             expedition.ActivateReturnControl();expedition.ConfirmWithdrawalControl();expedition.ActivateReturnControl();
+            // Isolated world-reticle smoke: center on free ground, place,
+            // inspect, and return to GUI without synthesizing a mouse event.
+            var cursorView=new ExpeditionView();
+            world.SetWorldInteraction(false);
+            AddChild(cursorView);
+            cursorView.SetPlacementMode(true);
+            if(!cursorView.HandleWorldGamepad(JoyButton.Y) || !cursorView.WorldCursorActive ||
+                !cursorView.HandleWorldGamepad(JoyButton.A) || cursorView.Run.Towers.Count!=1 ||
+                cursorView.Run.Towers[0].Position!=new BattlefieldPoint(12000,8000))
+            {
+                GD.PushError("Expedition gamepad world reticle placement smoke failed.");GetTree().Quit(1);return;
+            }
+            cursorView.SetPlacementMode(false);
+            if(!cursorView.HandleWorldGamepad(JoyButton.A) || !cursorView.UpgradeControlsVisible ||
+                !cursorView.HandleWorldGamepad(JoyButton.B) || cursorView.WorldCursorActive)
+            {
+                GD.PushError("Expedition gamepad world reticle inspection smoke failed.");GetTree().Quit(1);return;
+            }
+            RemoveChild(cursorView);cursorView.QueueFree();
+            world.SetWorldInteraction(true);
             // Actual rendered wave intelligence: mixed flight, deploy/sell advice,
             // active remaining counts, and removal of the next-wave label at final.
             var airSmokeWaves=new System.Collections.Generic.List<ExpeditionEncounter>();
