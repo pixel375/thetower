@@ -2417,5 +2417,42 @@ foreach(string strategy in new[]{"undefended","commander-only","basic-defense"})
     Console.WriteLine($"TOWER_BALANCE_SUMMARY strategy={strategy} completed={run.CompletedEncounters} ticks={totalTicks} health={run.Health} coins={run.Coins} kills={run.Towers.Sum(t=>t.Kills)} gold={observation.Inventory.Get("gold").Quantity} xp={observation.Experience} phaseBeforeReturn={phase}");
 }
 
+// Explicit consent, gameplay-only report schema and no mutation of live state.
+var reportSession=new SettlementSession();
+reportSession.TryBuild("lumber",new(4,3));
+var reportRun=reportSession.BeginStarterExpedition()!;
+reportRun.TryPlaceTower(StarterCommander.Id,new(2000,4500));
+reportRun.StartWave();reportRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+string beforeReport=reportSession.Fingerprint();
+Throws<InvalidOperationException>(()=>PlaytestDiagnostics.Create(false,reportSession),"playtest diagnostic consent required");
+string playtestJson=PlaytestDiagnostics.Create(true,reportSession,framesPerSecond:60);
+using(var report=System.Text.Json.JsonDocument.Parse(playtestJson))
+{
+    var root=report.RootElement;
+    var fields=new[]{"schemaVersion","gameVersion","rulesVersion","scenario","settlement","expedition","performance"};
+    Equal(true,root.EnumerateObject().Select(x=>x.Name).OrderBy(x=>x,StringComparer.Ordinal)
+        .SequenceEqual(fields.OrderBy(x=>x,StringComparer.Ordinal)),"playtest diagnostic root allowlist");
+    Equal(2,root.GetProperty("schemaVersion").GetInt32(),"playtest report schema");
+    Equal(1,root.GetProperty("settlement").GetProperty("buildings").GetArrayLength(),"report actual constructed facility");
+    Equal(1,root.GetProperty("expedition").GetProperty("encounterTick").GetInt32(),"report actual combat tick");
+    Equal(1,root.GetProperty("expedition").GetProperty("towers").GetArrayLength(),"report actual deployment");
+    Equal(60d,root.GetProperty("performance").GetProperty("instantaneousFps").GetDouble(),"report explicitly supplied FPS");
+}
+Equal(beforeReport,reportSession.Fingerprint(),"playtest diagnostics do not mutate state");
+reportRun.Withdraw();reportSession.FinishExpedition();
+using(var report=System.Text.Json.JsonDocument.Parse(PlaytestDiagnostics.Create(true,reportSession,reportRun,1)))
+    Equal("last-this-session",report.RootElement.GetProperty("expedition").GetProperty("scope").GetString()!,"last run report scope");
+string playtestDir=Path.Combine(Path.GetTempPath(),"tower-playtest-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(playtestDir);
+try
+{
+    Throws<InvalidOperationException>(()=>DiagnosticReportWriter.WritePlaytest(playtestDir,false,reportSession),"playtest no consent no file");
+    Equal(0,Directory.GetFiles(playtestDir).Length,"no implicit report");
+    DiagnosticReportWriter.WritePlaytest(playtestDir,true,reportSession,reportRun,1,60);
+    Equal(1,Directory.GetFiles(playtestDir).Length,"one local report no temp residue");
+    Equal(PlaytestDiagnostics.Create(true,reportSession,reportRun,1,60),File.ReadAllText(Path.Combine(playtestDir,DiagnosticReportWriter.FileName)),"playtest report local contents");
+}
+finally {Directory.Delete(playtestDir,true);}
+
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -3,7 +3,7 @@ bootstrap.title,THE TOWER
 bootstrap.detail,Development build · Starting settlement
 bootstrap.not_playable,Build extraction facilities and a workshop.
 bootstrap.exit,Exit
-bootstrap.diagnostics_info,Includes version and test data only. Replaces the previous local report.
+bootstrap.diagnostics_info,Includes game progress and performance only. Local report replaces the previous one.
 bootstrap.diagnostics_export,Export local diagnostic report
 bootstrap.diagnostics_saved,Saved to the game data folder: tower-diagnostics.json
 bootstrap.diagnostics_failed,Diagnostic report could not be saved.

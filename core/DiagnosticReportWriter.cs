@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Tower.Core;
 
-/// <summary>Writes only the disclosed bootstrap report. Stages in the destination
+/// <summary>Writes only the disclosed diagnostic report. Stages in the destination
 /// directory before replacement; no upload or implicit consent.</summary>
 public static class DiagnosticReportWriter
 {
@@ -11,7 +11,17 @@ public static class DiagnosticReportWriter
     public static void Write(string directory, bool consent)
     {
         // Generate and check consent before touching the filesystem.
-        string json = BootstrapDiagnostics.Create(consent);
+        WriteJson(directory,BootstrapDiagnostics.Create(consent));
+    }
+
+    public static void WritePlaytest(string directory,bool consent,SettlementSession session,
+        ExpeditionRun? lastRun=null,int lastTier=0,double framesPerSecond=0)
+    {
+        WriteJson(directory,PlaytestDiagnostics.Create(consent,session,lastRun,lastTier,framesPerSecond));
+    }
+
+    private static void WriteJson(string directory,string json)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         string target = Path.Combine(directory, FileName);
         string temporary = Path.Combine(directory, ".tower-diagnostics-" + Guid.NewGuid().ToString("N") + ".tmp");

@@ -38,6 +38,14 @@ public partial class ExpeditionView : Control
     public Func<bool>? CheckpointBoundary { get; set; }
     public event Action? ReturnRequested;
     public event Action? SaveExitRequested;
+    public event Action? DiagnosticExportRequested;
+    private AcceptDialog? diagnosticDialog;
+    public void ShowDiagnosticResult(bool saved)
+    {
+        if(diagnosticDialog==null) return;
+        diagnosticDialog.DialogText=saved?Tr("bootstrap.diagnostics_saved"):Tr("bootstrap.diagnostics_failed");
+        diagnosticDialog.PopupCentered();
+    }
     public event Action<bool>? AutoPreferenceChanged;
     public void SetAutoControl(bool enabled)=>auto.ButtonPressed=enabled;
     private Button? saveExitControl;
@@ -258,6 +266,19 @@ public partial class ExpeditionView : Control
         rows.AddChild(fit);
         var battleHelp=new Button {Text=Tr("settlement.help")};
         rows.AddChild(battleHelp);
+        if(connected)
+        {
+            var reportButton=new Button {Text=Tr("bootstrap.diagnostics_export"),TooltipText=Tr("bootstrap.diagnostics_info")};
+            rows.AddChild(reportButton);
+            diagnosticDialog=new AcceptDialog {Title=Tr("bootstrap.diagnostics_export")};
+            AddChild(diagnosticDialog);
+            reportButton.Pressed+=()=>
+            {
+                EndWorldCursor(false);
+                if(Run.Phase==ExpeditionPhase.Active) SetSpeed(0);
+                DiagnosticExportRequested?.Invoke();
+            };
+        }
         var helpDialog=new AcceptDialog {Title=Tr("settlement.help")};
         AddChild(helpDialog);
         battleHelp.Pressed+=()=>

@@ -721,19 +721,28 @@ public partial class Main : Control
         column.AddChild(diagnostics);
         var reportStatus = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         column.AddChild(reportStatus);
-        diagnostics.Pressed += () =>
+        ExpeditionRun? lastDiagnosticRun=null;
+        int lastDiagnosticTier=0;
+        System.Action<bool>? expeditionReportStatus=null;
+        void ExportPlaytestReport()
         {
             try
             {
                 // Pressing this disclosed, local-only action is explicit consent.
-                Tower.Core.DiagnosticReportWriter.Write(ProjectSettings.GlobalizePath("user://"), true);
+                Tower.Core.DiagnosticReportWriter.WritePlaytest(ProjectSettings.GlobalizePath("user://"),true,
+                    session,lastDiagnosticRun,lastDiagnosticTier,Engine.GetFramesPerSecond());
                 reportStatus.Text = Tr("bootstrap.diagnostics_saved");
+                if(session.OwnedExpedition!=null)
+                    expeditionReportStatus?.Invoke(true);
             }
             catch (System.Exception)
             {
                 reportStatus.Text = Tr("bootstrap.diagnostics_failed");
+                if(session.OwnedExpedition!=null)
+                    expeditionReportStatus?.Invoke(false);
             }
-        };
+        }
+        diagnostics.Pressed += ExportPlaytestReport;
         var exit = new Button { Text = Tr("bootstrap.exit") };
         exit.Pressed += SafeExit;
         column.AddChild(exit);
@@ -942,8 +951,12 @@ public partial class Main : Control
         }
         void CloseExpedition()
         {
-            if (expedition == null || !session.FinishExpedition()) return;
+            if(expedition==null || !expedition.Run.IsTerminal) return;
+            int finishedTier=session.OwnedExpeditionTier;
+            if(!session.FinishExpedition()) return;
             var closing = expedition;
+            lastDiagnosticRun=closing.Run;
+            lastDiagnosticTier=finishedTier;
             expedition = null;
             closing.Visible = false;
             closing.SetProcess(false);
@@ -953,6 +966,8 @@ public partial class Main : Control
             closing.CheckpointBoundary=null;
             closing.SaveExitRequested -= SafeExit;
             closing.AutoPreferenceChanged -= SetAutoPreference;
+            closing.DiagnosticExportRequested -= ExportPlaytestReport;
+            expeditionReportStatus=null;
             RemoveChild(closing);
             closing.QueueFree();
             world.SetWorldInteraction(true);
@@ -987,6 +1002,8 @@ public partial class Main : Control
             expedition.ReturnRequested += CloseExpedition;
             expedition.SaveExitRequested += SafeExit;
             expedition.AutoPreferenceChanged += SetAutoPreference;
+            expedition.DiagnosticExportRequested += ExportPlaytestReport;
+            expeditionReportStatus=expedition.ShowDiagnosticResult;
             AddChild(expedition);
         }
         expeditionButton.Pressed += OpenExpedition;
@@ -1181,7 +1198,7 @@ public partial class Main : Control
                 random.NextUInt64() != 0xE220A8397B1DCDAFUL ||
                 Tower.Core.PrototypeContent.LoadEmbedded().ContentVersion != "bootstrap-v1" ||
                 diagnostics.Text != "Export local diagnostic report" ||
-                privacy.Text != "Includes version and test data only. Replaces the previous local report." ||
+                privacy.Text != "Includes game progress and performance only. Local report replaces the previous one." ||
                 Tr("bootstrap.diagnostics_saved").ToString() != "Saved to the game data folder: tower-diagnostics.json" ||
                 Tr("bootstrap.diagnostics_failed").ToString() != "Diagnostic report could not be saved." ||
                 Godot.FileAccess.FileExists("res://content/bootstrap.json") ||
