@@ -1802,8 +1802,10 @@ public partial class Main : Control
             world.SetWorldInteraction(true);
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
-                (!P0Art.VerifyPackage() || P0Art.AttachedCount==0 || P0Art.FallbackCount!=0))
+                (!P0Art.VerifyPackage() || P0Art.AttachedCount==0 || P0Art.FallbackCount!=0 ||
+                    P0Art.BuildingFacingChecks==0 || P0Art.BuildingFacingFailures!=0))
             {GD.PushError("P0 integrated model verification failed.");GetTree().Quit(1);return;}
+            GD.Print($"P0_BUILDING_FACING checks={P0Art.BuildingFacingChecks} failures={P0Art.BuildingFacingFailures}");
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             GetTree().Quit(0);
         }

@@ -42,6 +42,7 @@ EOF
 cp "$(dirname "$script")/../.gitignore" "$tmp/upstream/.gitignore"
 mkdir -p "$tmp/upstream/game/i18n"
 echo fixture > "$tmp/upstream/game/Main.cs"
+printf 'key,en\nfixture,Fixture\n' > "$tmp/upstream/game/i18n/bootstrap.csv"
 cp "$script" "$tmp/upstream/scripts/install-steamos-playtest.sh"
 # Simulate an older commit which did not ignore the generated CSV sidecar.
 sed -i '\|^/game/i18n/bootstrap.csv.import$|d' "$tmp/upstream/.gitignore"

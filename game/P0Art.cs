@@ -20,6 +20,8 @@ internal static class P0Art
     public static bool Available {get;private set;}
     public static int FallbackCount {get;private set;}
     public static int AttachedCount {get;private set;}
+    public static int BuildingFacingChecks {get;private set;}
+    public static int BuildingFacingFailures {get;private set;}
     public static string Generation {get;private set;}="none";
     private static void Init()
     {
@@ -107,7 +109,7 @@ internal static class P0Art
         foreach(Node child in node.GetChildren()) found|=Bounds(child,transform,ref lo,ref hi);
         return found;
     }
-    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0)
+    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0)
     {
         string key=group+"/"+id;
         Node3D? model=null;Node3D? pivot=null;
@@ -123,7 +125,15 @@ internal static class P0Art
             Vector3 scale;
             if(depth>0) scale=new Vector3(width/size.X,height/size.Y,depth/size.Z);
             else {float f=Math.Min(width/Math.Max(size.X,size.Z),height/size.Y);scale=new Vector3(f,f,f);}
-            pivot=new Node3D {Position=position};
+            // Authored settlement façades point along Blender +Y, imported
+            // as Godot -Z. The fixed settlement/expedition cameras see +Z.
+            // Rotate only the fitted art pivot; grid roots remain unchanged.
+            pivot=new Node3D {Position=position,Rotation=new Vector3(0,group=="settlement"?Mathf.Pi:yaw,0)};
+            if(group=="settlement")
+            {
+                BuildingFacingChecks++;
+                if((-pivot.Transform.Basis.Z).Dot(Vector3.Back)<.999f) BuildingFacingFailures++;
+            }
             var fit=new Node3D {Scale=scale,Position=new Vector3(-(lo.X+hi.X)*.5f*scale.X,-lo.Y*scale.Y,-(lo.Z+hi.Z)*.5f*scale.Z)};
             pivot.AddChild(fit);fit.AddChild(model);parent.AddChild(pivot);
             var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray());

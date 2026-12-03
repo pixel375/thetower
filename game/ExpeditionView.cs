@@ -206,8 +206,13 @@ public partial class ExpeditionView : Control
         {
             Vector3 a = ToWorld(points[i-1]), b = ToWorld(points[i]);
             var size = new Vector3(Math.Abs(b.X-a.X)+1.35f,.1f,Math.Abs(b.Z-a.Z)+1.35f);
-            if(P0Art.Attach(terrain,"environment","path",(a+b)*.5f+new Vector3(0,.015f,0),size.X,.08f,size.Z)==null)
-                Box(terrain,(a+b)*.5f+new Vector3(0,.01f,0),size,new Color("#baa47e"));
+            // Keep the continuous route-colored strip under the art. The
+            // authored path runs along local Z; swap fit dimensions for X
+            // segments so the decorative center follows the actual route.
+            Box(terrain,(a+b)*.5f+new Vector3(0,.01f,0),size,new Color("#baa47e"));
+            bool alongX=Math.Abs(b.X-a.X)>Math.Abs(b.Z-a.Z);
+            P0Art.Attach(terrain,"environment","path",(a+b)*.5f+new Vector3(0,.065f,0),
+                alongX?size.Z:size.X,.045f,alongX?size.X:size.Z,alongX?Mathf.Pi/2:0);
             RenderedSegments++;
         }
         Box(terrain, ToWorld(points[0])+new Vector3(0,.4f,0),new(1.3f,.8f,1.6f),new Color("#795b48"));
