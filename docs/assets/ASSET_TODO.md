@@ -415,4 +415,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P7.05 environment/deposit sizing trial
 - [x] Compose prior fit trials against current main 892a458a9d7e610e0963409d2545ff944fba242a. Settlement rock .94/.85, vegetation .94/1.65, deposits .96/1.45 and grounded on existing .085 pad. Optional 15% vertical emphasis within bounds for decorative objects only. Expedition obstacle fits exact existing blocking width/depth/height; path/grass unchanged. Validate all ten environment asset IDs during native gameplay smoke, retain prior nine tower/six enemy checks.
-- [ ] Native trial verification. Next structure body proportions versus foundations and relative scale; no art-style overhaul, grid or gameplay changes.
+- [x] Native environment trial 47206603138 and measurement regression 47206602959 passed. All ten identities, existing enemy/tower checks and gameplay smoke passed.
+
+## P7.06 structure proportions trial
+- [x] Compose previous fitting passes against main 295299cc0a9d6bb6ca87c5c39262e5d58d36bd01. Per-family provisional height targets 1.05–1.30 for extraction/storage/industrial structures and 2.20 for management landmarks, capped at existing P7.02 limits and 30% vertical emphasis. HQ unchanged from previous trial. Horizontal footprint, ground position, tier star height tracking, animation hierarchy and IDs unchanged.
+- [x] Upper-body AABB proxy ignores meshes entirely within bottom 18% of model; logs relative horizontal extent and flags either axis below .70 for targeted source review. Not actual visible area; tall or protruding meshes can inflate proxy. Native smoke verifies coverage, limits, meaningful height gain and prior regressions.
+- [ ] Verify native trial, review flagged models, and prioritize source geometry remodeling only when evidence supports it. No Blender rewrites yet. Proceed indicator/effect placement and consolidated integration before major style change.
