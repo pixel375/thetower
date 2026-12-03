@@ -207,3 +207,9 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] Studio v0.13 Performance lab: actual hash-checked mixed reference populations of 100/300/1000, window resolution choices, shadows/animation switches, report frame-time percentiles, render counters, build time and memory, record renderer/adapter/CPU and actual window/viewport. Headless mode explicitly nulls graphics metrics.
 - [ ] Verify native lab smoke run 47005340216; initial intermediate commits may have incomplete dependencies (checker added after initial workflow). No graphical performance measurement claimed. User-operated graphical run from Studio, no remote desktop takeover. See A03_PERFORMANCE_LAB.md.
 - [ ] LOD prototypes and additional workloads/quality presets after lab smoke passes; expanded settlement assets later. No changes to artwork or gameplay.
+
+## A03 performance optimization pass 2
+- [x] Headless lab 47005340216 passed; first user graphical benchmark supplied. Record aggregate baseline and resolution mismatch in A03_PERFORMANCE_LAB.md.
+- [x] Fixed-size offscreen viewport, original vs static MultiMesh rendering modes, conservative moving hierarchy exclusion, exact asset identity and unique local reports. Studio v0.14.
+- [ ] Confirm 47008160259 and both-mode headless population parity. Actual GPU/visual comparison requires user-operated repeat of both modes at the same target and settings; no measured improvement yet.
+- [ ] LOD generation/validation and distance-based selection; animation/shadow optimization and separate workloads. No art changes or gameplay integration.
