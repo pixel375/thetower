@@ -40,3 +40,17 @@ jobs:
           grep -F 'PERFORMANCE_LAB_OK count=3 headless=true' "$work/lab.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/lab.log"; then exit 1; fi
           python3 asset_pipeline/review/check_performance.py "$work/result.json" --headless
+          timeout 180 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer res://Performance.tscn -- --lab-smoke --lab-batched "--lab-output=$work/batched.json" 2>&1 | tee "$work/batched.log"
+          grep -F 'PERFORMANCE_LAB_OK count=3 headless=true' "$work/batched.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/batched.log"; then exit 1; fi
+          python3 asset_pipeline/review/check_performance.py "$work/batched.json" --headless
+          python3 - "$work/result.json" "$work/batched.json" <<'PY'
+          import sys,json
+          a,b=[json.load(open(p)) for p in sys.argv[1:]]
+          assert a["render_mode"]=="original" and b["render_mode"]=="static-batched"
+          assert a["assets"]==b["assets"]
+          for original,batched in zip(a["rows"],b["rows"]):
+              for k in ("instances","mesh_instances","material_surfaces","source_triangles","animation_players"):
+                  assert original[k]==batched[k],k
+          print("BATCHED_PARITY_OK count=3")
+          PY
