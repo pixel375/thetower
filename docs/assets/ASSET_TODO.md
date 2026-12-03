@@ -364,5 +364,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P6.02 unified prototype runtime package
 - [x] Build isolated immutable 419-file candidate package with stable filenames, manifest, per-file hashes, source provenance, presentation metadata, 34 P0 compatibility mappings and explicit opt-in flags. Fresh QC required; atomic current pointer and exact file inventory; no legacy P0 mutation.
-- [ ] Confirm native package and repeat-export test. No automatic activation or main integration.
+- [x] Native package run 47185130698 and QC regression 47185130499 passed; repeat-export verified. No automatic activation or main integration.
 - [ ] P6.03 compare live main content/loaders against package; staged integration with main development session. Defer broad optimization until playtest evidence.
+
+## P6.03 main integration compatibility
+- [x] Review pinned main 7da95489a909e9eb02a5319ae797745e9a58873b; existing P0 and expansion loader formats remain distinct. Explicit mapping for 27 staged expansion assets, seven active in reviewed settlement, ten material icons; processed-stone remains unmapped. Existing P0 shot styles and symbols retained. No new gameplay unlocks or main changes.
+- [ ] Confirm native read-only compatibility workflow. Re-review main before any loader change. Coordinate prototype art adoption with main development session; retain fallback and original packages.
