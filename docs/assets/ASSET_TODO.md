@@ -258,3 +258,8 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Implement nine V0.2 facility recipes: mission-board, coal-mine, oil-pump, lumber-mill, stone-processing-plant, smelter, manufacturing-plant, oil-refinery, liquid-storage-tank. Shared kit, basic clips, provisional one-tile footprints, no actual gameplay decisions or integration. Studio v0.19, separate local catalog. See P1_SETTLEMENT.md.
 - [ ] Verify native run 47042284521, fix failures before claiming model availability. P0 package remains unchanged.
 - [ ] Coal and oil deposits, then P2 base tower roster. Keep future gameplay IDs and tower aliases provisional. No graphics configuration or commercial polish yet.
+
+## P1 deposit completion batch
+- [x] P1 building run 47042284521 succeeded; all nine published and Studio v0.19 playback verified.
+- [x] Coal and oil static deposit recipes, separate local catalog, hashed previews, native import/bounds checks and Studio v0.20. Corrected workflow run 47043954729; confirm completion before claiming availability.
+- [ ] P2 damage/functional towers: maintain V0.2 names and role labels provisionally, reuse suitable existing placeholder geometry only where explicitly mapped; no new unlock/targeting rules. No upgrade variants or graphics configuration.
