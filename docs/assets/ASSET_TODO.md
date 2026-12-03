@@ -385,5 +385,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P6.06 visual review preparation and live roster refresh
 - [x] Main 71baa3f447f3f37014e3d9302bebc09e7de4db73 activated manufacturing plant, copper-wire and iron-plate; map existing candidates. Nine active expansion entries, fourteen materials; subset 98 files (42 models, 56 icons), 43 bindings.
 - [x] Offline self-contained visual board for exact candidate versions, existing verified normal/close/far previews where present, 32/64px icons and geometry/clip metadata. Local only; no public upload. Missing normal previews explicitly reported. No changes to models without actual visual evidence.
-- [ ] Verify native board generation and updated subset. Review actual visuals and gameplay screenshots; record prioritized defects, then targeted model corrections. Human art approval remains separate.
+- [x] Native run 47191286779 passed: 98 payloads, 8,364,898 B, 42 model previews, 14 materials, no missing normal previews. Review actual visuals and gameplay screenshots; record prioritized defects, then targeted model corrections. Human art approval remains separate.
 - [ ] P6.07 release asset review is a readiness/gap review, not final commercial certification.
+
+## P6.07 prototype readiness and handoff
+- [x] Re-review main 11f377fb31944133d049c57bdc0b4645d51d5786; industrial-chain QC did not change active asset/material roster. Consolidate current registry, QC, compatibility, subset and board evidence into local asset-readiness/current.json; verify matching revisions, package identities and board hash. Release-ready remains false.
+- [ ] Verify native readiness run. Initial asset production and technical packaging complete after pass; stop repetitive asset work unless new gameplay needs or concrete defects arise.
+- [ ] Owner visual review: use local board or gameplay screenshots to identify desired corrections. No final art approval inferred. Actual audio listening, native gameplay integration, performance profiling, release rights/content and approval remain open.

@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '71baa3f447f3f37014e3d9302bebc09e7de4db73'
+          ref: '11f377fb31944133d049c57bdc0b4645d51d5786'
           path: _reviewed_main
           persist-credentials: false
       - name: Check read-only compatibility fixtures
@@ -32,27 +32,34 @@ jobs:
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
-          test "$(git -C _reviewed_main rev-parse HEAD)" = '71baa3f447f3f37014e3d9302bebc09e7de4db73'
+          test "$(git -C _reviewed_main rev-parse HEAD)" = '11f377fb31944133d049c57bdc0b4645d51d5786'
           python3 asset_pipeline/resource_icons/generate.py --root "$TOWER_BUILD_CACHE/resource-icon-catalog" --godot "$GODOT_STUDIO_BIN" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-resource-refresh.log"
           grep -F 'P5_RESOURCE_IMPORT_OK count=38 sizes=32,64' "$RUNNER_TEMP/tower-resource-refresh.log"
           python3 asset_pipeline/registry/resolve.py --root "$TOWER_BUILD_CACHE"
           python3 asset_pipeline/qc/consolidated.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
           python3 asset_pipeline/runtime_package/package.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
-          python3 asset_pipeline/compatibility/review.py --root "$TOWER_BUILD_CACHE" --main-dir _reviewed_main --main-sha '71baa3f447f3f37014e3d9302bebc09e7de4db73' | tee "$RUNNER_TEMP/tower-asset-compatibility.log"
+          python3 asset_pipeline/compatibility/review.py --root "$TOWER_BUILD_CACHE" --main-dir _reviewed_main --main-sha '11f377fb31944133d049c57bdc0b4645d51d5786' | tee "$RUNNER_TEMP/tower-asset-compatibility.log"
           grep -F 'ASSET_COMPATIBILITY_OK p0=33 alias=1 expansion=27 active=9 materials_mapped=14 materials_unmapped=0' "$RUNNER_TEMP/tower-asset-compatibility.log"
       - name: Export and verify opt-in playtest subset
         shell: bash
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
-          python3 asset_pipeline/compatibility/playtest_subset.py --root "$TOWER_BUILD_CACHE" --main-sha '71baa3f447f3f37014e3d9302bebc09e7de4db73' --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-playtest-subset.log"
+          python3 asset_pipeline/compatibility/playtest_subset.py --root "$TOWER_BUILD_CACHE" --main-sha '11f377fb31944133d049c57bdc0b4645d51d5786' --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-playtest-subset.log"
           grep -F 'PLAYTEST_SUBSET_OK count=98 models=42 icons=56 bindings=43' "$RUNNER_TEMP/tower-playtest-subset.log"
-          python3 asset_pipeline/compatibility/playtest_subset.py --root "$TOWER_BUILD_CACHE" --main-sha '71baa3f447f3f37014e3d9302bebc09e7de4db73' --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-playtest-subset-repeat.log"
+          python3 asset_pipeline/compatibility/playtest_subset.py --root "$TOWER_BUILD_CACHE" --main-sha '11f377fb31944133d049c57bdc0b4645d51d5786' --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-playtest-subset-repeat.log"
           diff "$RUNNER_TEMP/tower-playtest-subset.log" "$RUNNER_TEMP/tower-playtest-subset-repeat.log"
       - name: Prepare offline visual review of exact playtest candidates
         shell: bash
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
-          python3 asset_pipeline/compatibility/art_review.py --root "$TOWER_BUILD_CACHE" --main-sha '71baa3f447f3f37014e3d9302bebc09e7de4db73' | tee "$RUNNER_TEMP/tower-art-review.log"
+          python3 asset_pipeline/compatibility/art_review.py --root "$TOWER_BUILD_CACHE" --main-sha '11f377fb31944133d049c57bdc0b4645d51d5786' | tee "$RUNNER_TEMP/tower-art-review.log"
           grep -F 'PLAYTEST_ART_REVIEW_OK models=42 materials=14' "$RUNNER_TEMP/tower-art-review.log"
+      - name: Consolidate prototype asset readiness evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/compatibility/readiness.py --root "$TOWER_BUILD_CACHE" --main-sha '11f377fb31944133d049c57bdc0b4645d51d5786' --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-asset-readiness.log"
+          grep -F 'ASSET_READINESS_OK registry=420 subset=98 models=42 materials=14 bindings=43 release_ready=false' "$RUNNER_TEMP/tower-asset-readiness.log"
