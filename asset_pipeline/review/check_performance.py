@@ -1,0 +1,35 @@
+"""Fail closed when a performance report overstates graphics evidence."""
+import argparse
+import json
+from pathlib import Path
+import re
+
+def validate(data,headless):
+    assert data["schema"]==1 and data["kind"]=="reference-render-benchmark"
+    assert data["release_certification"] is False
+    assert len(data["assets"])==6
+    for asset in data["assets"]:
+        assert re.fullmatch("[0-9a-f]{64}",asset["generation"])
+        assert re.fullmatch("[0-9a-f]{64}",asset["sha256"])
+    assert [r["instances"] for r in data["rows"]]==[100,300,1000]
+    fields=("frame_ms_p50","frame_ms_p95","frame_ms_p99","draw_calls_p50","rendered_objects_p50","rendered_primitives_p50","video_memory_bytes")
+    for row in data["rows"]:
+        assert row["mesh_instances"]>=row["instances"]
+        assert row["material_surfaces"]>=row["mesh_instances"]
+        assert row["source_triangles"]>0
+        assert row["population_build_ms"]>=0
+        assert row["animation_players"]>0 if data["animations"] else row["animation_players"]==0
+        if headless:
+            assert data["headless"] and data["smoke"] and not data["graphics_measurement"]
+            assert row["sample_frames"]==8 and all(row[k] is None for k in fields)
+        else:
+            assert not data["headless"] and not data["smoke"] and data["graphics_measurement"]
+            assert row["sample_frames"]==300 and 0<row["frame_ms_p50"]<=row["frame_ms_p95"]<=row["frame_ms_p99"]
+            assert row["draw_calls_p50"]>0 and row["rendered_objects_p50"]>0
+    return True
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("path",type=Path);p.add_argument("--headless",action="store_true")
+    a=p.parse_args();validate(json.loads(a.path.read_text()),a.headless)
+    print("PERFORMANCE_REPORT_OK headless="+str(a.headless).lower()+" count=3")
