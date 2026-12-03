@@ -770,6 +770,16 @@ Equal(true, factorySession.TryDemolish(workshopId), "workshop demolition");
 Equal(priorPlank + 1, factorySession.Inventory.Get("plank").Quantity, "demolition preserves manufactured stock");
 Equal(false, factorySession.TryDemolish(workshopId), "no repeated refund");
 Throws<ArgumentException>(() => factorySession.CheckManufacturing(workshopId), "unknown workshop rejected");
+// Compiled recipe registry: proposed art cannot create an entitlement.
+var authoredRecipe=SettlementManufacturing.RecipeFor("workshop");
+Equal("make-plank",authoredRecipe.Id,"stable workshop recipe ID");
+Equal(6,authoredRecipe.Work,"unchanged work requirement");
+Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
+Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
+Equal(1,SettlementManufacturing.Recipes.Count,"only current recipe enabled");
+Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
+Equal(true,SettlementManufacturing.FindRecipe("smelter")==null,"unapproved smelter remains dormant");
+Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("oil-refinery"),"unknown recipe rejected");
 // Atomic recipe accounting independent of extraction credit.
 var recipeStock = SettlementInventory.CreateNew();
 var recipeResult = recipeStock.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
@@ -778,6 +788,8 @@ Equal(1L, recipeResult.Get("plank").Quantity, "recipe creates exact output");
 Equal(4L, recipeStock.Get("wood").Quantity, "recipe input immutable");
 Equal((int)ManufacturingStatus.MissingInputs, (int)SettlementManufacturing.CheckMaterials(recipeResult.TryBatch([new("wood",2)],[])!), "input deficiency");
 Equal((int)ManufacturingStatus.OutputFull, (int)SettlementManufacturing.CheckMaterials(recipeStock.WithCapacity("plank",0)), "zero output capacity");
+Equal(SettlementManufacturing.CheckMaterials(recipeStock),SettlementManufacturing.CheckMaterials(recipeStock,authoredRecipe),"descriptor preflight parity");
+Equal(recipeResult.Get("plank").Quantity,recipeStock.TryBatch(authoredRecipe.Inputs,authoredRecipe.Outputs)!.Get("plank").Quantity,"descriptor transaction parity");
 
 // Three production modes plus pause: real session, exact quantities and no material loss on replacement.
 var modeSession = new SettlementSession();

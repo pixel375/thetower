@@ -530,7 +530,7 @@ public partial class Main : Control
                         _ => Tr("settlement.mode_continuous")
                     };
                     stats.Text = Tr("settlement.plank_recipe") + "\n" + order + "\n" +
-                        string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, SettlementManufacturing.RequiredWork) +
+                        string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, SettlementManufacturing.RecipeFor(facility.TypeId).Work) +
                         "\n" + statusText;
                 }
                 else stats.Text = def.WarehouseCategory != null

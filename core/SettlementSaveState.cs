@@ -77,7 +77,7 @@ public sealed partial class SettlementSession
             {
                 bool validOrder=SettlementManufacturing.ValidOrder(b.Mode,b.OrderUnits) ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0 && b.ElapsedSeconds==0);
-                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>SettlementManufacturing.RequiredWork+2)
+                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>SettlementManufacturing.RecipeFor(b.TypeId).Work+2)
                     throw new FormatException("Invalid saved workshop.");
             }
             else

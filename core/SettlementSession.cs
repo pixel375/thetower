@@ -2,7 +2,7 @@ namespace Tower.Core;
 
 public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0)
 {
-    public bool IsManufacturing => Id == SettlementManufacturing.WorkshopId;
+    public bool IsManufacturing => SettlementManufacturing.FindRecipe(Id)!=null;
     public bool IsExtraction => WarehouseCategory is null && !IsManufacturing;
 }
 public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0);
@@ -301,36 +301,36 @@ public sealed partial class SettlementSession
             var building = buildings[i];
             if (!Definition(building.TypeId).IsManufacturing ||
                 CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
-            int work = building.ElapsedSeconds >= SettlementManufacturing.RequiredWork ? building.ElapsedSeconds :
+            var recipe=SettlementManufacturing.RecipeFor(building.TypeId);
+            int work = building.ElapsedSeconds >= recipe.Work ? building.ElapsedSeconds :
                 building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
             buildings[i] = building with { ElapsedSeconds = work };
-            if (work >= SettlementManufacturing.RequiredWork) due.Add(building.Id);
+            if (work >= recipe.Work) due.Add(building.Id);
         }
         if (due.Count != 0)
         {
-            var wood = Inventory.Get("wood");
-            var plank = Inventory.Get("plank");
-            long reserve = buildings.Any(x => x.TypeId == "lumber") ? 0 : 2;
-            long available = Math.Min(Math.Max(0, wood.Quantity - reserve) / 2,
-                Math.Max(0, plank.Capacity!.Value - plank.Quantity));
+            // Existing one-recipe rotating whole-batch priority is preserved.
+            // Revalidation enforces exact materials, capacity, targets and the
+            // starting-access reserve for each facility. No global wood/plank
+            // budget assumption; proportional competing-recipe allocation is
+            // still required before enabling additional live recipes.
             foreach (long id in WholeBatchAllocation.Select(due, due.Count, lastWorkshopServed))
             {
-                if (available == 0) break;
                 // Revalidate inventory targets and foundational reserves after each commit.
                 if (CheckManufacturing(id) != ManufacturingStatus.Ready) continue;
                 int index = buildings.FindIndex(x => x.Id == id);
                 var building = buildings[index];
-                var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
+                var recipe=SettlementManufacturing.RecipeFor(building.TypeId);
+                var next = Inventory.TryBatch(recipe.Inputs, recipe.Outputs)!;
                 buildings[index] = building with
                 {
                     LifetimeOutput = checked(building.LifetimeOutput + 1),
                     OrderUnits = building.Mode == ProductionMode.Quantity ? building.OrderUnits - 1 : building.OrderUnits,
                     ElapsedSeconds = building.Mode == ProductionMode.Quantity && building.OrderUnits == 1 ? 0 :
-                        building.ElapsedSeconds - SettlementManufacturing.RequiredWork
+                        building.ElapsedSeconds - recipe.Work
                 };
                 Inventory = next;
                 lastWorkshopServed = id;
-                available--;
                 credited++;
             }
         }
@@ -560,11 +560,12 @@ public sealed partial class SettlementSession
         var building = buildings.FirstOrDefault(b => b.Id == id);
         if (building is null || !Definition(building.TypeId).IsManufacturing)
             throw new ArgumentException("Unknown manufacturing instance.", nameof(id));
-        var goal = SettlementManufacturing.CheckGoal(building.Mode, building.OrderUnits, Inventory.Get("plank").Quantity);
+        var recipe=SettlementManufacturing.RecipeFor(building.TypeId);
+        var goal = SettlementManufacturing.CheckGoal(building.Mode, building.OrderUnits, Inventory.Get(recipe.Output.ResourceId).Quantity);
         if (goal != ManufacturingStatus.Ready) return goal;
-        var status = SettlementManufacturing.CheckMaterials(Inventory);
+        var status = SettlementManufacturing.CheckMaterials(Inventory,recipe);
         if (status != ManufacturingStatus.Ready) return status;
-        var next = Inventory.TryBatch(SettlementManufacturing.Inputs, SettlementManufacturing.Outputs)!;
+        var next = Inventory.TryBatch(recipe.Inputs, recipe.Outputs)!;
         return PreservesStartingAccess(next, buildings.Select(b => b.TypeId))
             ? ManufacturingStatus.Ready : ManufacturingStatus.StartingAccess;
     }

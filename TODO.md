@@ -1012,3 +1012,5 @@ Current detailed record: [M04 prototype acceptance](docs/M04_PROTOTYPE_ACCEPTANC
 ## M04.03 playtest feedback — results screen
 
 Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Reported missing victory screen and very poor placeholder visuals. Terminal result screen implemented in pass 20; native CI pending. Art production and integration remain priority; keep M04 open until owner explicitly accepts the prototype.
+
+- P1/P2 resource registry verified in 47045293572 (27 models/icons, 55 clips). Manufacturing descriptor groundwork in next pass: current workshop only; general competing recipe allocation, P1 resource/deposit migration and approved/provisional recipe table remain outstanding. No P1/P2 live content yet.

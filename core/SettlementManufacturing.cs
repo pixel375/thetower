@@ -3,6 +3,15 @@ namespace Tower.Core;
 public enum ManufacturingStatus { Ready, MissingInputs, OutputFull, StartingAccess, OrderComplete, TargetReached, Paused }
 public enum ProductionMode { Continuous, Quantity, TargetInventory, Paused }
 
+/// <summary>Authored one-output-unit batch. This is a compiled recipe, not a
+/// player-supplied input or a production entitlement. Multi-output recipes and
+/// recipe selection are not supported yet.</summary>
+public sealed record ManufacturingRecipe(string Id,string BuildingId,int Work,
+    IReadOnlyList<MaterialAmount> Inputs,MaterialAmount Output,int MinimumHeadquartersLevel)
+{
+    public IReadOnlyList<MaterialAmount> Outputs {get;} = Array.AsReadOnly(new[]{Output});
+}
+
 /// <summary>Compiled, provisional starter recipe. Work is integer simulation work, not real-world time.
 /// Inputs and outputs commit together at completion, with no pre-consumed ingredients.</summary>
 public static class SettlementManufacturing
@@ -15,6 +24,15 @@ public static class SettlementManufacturing
         Array.AsReadOnly(new MaterialAmount[] { new("wood", 2) });
     public static IReadOnlyList<MaterialAmount> Outputs { get; } =
         Array.AsReadOnly(new MaterialAmount[] { new("plank", 1) });
+
+    public static ManufacturingRecipe WorkshopRecipe {get;} =
+        new(RecipeId,WorkshopId,RequiredWork,Inputs,Outputs[0],MinimumHeadquartersLevel);
+    public static IReadOnlyList<ManufacturingRecipe> Recipes {get;} =
+        Array.AsReadOnly(new[]{WorkshopRecipe});
+    public static ManufacturingRecipe? FindRecipe(string buildingId) =>
+        Recipes.FirstOrDefault(r=>r.BuildingId==buildingId);
+    public static ManufacturingRecipe RecipeFor(string buildingId) =>
+        FindRecipe(buildingId) ?? throw new ArgumentException("Unknown manufacturing recipe.",nameof(buildingId));
 
     // A temporary numeric UI/validation bound, not a final economic limit.
     public const long MaximumRequestedUnits = 1_000_000;
@@ -45,11 +63,14 @@ public static class SettlementManufacturing
         return 1 + purchasedNodes;
     }
 
-    public static ManufacturingStatus CheckMaterials(SettlementInventory inventory)
+    public static ManufacturingStatus CheckMaterials(SettlementInventory inventory) =>
+        CheckMaterials(inventory,WorkshopRecipe);
+
+    public static ManufacturingStatus CheckMaterials(SettlementInventory inventory,ManufacturingRecipe recipe)
     {
-        foreach (var input in Inputs)
+        foreach (var input in recipe.Inputs)
             if (inventory.Get(input.ResourceId).Quantity < input.Quantity) return ManufacturingStatus.MissingInputs;
-        foreach (var output in Outputs)
+        foreach (var output in recipe.Outputs)
         {
             var stock = inventory.Get(output.ResourceId);
             if (stock.Capacity is long cap && (stock.Quantity > cap || output.Quantity > cap - stock.Quantity))
