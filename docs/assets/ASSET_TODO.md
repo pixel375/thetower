@@ -196,4 +196,6 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] Record owner rejection of cosmetic-only progression and revise MB-06 interpretation: family identity, not immutable geometry.
 - [x] Rebuild mechanical/industrial tower and lumber structures with prominent silhouette, architectural and material changes; preserve placement bounds and existing state clips/sockets.
 - [x] Screen actual adjacent-stage 32/64 px renders using silhouette XOR and grayscale tonal delta, including earlier starter models. Record baseline generation hashes; require minimum 64px differences before publication. Human gameplay-distance review remains mandatory.
-- [ ] Verify native run 46996670666, publication, motion and Studio comparison; refresh review inventory after successful generation. Resume A02/A03 after correction. No final approval or main edits.
+- [x] First R2 run rejected starter/mechanical tower shape; revised native run 46996900152 passed all four readability pairs, all state clips and Studio comparison. See REF05_EVOLUTION.md.
+- [x] Resume A02/A03: pilot verified per-asset cache in REF05, initial native run 47000368741 reference job passed and stored four model bundles. Cache reuses only unchanged recipe/tool inputs; full validation before publishing.
+- [ ] Verify real restored copies and refreshed inventory/ledger via 47000516617, synthetic regression run 47000410598. Extend cache to other families after pilot passes. Unified recipe metadata and A03 graphical profiling/LOD next. No main edits or release approval.
