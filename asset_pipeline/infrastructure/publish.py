@@ -14,7 +14,7 @@ import tempfile
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"blender"))
-from build import validate
+from build import validate as validate_animated
 from catalog import atomic_json, digest, size_tree
 sys.path.insert(0,str(HERE.parent/"review"))
 from cache import restore, store, recipe_for, seed_from_current
@@ -22,6 +22,25 @@ from cache import restore, store, recipe_for, seed_from_current
 MODELS=tuple("p4_"+k for k in ("paved-road","bridge","conveyor-belt","worker-housing","mech-workshop","drone-command","worker","mech-vehicle","settlement-drone"))
 VIEWS={"normal":256,"icon64":64}
 LIMIT=512*1024**2
+def validate(path):
+    if path.stem not in ('p4_paved-road','p4_bridge'):
+        return validate_animated(path)
+
+    raw=path.read_bytes()
+    assert 20<=len(raw)<=32*1024**2
+    magic,version,length,chunk,kind=struct.unpack_from("<4sIIII",raw)
+    assert magic==b"glTF" and version==2 and length==len(raw) and kind==0x4e4f534a and chunk<=len(raw)-20
+    data=json.loads(raw[20:20+chunk])
+    assert data.get("meshes")
+    for key in ("buffers","images"):
+        assert all("uri" not in e for e in data.get(key,[]))
+    names=[a.get("name","") for a in data.get("animations",[])]
+    assert not names,names
+    from glb import inspect
+    assert not inspect(raw)["animations"]
+    assert not any("normalTexture" in m for m in data.get("materials",[]))
+    return {"meshes":len(data["meshes"]),"animations":names}
+
 def check_png(path, pixels):
     with path.open("rb") as f:
         header=f.read(29)
