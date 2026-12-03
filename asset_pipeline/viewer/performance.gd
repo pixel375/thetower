@@ -31,6 +31,9 @@ var shadow_toggle: CheckButton
 var animation_toggle: CheckButton
 var resolution: OptionButton
 var render_mode: OptionButton
+var geometry_mode: OptionButton
+var selected_lod := "lod0"
+var lod_pointer: Dictionary={}
 var target_view: SubViewport
 var stage: Node3D
 var fixed_size := Vector2i(1280,800)
@@ -120,6 +123,15 @@ func _ready() -> void:
 	back_button.text="Back to Studio"
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://Studio.tscn"))
 	bar.add_child(back_button)
+	var geometry_bar := HBoxContainer.new()
+	v.add_child(geometry_bar)
+	geometry_mode=OptionButton.new()
+	geometry_mode.add_item("LOD 0 · Full geometry")
+	geometry_mode.add_item("LOD 1 · Reduced")
+	geometry_mode.add_item("LOD 2 · Far detail")
+	geometry_bar.add_child(geometry_mode)
+	if OS.get_cmdline_user_args().has("--lab-lod1"): geometry_mode.select(1)
+	if OS.get_cmdline_user_args().has("--lab-lod2"): geometry_mode.select(2)
 	status=Label.new()
 	status.text="Fixed render target; original or static batching. Full geometry and authored animations."
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -148,6 +160,24 @@ func _load_template(spec: Array) -> bool:
 		failure="Missing asset: "+id
 		return false
 	var path := folder.path_join("generations").path_join(key).path_join("models").path_join(filename)
+	var source_identity := {"asset":id,"generation":key,"sha256":entry["sha256"]}
+	if selected_lod!="lod0":
+		var found: Dictionary={}
+		for item in lod_pointer.get("models",[]):
+			if item is Dictionary and item.get("asset")==id and item.get("level")==selected_lod:
+				found=item
+				break
+		if found.is_empty() or found.get("source")!={"catalog":catalog,"generation":key,"sha256":entry["sha256"]}:
+			failure="LOD missing or stale for "+id+"; rebuild LOD catalog"
+			return false
+		var expected := id+"_"+selected_lod+".glb"
+		if found.get("file")!=expected:
+			failure="Invalid LOD filename"
+			return false
+		path=cache_root.path_join("lod-catalog").path_join("generations").path_join(lod_pointer["generation"]).path_join("models").path_join(expected)
+		entry=found
+		source_identity["lod_generation"]=lod_pointer["generation"]
+		source_identity["lod_sha256"]=entry["sha256"]
 	var file := FileAccess.open(path,FileAccess.READ)
 	if file==null or file.get_length()<20 or file.get_length()!=int(entry.get("bytes",0)) or file.get_length()>32*1024*1024:
 		failure="Invalid file size: "+id
@@ -166,7 +196,7 @@ func _load_template(spec: Array) -> bool:
 		failure="Missing model root: "+id
 		return false
 	templates.append(model)
-	identities.append({"asset":id,"generation":key,"sha256":entry["sha256"]})
+	identities.append(source_identity)
 	return true
 
 func _make_population(count: int,animate: bool) -> Dictionary:
@@ -278,6 +308,9 @@ func _run() -> void:
 	animation_toggle.disabled=true
 	resolution.disabled=true
 	render_mode.disabled=true
+	geometry_mode.disabled=true
+	selected_lod="lod"+str(geometry_mode.selected)
+	lod_pointer.clear()
 	batch_enabled=render_mode.selected==1
 	fixed_size=Vector2i(1280,800) if resolution.selected==0 else Vector2i(1920,1080)
 	target_view.size=fixed_size
@@ -296,6 +329,15 @@ func _run() -> void:
 		DisplayServer.window_set_size(Vector2i(1280,800) if resolution.selected==0 else Vector2i(1920,1080))
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	shadow_light.shadow_enabled=shadow_toggle.button_pressed
+	if selected_lod!="lod0":
+		var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(cache_root.path_join("lod-catalog").path_join("current.json")))
+		var regex := RegEx.new()
+		regex.compile("^[0-9a-f]{64}$")
+		if not parsed is Dictionary or parsed.get("schema")!=1 or regex.search(str(parsed.get("generation","")))==null:
+			failure="LOD catalog unavailable; use full geometry or generate LODs"
+			_finish(false)
+			return
+		lod_pointer=parsed
 	for spec in SPECS:
 		if not _load_template(spec):
 			_finish(false)
@@ -345,7 +387,7 @@ func _run() -> void:
 		"renderer":RenderingServer.get_current_rendering_method(),"adapter":RenderingServer.get_video_adapter_name(),
 		"viewport":str(target_view.size),"ui_viewport":str(get_viewport().get_visible_rect().size),"window_size":str(DisplayServer.window_get_size()),
 		"render_target_width":target_view.size.x,"render_target_height":target_view.size.y,"render_mode":"static-batched" if batch_enabled else "original",
-		"benchmark_revision":2,
+		"benchmark_revision":3,"geometry_mode":selected_lod,
 		"requested_window_size":"1280x800" if resolution.selected==0 else "1920x1080",
 		"vsync":str(DisplayServer.window_get_vsync_mode()),"frame_cap":Engine.max_fps,
 		"cpu":OS.get_processor_name(),"logical_processors":OS.get_processor_count(),
@@ -382,6 +424,7 @@ func _finish(ok: bool) -> void:
 	back_button.disabled=false
 	resolution.disabled=false
 	render_mode.disabled=false
+	geometry_mode.disabled=false
 	shadow_toggle.disabled=false
 	animation_toggle.disabled=false
 	if smoke:get_tree().quit(0 if ok else 1)
