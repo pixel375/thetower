@@ -118,7 +118,7 @@ func _load_template(spec: Array) -> bool:
 		return false
 	var path := folder.path_join("generations").path_join(key).path_join("models").path_join(filename)
 	var file := FileAccess.open(path,FileAccess.READ)
-	if file==null or file.get_length()!=int(entry.get("bytes",0)) or file.get_length()>32*1024*1024:
+	if file==null or file.get_length()<20 or file.get_length()!=int(entry.get("bytes",0)) or file.get_length()>32*1024*1024:
 		failure="Invalid file size: "+id
 		return false
 	file.close()
@@ -253,7 +253,10 @@ func _run() -> void:
 		"graphics_measurement":not headless and not smoke,"release_certification":false,
 		"engine":Engine.get_version_info(),"os":OS.get_name(),"display":DisplayServer.get_name(),
 		"renderer":RenderingServer.get_current_rendering_method(),"adapter":RenderingServer.get_video_adapter_name(),
-		"viewport":str(get_viewport().get_visible_rect().size),"vsync":str(DisplayServer.window_get_vsync_mode()),
+		"viewport":str(get_viewport().get_visible_rect().size),"window_size":str(DisplayServer.window_get_size()),
+		"requested_window_size":"1280x800" if resolution.selected==0 else "1920x1080",
+		"vsync":str(DisplayServer.window_get_vsync_mode()),"frame_cap":Engine.max_fps,
+		"cpu":OS.get_processor_name(),"logical_processors":OS.get_processor_count(),
 		"shadows":shadow_toggle.button_pressed,"animations":animation_toggle.button_pressed,
 		"assets":identities,"rows":rows,"notes":"Wall-clock process-frame intervals, not GPU-only timing; no game simulation. Hardware conditions not controlled."}
 	DirAccess.make_dir_recursive_absolute(output.get_base_dir())
