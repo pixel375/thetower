@@ -193,6 +193,10 @@ jobs:
         run: |
           bash scripts/dev.sh smoke
           bash scripts/dev.sh export
+          if [[ "${{ runner.environment }}" == self-hosted ]]; then
+            source "$HOME/Applications/TowerToolchain/environment.sh"
+            bash scripts/dev.sh playtest-smoke
+          fi
           log="$RUNNER_TEMP/tower-export.log"
           timeout 30s dist/linux/TheTower.x86_64 --headless --log-file "$log" --quit-after 120 -- --smoke-test
           grep -q TOWER_BOOTSTRAP_SMOKE_OK "$log"
