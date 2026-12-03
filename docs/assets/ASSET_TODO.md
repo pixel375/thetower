@@ -396,4 +396,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P7.01 sizing first (owner direction 2026-12-03)
 - [x] Owner reports most/all models too small, require better fit; defer major art-style changes. Main 6fe12bacb59a0c7a5ca81a73a65de6c76e5babcb still normalizes uniform scale by min of horizontal and vertical limits, so raw GLB scale alone cancels out.
 - [x] Native imported mesh bounds and conservative rest-pose aim-yaw envelope for all 42 playtest models; proposed footprint-first uniform scale profiles for 27 structure/tower bindings (including expedition HQ alias). Preserve gameplay footprint and IDs; flag narrow or yaw-limited geometry for model revision. Actual animations and live fit remain unverified.
-- [ ] Verify native fit report; use per-asset measurements to choose geometry corrections and coordinated main-side fitting changes. Review enemy/terrain/deposit sizing, star/health bar/muzzle clearance; no art-style overhaul yet.
+- [x] Native fit run 47201566226 passed all 42 models and 27 profiles. HQ +27.3% settlement / +33.3% expedition; other buildings already nearly fill bounding footprint; towers mostly unchanged, heavy-ballista and commander yaw-limited.
+- [ ] use per-asset measurements to choose geometry corrections and coordinated main-side fitting changes. Review enemy/terrain/deposit sizing, star/health bar/muzzle clearance; no art-style overhaul yet.
+
+## P7.02 settlement fitting trial
+- [x] Implement exact-context presentation patch for current main 120b55928fc56ad3957ea145aca3c7501650b210: larger HQ envelope, .98/1.75 standard structures, 1.98/2.8 landmarks, 2.3/2.8 expedition HQ; fitted-height star placement. Uniform scale, no core or content changes; original fallback geometry remains.
+- [ ] Verify native game smoke in isolated main checkout, inspect fitted dimensions, then coordinate adoption of three-file patch with main development. Not live yet.
+- [ ] Remaining user concern: bounding footprints are largely filled by foundations, not necessarily visible building bodies. Inspect proportion/height and camera/world scale in actual screenshots; do not expand placement footprints without gameplay decision.
