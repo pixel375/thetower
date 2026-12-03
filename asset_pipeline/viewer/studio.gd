@@ -48,6 +48,10 @@ var active_environment := false
 var active_mixed := false
 var mixed_index := -1
 const ENV_KINDS = ["scout","grass","path","vegetation","rock","wood","stone","copper","iron"]
+var settlement_expansion_start := -1
+var settlement_expansion_count := 0
+var settlement_expansion_status := "P1 settlement not installed"
+var active_settlement_expansion := false
 var playtest_start := -1
 var playtest_count := 0
 var playtest_status := "P0 world not installed"
@@ -105,7 +109,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.18")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.19")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -310,6 +314,7 @@ func _refresh_files() -> void:
 	_read_civic_catalog()
 	_read_combat_catalog()
 	_read_playtest_catalog()
+	_read_settlement_expansion_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -730,6 +735,61 @@ func _read_playtest_catalog() -> void:
 	playtest_count = 9
 	playtest_status = "P0 · " + revision.left(8)
 
+func _read_settlement_expansion_catalog() -> void:
+	settlement_expansion_count = 0
+	settlement_expansion_start = -1
+	settlement_expansion_status = "P1 not installed"
+	var root_path := OS.get_environment("TOWER_SETTLEMENT_EXPANSION_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/settlement-expansion-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	settlement_expansion_status = "P1 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != 9:
+		return
+	var paths: Array[String] = []
+	var names := ["p1_mission-board.glb","p1_coal-mine.glb","p1_oil-pump.glb","p1_lumber-mill.glb","p1_stone-processing-plant.glb","p1_smelter.glb","p1_manufacturing-plant.glb","p1_oil-refinery.glb","p1_liquid-storage-tank.glb"]
+	for i in range(9):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	settlement_expansion_start = source.item_count
+	local_paths.append_array(paths)
+	for title in ["Mission Board","Coal Mine","Oil Pump","Lumber Mill","Stone Processing Plant","Smelter","Manufacturing Plant","Oil Refinery","Liquid Storage Tank"]:
+		source.add_item("P1 · "+title)
+	settlement_expansion_count = 9
+	settlement_expansion_status = "P1 · " + revision.left(8)
+
 func _read_environment_catalog() -> void:
 	environment_count = 0
 	mixed_index = -1
@@ -1001,19 +1061,21 @@ func _rebuild() -> void:
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
+	var now_settlement_expansion := settlement_expansion_start>0 and source.selected>=settlement_expansion_start and source.selected<settlement_expansion_start+settlement_expansion_count
 	var now_playtest := playtest_start>0 and source.selected>=playtest_start and source.selected<playtest_start+playtest_count
 	var now_combat := combat_start>0 and source.selected>=combat_start and source.selected<combat_start+combat_count
 	var now_civic := civic_start>0 and source.selected>=civic_start and source.selected<civic_start+civic_count
 	var now_environment := _is_environment()
 	var now_evolution := _is_evolution()
 	var now_mixed := mixed_index > 0 and source.selected == mixed_index
-	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest:
-		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest else 6.5))
+	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion:
+		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion else 6.5))
 	active_evolution = now_evolution
 	active_environment = now_environment
 	active_mixed = now_mixed
 	active_reference = now_reference
 	active_extraction = now_extraction
+	active_settlement_expansion = now_settlement_expansion
 	active_playtest = now_playtest
 	active_combat = now_combat
 	active_civic = now_civic
@@ -1162,10 +1224,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,0.65 if active_mixed else (0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest else 1.1))),0)
+		var target := Vector3(0,0.65 if active_mixed else (0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion else 1.1))),0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1187,7 +1249,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest else 6.5)))
+	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion else 6.5)))
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -1684,5 +1746,23 @@ func _smoke() -> void:
 					get_tree().quit(1)
 					return
 		print("STUDIO_PLAYTEST_OK count=9")
+	if "--studio-settlement-expansion-smoke" in OS.get_cmdline_user_args():
+		if settlement_expansion_count!=9 or settlement_expansion_start<=0:
+			push_error("P1 settlement catalog unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(settlement_expansion_count):
+			source.select(settlement_expansion_start+i)
+			_rebuild()
+			if not active_settlement_expansion or view_a.stats.meshes<1 or view_a.players.is_empty():
+				push_error("P1 settlement preview missing")
+				get_tree().quit(1)
+				return
+			for player in view_a.players:
+				if not player.has_animation("Idle") or not player.is_playing():
+					push_error("P1 idle unavailable")
+					get_tree().quit(1)
+					return
+		print("STUDIO_SETTLEMENT_EXPANSION_OK count=9")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
