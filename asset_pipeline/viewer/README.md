@@ -78,3 +78,6 @@ Header button opens an independent benchmark scene. Choose requested resolution,
 
 ## v0.14 — Fixed render target and static batching
 Performance lab now renders a dedicated 1280x800 or 1920x1080 target independent of window size. Select Original, run, then select Static batching and run again with identical resolution/shadow/animation choices. Reports use unique filenames in user://reports; upload both for comparison. Batching retains source triangles and authored moving parts, grouping static mesh instances. Headless parity test pending 47008160259; actual GPU performance and visual parity not yet measured. LOD variants remain future work. Existing reference art unchanged.
+
+## v0.15 — Real LOD pilot
+Performance lab has independent Geometry option: LOD0 full, LOD1 reduced, LOD2 far detail. Six benchmark reference models have candidate reduced GLBs in separate local lod-catalog after native generation passes. Exact source generations/hashes must match current reference catalog, otherwise use full geometry until rebuild. Use Static batching and identical resolution/shadow/animation settings for LOD comparisons; upload reports. Decimation retains original materials/nodes/clips and conservatively keeps tiny surfaces; output ratios vary. Native run 47016140125 pending. No actual graphical performance claim, automatic distance switching or source art changes.
