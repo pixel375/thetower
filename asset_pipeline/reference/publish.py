@@ -16,6 +16,8 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"blender"))
 from build import validate
 from catalog import atomic_json, digest, size_tree
+sys.path.insert(0,str(HERE.parent/"review"))
+from cache import restore, store, recipe_for, seed_from_current
 
 MODELS=("ref01_starter_A","ref01_starter_B")
 VIEWS={"close":512,"normal":384,"far":384,"icon64":64,"icon32":32}
@@ -63,6 +65,8 @@ def main():
     assert bv=="Blender 4.5.1 LTS" and gv.startswith("4.7.2.stable")
     fingerprint={"schema":1,"blender":bv,"godot":gv,"inputs":{p.name:digest(p) for p in sorted(HERE.iterdir()) if p.suffix in (".py",".gd")}}
     fingerprint["palette_sha256"]=digest(HERE.parent/"style"/"settlement.py")
+    fingerprint["asset_cache_sha256"]=digest(HERE.parent/"review"/"cache.py")
+    recipe=recipe_for(fingerprint,"starter_tower.py",VIEWS)
     key=hashlib.sha256(json.dumps(fingerprint,sort_keys=True).encode()).hexdigest()
     root=args.root.resolve()
     gens=root/"generations"
@@ -70,6 +74,7 @@ def main():
     with (root/"catalog.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         target=gens/key
+        asset_cache=root/"asset-cache"
         if target.exists():
             manifest=verify(target,key)
             print("REF01_CACHE_HIT",key)
@@ -84,10 +89,16 @@ def main():
                 entries=[]
                 for name in MODELS:
                     raw=work/(name+".glb")
-                    subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
-                        "--python",str(HERE/"starter_tower.py"),"--","--variant",name[-1],"--output",str(raw)],check=True,timeout=600)
+                    hit=restore(asset_cache,name,recipe,VIEWS,work)
+                    if not hit:
+                        seeded=seed_from_current(root,name,recipe,"starter_tower.py",VIEWS,work,verify)
+                        if not seeded:
+                            subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
+                                "--python",str(HERE/"starter_tower.py"),"--","--variant",name[-1],"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
                     assert "Attack" in stats["animations"],stats
+                    for view,pixels in VIEWS.items():check_png(work/name/(view+".png"),pixels)
+                    if not hit:store(asset_cache,name,recipe,VIEWS,work)
                     dest=batch/"models"/raw.name
                     raw.rename(dest)
                     hashes={}
