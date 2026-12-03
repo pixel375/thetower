@@ -137,3 +137,6 @@ Music (maybe): Settlement Background Music; Industrial Settlement Background Mus
 
 ## 34. Remaining design decisions
 Individual settlement building upgrade systems; Individual tower upgrade systems; Commander upgrade systems; Building visual progression; Tower visual progression; Commander rarity appearances; Exact building unlock levels; Exact tower unlock levels; Exact resource unlock levels; Processing recipes and dependencies; Construction costs; Research costs; Power generation and consumption; Storage capacities; Enemy progression and scaling; Boss mechanics; Biome progression; Maximum player level; Maximum HQ level; Endgame progression beyond HQ T4.
+
+## Owner clarification — initial upgrade visuals (2026-12-03)
+Reuse the same model for higher individual upgrade tiers of each tower/building; show one star above the model for each current tier. Distinct tower/building types still have distinct models. HQ's four major civilization designs remain separate. Individual upgrade caps, unlocks, progression and final art variants remain undecided. See MODEL_BLUEPRINT.md for implementation boundaries.
