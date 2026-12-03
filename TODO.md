@@ -1018,3 +1018,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Isolated competing-recipe batch planner added; verify deterministic fixtures and design full G-09 proportional redistribution/per-resource remainder handling before enabling new recipes. Windows descriptor build passed; SteamOS runner queued. No live economy changes.
 
 - Proportional manufacturing fractional planning added, independent of live settlement. Verify and then implement durable whole-batch rounding of shares and explicit reserve/target constraints. Do not enable expansion recipes before allocation/save integration.
+
+- Bounded carried manufacturing fairness credits and explicit input reserves implemented in isolated planner. Next verify native tests, add target-aware demand constraints and plan atomic save/online/offline integration; owner balance choices remain open.

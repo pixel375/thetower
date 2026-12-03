@@ -952,6 +952,47 @@ var scarceOutput=ManufacturingBatchPlanner.Plan(plannerStock.WithCapacity("plank
 Equal(500000,scarceOutput.IdealShares[1],"output capacity limits proportional share");
 Equal(500000,scarceOutput.IdealShares[6],"shared capacity distributed equally");
 Equal(1,scarceOutput.SelectedIds.Count,"whole-batch capacity conserved");
+ // Fair rounding ledger is a caller-owned, immutable planning result.
+var fairCredits=new Dictionary<long,int>();
+IReadOnlyDictionary<long,int> carriedCredits=fairCredits;
+long fairCursor=0;
+var fairWins=new Dictionary<long,int>{{1,0},{2,0},{3,0}};
+for(int round=0;round<60;round++)
+{
+    var fair=ManufacturingBatchPlanner.Plan(plannerStock,competingDemands.Reverse(),fairCursor,
+        fairnessCredits:carriedCredits);
+    foreach(long winner in fair.SelectedIds)fairWins[winner]++;
+    Equal(true,fair.NextFairnessCredits.Values.All(x=>Math.Abs(x)<=ManufacturingBatchPlanner.CreditLimit),"credit bounded");
+    carriedCredits=fair.NextFairnessCredits;fairCursor=fair.NextCursor;
+}
+Equal(30,fairWins[1],"small recipe shares indivisible shortage fairly");
+Equal(30,fairWins[2],"large recipe shares indivisible shortage fairly");
+Equal(60,fairWins[3],"unrelated production not starved");
+Equal(0,fairCredits.Count,"caller credit ledger unchanged");
+var creditPriority=ManufacturingBatchPlanner.Plan(plannerStock,competingDemands,0,
+    fairnessCredits:new Dictionary<long,int>{{2,700000}});
+Equal("3,2",string.Join(",",creditPriority.SelectedIds.OrderByDescending(x=>x)),"carried deficit prioritizes owed batch");
+var explicitReserve=ManufacturingBatchPlanner.Plan(plannerStock,competingDemands,0,
+    fairnessCredits:new Dictionary<long,int>(),inputReserves:new Dictionary<string,long>{{"wood",2}});
+Equal("1,3",string.Join(",",explicitReserve.SelectedIds.OrderBy(x=>x)),"explicit reserve protects foundational materials");
+Equal(2L,explicitReserve.ProjectedInventory.Get("wood").Quantity,"reserve stock retained");
+Equal(ProportionalBatchShares.FullShare,explicitReserve.IdealShares[1],"unfundable demand excluded before proportional fill");
+Equal(false,explicitReserve.IdealShares.ContainsKey(2),"recipe cannot request protected input");
+var prunedCredits=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand with {Mode=ProductionMode.Paused},separateDemand},0,
+    fairnessCredits:new Dictionary<long,int>{{1,500000},{2,500000},{3,0}});
+Equal(1,prunedCredits.NextFairnessCredits.Count,"paused or removed facility does not hoard fairness credit");
+Throws<ArgumentException>(()=>ManufacturingBatchPlanner.Plan(plannerStock,competingDemands,0,
+    fairnessCredits:new Dictionary<long,int>{{1,int.MaxValue}}),"invalid credit rejected");
+Throws<ArgumentException>(()=>ManufacturingBatchPlanner.Plan(plannerStock,competingDemands,0,
+    inputReserves:new Dictionary<string,long>{{"wood",-1}}),"negative reserve rejected");
+// Freeing a slot by consuming existing stock may not increase the initial
+// output budget of another factory within this allocation round.
+var slotStock=plannerStock.TryBatch([], [new("plank",3)])!;
+var consumesPlank=new ManufacturingBatchDemand(8,PlannerRecipe("test-consume-plank",[new("plank",1)],"iron"),ProductionMode.Continuous,0);
+var slotPlan=ManufacturingBatchPlanner.Plan(slotStock,new[]{consumesPlank,smallDemand,smallDemand with {FacilityId=9}},7);
+Equal(2,slotPlan.SelectedIds.Count,"initial output-space budget not enlarged by same-round consumption");
+Equal(3L,slotPlan.ProjectedInventory.Get("plank").Quantity,"consume one and produce one within initial space");
+
 var targetPlan=ManufacturingBatchPlanner.Plan(plannerStock,new[]{smallDemand with {Mode=ProductionMode.TargetInventory,Units=1},
     smallDemand with {FacilityId=6,Mode=ProductionMode.TargetInventory,Units=1}},0);
 Equal("1",string.Join(",",targetPlan.SelectedIds),"shared inventory target revalidated");

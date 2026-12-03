@@ -24,23 +24,43 @@ public sealed record ManufacturingBatchDemand(long FacilityId, ManufacturingReci
     ProductionMode Mode,long Units);
 public sealed record ManufacturingBatchPlan(IReadOnlyList<long> SelectedIds,
     SettlementInventory ProjectedInventory,long NextCursor,
-    IReadOnlyDictionary<long,int> IdealShares);
+    IReadOnlyDictionary<long,int> IdealShares,
+    IReadOnlyDictionary<long,int> NextFairnessCredits);
 
 /// <summary>Pure whole-batch planning seam for future competing recipes.
 /// Fully funded demands need no rationing. Oversubscribed input/output groups
 /// require fractional shares rounded to whole batches; rotate the remainder
 /// priority among contested candidates. No ingredients are held for a blocked
 /// batch, no same-round reuse of newly produced ingredients, and no state changes.
-/// General proportional multi-batch scheduling, power and persistent per-resource
-/// fairness remain open; not yet connected to the live settlement reducer.</summary>
+/// Optional bounded carry credits improve whole-batch rounding across rounds.
+/// General multi-batch scheduling, power, durable integration and complex
+/// competing target/reserve policy remain open; not yet live.</summary>
 public static class ManufacturingBatchPlanner
 {
+    // Fractional entitlement carried between planning rounds, never actual
+    // material or currency. Bound stored credit to two batches in either
+    // direction: whole-batch feasibility can make ideal shares unattainable.
+    public const int CreditLimit=2*ProportionalBatchShares.FullShare;
+
     public static ManufacturingBatchPlan Plan(SettlementInventory inventory,
         IEnumerable<ManufacturingBatchDemand> demands,long cursor,
-        Func<SettlementInventory,bool>? preservesReserve=null)
+        Func<SettlementInventory,bool>? preservesReserve=null,
+        IReadOnlyDictionary<long,int>? fairnessCredits=null,
+        IReadOnlyDictionary<string,long>? inputReserves=null)
     {
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(demands);
+        if(fairnessCredits!=null && fairnessCredits.Any(x=>x.Key<=0 || x.Value < -CreditLimit || x.Value > CreditLimit))
+            throw new ArgumentException("Invalid fairness credit.",nameof(fairnessCredits));
+        if(inputReserves!=null && inputReserves.Any(x=>x.Value<0 ||
+            inventory.Get(x.Key).Category==MaterialCategory.Expedition))
+            throw new ArgumentException("Invalid material reserve.",nameof(inputReserves));
+        long InputBudget(string id)
+        {
+            long quantity=inventory.Get(id).Quantity;
+            long reserve=inputReserves!=null && inputReserves.TryGetValue(id,out long value)?value:0;
+            return Math.Max(0,quantity-reserve);
+        }
         var requested=demands.ToArray();
         var ordered=WholeBatchAllocation.Select(requested.Select(d=>d.FacilityId),requested.Length,cursor);
         var byId=requested.ToDictionary(d=>d.FacilityId);
@@ -66,18 +86,19 @@ public static class ManufacturingBatchPlanner
             var next=stock.TryBatch(r.Inputs,r.Outputs);
             return next!=null && (preservesReserve?.Invoke(next)??true);
         }
-        var eligible=ordered.Select(id=>byId[id]).Where(d=>Eligible(d,inventory)).ToArray();
+        var eligible=ordered.Select(id=>byId[id]).Where(d=>
+            d.Recipe.Inputs.All(i=>InputBudget(i.ResourceId)>=i.Quantity) && Eligible(d,inventory)).ToArray();
         var inputDemand=eligible.SelectMany(d=>d.Recipe.Inputs).GroupBy(x=>x.ResourceId,StringComparer.Ordinal)
             .ToDictionary(g=>g.Key,g=>g.Sum(x=>(decimal)x.Quantity),StringComparer.Ordinal);
         var outputDemand=eligible.GroupBy(d=>d.Recipe.Output.ResourceId,StringComparer.Ordinal)
             .ToDictionary(g=>g.Key,g=>(decimal)g.Count(),StringComparer.Ordinal);
         bool Contested(ManufacturingBatchDemand d)
         {
-            if(d.Recipe.Inputs.Any(x=>inputDemand[x.ResourceId]>inventory.Get(x.ResourceId).Quantity))return true;
+            if(d.Recipe.Inputs.Any(x=>inputDemand[x.ResourceId]>InputBudget(x.ResourceId)))return true;
             var stock=inventory.Get(d.Recipe.Output.ResourceId);
             return stock.Capacity is long capacity && outputDemand[stock.Id]>(decimal)capacity-stock.Quantity;
         }
-        // Fractional ideals are diagnostics, not reservations or a grant.
+        // Fractional ideals are scheduling weights, not reservations or a grant.
         // Input and output constraints have separate budgets so generated
         // output cannot fund same-round input and consumption cannot enlarge
         // the initial output-capacity estimate.
@@ -89,7 +110,7 @@ public static class ManufacturingBatchPlanner
             foreach(var input in demand.Recipe.Inputs)
             {
                 string key="in/"+input.ResourceId;
-                budgets[key]=inventory.Get(input.ResourceId).Quantity;
+                budgets[key]=InputBudget(input.ResourceId);
                 constraints.Add(key,input.Quantity);
             }
             var output=inventory.Get(demand.Recipe.Output.ResourceId);
@@ -102,22 +123,41 @@ public static class ManufacturingBatchPlanner
             requests.Add(demand.FacilityId,constraints);
         }
         var ideal=ProportionalBatchShares.Calculate(requests,budgets);
-        var remaining=inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal);
+        var remaining=inventory.Materials.Values.ToDictionary(s=>s.Id,s=>InputBudget(s.Id),StringComparer.Ordinal);
+        var remainingCapacity=inventory.Materials.Values.Where(s=>s.Capacity.HasValue)
+            .ToDictionary(s=>s.Id,s=>Math.Max(0,s.Capacity!.Value-s.Quantity),StringComparer.Ordinal);
+        // Optional credit-based rounding. Keep legacy rotation for callers
+        // without a credit ledger; with a ledger, prefer largest accumulated
+        // fractional entitlement and retain rotating order for equal scores.
+        var scores=eligible.ToDictionary(d=>d.FacilityId,d=>
+            (fairnessCredits!=null && fairnessCredits.TryGetValue(d.FacilityId,out int credit)?credit:0)+ideal[d.FacilityId]);
+        var priority=fairnessCredits==null?eligible:eligible.OrderByDescending(d=>scores[d.FacilityId]).ToArray();
         var selected=new List<long>();
         var projected=inventory;
         long nextCursor=cursor;
         bool advanced=false;
-        foreach(var d in eligible)
+        foreach(var d in priority)
         {
             var recipe=d.Recipe;
-            if(recipe.Inputs.Any(i=>remaining[i.ResourceId]<i.Quantity) || !Eligible(d,projected))continue;
+            if(recipe.Inputs.Any(i=>remaining[i.ResourceId]<i.Quantity) ||
+                (remainingCapacity.TryGetValue(recipe.Output.ResourceId,out long space) && space<recipe.Output.Quantity) ||
+                !Eligible(d,projected))continue;
             var next=projected.TryBatch(recipe.Inputs,recipe.Outputs)!;
             foreach(var i in recipe.Inputs)remaining[i.ResourceId]-=i.Quantity;
+            if(remainingCapacity.ContainsKey(recipe.Output.ResourceId))
+                remainingCapacity[recipe.Output.ResourceId]-=recipe.Output.Quantity;
             projected=next;selected.Add(d.FacilityId);
             // An unrelated fully-funded facility must not overwrite the
             // remainder cursor. Advance to the first contested winner.
             if(!advanced && Contested(d)){nextCursor=d.FacilityId;advanced=true;}
         }
-        return new ManufacturingBatchPlan(selected.AsReadOnly(),projected,nextCursor,ideal);
+        var winners=selected.ToHashSet();
+        // Credit only currently eligible demand; no indefinite hoarding
+        // while paused, removed, or blocked. A caller owns the returned
+        // ledger and must persist it atomically with production when live.
+        var nextCredits=scores.ToDictionary(x=>x.Key,x=>Math.Clamp(
+            x.Value-(winners.Contains(x.Key)?ProportionalBatchShares.FullShare:0),-CreditLimit,CreditLimit));
+        return new ManufacturingBatchPlan(selected.AsReadOnly(),projected,nextCursor,ideal,
+            new System.Collections.ObjectModel.ReadOnlyDictionary<long,int>(nextCredits));
     }
 }
