@@ -321,3 +321,5 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] All 37 original resource icon recipes and native 32/64px import checks; no unnecessary separate resource GLBs.
 - [x] Owner rule documented: stationary base/root, attachment-only yaw, recoil below aim; native 26-candidate hierarchy probe added. Game-side implementation separate.
 - [ ] Confirm native run 47161888840, correct failures, continue P5.03 projectile/effect presentation.
+
+- [x] P5.02 run 47161888840 passed all 37 resource icons at both sizes and all 26 tower aiming hierarchies. Same-model upgrade and stationary-base rules remain active. P5.03 next.
