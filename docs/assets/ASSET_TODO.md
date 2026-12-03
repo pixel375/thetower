@@ -401,5 +401,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P7.02 settlement fitting trial
 - [x] Implement exact-context presentation patch for current main 120b55928fc56ad3957ea145aca3c7501650b210: larger HQ envelope, .98/1.75 standard structures, 1.98/2.8 landmarks, 2.3/2.8 expedition HQ; fitted-height star placement. Uniform scale, no core or content changes; original fallback geometry remains.
-- [ ] Verify native game smoke in isolated main checkout, inspect fitted dimensions, then coordinate adoption of three-file patch with main development. Not live yet.
+- [x] Native settlement trial 47202321036 and footprint regression 47202320743 passed. HQ actual 1.855 x 1.804 x 2.800, all original and expansion art imports, gameplay smoke. Coordinate adoption with main development. Not live yet.
 - [ ] Remaining user concern: bounding footprints are largely filled by foundations, not necessarily visible building bodies. Inspect proportion/height and camera/world scale in actual screenshots; do not expand placement footprints without gameplay decision.
+
+## P7.03 expedition tower fit trial
+- [x] Combined settlement/tower trial against main 120b55928fc56ad3957ea145aca3c7501650b210: keep horizontal footprint 1.1, conservative rest-pose weapon yaw clearance, up to 20% vertical emphasis capped at 1.9, height-relative stars. Existing aim hierarchy/placement and core untouched. Test all nine imported P0 tower fit envelopes plus native gameplay smoke.
+- [ ] Verify combined native trial; inspect actual fit logs, review muzzle/tracer alignment and full animated envelope in follow-up. Heavy-ballista/commander may need source remodeling, not blanket shrinking. Main adoption remains coordinated.
