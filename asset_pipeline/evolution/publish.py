@@ -16,6 +16,8 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"blender"))
 from catalog import atomic_json, digest, size_tree
 from readability import assess
+sys.path.insert(0,str(HERE.parent/"review"))
+from cache import restore, store
 
 MODELS=tuple("ref05_"+k for k in ("tower-mechanical","tower-industrial","lumber-mechanical","lumber-industrial"))
 VIEWS={"close":512,"normal":384,"far":384,"icon64":64,"icon32":32}
@@ -83,13 +85,19 @@ def main():
     fingerprint["facility_sha256"]=digest(HERE.parent/"extraction"/"generate.py")
     fingerprint["palette_sha256"]=digest(HERE.parent/"style"/"settlement.py")
     fingerprint["validation_sha256"]=digest(HERE.parent/"blender"/"build.py")
+    fingerprint["asset_cache_sha256"]=digest(HERE.parent/"review"/"cache.py")
     key=hashlib.sha256(json.dumps(fingerprint,sort_keys=True).encode()).hexdigest()
+    # Art bytes depend on the generator, shared geometry and palette, not publisher/probe code.
+    recipe={"schema":1,"blender":bv,"generator":digest(HERE/"generate.py"),
+        "shared_style":fingerprint["shared_style_sha256"],"facility":fingerprint["facility_sha256"],
+        "palette":fingerprint["palette_sha256"],"views":VIEWS}
     root=args.root.resolve()
     gens=root/"generations"
     gens.mkdir(parents=True,exist_ok=True)
     with (root/"catalog.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         target=gens/key
+        asset_cache=root/"asset-cache"
         if target.exists():
             manifest=verify(target,key)
             print("REF05_CACHE_HIT",key)
@@ -104,9 +112,13 @@ def main():
                 entries=[]
                 for name in MODELS:
                     raw=work/(name+".glb")
-                    subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
-                        "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("ref05_"),"--output",str(raw)],check=True,timeout=600)
+                    hit=restore(asset_cache,name,recipe,VIEWS,work)
+                    if not hit:
+                        subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
+                            "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("ref05_"),"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
+                    for view,pixels in VIEWS.items():check_png(work/name/(view+".png"),pixels)
+                    if not hit:store(asset_cache,name,recipe,VIEWS,work)
                     dest=batch/"models"/raw.name
                     raw.rename(dest)
                     hashes={}
