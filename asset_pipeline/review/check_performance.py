@@ -12,7 +12,7 @@ def validate(data,headless):
         assert re.fullmatch("[0-9a-f]{64}",asset["generation"])
         assert re.fullmatch("[0-9a-f]{64}",asset["sha256"])
     assert [r["instances"] for r in data["rows"]]==[100,300,1000]
-    if data.get("benchmark_revision")==2:
+    if data.get("benchmark_revision") in (2,3):
         assert data["render_mode"] in ("original","static-batched")
         assert (data["render_target_width"],data["render_target_height"]) in ((1280,800),(1920,1080))
         assert data["requested_window_size"]==f'{data["render_target_width"]}x{data["render_target_height"]}'
@@ -23,6 +23,13 @@ def validate(data,headless):
                 assert 0<row["batch_nodes"]<row["batched_mesh_instances"]
                 if data["animations"]:assert row["unbatched_mesh_instances"]>0
             else:assert row["batch_nodes"]==row["batched_mesh_instances"]==0
+    if data.get("benchmark_revision")==3:
+        assert data["geometry_mode"] in ("lod0","lod1","lod2")
+        for a in data["assets"]:
+            if data["geometry_mode"]!="lod0":
+                assert re.fullmatch("[0-9a-f]{64}",a["lod_sha256"])
+                assert re.fullmatch("[0-9a-f]{64}",a["lod_generation"])
+            else:assert "lod_sha256" not in a
     fields=("frame_ms_p50","frame_ms_p95","frame_ms_p99","draw_calls_p50","rendered_objects_p50","rendered_primitives_p50","video_memory_bytes")
     for row in data["rows"]:
         assert row["mesh_instances"]>=row["instances"]
