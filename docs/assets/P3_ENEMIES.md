@@ -8,3 +8,5 @@ T1 Crawler, Giant Insect, Runner. T2 Wild Beast, Armored Beast, Raider. T3 Mecha
 P3.02 eight low/high-air identities; P3.03 eight working mini/final bosses, reuse compatible family geometry but distinct scale and primary silhouette. Traits/resistances remain shared presentation systems later. No new commercial approval.
 
 Initial run 47045156305 generated first five candidates but stopped on missing brass material in Raider shield recipe. Added brass to shared palette (bfeb3b1); corrected native run 47045251057 requires completion before publication is claimed.
+
+Corrected run 47045251057 generated nine models, including Raider, then failed on missing ivory armor material in Advanced Combat Robot. Added ivory and checked remaining recipe material references (5c69690). Revalidation run 47045538064; no publication claim until all twelve and Studio pass.
