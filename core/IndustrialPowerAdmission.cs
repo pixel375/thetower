@@ -8,7 +8,7 @@ namespace Tower.Core;
 public sealed record IndustrialPowerCandidate(ManufacturingBatchDemand Batch,long RequiredPower);
 public sealed record IndustrialPowerAdmissionPlan(IReadOnlyList<long> AdmittedIds,
     IReadOnlyList<long> DeferredIds,IReadOnlyDictionary<string,long> ProtectedInputs,
-    FuelDispatchPlan Fuel);
+    FuelDispatchPlan Fuel,IReadOnlyList<long> ContestedIds);
 
 /// <summary>Isolated conservative shared-stock admission, not a live tick.
 /// First select feasible potential batches with the existing proportional
@@ -50,6 +50,8 @@ public static class IndustrialPowerAdmission
         var admitted=admission.SelectedIds.ToHashSet();
         return new IndustrialPowerAdmissionPlan(admission.SelectedIds,
             Array.AsReadOnly(byId.Keys.Where(id=>!admitted.Contains(id)).OrderBy(id=>id).ToArray()),
-            new ReadOnlyDictionary<string,long>(protectedStock),fuel);
+            new ReadOnlyDictionary<string,long>(protectedStock),fuel,
+            Array.AsReadOnly(admission.IdealShares.Where(x=>x.Value<ProportionalBatchShares.FullShare)
+                .Select(x=>x.Key).OrderBy(id=>id).ToArray()));
     }
 }

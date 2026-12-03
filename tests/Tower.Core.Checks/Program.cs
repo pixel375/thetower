@@ -3228,7 +3228,7 @@ Equal(0L,renewedTick.ProjectedInventory.Get("coal").Quantity,"exact fuel plus re
 Equal(2L,renewedTick.ProjectedInventory.Get("copper").Quantity,"exact copper ingredient debit");
 Equal(0L,renewedTick.ProjectedInventory.Get("iron").Quantity,"exact iron ingredient debit");
 Equal(500000,renewedTick.Operations[0].Remainder,"continuous fractional excess retained");
-Equal(11L,renewedTick.NextCursor,"actual completion advances provisional rotation");
+Equal(0L,renewedTick.NextCursor,"uncontested completion leaves scarcity cursor unchanged");
 Equal(3L,admissionStock.Get("coal").Quantity,"atomic projection never mutates opening stock");
 var finiteCopper=poweredCopper with {Candidate=copperCandidate with {Batch=copperCandidate.Batch with
     {Mode=ProductionMode.Quantity,Units=1}},NominalWork=3,Remainder=123};
@@ -3267,7 +3267,7 @@ var reachedTick=IndustrialPoweredTick.Plan(reachedStock,new[]{poweredTarget},0,n
 Equal(false,reachedTick.Operations[0].Admitted,"met target prevents demand");
 Equal(0, reachedTick.Admission.Fuel.Debits.Count,"met target consumes no fuel");
 Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
-    new[]{poweredCopper with {Progress=10}},0,new[]{admissionGenerator}),"out-of-range work rejected");
+    new[]{poweredCopper with {Progress=13}},0,new[]{admissionGenerator}),"out-of-range work rejected");
 Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
     new[]{poweredCopper with {Remainder=1000000}},0,new[]{admissionGenerator}),"out-of-range fraction rejected");
 Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
@@ -3330,5 +3330,52 @@ Equal(true,carryContest.Tick.Operations.Single(x=>x.FacilityId==12).Completed,"r
 Equal(false,carryContest.Tick.Operations.Single(x=>x.FacilityId==11).Completed,"loser consumes nothing");
 Equal(12L,carryContest.Tick.NextCursor,"completion updates cursor");
 Equal(0L,carryContest.Tick.ProjectedInventory.Get("coal").Quantity,"scarce input consumed once");
+// Compatibility and fairness QC. Legacy due progress is already earned,
+// even if the current electricity supply is zero. Complete only if a real
+// batch fits opening materials and capacity; keep overflow work exactly.
+var legacyDue=poweredCopper with {Progress=12};
+var legacyDueTick=IndustrialPoweredTick.Plan(admissionStock,new[]{legacyDue},0,new[]{admissionGenerator});
+Equal(0L,legacyDueTick.Admission.Fuel.Delivery.Demand,"previously earned work needs no additional power");
+Equal(0,legacyDueTick.Admission.Fuel.Debits.Count,"legacy due completion never reburns fuel");
+Equal(true,legacyDueTick.Operations[0].Completed,"legacy due completes during outage");
+Equal(2,legacyDueTick.Operations[0].Progress,"legacy excess work preserved");
+Equal(1L,legacyDueTick.ProjectedInventory.Get("copper-ingot").Quantity,"legacy due credits exactly one batch");
+Equal(2L,legacyDueTick.ProjectedInventory.Get("coal").Quantity,"legacy due pays recipe coal only");
+var legacyBlocked=IndustrialPoweredTick.Plan(admissionStock.WithCapacity("copper-ingot",0),
+    new[]{legacyDue},0,new[]{admissionGenerator});
+Equal(false,legacyBlocked.Operations[0].Completed,"legacy due cannot bypass storage capacity");
+Equal(12,legacyBlocked.Operations[0].Progress,"blocked due work retained");
+Equal(0,legacyBlocked.Admission.Fuel.Debits.Count,"blocked due burns no fuel");
+Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
+    new[]{legacyDue with {Remainder=1}},0,new[]{admissionGenerator}),"legacy due cannot claim extra fractional work");
+var legacyFinite=legacyDue with {Candidate=copperCandidate with {Batch=copperCandidate.Batch with
+    {Mode=ProductionMode.Quantity,Units=1}}};
+var legacyFiniteTick=IndustrialPoweredTick.Plan(admissionStock,new[]{legacyFinite},0,new[]{admissionGenerator});
+Equal(0,legacyFiniteTick.Operations[0].Progress,"finite legacy due clears excess work");
+Equal(0L,legacyFiniteTick.Operations[0].OrderUnits,"finite legacy due exhausts order");
+// Replenished independent test rounds: two smelters contest one coal
+// while an unrelated workshop completes every round. Rotate only the
+// actual contested winner, not the independent workshop.
+var contentionStock=admissionStock.TryBatch([new("coal",2)],[])!;
+var independentOperation=new PoweredOperation(new IndustrialPowerCandidate(
+    new ManufacturingBatchDemand(1,SettlementManufacturing.WorkshopRecipe,ProductionMode.Continuous,0),0),1,5);
+long contentionCursor=0;
+var contentionCounts=new Dictionary<long,int>{{11,0},{12,0}};
+for(int round=0;round<20;round++)
+{
+    // Identical stock each round models replenishment and consumption
+    // between rounds; the cursor is retained from actual completion.
+    var result=IndustrialPoweredTick.Plan(contentionStock,new[]{independentOperation,poweredCopper,poweredIron},
+        80,new[]{admissionGenerator},cursor:contentionCursor);
+    Equal(true,result.Operations.Single(x=>x.FacilityId==1).Completed,"independent output unaffected");
+    Equal("11,12",string.Join(",",result.Admission.ContestedIds),"exact scarce group");
+    long winner=result.Operations.Single(x=>x.FacilityId!=1 && x.Completed).FacilityId;
+    contentionCounts[winner]++;
+    Equal(winner,result.NextCursor,"only contested winner rotates");
+    Equal(0L,result.ProjectedInventory.Get("coal").Quantity,"contested input used once");
+    contentionCursor=result.NextCursor;
+}
+Equal(10,contentionCounts[11],"copper receives equal rounds");
+Equal(10,contentionCounts[12],"iron receives equal rounds");
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

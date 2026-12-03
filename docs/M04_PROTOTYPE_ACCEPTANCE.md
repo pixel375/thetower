@@ -265,3 +265,8 @@ Run 47201703274 on 120b5592 passed both native platforms, 10,946 core assertions
 ## M04.03 — isolated power carry checkpoint
 
 Run 47202847754 on cec9a2ba passed both platforms, 10,986 assertions and native crash recovery. Add serializable sparse carry checkpoint adapter with identity validation, removal, canonical ordering and JSON resume parity for both fractional work and unused fuel. Include scarce input completion rotation test. Existing settlement saves remain schema 12, no live electricity state yet. Remaining blockers: legacy due-progress representation, conservative contention/liveness, live definitions and atomic persistence. Native CI pending. Next resolve powered scheduling and integrate real settlement state with compatible migration.
+
+
+## M04.03 — powered scheduling compatibility and contention QC
+
+Run 47204667936 on 892a458a passed both platforms, 11,016 core assertions and native recovery. Correct legacy due progress support (including excess work and zero new demand), reject invalid due fractions, and preserve scarce-group rotation against unrelated completions. Add twenty replenished contention rounds with equal actual wins, blocked/finite due tests and exact recipe debit. No live save schema or content changes. Native CI pending. Next activate a minimal live downstream powered chain while preserving unpowered recovery; integrate atomic durable carries, no final cross-class balance yet.

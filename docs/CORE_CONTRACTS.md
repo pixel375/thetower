@@ -34,3 +34,6 @@ IndustrialPoweredTick is an isolated immutable projection of actual dispatch and
 
 
 PowerCarryState is the isolated serializable nonzero carry adapter. Bind fractional work to facility/recipe/order, unused fuel to facility/fuel/yield; strict identity/range checks and canonical ordered rows. Enclosing checkpoint must atomically save stock, whole work, order units and cursor. Clear affected carry on explicit replacement/removal. No live save schema change yet.
+
+
+Powered tick accepts legacy already-earned whole work up to recipe.Work+2 with no extra fractional carry; no extra power is requested for its completion. Actual recipe eligibility still required. Admission exposes contested IDs; cursor rotates only on actual contested completion, not independent output. No live state or schema changes.

@@ -1058,3 +1058,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Shared power admission 47201703274 verified both platforms (10,946 assertions). Atomic isolated powered work/completion projection added; native CI pending. Next persistent state, contention/liveness QC and live integration. Existing industry remains unchanged.
 
 - Atomic powered tick 47202847754 verified both platforms (10,986 assertions). Serializable isolated power carry checkpoint adapter and restart/contested completion tests added; native verification pending. Next reconcile actual scheduling with live due progress, then integrate durable generator/consumer definitions and save migration. No live save changes in this pass.
+
+- Power carry checkpoint 47204667936 passed both native platforms (11,016 assertions). Legacy due work and actual contested completion cursor QC implemented; native verification pending. Next live minimal generator/downstream consumer integration with unpowered recovery and schema migration. Final allocation balance remains open.

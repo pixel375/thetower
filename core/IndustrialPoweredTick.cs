@@ -32,7 +32,9 @@ public static class IndustrialPoweredTick
             if(row==null || row.Candidate==null || row.Candidate.Batch==null ||
                 row.Candidate.Batch.Recipe==null || row.NominalWork is <1 or >3 ||
                 row.Candidate.Batch.Recipe.Work<row.NominalWork ||
-                row.Progress<0 || row.Progress>=row.Candidate.Batch.Recipe.Work ||
+                row.Candidate.RequiredPower<0 || row.Progress<0 ||
+                (long)row.Progress>(long)row.Candidate.Batch.Recipe.Work+2 ||
+                (row.Progress>=row.Candidate.Batch.Recipe.Work && row.Remainder!=0) ||
                 row.Remainder<0 || row.Remainder>=SettlementPower.FullEfficiency ||
                 (row.Candidate.RequiredPower==0 && row.Remainder!=0) ||
                 (row.Candidate.Batch.Mode==ProductionMode.Quantity &&
@@ -40,12 +42,18 @@ public static class IndustrialPoweredTick
                 throw new ArgumentException("Invalid powered operation state.",nameof(operations));
         }
         var byId=rows.ToDictionary(x=>x.Candidate.Batch.FacilityId);
-        var admission=IndustrialPowerAdmission.Plan(inventory,rows.Select(x=>x.Candidate),
+        // A previously worked batch waiting for ingredients/output space
+        // needs no additional electricity. Preserve legacy Work..Work+2
+        // progress exactly; do not rework it or charge for its completion.
+        var admission=IndustrialPowerAdmission.Plan(inventory,rows.Select(x=>
+            x.Progress>=x.Candidate.Batch.Recipe.Work ?
+                x.Candidate with {RequiredPower=0} : x.Candidate),
             renewableAvailable,generators,cursor,fairnessCredits,inputReserves);
         var results=new Dictionary<long,PoweredOperationResult>();
         var projected=admission.Fuel.ProjectedInventory;
         long nextCursor=cursor;
-        bool completedAny=false;
+        bool rotated=false;
+        var contested=admission.ContestedIds.ToHashSet();
         // Retain admission order for the actual subset. Admission proves
         // aggregate affordability against opening stock; do not read newly
         // manufactured output as an ingredient or use reopened output space.
@@ -54,7 +62,8 @@ public static class IndustrialPoweredTick
             var row=byId[id];var batch=row.Candidate.Batch;
             int efficiency=row.Candidate.RequiredPower==0?SettlementPower.FullEfficiency:
                 admission.Fuel.Delivery.Efficiency;
-            var work=SettlementPower.ScaleWork(row.NominalWork,efficiency,row.Remainder);
+            var work=row.Progress>=batch.Recipe.Work?new PoweredWork(0,0):
+                SettlementPower.ScaleWork(row.NominalWork,efficiency,row.Remainder);
             long total=(long)row.Progress+work.Completed;
             bool completed=total>=batch.Recipe.Work;
             long units=batch.Units;
@@ -66,10 +75,10 @@ public static class IndustrialPoweredTick
                 total-=batch.Recipe.Work;
                 if(batch.Mode==ProductionMode.Quantity && --units==0)
                 {total=0;remainder=0;}
-                // Advance only for real output, never hypothetical selection
-                // or fractional progress. Provisional rotation, not the live
-                // fractional fairness ledger or a cross-class fairness proof.
-                if(!completedAny){nextCursor=id;completedAny=true;}
+                // Only actual contested output may rotate the cursor.
+                // Independent completions must not overwrite scarcity priority.
+                // Fractional fairness across power and materials remains open.
+                if(!rotated && contested.Contains(id)){nextCursor=id;rotated=true;}
             }
             results.Add(id,new(id,true,completed,(int)total,remainder,units));
         }
