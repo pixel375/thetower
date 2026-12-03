@@ -287,3 +287,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Eight mini/final boss model recipes, shared ground family modules and distinct boss geometry/scale, basic clips; separate boss-catalog and Studio v0.24.
 - [ ] Confirm native run 47046897629; correct failures before P3 closure.
 - [ ] P4.01 HQ T2–T4 and six power facilities. Keep gameplay contracts provisional, no commercial-art approval or optimization expansion.
+
+## P4.01 civilization and power batch
+- [x] Three remaining distinct HQ era recipes and all six power facility recipes, separate local civilization-catalog, basic state clips, Studio v0.25. See P4_CIVILIZATION.md.
+- [ ] Boss native run 47046897629 still queued at check; verify P3 before closure.
+- [ ] Verify civilization run 47065844257; repair native failures. No claim of generated catalog until successful.
+- [ ] P4.02 infrastructure, supporting buildings and settlement units; P4.03 geographical and biome assets. No new graphics configs or gameplay contracts.
