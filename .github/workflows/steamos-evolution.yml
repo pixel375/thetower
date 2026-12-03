@@ -7,6 +7,7 @@ on:
       - 'asset_pipeline/extraction/generate.py'
       - 'asset_pipeline/reference/starter_tower.py'
       - 'asset_pipeline/style/**'
+      - 'asset_pipeline/review/cache.py'
       - 'asset_pipeline/viewer/**'
       - '.github/workflows/steamos-evolution.yml'
   workflow_dispatch:
@@ -55,6 +56,15 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio.log"; then exit 1; fi
           echo REF05_REVIEW_PACKAGE_OK
           du -sh "$TOWER_EVOLUTION_ROOT"
+      - name: Verify per-asset reuse and refresh review inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/evolution/cache_check.py --root "$TOWER_BUILD_CACHE/evolution-catalog" | tee "$RUNNER_TEMP/tower-asset-cache-check.log"
+          grep -F 'REF05_ASSET_CACHE_REUSE_OK count=4' "$RUNNER_TEMP/tower-asset-cache-check.log"
+          python3 asset_pipeline/review/audit.py --root "$TOWER_BUILD_CACHE"
+          python3 asset_pipeline/review/ledger.py --root "$TOWER_BUILD_CACHE" snapshot
   report:
     if: always() && github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
     needs: reference
