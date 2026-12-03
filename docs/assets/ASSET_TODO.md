@@ -406,4 +406,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P7.03 expedition tower fit trial
 - [x] Combined settlement/tower trial against main 120b55928fc56ad3957ea145aca3c7501650b210: keep horizontal footprint 1.1, conservative rest-pose weapon yaw clearance, up to 20% vertical emphasis capped at 1.9, height-relative stars. Existing aim hierarchy/placement and core untouched. Test all nine imported P0 tower fit envelopes plus native gameplay smoke.
-- [ ] Verify combined native trial; inspect actual fit logs, review muzzle/tracer alignment and full animated envelope in follow-up. Heavy-ballista/commander may need source remodeling, not blanket shrinking. Main adoption remains coordinated.
+- [x] Combined run 47202827974 and footprint regression 47202827669 passed. All nine tower rest yaw envelopes 1.1; fitted heights 1.107–1.740. Native smoke passed.
+- [ ] review muzzle/tracer alignment and full animated envelope in follow-up. Heavy-ballista/commander may need source remodeling, not blanket shrinking. Main adoption remains coordinated.
+
+## P7.04 enemy/boss sizing trial
+- [x] Compose verified settlement/tower trial against current main cec9a2badebbf5068a22981f03a58747e5057cba. Distinct visual size limits for scout .72, guard 1.0, winged .74, swift .68, mini-boss 1.28, final boss 1.55. Uniform aspect ratio, flying width allowance unchanged in ratio; health/shield/status indicators move above fitted rest bounds. No change to simulation, route, speed, flight altitude, damage or target geometry. Verify six exact P0 model fits and all existing smoke tests.
+- [ ] Native validation, animated clearance and gameplay appearance. Next environment/deposit sizing; defer major art style changes.

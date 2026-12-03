@@ -32,9 +32,7 @@ EDITS={
     ]
   ]
 }
-def main():
-    p=argparse.ArgumentParser();p.add_argument("--main-dir",type=Path,required=True);p.add_argument("--apply",action="store_true");a=p.parse_args()
-    root=a.main_dir.resolve()
+def prepare_combined(root):
     changes=prepare(root)
     for rel,edits in EDITS.items():
         old,new=changes[rel]
@@ -42,6 +40,11 @@ def main():
             if new.count(before)!=1:raise ValueError("Unexpected context "+rel+": "+before)
             new=new.replace(before,after,1)
         changes[rel]=(old,new)
+    return changes
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--main-dir",type=Path,required=True);p.add_argument("--apply",action="store_true");a=p.parse_args()
+    root=a.main_dir.resolve()
+    changes=prepare_combined(root)
     for rel,(old,new) in changes.items():
         print("".join(difflib.unified_diff(old.splitlines(True),new.splitlines(True),fromfile="a/"+rel,tofile="b/"+rel)),end="")
     if a.apply:

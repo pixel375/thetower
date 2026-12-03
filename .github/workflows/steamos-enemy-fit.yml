@@ -1,0 +1,54 @@
+name: SteamOS P7 combined enemy fitting trial
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/fitting/enemy_trial.py'
+      - '.github/workflows/steamos-enemy-fit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-enemy-fit
+  cancel-in-progress: false
+jobs:
+  trial:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'cec9a2badebbf5068a22981f03a58747e5057cba'
+          path: _fit_main
+          persist-credentials: false
+      - name: Apply exact-context fitting trial to disposable main checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C _fit_main rev-parse HEAD)" = 'cec9a2badebbf5068a22981f03a58747e5057cba'
+          python3 asset_pipeline/fitting/enemy_trial.py --main-dir _fit_main --apply
+          git -C _fit_main diff --check
+          test "$(git -C _fit_main diff --name-only | wc -l)" -eq 3
+          git -C _fit_main diff --exit-code -- core content
+      - name: Native game smoke with original P0 and expansion assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-enemy-fit.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_CONFIG_HOME/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\neditor/import/use_multiple_threads = false\n' > "$XDG_CONFIG_HOME/godot/editor_settings-4.7.tres"
+          export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required
+          cd _fit_main
+          bash scripts/dev.sh smoke 2>&1 | tee "$RUNNER_TEMP/tower-enemy-fit.log"
+          grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/tower-enemy-fit.log"
+          grep -F 'SETTLEMENT_FIT hq ' "$RUNNER_TEMP/tower-enemy-fit.log"
+          test "$(grep -E 'TOWER_FIT_VERIFY [a-z-]+ .*ok=True' "$RUNNER_TEMP/tower-enemy-fit.log" | sed -E 's/.*TOWER_FIT_VERIFY ([a-z-]+).*/\1/' | sort -u | wc -l)" -eq 9
+          test "$(grep -E 'ENEMY_FIT_VERIFY [a-z-]+ .*ok=True' "$RUNNER_TEMP/tower-enemy-fit.log" | sed -E 's/.*ENEMY_FIT_VERIFY ([a-z-]+).*/\1/' | sort -u | wc -l)" -eq 6
+          echo ENEMY_FIT_TRIAL_OK
