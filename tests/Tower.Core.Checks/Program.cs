@@ -3272,5 +3272,63 @@ Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
     new[]{poweredCopper with {Remainder=1000000}},0,new[]{admissionGenerator}),"out-of-range fraction rejected");
 Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
     new[]{poweredCopper with {NominalWork=4}},0,new[]{admissionGenerator}),"invalid work rate rejected");
+// Serializable carry checkpoint: independent from the live schema. The
+// enclosing snapshot still owns stock, whole progress, orders and cursor.
+var carryStock=admissionStock;
+var carryOps=new[]{poweredCopper,poweredIron};
+var carryPlants=new[]{admissionGenerator with {OutputPerFuelUnit=60}};
+var carryFirst=PowerCarryState.Advance(carryStock,carryOps,0,carryPlants,PowerCarryState.Empty());
+Equal(750000,carryFirst.Checkpoint.Work[0].Remainder,"checkpoint fractional work");
+Equal(750000,carryFirst.Checkpoint.Work[1].Remainder,"second fraction checkpointed");
+Equal(0,carryFirst.Checkpoint.Fuel.Length,"exact debit leaves no fuel carry");
+var carryPartial=PowerCarryState.Advance(carryStock,new[]{poweredCopper},10,carryPlants,PowerCarryState.Empty());
+Equal(1,carryPartial.Checkpoint.Fuel.Length,"partial fuel persisted");
+Equal(30L,carryPartial.Checkpoint.Fuel[0].Credit,"remaining prepaid fuel exact");
+Equal(0,carryPartial.Checkpoint.Work.Length,"full work needs no fractional row");
+// Build a single snapshot containing both nonzero carry kinds, with a
+// deliberately small generator capacity and one unit of affordable coal.
+var carryBothPlants=new[]{admissionGenerator with {Capacity=30,OutputPerFuelUnit=60}};
+var carryBoth=PowerCarryState.Advance(carryStock,carryOps,0,carryBothPlants,PowerCarryState.Empty());
+Equal(375000,carryBoth.Checkpoint.Work[0].Remainder,"both-carry fractional progress");
+Equal(30L,carryBoth.Checkpoint.Fuel.Single().Credit,"both-carry unused fuel");
+string carryJson=System.Text.Json.JsonSerializer.Serialize(carryBoth.Checkpoint);
+var carryRestored=System.Text.Json.JsonSerializer.Deserialize<PowerCarryCheckpoint>(carryJson)!;
+Equal(carryJson,System.Text.Json.JsonSerializer.Serialize(carryRestored),"canonical carry serialization");
+var carryResumeOps=carryOps.Select(x=>x with {Progress=carryBoth.Tick.Operations.Single(y=>y.FacilityId==x.Candidate.Batch.FacilityId).Progress}).ToArray();
+var carryUninterrupted=PowerCarryState.Advance(carryBoth.Tick.ProjectedInventory,carryResumeOps,0,carryBothPlants,carryBoth.Checkpoint);
+var carryResumed=PowerCarryState.Advance(carryBoth.Tick.ProjectedInventory,carryResumeOps.Reverse(),0,carryBothPlants,carryRestored);
+Equal(carryUninterrupted.Tick.Admission.Fuel.Delivery,carryResumed.Tick.Admission.Fuel.Delivery,"restored delivery parity");
+Equal(true,carryUninterrupted.Tick.Operations.SequenceEqual(carryResumed.Tick.Operations),"restored work parity");
+Equal(true,carryUninterrupted.Tick.ProjectedInventory.Materials.SequenceEqual(carryResumed.Tick.ProjectedInventory.Materials),"restored stock parity");
+Equal(System.Text.Json.JsonSerializer.Serialize(carryUninterrupted.Checkpoint),
+    System.Text.Json.JsonSerializer.Serialize(carryResumed.Checkpoint),"restored carry parity");
+Equal(750000,carryResumed.Checkpoint.Work[0].Remainder,"fraction accumulates after resume");
+Equal(0,carryResumed.Checkpoint.Fuel.Length,"prepaid fuel exhausted after resume");
+Equal(2L,carryResumed.Tick.ProjectedInventory.Get("coal").Quantity,"resume does not double debit");
+var carryRemoved=PowerCarryState.WithoutFacility(carryRestored,11);
+Equal(1,carryRemoved.Work.Length,"order replacement clears only its carry");
+Equal(1,carryRestored.Work.Count(x=>x.FacilityId==11),"original checkpoint immutable by removal");
+Equal(0,PowerCarryState.WithoutFacility(carryRestored,20).Fuel.Length,"generator removal discards unused fuel");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,carryOps,0,carryBothPlants,
+    carryRestored with {Work=[carryRestored.Work[0],carryRestored.Work[0]]}),"duplicate work carry rejected");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,carryOps,0,carryBothPlants,
+    carryRestored with {Work=[carryRestored.Work[0] with {Remainder=1000000}]}),"out-of-range carry rejected");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,carryOps,0,carryBothPlants,
+    carryRestored with {Work=[carryRestored.Work[0] with {RecipeId="smelt-iron"}]}),"changed recipe carry rejected");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,carryOps,0,carryBothPlants,
+    carryRestored with {Work=[carryRestored.Work[0] with {FacilityId=99}]}),"orphan work carry rejected");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,carryOps,0,
+    new[]{carryBothPlants[0] with {OutputPerFuelUnit=61}},carryRestored),"changed fuel yield carry rejected");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,carryOps,0,carryBothPlants,
+    carryRestored with {Fuel=[carryRestored.Fuel[0] with {Credit=60}]}),"out-of-range prepaid fuel rejected");
+Throws<ArgumentException>(()=>PowerCarryState.Advance(carryStock,new[]{poweredCopper with {Remainder=1}},0,
+    carryBothPlants,PowerCarryState.Empty()),"unbound incoming carry rejected");
+// Scarce input rotates on actual completion, not on hypothetical admission.
+var carryScarce=admissionStock.TryBatch([new("coal",2)],[])!;
+var carryContest=PowerCarryState.Advance(carryScarce,carryOps,80,carryPlants,PowerCarryState.Empty(),cursor:11);
+Equal(true,carryContest.Tick.Operations.Single(x=>x.FacilityId==12).Completed,"rotating scarce batch completes");
+Equal(false,carryContest.Tick.Operations.Single(x=>x.FacilityId==11).Completed,"loser consumes nothing");
+Equal(12L,carryContest.Tick.NextCursor,"completion updates cursor");
+Equal(0L,carryContest.Tick.ProjectedInventory.Get("coal").Quantity,"scarce input consumed once");
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

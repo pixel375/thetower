@@ -260,3 +260,8 @@ Run 47200763344 on 6fe12bac passed both platforms, 10,910 assertions, native man
 ## M04.03 — isolated atomic powered production
 
 Run 47201703274 on 120b5592 passed both native platforms, 10,946 core assertions and native crash recovery. Add single-second immutable powered tick projection, actual fuel debit, common fractional work, real batch completion, finite-order cleanup, paused/blocked freeze, and ordinary fuel recovery. Tests cover shortage, blackout, restoration, exact ingredient accounting, finite/target orders and prior-tick fuel. Conservative admission and provisional actual-completion cursor remain isolated; no final fairness, live generator/consumer, schema or balance changes. Native CI pending. Next persistent integration design and contention QC.
+
+
+## M04.03 — isolated power carry checkpoint
+
+Run 47202847754 on cec9a2ba passed both platforms, 10,986 assertions and native crash recovery. Add serializable sparse carry checkpoint adapter with identity validation, removal, canonical ordering and JSON resume parity for both fractional work and unused fuel. Include scarce input completion rotation test. Existing settlement saves remain schema 12, no live electricity state yet. Remaining blockers: legacy due-progress representation, conservative contention/liveness, live definitions and atomic persistence. Native CI pending. Next resolve powered scheduling and integrate real settlement state with compatible migration.

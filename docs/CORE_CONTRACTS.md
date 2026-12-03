@@ -31,3 +31,6 @@ IndustrialPowerAdmission is an isolated conservative preflight. Existing whole-b
 
 
 IndustrialPoweredTick is an isolated immutable projection of actual dispatch and admitted work; recipe debits and outputs commit together only at completion. Bound progress and fractional carry, clear completed finite orders, freeze deferred operations. The provisional completion cursor is not a final durable fairness policy. No live caller yet.
+
+
+PowerCarryState is the isolated serializable nonzero carry adapter. Bind fractional work to facility/recipe/order, unused fuel to facility/fuel/yield; strict identity/range checks and canonical ordered rows. Enclosing checkpoint must atomically save stock, whole work, order units and cursor. Clear affected carry on explicit replacement/removal. No live save schema change yet.
