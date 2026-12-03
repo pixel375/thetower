@@ -95,7 +95,8 @@ def main():
         (folder/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         (work/"project.godot").write_text('config_version=5\n[application]\nconfig/name="Resource icons"\n')
         env=dict(os.environ,TOWER_RESOURCE_ICON_DIR=str(folder),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
-        subprocess.run([a.godot,"--headless","--path",str(work),"--script",str(Path(__file__).with_name("probe.gd").resolve())],env=env,check=True,timeout=90)
+        (work/"probe.gd").write_bytes(Path(__file__).with_name("probe.gd").read_bytes())
+        subprocess.run([a.godot,"--headless","--path",str(work),"--script","res://probe.gd"],env=env,check=True,timeout=90)
         target=gens/key
         if target.exists():
             assert (target/"manifest.json").read_bytes()==(folder/"manifest.json").read_bytes()
