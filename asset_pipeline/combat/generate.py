@@ -112,7 +112,7 @@ def measure(model,aim):
                     for v in m.vertices:
                         p=e.matrix_world@v.co
                         for k in range(3):lo[k]=min(lo[k],p[k]);hi[k]=max(hi[k],p[k])
-                        if aim in obj.parent_recursive:radius=max(radius,math.hypot(p.x,p.y))
+                        if obj in aim.children_recursive:radius=max(radius,math.hypot(p.x,p.y))
                 finally:e.to_mesh_clear()
     scene.frame_set(1)
     deps=bpy.context.evaluated_depsgraph_get()
@@ -140,6 +140,8 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene;scene.render.fps=30;scene.frame_start=1;scene.frame_end=91
     m=Combat(a.kind);aim,slide=m.build();measure(m,aim)
+    for t in slide.animation_data.nla_tracks:t.mute=t.name!="Idle"
+    scene.frame_set(1)
     a.output.parent.mkdir(parents=True,exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(a.output.with_suffix(".blend")))
     compact(m);report=measure(m,aim)
