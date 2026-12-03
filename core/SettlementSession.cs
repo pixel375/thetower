@@ -20,6 +20,8 @@ public sealed partial class SettlementSession
     private readonly List<ExtractionBuilding> buildings = new();
     private long nextId = 1;
     private long lastWorkshopServed;
+    private readonly Dictionary<long,int> manufacturingCredits=new();
+    public IReadOnlyDictionary<long,int> ManufacturingFairnessCredits=>new System.Collections.ObjectModel.ReadOnlyDictionary<long,int>(manufacturingCredits);
     public const int StartingWarehouseLimit = 1;
     public const int StartingWorkshopLimit = 1;
     public IReadOnlyList<ExtractionBuilding> Buildings => buildings.AsReadOnly();
@@ -309,30 +311,48 @@ public sealed partial class SettlementSession
         }
         if (due.Count != 0)
         {
-            // Existing one-recipe rotating whole-batch priority is preserved.
-            // Revalidation enforces exact materials, capacity, targets and the
-            // starting-access reserve for each facility. No global wood/plank
-            // budget assumption; proportional competing-recipe allocation is
-            // still required before enabling additional live recipes.
-            foreach (long id in WholeBatchAllocation.Select(due, due.Count, lastWorkshopServed))
+            var demands=due.Select(id=>
             {
-                // Revalidate inventory targets and foundational reserves after each commit.
-                if (CheckManufacturing(id) != ManufacturingStatus.Ready) continue;
-                int index = buildings.FindIndex(x => x.Id == id);
-                var building = buildings[index];
-                var recipe=SettlementManufacturing.RecipeFor(building.TypeId);
-                var next = Inventory.TryBatch(recipe.Inputs, recipe.Outputs)!;
-                buildings[index] = building with
+                var b=buildings.First(x=>x.Id==id);
+                return new ManufacturingBatchDemand(id,SettlementManufacturing.RecipeFor(b.TypeId),b.Mode,b.OrderUnits);
+            }).ToArray();
+            var types=buildings.Select(b=>b.TypeId).ToHashSet(StringComparer.Ordinal);
+            bool wood=types.Contains("lumber"),stone=types.Contains("quarry");
+            var reserves=new Dictionary<string,long>();
+            if(!wood)reserves["wood"]=stone?2:4;
+            if(!stone)reserves["stone"]=wood?1:2;
+            var plan=ManufacturingBatchPlanner.Plan(Inventory,demands,lastWorkshopServed,
+                stock=>PreservesStartingAccess(stock,types),manufacturingCredits,reserves);
+            // Prepare all updated records before publishing inventory or credits.
+            var updates=new List<(int Index,ExtractionBuilding Building)>();
+            foreach(long id in plan.SelectedIds)
+            {
+                int index=buildings.FindIndex(x=>x.Id==id);
+                var b=buildings[index];var recipe=SettlementManufacturing.RecipeFor(b.TypeId);
+                bool complete=b.Mode==ProductionMode.Quantity && b.OrderUnits==1;
+                updates.Add((index,b with
                 {
-                    LifetimeOutput = checked(building.LifetimeOutput + 1),
-                    OrderUnits = building.Mode == ProductionMode.Quantity ? building.OrderUnits - 1 : building.OrderUnits,
-                    ElapsedSeconds = building.Mode == ProductionMode.Quantity && building.OrderUnits == 1 ? 0 :
-                        building.ElapsedSeconds - recipe.Work
-                };
-                Inventory = next;
-                lastWorkshopServed = id;
-                credited++;
+                    LifetimeOutput=checked(b.LifetimeOutput+recipe.Output.Quantity),
+                    OrderUnits=b.Mode==ProductionMode.Quantity?b.OrderUnits-1:b.OrderUnits,
+                    ElapsedSeconds=complete?0:b.ElapsedSeconds-recipe.Work
+                }));
             }
+            long nextCredited=checked(credited+plan.SelectedIds.Count);
+            foreach(var update in updates)buildings[update.Index]=update.Building;
+            Inventory=plan.ProjectedInventory;
+            lastWorkshopServed=plan.NextCursor;
+            // Carry bounded credits across ordinary wait/blocked seconds, not
+            // across explicit order replacements, completed orders or demolition.
+            // Non-due facilities do not accrue new credit. Zero entries omitted.
+            foreach(var demand in demands)
+            {
+                manufacturingCredits.Remove(demand.FacilityId);
+                var b=buildings.First(x=>x.Id==demand.FacilityId);
+                if(b.Mode==ProductionMode.Quantity && b.OrderUnits==0)continue;
+                if(plan.NextFairnessCredits.TryGetValue(b.Id,out int credit) && credit!=0)
+                    manufacturingCredits.Add(b.Id,credit);
+            }
+            credited=nextCredited;
         }
         return credited;
     }
@@ -439,6 +459,8 @@ public sealed partial class SettlementSession
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
+        w.Count(manufacturingCredits.Count);
+        foreach(var pair in manufacturingCredits.OrderBy(x=>x.Key)){w.Int64(pair.Key);w.Int64(pair.Value);}
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
         w.Int64(starterMiningAssigned?1:0); w.Int64(starterMiningSeconds);
         w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C); w.Int64(BallistaUnlocked?1:0); w.Int64(SlowingUnlocked?1:0); w.Int64(AntiAirUnlocked?1:0);
@@ -525,6 +547,7 @@ public sealed partial class SettlementSession
                 next = next.WithCapacity(stock.Id, checked(stock.Capacity!.Value - SettlementProgression.WarehouseBonus(def, buildings[index].PurchasedNodes)));
         if (!PreservesStartingAccess(next, buildings.Where(b => b.Id != id).Select(b => b.TypeId))) return false;
         buildings.RemoveAt(index);
+        manufacturingCredits.Remove(id);
         Inventory = next;
         return true;
     }
@@ -552,6 +575,7 @@ public sealed partial class SettlementSession
         var b = buildings[index];
         if (b.Mode == mode && b.OrderUnits == units) return true;
         buildings[index] = b with { Mode = mode, OrderUnits = units, ElapsedSeconds = 0 };
+        manufacturingCredits.Remove(id);
         return true;
     }
 

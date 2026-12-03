@@ -33,8 +33,8 @@ public sealed record ManufacturingBatchPlan(IReadOnlyList<long> SelectedIds,
 /// priority among contested candidates. No ingredients are held for a blocked
 /// batch, no same-round reuse of newly produced ingredients, and no state changes.
 /// Optional bounded carry credits improve whole-batch rounding across rounds.
-/// General multi-batch scheduling, power, durable integration and complex
-/// competing target/reserve policy remain open; not yet live.</summary>
+/// Connected to the current one-recipe settlement. General multi-batch
+/// scheduling, power and complex competing target policies remain open.</summary>
 public static class ManufacturingBatchPlanner
 {
     // Fractional entitlement carried between planning rounds, never actual

@@ -1026,3 +1026,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Implemented initial tier stars for ordinary buildings and towers; provisional highest applied branch convention, base zero stars. Native smoke and manual visual review pending. HQ era stars deferred.
 
 - [ ] Verify stationary tower foundation / aim_pivot attachment only on native P0 and primitive fallback; retain asset contract for P2+ models. Corrected tier-star smoke fixture in same pass. Manual visual review pending.
+
+- Live workshop proportional batch allocation and durable schema-6 credits implemented, CI pending. Next verify real two-workshop contention, migrations, offline parity; then target-aware shared constraints and P1 content expansion. P4 assets not a dependency.

@@ -2298,6 +2298,7 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<3) state.Remove("BallistaUnlocked");
         if(schema<4) state.Remove("SlowingUnlocked");
         if(schema<5) state.Remove("AntiAirUnlocked");
+        if(schema<6) state.Remove("ManufacturingCredits");
     }
     if(legacyT2) state["Expedition"]!["Run"]!["ContentVersion"]=ExpeditionPlan.Version;
     byte[] bytes=System.Text.Encoding.UTF8.GetBytes(payload.ToJsonString());
@@ -2306,6 +2307,68 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
     File.WriteAllText(destination,envelope.ToJsonString());
     return destination;
 }
+
+// Live shared allocation and schema-6 credit persistence with two actual
+// workshops. Earn HQ2 through ordinary completed waves, no debug grants.
+var allocationLive=OfflineFixture(false);
+var allocationBattle=allocationLive.BeginStarterExpedition()!;
+for(int wave=0;wave<2;wave++)
+{
+    Equal(true,allocationBattle.StartWave(),"allocation fixture wave");
+    allocationBattle.AdvanceHost(TimeSpan.FromSeconds(100));
+    allocationLive.SyncExpeditionRewards();
+}
+allocationBattle.Withdraw();allocationLive.FinishExpedition();
+allocationLive.AdvanceOffline(120);
+Equal((int)UpgradeResult.Allowed,(int)allocationLive.TryUpgradeHeadquarters(),"allocation fixture HQ2");
+long firstWorkshop=allocationLive.BuildingAt(new(6,5))!.Id;
+// Fill to capacity, then consume no stock directly: use a crafted
+// warehouse to open more room and run simultaneous target orders.
+Equal((int)BuildResult.Allowed,(int)allocationLive.TryBuild("workshop",new(6,6)),"second workshop constructed");
+long secondWorkshop=allocationLive.BuildingAt(new(6,6))!.Id;
+Equal(true,allocationLive.TrySetProductionMode(firstWorkshop,ProductionMode.Paused,0),"pause first workshop");
+Equal(true,allocationLive.TrySetProductionMode(secondWorkshop,ProductionMode.Paused,0),"pause second workshop");
+allocationLive.AdvanceOffline(120);
+Equal(4L,allocationLive.Inventory.Get("plank").Quantity,"fixture full output");
+Equal((int)BuildResult.Allowed,(int)allocationLive.TryBuild("crafted-warehouse",new(5,5)),"additional output space");
+allocationLive.AdvanceOffline(120);
+Equal(true,allocationLive.TrySetProductionMode(firstWorkshop,ProductionMode.Quantity,1),"one batch to make odd output");
+allocationLive.AdvanceOffline(60);
+Equal(5L,allocationLive.Inventory.Get("plank").Quantity,"odd output stock");
+Equal(true,allocationLive.TrySetProductionMode(firstWorkshop,ProductionMode.Continuous,0),"first simultaneous demand");
+Equal(true,allocationLive.TrySetProductionMode(secondWorkshop,ProductionMode.Continuous,0),"second simultaneous demand");
+allocationLive.AdvanceOffline(120);
+Equal(12L,allocationLive.Inventory.Get("plank").Quantity,"shared output capacity honored");
+Equal(2,allocationLive.ManufacturingFairnessCredits.Count,"live contention leaves two fractional credits");
+Equal(true,allocationLive.ManufacturingFairnessCredits.Values.Contains(500000),"loser retains fractional entitlement");
+Equal(true,allocationLive.ManufacturingFairnessCredits.Values.Contains(-500000),"winner debits fractional entitlement");
+string fairnessDir=Path.Combine(Path.GetTempPath(),"tower-fairness-"+Guid.NewGuid().ToString("N"));
+try
+{
+    string fairnessPath=Path.Combine(fairnessDir,"civilization.json");
+    var fairnessStore=new SettlementSaveStore(fairnessPath);
+    Equal(1L,fairnessStore.Save(allocationLive,offlineAnchor,0),"fairness ledger saved atomically");
+    var fairnessReloaded=fairnessStore.Load()!.Session;
+    Equal(allocationLive.Fingerprint(),fairnessReloaded.Fingerprint(),"nonzero live credit roundtrip");
+    Equal(true,allocationLive.ManufacturingFairnessCredits.All(x=>fairnessReloaded.ManufacturingFairnessCredits[x.Key]==x.Value),"exact saved credits");
+    for(int sec=0;sec<500;sec++)allocationLive.AdvanceOneSecond();
+    fairnessReloaded.AdvanceOffline(500);
+    Equal(allocationLive.Fingerprint(),fairnessReloaded.Fingerprint(),"blocked online/offline fairness parity");
+    Equal(true,fairnessReloaded.TrySetProductionMode(firstWorkshop,ProductionMode.Paused,0),"replace order resets credit");
+    Equal(false,fairnessReloaded.ManufacturingFairnessCredits.ContainsKey(firstWorkshop),"pause removes owed credit");
+    Equal(true,fairnessReloaded.TryDemolish(secondWorkshop),"demolish workshop");
+    Equal(0,fairnessReloaded.ManufacturingFairnessCredits.Count,"demolition removes remaining credit");
+    // A legacy shape has no persisted entitlement. Reopen with empty credit
+    // and identical material/building state, then save as schema 6.
+    var legacyFair=new SettlementSaveStore(HistoricalSave(fairnessPath,Path.Combine(fairnessDir,"v5.json"),5));
+    var legacyFairLoaded=legacyFair.Load()!.Session;
+    Equal(0,legacyFairLoaded.ManufacturingFairnessCredits.Count,"schema 5 starts without fairness credit");
+    Equal(12L,legacyFairLoaded.Inventory.Get("plank").Quantity,"legacy material stock unchanged");
+    Equal(2L,legacyFair.Save(legacyFairLoaded,offlineAnchor,1),"schema 5 migrates");
+    var invalidFair=new SettlementSaveStore(HistoricalSave(fairnessPath,Path.Combine(fairnessDir,"invalid-v5.json"),5,retainFutureFlags:true));
+    Throws<InvalidDataException>(()=>invalidFair.Load(),"legacy schema cannot carry future ledger");
+}
+finally{if(Directory.Exists(fairnessDir))Directory.Delete(fairnessDir,true);}
 
 // M04.03 distinct paid base tower, independent from starter branch tiers,
 // with exact owned checkpoint restoration and prior schema compatibility.

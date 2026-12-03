@@ -10,6 +10,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public bool BallistaUnlocked { get; init; }
     public bool SlowingUnlocked { get; init; }
     public bool AntiAirUnlocked { get; init; }
+    public Dictionary<long,int> ManufacturingCredits { get; init; } = new();
 }
 
 public sealed partial class SettlementSession
@@ -31,7 +32,8 @@ public sealed partial class SettlementSession
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
-            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked};
+            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
+                ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value)};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -102,6 +104,17 @@ public sealed partial class SettlementSession
         s.BallistaUnlocked=state.BallistaUnlocked;s.SlowingUnlocked=state.SlowingUnlocked;s.AntiAirUnlocked=state.AntiAirUnlocked;
         s.starterMiningAssigned=state.StarterMiningAssigned;s.starterMiningSeconds=state.StarterMiningSeconds;
         s.nextId=state.NextId;s.lastWorkshopServed=state.LastWorkshopServed;
+        if(state.ManufacturingCredits==null || state.ManufacturingCredits.Count>s.buildings.Count)
+            throw new FormatException("Invalid manufacturing credit ledger.");
+        foreach(var pair in state.ManufacturingCredits)
+        {
+            var b=s.buildings.FirstOrDefault(x=>x.Id==pair.Key);
+            if(b==null || !Definition(b.TypeId).IsManufacturing || b.Mode==ProductionMode.Paused ||
+                (b.Mode==ProductionMode.Quantity && b.OrderUnits==0) || pair.Value==0 ||
+                pair.Value < -ManufacturingBatchPlanner.CreditLimit || pair.Value > ManufacturingBatchPlanner.CreditLimit)
+                throw new FormatException("Invalid manufacturing credit.");
+            s.manufacturingCredits.Add(pair.Key,pair.Value);
+        }
         if(state.Expedition is { } owned)
         {
             if(state.StarterMiningAssigned || owned.Tier is <1 or >2 ||
