@@ -1,0 +1,46 @@
+name: SteamOS P0 combat prototype batch
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/combat/**'
+      - '.github/workflows/steamos-combat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-combat
+  cancel-in-progress: false
+jobs:
+  combat:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build eight combat candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export TOWER_COMBAT_ROOT="$TOWER_BUILD_CACHE/combat-catalog"
+          python3 asset_pipeline/combat/publish.py --root "$TOWER_COMBAT_ROOT" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-combat.log"
+          grep -F 'P0_COMBAT_CATALOG_READY count=8' "$RUNNER_TEMP/tower-combat.log"
+      - name: Verify Studio discovery and playback
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-combat-studio.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          export TOWER_COMBAT_ROOT="$TOWER_BUILD_CACHE/combat-catalog"
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-combat-smoke 2>&1 | tee "$work/studio.log"
+          grep -F 'STUDIO_COMBAT_OK count=8' "$work/studio.log"
+          grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$work/studio.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio.log"; then exit 1; fi
