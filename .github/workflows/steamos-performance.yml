@@ -1,0 +1,42 @@
+name: SteamOS reference performance laboratory
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/viewer/performance.gd'
+      - 'asset_pipeline/viewer/Performance.tscn'
+      - 'asset_pipeline/viewer/studio.gd'
+      - 'asset_pipeline/review/check_performance.py'
+      - '.github/workflows/steamos-performance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-performance
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify actual reference populations without claiming GPU measurements
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-performance.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data"
+          export XDG_CONFIG_HOME="$work/config"
+          export XDG_CACHE_HOME="$work/cache"
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          timeout 180 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer res://Performance.tscn -- --lab-smoke "--lab-output=$work/result.json" 2>&1 | tee "$work/lab.log"
+          grep -F 'PERFORMANCE_LAB_OK count=3 headless=true' "$work/lab.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/lab.log"; then exit 1; fi
+          python3 asset_pipeline/review/check_performance.py "$work/result.json" --headless
