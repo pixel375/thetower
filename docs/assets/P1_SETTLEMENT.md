@@ -1,0 +1,8 @@
+# P1 — Settlement expansion batch 01
+Provisional V0.2 content only. Owner explicitly wants fast placeholder coverage, substantially improved commercial art later. No new graphics configurations, no changes to main or P0 handoff.
+
+Nine original model recipes in asset_pipeline/settlement_expansion: Mission Board, Coal Mine, Oil Pump, Lumber Mill, Stone Processing Plant, Smelter, Manufacturing Plant, Oil Refinery, Liquid Storage Tank. Existing REF02, P0 and REF03 candidates represent lumber harvester, stone mine/quarry, copper/iron mines, raw warehouse and crafted/processed warehouse provisionally. Workshop and lumber mill are kept separate until gameplay naming/recipe decisions. All new assets use shared structural palette, roof panels, drive wheels, tanks, pipes and conveyors, with distinct primary mechanism and silhouette. Idle for mission board and liquid tank; Idle/Work/Blocked for seven processing/extraction facilities. Oil pump and assembly arm use oscillation rather than full rotation. 1x1 and 1.15 m maximum height are provisional art-envelope choices for testing, not approved building footprints. No unlock, capacity, power or production rules inferred.
+
+Local settlement-expansion-catalog, immutable validated GLBs plus editable Blender source, 256px normal and 64px icon. Native sampled bounds/anchors and actual animation imports, Studio v0.19. Original P0 assets and package unchanged. Remaining P1: Coal and Oil natural deposits; evaluate explicit mapping of processed warehouse, no duplicate model required unless design changes. Next P2 remaining tower types; no upgrade variants yet. No release-art approval, no gameplay integration implied.
+
+Native run 47042284521; confirm successful completion before claiming availability.
