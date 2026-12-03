@@ -55,4 +55,9 @@ Verified 46995797129 on 3702247d, both native platforms. Replace next-only battl
 
 ## M04.03 development pass 7 — localization regression repair
 
-Workflow 46996825629 on d7d1c249 failed at the strict bootstrap translation audit on both platforms (unused keys expedition.air_research_advice and expedition.upcoming, caused by dynamic Tr arguments). Use explicit literal Tr calls in both conditional branches; retain exact key-set validation. Extend native smoke to cover a loadout without air capability as well as the previous owned anti-air fixture. No gameplay or economy changes. Native rerun pending; do not advance milestone until verified.
+Workflow 46996825629 on d7d1c249 failed at the strict bootstrap translation audit on both platforms (unused keys expedition.air_research_advice and expedition.upcoming, caused by dynamic Tr arguments). Use explicit literal Tr calls in both conditional branches; retain exact key-set validation. Extend native smoke to cover a loadout without air capability as well as the previous owned anti-air fixture. No gameplay or economy changes. Native rerun 47000320209 on ab33f2e4 passed both platforms.
+
+
+## M04.03 development pass 8 — expedition readiness before deployment
+
+Verified native run 47000320209 on ab33f2e4 passed both platforms. Add authored ordinary-wave and boss counts to settlement expedition selection, plus an advisory distinguishing researched anti-air from recommended research before entering a flight expedition. Keep future tiers without content blank and all existing gates unchanged. Refresh selection after HQ and research purchases as well as commander changes and return. Native smoke covers T1, locked T2 with missing anti-air, and unavailable T3. No economy, save schema or tier balancing changes. CI and physical layout review pending; M04.03 remains in progress.

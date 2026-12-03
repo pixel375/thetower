@@ -254,3 +254,7 @@ expedition.no_remaining,None
 expedition.air_deploy_advice,Flying enemies: deploy air defense
 expedition.air_research_advice,Flying enemies: no air-capable tower in loadout
 expedition.starter_role,General ground attack · research upgrades in settlement
+expedition.intel_standard,{0} waves · final boss
+expedition.intel_mixed,{0} waves · {1} mini-boss · final boss
+expedition.intel_air_ready,Flying enemies · anti-air researched
+expedition.intel_air_missing,Flying enemies · anti-air recommended

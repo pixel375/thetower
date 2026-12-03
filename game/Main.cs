@@ -837,7 +837,7 @@ public partial class Main : Control
         resource.Visible = false;
         RefreshStock();
         var expeditionButton = new Button { Text = Tr("expedition.open_preview") };
-        var expeditionEntry = Corner(LayoutPreset.BottomRight, -286, -152, -16, -16);
+        var expeditionEntry = Corner(LayoutPreset.BottomRight, -286, -204, -16, -16);
         var expeditionOptions=new VBoxContainer();
         expeditionEntry.AddChild(expeditionOptions);
         var expeditionTier=new OptionButton();
@@ -846,6 +846,8 @@ public partial class Main : Control
         expeditionOptions.AddChild(expeditionTier);
         var expeditionAccess=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
         expeditionOptions.AddChild(expeditionAccess);
+        var expeditionIntel=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
+        expeditionOptions.AddChild(expeditionIntel);
         expeditionOptions.AddChild(expeditionButton);
         void RefreshExpeditionAccess()
         {
@@ -860,6 +862,22 @@ public partial class Main : Control
                 ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
                 _=>Tr("expedition.access_pending")
             };
+            // Describe authored content independently of entry eligibility.
+            // Unavailable future tiers have no invented wave or reward data.
+            expeditionIntel.Visible=tier is 1 or 2;
+            expeditionIntel.Text="";
+            if(expeditionIntel.Visible)
+            {
+                var plan=StarterExpeditions.Plan(tier);
+                int miniBosses=plan.Encounters.Count(e=>e.MiniBoss);
+                expeditionIntel.Text=miniBosses==0
+                    ?string.Format(Tr("expedition.intel_standard"),plan.OrdinaryWaveCount)
+                    :string.Format(Tr("expedition.intel_mixed"),plan.OrdinaryWaveCount,miniBosses);
+                bool flight=plan.Encounters.SelectMany(e=>e.Spawns)
+                    .Any(s=>plan.Enemies[s.EnemyId].Movement!=EnemyMovement.Ground);
+                if(flight) expeditionIntel.Text+="\n"+(session.AntiAirUnlocked
+                    ?Tr("expedition.intel_air_ready"):Tr("expedition.intel_air_missing"));
+            }
         }
         commanderAssign.Pressed+=()=>
         {
@@ -868,6 +886,8 @@ public partial class Main : Control
             RefreshStock();RefreshExpeditionAccess();
         };
         expeditionTier.ItemSelected+=_=>RefreshExpeditionAccess();
+        researchBuy.Pressed+=RefreshExpeditionAccess;
+        hqMiningBuy.Pressed+=RefreshExpeditionAccess;
         RefreshExpeditionAccess();
         ExpeditionView? expedition = null;
         bool terminalSaved=false;
@@ -1260,7 +1280,10 @@ public partial class Main : Control
             }
             // Real screen transition and native rendered-node checks.
             expeditionTier.Select(1);RefreshExpeditionAccess();
-            if(!expeditionButton.Disabled || session.CheckExpeditionAccess(2)!=ExpeditionAccess.PreviousVictory)
+            if(!expeditionButton.Disabled || session.CheckExpeditionAccess(2)!=ExpeditionAccess.PreviousVictory ||
+                !expeditionIntel.Visible ||
+                !expeditionIntel.Text.Contains(string.Format(Tr("expedition.intel_mixed"),20,1)) ||
+                !expeditionIntel.Text.Contains(Tr("expedition.intel_air_missing")))
             {
                 GD.PushError("Locked expedition selection smoke failed.");GetTree().Quit(1);return;
             }
@@ -1269,7 +1292,17 @@ public partial class Main : Control
             {
                 GD.PushError("Locked expedition entry bypass smoke failed.");GetTree().Quit(1);return;
             }
+            expeditionTier.Select(2);RefreshExpeditionAccess();
+            if(!expeditionButton.Disabled || expeditionIntel.Visible || expeditionIntel.Text!="")
+            {
+                GD.PushError("Unavailable expedition intelligence smoke failed.");GetTree().Quit(1);return;
+            }
             expeditionTier.Select(0);RefreshExpeditionAccess();
+            if(expeditionButton.Disabled || !expeditionIntel.Visible ||
+                expeditionIntel.Text!=string.Format(Tr("expedition.intel_standard"),10))
+            {
+                GD.PushError("Starter expedition intelligence smoke failed.");GetTree().Quit(1);return;
+            }
             commanders.EmitSignal(Button.SignalName.Pressed);
             commanderAssign.EmitSignal(Button.SignalName.Pressed);
             if(session.CommanderRole!=StarterCommanderRole.Mining || !expeditionButton.Disabled)
