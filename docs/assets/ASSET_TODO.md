@@ -201,3 +201,9 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] Native 47000516617 passed: restored four REF05 model bundles without re-rendering, revalidated and compared every cached artifact hash; Studio comparison, 19-asset inventory and exact revision snapshot d3897fad0dceea219d818fc8820555f7a3862e87c04ecbf8f2480326fdde2fc2 passed. Native 47000410598 passed 21 synthetic tests. Zero review events, release_ready=false.
 - [x] Universal per-model caching across REF01–05 with common recipe metadata and verified seeding from current art. Individual SteamOS runs 47003282223, 47003288266, 47003293472, 47003300516, 47003323809 passed; 15 seeded and four cache hits, no re-rendering. Consolidated 47003415339 passed all 19 byte-for-byte restores, 21 synthetic tests, full Studio checks and inventory/ledger refresh.
 - [ ] A03 graphical performance laboratory and LOD implementation; expanded settlement assets after that. No main edits or release approval.
+
+## A03 performance lab pass 1
+- [x] Final universal cache rerun 47003449387 completed successfully; 19 assets, all reference comparisons and 420 Studio checks passed.
+- [x] Studio v0.13 Performance lab: actual hash-checked mixed reference populations of 100/300/1000, window resolution choices, shadows/animation switches, report frame-time percentiles, render counters, build time and memory, record renderer/adapter/CPU and actual window/viewport. Headless mode explicitly nulls graphics metrics.
+- [ ] Verify native lab smoke run 47005340216; initial intermediate commits may have incomplete dependencies (checker added after initial workflow). No graphical performance measurement claimed. User-operated graphical run from Studio, no remote desktop takeover. See A03_PERFORMANCE_LAB.md.
+- [ ] LOD prototypes and additional workloads/quality presets after lab smoke passes; expanded settlement assets later. No changes to artwork or gameplay.
