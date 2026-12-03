@@ -91,6 +91,11 @@ public partial class ExpeditionView : Control
     private readonly Dictionary<int, Button> branchButtons = new();
     public bool UpgradeControlsVisible => upgradeButtons.Visible;
     public int VisibleBranchControls=>branchButtons.Values.Count(b=>b.Visible);
+    // Per-battlefield immutable geometry and palette. Nodes own transforms,
+    // visibility and override selection; cached resources are never mutated.
+    private readonly Dictionary<Vector3,BoxMesh> boxMeshes=new();
+    private readonly Dictionary<(Color Color,bool Unshaded),StandardMaterial3D> palette=new();
+    public (int Meshes,int Materials) SharedVisualResourceCounts=>(boxMeshes.Count,palette.Count);
     private MeshInstance3D placementGhost = null!;
     private bool placing;
     private long? selectedTower;
@@ -327,8 +332,8 @@ public partial class ExpeditionView : Control
             Visible=false
         };
         terrain.AddChild(rangeRing);
-        clearCoverage=new StandardMaterial3D { AlbedoColor=new Color("#95d181"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
-        blockedCoverage=new StandardMaterial3D { AlbedoColor=new Color("#dd8269"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
+        clearCoverage=VisualMaterial(new Color("#95d181"),true);
+        blockedCoverage=VisualMaterial(new Color("#dd8269"),true);
         foreach(var movement in Enum.GetValues<EnemyMovement>())
         {
             if(movement!=EnemyMovement.Ground && !Run.Plan.Enemies.Values.Any(e=>e.Movement==movement)) continue;
@@ -498,7 +503,8 @@ public partial class ExpeditionView : Control
         if(result==TowerPlacementResult.Allowed || result==TowerPlacementResult.InsufficientCoins)
             ShowCoverage(p,TowerCombat.Stats(default,Run.Headquarters,placementType).Range,placementType);
         else HideCoverage();
-        placementGhost.MaterialOverride = new StandardMaterial3D { AlbedoColor = result == TowerPlacementResult.Allowed ? new Color("#82e5a0") : new Color("#ee8475") };
+        var ghostMaterial=VisualMaterial(result==TowerPlacementResult.Allowed?new Color("#82e5a0"):new Color("#ee8475"));
+        if(placementGhost.MaterialOverride!=ghostMaterial) placementGhost.MaterialOverride=ghostMaterial;
         placementStatus.Text = result switch
         {
             TowerPlacementResult.Allowed => Tr("expedition.place_valid"),
@@ -895,8 +901,7 @@ public partial class ExpeditionView : Control
         if(!effectMarkers.TryGetValue(key,out var marker))
         {
             if(!active) return;
-            marker=Box(root,new(offset,1.8f,0),new(.18f,.18f,.18f),color);
-            marker.MaterialOverride=new StandardMaterial3D {AlbedoColor=color,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded};
+            marker=Box(root,new(offset,1.8f,0),new(.18f,.18f,.18f),color,true);
             effectMarkers.Add(key,marker);
         }
         marker.Visible=active;
@@ -905,12 +910,28 @@ public partial class ExpeditionView : Control
     public Vector3 EnemyPosition(long id)=>enemies[id].Root.Position;
     public bool ShieldVisible(long id)=>enemies[id].ShieldBar?.Visible==true;
 
-    private static MeshInstance3D Box(Node3D parent,Vector3 position,Vector3 size,Color color)
+    private StandardMaterial3D VisualMaterial(Color color,bool unshaded=false)
     {
+        var key=(color,unshaded);
+        if(!palette.TryGetValue(key,out var material))
+        {
+            material=new StandardMaterial3D {AlbedoColor=color,Roughness=unshaded?1f:.9f};
+            if(unshaded) material.ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded;
+            palette.Add(key,material);
+        }
+        return material;
+    }
+
+    private MeshInstance3D Box(Node3D parent,Vector3 position,Vector3 size,Color color,bool unshaded=false)
+    {
+        if(!boxMeshes.TryGetValue(size,out var mesh))
+        {
+            mesh=new BoxMesh {Size=size};
+            boxMeshes.Add(size,mesh);
+        }
         var node=new MeshInstance3D
         {
-            Position=position, Mesh=new BoxMesh { Size=size },
-            MaterialOverride=new StandardMaterial3D { AlbedoColor=color,Roughness=.9f }
+            Position=position,Mesh=mesh,MaterialOverride=VisualMaterial(color,unshaded)
         };
         parent.AddChild(node);
         return node;

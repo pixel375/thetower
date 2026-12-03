@@ -1541,6 +1541,9 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            // Repeated guard spawns must reuse geometry/materials, while each
+            // spawned enemy still starts with its own full shield and health.
+            var guardResources=shieldView.SharedVisualResourceCounts;
             // The direct damage seam is available only in this non-reward test
             // fixture. Drive the actual final encounter and its master bar.
             shieldView.Run.ApplyDamage(shieldView.Run.ActiveEnemies[0].Id,int.MaxValue);
@@ -1549,6 +1552,14 @@ public partial class Main : Control
             {
                 shieldView.StartWave();
                 shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+                if(shieldView.SharedVisualResourceCounts!=guardResources ||
+                    shieldView.Run.ActiveEnemies.Count!=1 ||
+                    shieldView.Run.ActiveEnemies[0].Health!=24 ||
+                    !shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
+                {
+                    GD.PushError("Repeated guard visual resource reuse or independent health/shield smoke failed.");
+                    GetTree().Quit(1);return;
+                }
                 shieldView.Run.ApplyDamage(shieldView.Run.ActiveEnemies[0].Id,int.MaxValue);
                 shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
             }
