@@ -48,6 +48,10 @@ var active_environment := false
 var active_mixed := false
 var mixed_index := -1
 const ENV_KINDS = ["scout","grass","path","vegetation","rock","wood","stone","copper","iron"]
+var playtest_start := -1
+var playtest_count := 0
+var playtest_status := "P0 world not installed"
+var active_playtest := false
 var combat_start := -1
 var combat_count := 0
 var combat_status := "P0 combat not installed"
@@ -101,7 +105,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.17")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.18")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -305,6 +309,7 @@ func _refresh_files() -> void:
 	_read_evolution_catalog()
 	_read_civic_catalog()
 	_read_combat_catalog()
+	_read_playtest_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -670,6 +675,61 @@ func _read_combat_catalog() -> void:
 	combat_count = 8
 	combat_status = "P0 · " + revision.left(8)
 
+func _read_playtest_catalog() -> void:
+	playtest_count = 0
+	playtest_start = -1
+	playtest_status = "P0 not installed"
+	var root_path := OS.get_environment("TOWER_PLAYTEST_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/playtest-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	playtest_status = "P0 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != 9:
+		return
+	var paths: Array[String] = []
+	var names := ["p0_copper-mine.glb","p0_iron-mine.glb","p0_crafted-warehouse.glb","p0_workshop.glb","p0_guard.glb","p0_mini-guardian.glb","p0_final-guardian.glb","p0_winged-scout.glb","p0_swift-flier.glb"]
+	for i in range(9):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	playtest_start = source.item_count
+	local_paths.append_array(paths)
+	for title in ["Copper Mine","Iron Mine","Crafted Warehouse","Workshop","Guard","Mini Guardian","Final Guardian","Winged Scout","Swift Flier"]:
+		source.add_item("P0 · "+title)
+	playtest_count = 9
+	playtest_status = "P0 · " + revision.left(8)
+
 func _read_environment_catalog() -> void:
 	environment_count = 0
 	mixed_index = -1
@@ -941,18 +1001,20 @@ func _rebuild() -> void:
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
+	var now_playtest := playtest_start>0 and source.selected>=playtest_start and source.selected<playtest_start+playtest_count
 	var now_combat := combat_start>0 and source.selected>=combat_start and source.selected<combat_start+combat_count
 	var now_civic := civic_start>0 and source.selected>=civic_start and source.selected<civic_start+civic_count
 	var now_environment := _is_environment()
 	var now_evolution := _is_evolution()
 	var now_mixed := mixed_index > 0 and source.selected == mixed_index
-	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat:
-		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat else 6.5))
+	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest:
+		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest else 6.5))
 	active_evolution = now_evolution
 	active_environment = now_environment
 	active_mixed = now_mixed
 	active_reference = now_reference
 	active_extraction = now_extraction
+	active_playtest = now_playtest
 	active_combat = now_combat
 	active_civic = now_civic
 	active_landmark = now_landmark
@@ -1100,10 +1162,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,0.65 if active_mixed else (0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat else 1.1))),0)
+		var target := Vector3(0,0.65 if active_mixed else (0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest else 1.1))),0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1125,7 +1187,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat else 6.5)))
+	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest else 6.5)))
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -1326,7 +1388,7 @@ func _update_info() -> void:
 	if pane_b.visible:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
-	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status + "  |  " + evolution_status + "  |  " + civic_status + "  |  " + combat_status)
+	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status + "  |  " + evolution_status + "  |  " + civic_status + "  |  " + combat_status + "  |  " + playtest_status)
 
 func _export_report() -> void:
 	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
@@ -1604,5 +1666,23 @@ func _smoke() -> void:
 					get_tree().quit(1)
 					return
 		print("STUDIO_COMBAT_OK count=8")
+	if "--studio-playtest-smoke" in OS.get_cmdline_user_args():
+		if playtest_count!=9 or playtest_start<=0:
+			push_error("Playtest catalog unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(playtest_count):
+			source.select(playtest_start+i)
+			_rebuild()
+			if not active_playtest or view_a.stats.meshes<1 or view_a.players.is_empty():
+				push_error("Playtest preview missing")
+				get_tree().quit(1)
+				return
+			for player in view_a.players:
+				if not player.has_animation("Idle") or not player.is_playing():
+					push_error("Playtest idle unavailable")
+					get_tree().quit(1)
+					return
+		print("STUDIO_PLAYTEST_OK count=9")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
