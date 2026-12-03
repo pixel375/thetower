@@ -233,3 +233,9 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] A04 civic models validated in run 47020557929; published local catalog and Studio preview.
 - [ ] P0: re-read current main roster; map existing candidates, identify missing implemented entities, produce next coherent asset batches, coordinate first prototype handoff with gameplay development. No waiting for all future proposed content.
 - [ ] P1–P5 broad base coverage, shared recipes for models/icons/projectiles/effects/audio. P6 refinement after playtests and design decisions. No per-tier variant explosion or commercial approval inferred.
+
+## P0 accelerated batch 01 — combat compatibility
+- [x] Re-read live BattleTowerCatalog.cs; all 8 missing IDs have 0.55 m half-width. Starter projectile already represented by REF01.
+- [x] Build one shared-kit batch of 8 candidates: heavy-ballista, slowing-tower, anti-air-tower, starter-commander, preview-dual, preview-burn, preview-poison, preview-slow. Four preview-only IDs remain separate from permanent roster. Lightweight normal/icon previews; no extra graphics work.
+- [ ] Confirm SteamOS run 47036537270 generation, animation/footprint validation and Studio v0.17 discovery. Candidates not yet verified or integrated.
+- [ ] Identify remaining live settlement and enemy model coverage, then deliver the next batch. Coordinate explicit playable prototype integration; no automatic main merge.
