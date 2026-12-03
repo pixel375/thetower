@@ -1046,7 +1046,7 @@ public partial class Main : Control
                     crashRun.Run.SetAuto(false);crashRun.SetSpeed(1);
                     crashRun.AdvancePreview(System.TimeSpan.FromSeconds(30));
                     Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"crash resumed wave bank once");
-                    crashRun.ActivateReturnControl();crashRun.ActivateReturnControl();
+                    crashRun.ActivateReturnControl();crashRun.ConfirmWithdrawalControl();crashRun.ActivateReturnControl();
                     Require(!session.ManagementLocked,"crash restored return");
                     SafeExit();return;
                 }
@@ -1063,7 +1063,7 @@ public partial class Main : Control
                     Require(restored.PlaceTower(new BattlefieldPoint(6000,4500),StarterCommander.Id)==TowerPlacementResult.CommanderAlreadyPlaced,"no second commander");
                     restored.SetSpeed(1);restored.AdvancePreview(System.TimeSpan.FromSeconds(30));
                     Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"resumed wave banks once");
-                    restored.ActivateReturnControl();restored.ActivateReturnControl();
+                    restored.ActivateReturnControl();restored.ConfirmWithdrawalControl();restored.ActivateReturnControl();
                     Require(!session.ManagementLocked && expedition==null && world.WorldInteractionEnabled,"return restores settlement");
                     SafeExit();return;
                 }
@@ -1389,7 +1389,23 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            int beforeConfirmTick=battlefield.Run.EncounterTick;
+            var beforeConfirmRisk=battlefield.Run.AtRiskRewards;
             battlefield.ActivateReturnControl();
+            if(!battlefield.WithdrawalPending || battlefield.Run.Phase!=ExpeditionPhase.Active ||
+                battlefield.Run.Speed!=0 || battlefield.AdvancePreview(System.TimeSpan.FromSeconds(1))!=0 ||
+                battlefield.Run.EncounterTick!=beforeConfirmTick || battlefield.Run.AtRiskRewards!=beforeConfirmRisk)
+            {
+                GD.PushError("Withdrawal confirmation must freeze without forfeiting.");GetTree().Quit(1);return;
+            }
+            battlefield.CancelWithdrawalControl();
+            if(battlefield.WithdrawalPending || battlefield.Run.Phase!=ExpeditionPhase.Active ||
+                battlefield.Run.Speed!=1 || battlefield.Run.AtRiskRewards!=beforeConfirmRisk)
+            {
+                GD.PushError("Withdrawal cancellation must restore previous speed and rewards.");GetTree().Quit(1);return;
+            }
+            battlefield.ActivateReturnControl();
+            battlefield.ConfirmWithdrawalControl();
             if(expedition!=battlefield || battlefield.Run.Phase!=ExpeditionPhase.Withdrawn ||
                 battlefield.Run.AtRiskRewards!=default || battlefield.CanStart ||
                 battlefield.VisibleDamageNumbers!=0 || !battlefield.RewardSummaryText.Contains("At risk: 0 gold",System.StringComparison.Ordinal) ||
@@ -1431,7 +1447,7 @@ public partial class Main : Control
                 GD.PushError("Connected completed-wave settlement failed.");
                 GetTree().Quit(1);return;
             }
-            linkedBattle.ActivateReturnControl();linkedBattle.ActivateReturnControl();
+            linkedBattle.ActivateReturnControl();linkedBattle.ConfirmWithdrawalControl();linkedBattle.ActivateReturnControl();
             research.EmitSignal(Button.SignalName.Pressed);
             if(expedition!=null || session.ManagementLocked || !researchBuy.Visible || researchBuy.Disabled)
             {
@@ -1455,7 +1471,7 @@ public partial class Main : Control
             {
                 GD.PushError("Single free commander deployment smoke failed.");GetTree().Quit(1);return;
             }
-            expedition.ActivateReturnControl();expedition.ActivateReturnControl();
+            expedition.ActivateReturnControl();expedition.ConfirmWithdrawalControl();expedition.ActivateReturnControl();
             // Actual rendered wave intelligence: mixed flight, deploy/sell advice,
             // active remaining counts, and removal of the next-wave label at final.
             var airSmokeWaves=new System.Collections.Generic.List<ExpeditionEncounter>();

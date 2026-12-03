@@ -60,4 +60,9 @@ Workflow 46996825629 on d7d1c249 failed at the strict bootstrap translation audi
 
 ## M04.03 development pass 8 — expedition readiness before deployment
 
-Verified native run 47000320209 on ab33f2e4 passed both platforms. Add authored ordinary-wave and boss counts to settlement expedition selection, plus an advisory distinguishing researched anti-air from recommended research before entering a flight expedition. Keep future tiers without content blank and all existing gates unchanged. Refresh selection after HQ and research purchases as well as commander changes and return. Native smoke covers T1, locked T2 with missing anti-air, and unavailable T3. No economy, save schema or tier balancing changes. CI and physical layout review pending; M04.03 remains in progress.
+Verified native run 47000320209 on ab33f2e4 passed both platforms. Add authored ordinary-wave and boss counts to settlement expedition selection, plus an advisory distinguishing researched anti-air from recommended research before entering a flight expedition. Keep future tiers without content blank and all existing gates unchanged. Refresh selection after HQ and research purchases as well as commander changes and return. Native smoke covers T1, locked T2 with missing anti-air, and unavailable T3. No economy, save schema or tier balancing changes. Native run 47003427430 on 87cc6d2c passed both platforms; physical layout review remains pending.
+
+
+## M04.03 development pass 9 — safe withdrawal confirmation
+
+Verified native run 47003427430 on 87cc6d2c on both platforms. Require explicit confirmation for nonterminal withdrawal, freeze combat and block world input while the modal is open, restore the previous speed on cancel, retain existing withdrawal reducer and separate terminal return. Describe banked versus unfinished rewards and battle coins. Native UI smoke verifies frozen ticks and risk, cancellation and confirmation; persistence QA follows the same explicit confirmation signal. No save format, reward values or progression changes. CI pending; actual modal/controller focus requires device review.

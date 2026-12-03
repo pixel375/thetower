@@ -71,6 +71,23 @@ public partial class ExpeditionView : Control
     public bool BossBarVisible=>bossHealth.Visible;
     public string RewardSummaryText=>rewardSummary.Text;
     public void ActivateReturnControl()=>back.EmitSignal(Button.SignalName.Pressed);
+    private ConfirmationDialog withdrawalDialog=null!;
+    private bool withdrawalPending;
+    private int speedBeforeWithdrawal;
+    public bool WithdrawalPending=>withdrawalPending;
+    // Native smoke/persistence QA exercise the same confirmation signals.
+    public void ConfirmWithdrawalControl()
+    {
+        if(!withdrawalPending) return;
+        withdrawalDialog.Hide();
+        withdrawalDialog.EmitSignal(AcceptDialog.SignalName.Confirmed);
+    }
+    public void CancelWithdrawalControl()
+    {
+        if(!withdrawalPending) return;
+        withdrawalDialog.Hide();
+        withdrawalDialog.EmitSignal(AcceptDialog.SignalName.Canceled);
+    }
     private readonly Dictionary<int, Button> branchButtons = new();
     public bool UpgradeControlsVisible => upgradeButtons.Visible;
     public int VisibleBranchControls=>branchButtons.Values.Count(b=>b.Visible);
@@ -196,20 +213,40 @@ public partial class ExpeditionView : Control
                 Tr("settlement.help_gamepad")+"\n\n"+Tr("expedition.help_combat")+"\n\n"+Tr("expedition.help_rewards");
             helpDialog.PopupCentered(new Vector2I(640,360));
         };
+        withdrawalDialog=new ConfirmationDialog {
+            Title=Tr("expedition.withdraw"),
+            OkButtonText=Tr("expedition.withdraw"),
+            CancelButtonText=Tr("expedition.keep_fighting"),
+            DialogText=Tr("expedition.withdraw_confirm")
+        };
+        AddChild(withdrawalDialog);
+        withdrawalDialog.Canceled+=()=>
+        {
+            if(!withdrawalPending) return;
+            withdrawalPending=false;
+            SetSpeed(speedBeforeWithdrawal);
+        };
+        withdrawalDialog.Confirmed+=()=>
+        {
+            if(!withdrawalPending) return;
+            withdrawalPending=false;
+            if(!Run.Withdraw()) return;
+            ProgressChanged?.Invoke();
+            foreach(var label in damageLabels) label.Visible=false;
+            System.Array.Clear(damageLife);
+            foreach(var tracer in shotTracers) tracer.Visible=false;
+            RefreshPlacement();
+            RefreshHud();
+        };
         back = new Button { Text = Tr("expedition.return") };
         back.Pressed += () =>
         {
-            if(!Run.IsTerminal)
-            {
-                Run.Withdraw();
-                ProgressChanged?.Invoke();
-                foreach(var label in damageLabels) label.Visible=false;
-                System.Array.Clear(damageLife);
-                foreach(var tracer in shotTracers) tracer.Visible=false;
-                RefreshPlacement();
-                RefreshHud();
-            }
-            else ReturnRequested?.Invoke();
+            if(withdrawalPending) return;
+            if(Run.IsTerminal){ReturnRequested?.Invoke();return;}
+            speedBeforeWithdrawal=Run.Speed;
+            withdrawalPending=true;
+            SetSpeed(0);
+            withdrawalDialog.PopupCentered(new Vector2I(440,180));
         };
         rows.AddChild(back);
         if(connected)
@@ -558,6 +595,7 @@ public partial class ExpeditionView : Control
             label.Visible=damageLife[i]>0;
         }
         AdvancePreview(TimeSpan.FromSeconds(delta));
+        if(withdrawalPending) return;
         var focused = GetViewport().GuiGetFocusOwner();
         if (focused is LineEdit || focused is TextEdit) return;
         bool arrows=focused==null;
@@ -576,6 +614,7 @@ public partial class ExpeditionView : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if(withdrawalPending) return;
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
         {
             Pan(-motion.Relative*camera.Size/Math.Max(1f,GetViewportRect().Size.Y));

@@ -258,3 +258,5 @@ expedition.intel_standard,{0} waves · final boss
 expedition.intel_mixed,{0} waves · {1} mini-boss · final boss
 expedition.intel_air_ready,Flying enemies · anti-air researched
 expedition.intel_air_missing,Flying enemies · anti-air recommended
+expedition.keep_fighting,Cancel
+expedition.withdraw_confirm,"Completed rewards are kept. Unfinished-wave rewards and battle coins are lost. Withdraw from this expedition?"
