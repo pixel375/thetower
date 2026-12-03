@@ -1,0 +1,59 @@
+name: SteamOS all-reference cache verification
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - '.github/workflows/steamos-all-reference-cache.yml'
+      - 'asset_pipeline/review/cache.py'
+      - 'asset_pipeline/review/check_caches.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-all-reference-cache
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Populate and verify reference caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/review/test_review.py
+          for pair in reference:reference extraction:extraction landmarks:landmark environment:environment evolution:evolution; do
+            family="${pair%%:*}"
+            catalog="${pair##*:}"
+            python3 "asset_pipeline/$family/publish.py" --root "$TOWER_BUILD_CACHE/$catalog-catalog" --revision "$GITHUB_SHA"
+          done
+          python3 asset_pipeline/review/check_caches.py --root "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/tower-all-cache.log"
+          grep -F 'ALL_REFERENCE_CACHE_OK count=19' "$RUNNER_TEMP/tower-all-cache.log"
+          python3 asset_pipeline/review/audit.py --root "$TOWER_BUILD_CACHE"
+          python3 asset_pipeline/review/ledger.py --root "$TOWER_BUILD_CACHE" snapshot
+      - name: Verify installed Studio references
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-all-ref.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          export TOWER_REF_ROOT="$TOWER_BUILD_CACHE/reference-catalog"
+          export TOWER_EXTRACTION_ROOT="$TOWER_BUILD_CACHE/extraction-catalog"
+          export TOWER_LANDMARK_ROOT="$TOWER_BUILD_CACHE/landmark-catalog"
+          export TOWER_ENVIRONMENT_ROOT="$TOWER_BUILD_CACHE/environment-catalog"
+          export TOWER_EVOLUTION_ROOT="$TOWER_BUILD_CACHE/evolution-catalog"
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-reference-smoke --studio-extraction-smoke --studio-landmark-smoke --studio-environment-smoke --studio-evolution-smoke 2>&1 | tee "$work/studio.log"
+          for marker in STUDIO_REFERENCE_OK STUDIO_EXTRACTION_OK STUDIO_LANDMARK_OK STUDIO_ENVIRONMENT_OK STUDIO_EVOLUTION_OK ASSET_STUDIO_SMOKE_OK; do
+            grep -F "$marker" "$work/studio.log"
+          done
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/studio.log"; then exit 1; fi
