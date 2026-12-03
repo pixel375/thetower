@@ -263,3 +263,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] P1 building run 47042284521 succeeded; all nine published and Studio v0.19 playback verified.
 - [x] Coal and oil static deposit recipes, separate local catalog, hashed previews, native import/bounds checks and Studio v0.20. Corrected workflow run 47043954729; confirm completion before claiming availability.
 - [ ] P2 damage/functional towers: maintain V0.2 names and role labels provisionally, reuse suitable existing placeholder geometry only where explicitly mapped; no new unlock/targeting rules. No upgrade variants or graphics configuration.
+
+## P2 tower batch
+- [x] P1 deposit corrected run 47043954729 succeeded; coal/oil catalog and Studio verified. P1 placeholder base coverage complete.
+- [x] Sixteen V0.2 tower candidate recipes, including ship and all four functional towers. REF01 starter A provisional Arrow Tower reuse. Separate tower-expansion-catalog, Studio v0.21; no new gameplay assignments, upgrade variants or graphics work.
+- [ ] Verify native run 47044625046, fix any failures before claiming availability. See P2_TOWERS.md.
+- [ ] P3 enemy and boss base roster using reusable construction kits. No wait for commercial art polish.
