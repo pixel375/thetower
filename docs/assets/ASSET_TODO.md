@@ -411,4 +411,8 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P7.04 enemy/boss sizing trial
 - [x] Compose verified settlement/tower trial against current main cec9a2badebbf5068a22981f03a58747e5057cba. Distinct visual size limits for scout .72, guard 1.0, winged .74, swift .68, mini-boss 1.28, final boss 1.55. Uniform aspect ratio, flying width allowance unchanged in ratio; health/shield/status indicators move above fitted rest bounds. No change to simulation, route, speed, flight altitude, damage or target geometry. Verify six exact P0 model fits and all existing smoke tests.
-- [ ] Native validation, animated clearance and gameplay appearance. Next environment/deposit sizing; defer major art style changes.
+- [x] Native run 47204700095, combined regression 47204700161 and measurement regression 47204700068 passed. Six enemy dimensions verified; animation clearance and visual acceptance remain open.
+
+## P7.05 environment/deposit sizing trial
+- [x] Compose prior fit trials against current main 892a458a9d7e610e0963409d2545ff944fba242a. Settlement rock .94/.85, vegetation .94/1.65, deposits .96/1.45 and grounded on existing .085 pad. Optional 15% vertical emphasis within bounds for decorative objects only. Expedition obstacle fits exact existing blocking width/depth/height; path/grass unchanged. Validate all ten environment asset IDs during native gameplay smoke, retain prior nine tower/six enemy checks.
+- [ ] Native trial verification. Next structure body proportions versus foundations and relative scale; no art-style overhaul, grid or gameplay changes.
