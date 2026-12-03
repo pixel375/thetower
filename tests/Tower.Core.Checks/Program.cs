@@ -1891,10 +1891,15 @@ ExpeditionRun PlayCampaign(int tier,int stopBefore=-1)
             for(int branch=0;branch<2;branch++)
                 if(run.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
                     run.TryUpgradeTower(tower.Id,branch);
+        int encounter=run.EncounterIndex;
+        int healthBefore=run.Health,coinsBefore=run.Coins;
+        long killsBefore=run.Towers.Sum(t=>t.Kills);
         Equal(true,run.StartWave(),"campaign authored wave starts");
-        run.AdvanceHost(TimeSpan.FromSeconds(100));
+        long ticks=run.AdvanceHost(TimeSpan.FromSeconds(100));
         Equal(true,run.Phase!=ExpeditionPhase.Active,"campaign wave resolves within bound");
         campaign.SyncExpeditionRewards();
+        if(stopBefore<0)
+            Console.WriteLine($"TOWER_BALANCE_CAMPAIGN tier={tier} encounter={encounter+1} ticks={ticks} healthBefore={healthBefore} healthAfter={run.Health} coinsBefore={coinsBefore} coinsAfter={run.Coins} towers={run.Towers.Count} kills={run.Towers.Sum(t=>t.Kills)-killsBefore} bankGold={run.BankedRewards.Resources} bankXp={run.BankedRewards.Xp} phase={run.Phase}");
         Equal(false,campaign.SyncExpeditionRewards(),"campaign wave settlement idempotent");
     }
     return run;
@@ -2361,6 +2366,48 @@ try
     Equal(campaign.Fingerprint(),mixedSession.Fingerprint(),"mixed withdrawal restores same earned settlement");
 }
 finally {if(Directory.Exists(migrationDir)) Directory.Delete(migrationDir,true);}
+
+// M04.03 balance observations: controlled fresh civilizations, no free
+// permanent grants, test damage or artificial material credits. These are
+// reproducible comparison strategies, not recommendations or balance gates.
+foreach(string strategy in new[]{"undefended","commander-only","basic-defense"})
+{
+    var observation=new SettlementSession();
+    var run=observation.BeginStarterExpedition()!;
+    if(strategy!="undefended")
+        Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(StarterCommander.Id,new(2000,4500)),"balance free commander");
+    if(strategy=="basic-defense")
+    {
+        Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(starterTower,new(4000,1500)),"balance basic tower one");
+        Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(starterTower,new(6000,4500)),"balance basic tower two");
+    }
+    long totalTicks=0;
+    while(!run.IsTerminal && run.CompletedEncounters<10)
+    {
+        int index=run.EncounterIndex;
+        int beforeHealth=run.Health;
+        long beforeGold=observation.Inventory.Get("gold").Quantity;
+        long beforeXp=observation.Experience;
+        Equal(true,run.StartWave(),"balance observation wave start");
+        long ticks=run.AdvanceHost(TimeSpan.FromSeconds(100));
+        totalTicks+=ticks;
+        Equal(true,ticks>0 && run.Phase!=ExpeditionPhase.Active,"balance observation bounded wave");
+        observation.SyncExpeditionRewards();
+        Equal(false,observation.SyncExpeditionRewards(),"balance observation no duplicate bank");
+        if(run.Phase==ExpeditionPhase.Failed)
+        {
+            Equal(beforeGold,observation.Inventory.Get("gold").Quantity,"failed observation wave no gold");
+            Equal(beforeXp,observation.Experience,"failed observation wave no XP");
+        }
+        Console.WriteLine($"TOWER_BALANCE_BASELINE strategy={strategy} encounter={index+1} ticks={ticks} healthBefore={beforeHealth} healthAfter={run.Health} coins={run.Coins} kills={run.Towers.Sum(t=>t.Kills)} gold={observation.Inventory.Get("gold").Quantity} xp={observation.Experience} phase={run.Phase}");
+    }
+    var phase=run.Phase;
+    if(!run.IsTerminal) run.Withdraw();
+    Equal(true,observation.FinishExpedition(),"balance observation returns to settlement");
+    Equal(0L,observation.Keys,"ordinary balance observation grants no keys");
+    Equal(0L,observation.Gems,"ordinary balance observation grants no gems");
+    Console.WriteLine($"TOWER_BALANCE_SUMMARY strategy={strategy} completed={run.CompletedEncounters} ticks={totalTicks} health={run.Health} coins={run.Coins} kills={run.Towers.Sum(t=>t.Kills)} gold={observation.Inventory.Get("gold").Quantity} xp={observation.Experience} phaseBeforeReturn={phase}");
+}
 
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();

@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural specialization verified; permanent crafting open; M03.03 IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural specialization verified; permanent crafting open; M03 scoped combat verified; M04.01–02 scoped verification complete; M04.03 prototype acceptance IN PROGRESS, owner playtest pending. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped QC verified at 3e662d28; M03.01 started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -203,7 +203,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.03 — First playable prototype acceptance
 
-- Status: IN PROGRESS — controls, contextual Help and prototype usability pass
+- Status: IN PROGRESS — verified native usability, persistence and rendering through 21111014 (47013351401); automated balance observations and owner playtest pending. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
 - Dependencies: M04.01–02
 - Primary decision IDs: S-01, S-03, O-05, O-06
 - Deliverable and acceptance evidence: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.

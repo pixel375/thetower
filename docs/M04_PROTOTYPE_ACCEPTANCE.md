@@ -10,7 +10,7 @@ Status: IN PROGRESS. M04.02 scoped automated acceptance verified on a130d7e6 (46
 - Review storage and manufacturing constraints, no passive XP, no unearned keys/gems, no unsupported unlocks.
 - Inspect Help and local diagnostic export. Diagnostic output must not disclose credentials or personal files.
 
-## Owner playtest (not yet requested to start)
+## Owner playtest (ready for first feedback on verified build)
 
 Use the verified native build on SteamOS. Check:
 1. Start a civilization, mine and manage buildings, understand stock/capacity without tutorial.
@@ -75,4 +75,9 @@ Verified 47004955795 on 19a63e32 passed both native platforms. Share immutable b
 
 ## M04.03 development pass 11 — settlement visual resource reuse
 
-Verified native run 47007431209 on ca6217fd passed both platforms. Share immutable settlement box meshes by dimensions, tree trunk and crown meshes, and palette materials per settlement instance. Reuse selection highlight/outline material and avoid unchanged material assignments. Vegetation removal, building relocation, demolition and construction continue to operate on individual nodes. Native smoke checks individual vegetation removal, repeated valid/blocked selection without cache growth, and demolition/rebuild without new geometry or materials. No asset design, gameplay, economy or persistence changes. Native CI pending; actual FPS and memory gains require physical device measurement.
+Verified native run 47007431209 on ca6217fd passed both platforms. Share immutable settlement box meshes by dimensions, tree trunk and crown meshes, and palette materials per settlement instance. Reuse selection highlight/outline material and avoid unchanged material assignments. Vegetation removal, building relocation, demolition and construction continue to operate on individual nodes. Native smoke checks individual vegetation removal, repeated valid/blocked selection without cache growth, and demolition/rebuild without new geometry or materials. No asset design, gameplay, economy or persistence changes. Native run 47013351401 on 21111014 passed both platforms (10,377 assertions on SteamOS, native persistence and forced termination, 194 export files). Actual FPS and memory gains require physical device measurement.
+
+
+## M04.03 development pass 12 — reproducible early balance evidence and playtest handoff
+
+Verified 47013351401 on 21111014. Instrument the existing legitimately earned full T1/T2 campaign with actual simulated ticks, health, coins, tower counts, kills and banked rewards per encounter. Add three fresh-civilization, bounded baseline strategies (undefended, free commander alone, commander plus two basic towers) through at most ten ordinary waves, with conservation/idempotence checks. Emit TOWER_BALANCE_CAMPAIGN, TOWER_BALANCE_BASELINE and TOWER_BALANCE_SUMMARY to CI logs; seconds at 1x = ticks / 10, not wall-clock playtime or physical performance. Baselines deliberately do not require a particular winner; no final boss attempt, no test damage, no grants. Existing campaign shows the first two undefended ordinary waves can bank 40 gold by surviving breaches, indicating a potentially farmable loop. Do not change the approved completed-wave banking rule without owner input; review telemetry and discuss whether wholly undefended waves should count, and how to distinguish legitimate imperfect defense from farming. Also keep tower-specific tier prerequisites open, not a universal HQ mapping. Native CI pending. Owner may begin hands-on playtest using verified commit 21111014 or a later green commit; M05 requires explicit owner acceptance. Current controls still rely on mouse/Steam Input pointer for world interaction, and the approved global Auto preference across new expeditions is outstanding.

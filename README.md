@@ -1,6 +1,6 @@
 # The Tower — internal development
 
-Development codename; not the commercial title or a public release. M01 technical foundation only. The opening screen confirms engine startup; it is not playable gameplay. Public repository visibility does not grant an open-source license.
+Development codename; not the commercial title or a public release. Current scope: M04 interconnected first playable prototype, with a starting settlement, provisional L1T1/L1T2 expeditions, research and local save/recovery. Not release-ready; owner playtest and final balancing remain open. Public repository visibility does not grant an open-source license. See [prototype acceptance](docs/M04_PROTOTYPE_ACCEPTANCE.md) for current scope, verified build evidence and playtest steps.
 
 ## Toolchain
 
@@ -45,7 +45,7 @@ Set the real editor console path; use modes update, smoke or export as required.
 - core/: engine-independent C# prototype utilities (seeded RNG, integer tick budget, stable IDs, strict provisional content parser, command-order cursor, immutable named RNG streams and diagnostic frame hashes).
 - content/bootstrap.json: development-only source of the empty versioned bootstrap catalog, embedded in the core assembly at build time. No loose gameplay overrides or approved gameplay balance.
 - docs/CORE_CONTRACTS.md: preliminary content and command conventions, limitations and unresolved acceptance gates.
-- docs/PERSISTENCE_CONTRACTS.md: provisional local snapshot envelope/store and remaining save/recovery decisions. No actual civilization saves yet.
+- docs/PERSISTENCE_CONTRACTS.md: provisional local snapshot envelope/store and remaining save/recovery decisions. M04 has single-civilization local saves and expedition recovery; cloud sync and multi-civilization support remain outstanding.
 - docs/TRUSTED_VERIFICATION_SPIKE.md and tools/verification-spike/parity.php: internal PHP CLI feasibility experiment, no server/API or actual reward issuance.
 - tests/Tower.Core.Checks/: dependency-free regression console. Run `dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release` from the repo root. No external test package required.
 - scripts/: non-destructive local build/run helpers.
