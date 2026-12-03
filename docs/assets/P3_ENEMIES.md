@@ -22,3 +22,6 @@ Run 47045807020/job 144045159535 passed all eight air candidates, native import,
 
 ## P3.03 boss batch
 Mini: Giant Crawler, Armored Beast Alpha, Heavy Mechanical Walker, Experimental Guardian. Final: Colossal Insect, Mechanical Behemoth, War Machine, Energy Anomaly. Reuse the verified ground enemy geometry recipes and add distinct boss-specific armor, ridges, horns, pincers, energy rings and silhouette changes. Uniform provisional visual scales 1.35/1.75; envelope 1.2m horizontal half extent and 2m height, not gameplay hitboxes or balance. Basic in-place Idle/Move only; no boss abilities, attacks, special mechanics or final animation design implied. Separate immutable boss-catalog, editable Blender source, normal/icon previews, native import/anchor/animation/envelope checks. Studio v0.24. Native run 47046897629; verify before claiming complete. P0 and main unchanged. Next P4 HQ progression and power generation; no extra graphics optimization.
+
+## P3 closure
+Boss run 47046897629/job 144048787121 passed all eight imports, animation checks and Studio smoke. Generation e6a00856c458bcd03c2aa23da35cc9b0031b719ad324899ab9bf81119b4368c9. All 28 proposed enemy/boss identities now have validated placeholder representations. No commercial approval.
