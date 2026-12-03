@@ -253,3 +253,8 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Export 33 selected game/presentation model IDs and 33 corresponding icons, eight feedback SVGs and nine candidate shot trace style settings. Native 47041277138 verified 33/33 model imports, 33/33 icons, 8/8 SVGs. Local immutable package ef136248fd5f63b9904c9fac016fee546421d937444d177ec47d4a8324e2d79e, see P0_HANDOFF.md.
 - [ ] Coordinate game-side loader, placement/animation and UI/feedback integration in main; actual gameplay build/launch and manual playtest. Keep existing fallbacks and do not alter gameplay mechanics. No further art prerequisite for this prototype integration. P1–P5 production can proceed separately.
 - [ ] Improve placeholder art substantially before commercial release; no art approval inferred. Audio and full particle/projectile art deferred.
+
+## P1 settlement expansion batch 01
+- [x] Implement nine V0.2 facility recipes: mission-board, coal-mine, oil-pump, lumber-mill, stone-processing-plant, smelter, manufacturing-plant, oil-refinery, liquid-storage-tank. Shared kit, basic clips, provisional one-tile footprints, no actual gameplay decisions or integration. Studio v0.19, separate local catalog. See P1_SETTLEMENT.md.
+- [ ] Verify native run 47042284521, fix failures before claiming model availability. P0 package remains unchanged.
+- [ ] Coal and oil deposits, then P2 base tower roster. Keep future gameplay IDs and tower aliases provisional. No graphics configuration or commercial polish yet.
