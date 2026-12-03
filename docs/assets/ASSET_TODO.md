@@ -239,3 +239,5 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] Build one shared-kit batch of 8 candidates: heavy-ballista, slowing-tower, anti-air-tower, starter-commander, preview-dual, preview-burn, preview-poison, preview-slow. Four preview-only IDs remain separate from permanent roster. Lightweight normal/icon previews; no extra graphics work.
 - [ ] Confirm SteamOS run 47036537270 generation, animation/footprint validation and Studio v0.17 discovery. Candidates not yet verified or integrated.
 - [ ] Identify remaining live settlement and enemy model coverage, then deliver the next batch. Coordinate explicit playable prototype integration; no automatic main merge.
+
+First native run 47036537270 failed on Blender Object.parent_recursive (not present in 4.5.1). Fixed by checking aim.children_recursive; source .blend now saved at Idle rest. Corrected run 47036650713 queued at last check; do not claim publication until validated.
