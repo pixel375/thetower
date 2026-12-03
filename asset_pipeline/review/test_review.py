@@ -3,6 +3,10 @@ import copy
 import json
 import struct
 import unittest
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+import cache
 from glb import inspect
 from ledger import summarize,validate_event,identity
 
@@ -73,5 +77,44 @@ class Ledger(unittest.TestCase):
         with self.assertRaises(ValueError):validate_event(dict(self.event,release_art_approval=True))
     def test_missing_notes(self):
         with self.assertRaises(ValueError):validate_event(dict(self.event,notes=" "))
+
+class AssetCache(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name).resolve()
+        self.src=self.root/"source";self.src.mkdir()
+        self.dest=self.root/"restored";self.dest.mkdir()
+        self.cache=self.root/"cache"
+        self.asset="test_asset";self.recipe={"generator":"v1"}
+        self.views={"icon32":32}
+        for name in cache.files_for(self.asset,self.views):
+            p=self.src/name;p.parent.mkdir(parents=True,exist_ok=True)
+            p.write_bytes(name.encode())
+    def save(self):
+        with patch.object(cache,"RESERVE",0):
+            self.assertTrue(cache.store(self.cache,self.asset,self.recipe,self.views,self.src))
+    def test_cache_round_trip(self):
+        self.save()
+        self.assertTrue(cache.restore(self.cache,self.asset,self.recipe,self.views,self.dest))
+        self.assertEqual(cache.read_payload(self.src,cache.files_for(self.asset,self.views)),cache.read_payload(self.dest,cache.files_for(self.asset,self.views)))
+        (self.dest/(self.asset+".glb")).write_bytes(b"changed")
+        self.assertTrue(cache.restore(self.cache,self.asset,self.recipe,self.views,self.dest))
+        self.assertEqual((self.dest/(self.asset+".glb")).read_bytes(),(self.src/(self.asset+".glb")).read_bytes())
+    def test_cache_invalidation(self):
+        self.save()
+        self.assertFalse(cache.restore(self.cache,self.asset,{"generator":"v2"},self.views,self.dest))
+    def test_cache_corruption(self):
+        self.save()
+        p=self.cache/cache.key_for(self.asset,self.recipe)/(self.asset+".glb")
+        p.write_bytes(b"corrupt")
+        self.assertFalse(cache.restore(self.cache,self.asset,self.recipe,self.views,self.dest))
+        self.assertEqual(list(self.dest.iterdir()),[])
+    def test_cache_budget(self):
+        with patch.object(cache,"LIMIT",1):
+            self.assertFalse(cache.store(self.cache,self.asset,self.recipe,self.views,self.src))
+    def test_unsafe_name(self):
+        with self.assertRaises(ValueError):
+            cache.files_for("../unsafe",self.views)
 
 if __name__=="__main__":unittest.main(verbosity=2)
