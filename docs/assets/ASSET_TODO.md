@@ -328,3 +328,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Fourteen projectile and road-defense prop recipes; static GLB, previews, separate catalog, Studio v0.29. No changes to simulation or tier/aiming rules.
 - [ ] Confirm native run 47164075766; correct failures before claiming availability.
 - [ ] P5.04 twenty-one combat effects and P5.05 eleven reward effects; reusable presentation-only recipes. UI and audio follow.
+
+## P5.04 combat effects and asset naming
+- [x] P5.03 projectile run 47164075766 passed all fourteen models and Studio.
+- [x] 21 eight-frame combat effect sprite recipes, native Godot raster atlas and SpriteFrames checks.
+- [x] Stable asset naming convention category.name.asset-type[.variant], 348 registry IDs (145 model + 145 derived icon + 37 resource icon + 21 effect), existing P0 bindings/alias retained. See ASSET_ID_REGISTRY.md. No file renames or game-side migration.
+- [ ] Confirm corrected run 47168360091; initial run 47168046852 hid native error, diagnostic run 47168226920 revealed JSON numeric array comparison mismatch, fixed by explicit dimension comparisons at 8c8f37c. Registry resolution and effect validation not yet confirmed.
+- [ ] P5.05 eleven reward effects; extend registry, then UI and audio. Actual gameplay integration and artistic refinement remain separate.
