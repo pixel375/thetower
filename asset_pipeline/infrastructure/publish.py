@@ -127,7 +127,7 @@ def main():
                             subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
                                 "--python",str(HERE/"generate.py"),"--","--kind",name.removeprefix("p4_"),"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
-                    assert "Idle" in stats["animations"],stats
+                    assert (not stats["animations"]) if name in ("p4_paved-road","p4_bridge") else ("Idle" in stats["animations"]),stats
                     for view,pixels in VIEWS.items():check_png(work/name/(view+".png"),pixels)
                     if not hit:store(asset_cache,name,recipe,VIEWS,work)
                     dest=batch/"models"/raw.name
