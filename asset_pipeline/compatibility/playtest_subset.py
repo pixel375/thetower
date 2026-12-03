@@ -58,7 +58,7 @@ def run(root,main_sha,revision):
     assets,bindings=select(manifest,compat)
     counts=dict(collections.Counter(k.split(".")[2] for k in assets))
     total=sum(row["bytes"] for row in assets.values())
-    require(counts=={"model":41,"icon":53} and len(bindings)==42 and len(compat["material_icons"])==12,"Reviewed playtest roster drift")
+    require(counts=={"model":42,"icon":56} and len(bindings)==43 and len(compat["material_icons"])==14,"Reviewed playtest roster drift")
     require(total<manifest["total_payload_bytes"],"Subset did not reduce payload")
     body={"schema":1,"prototype_only":True,"release_ready":False,"automatic_activation":False,
           "reviewed_main":main_sha,"source_generation":gen,"assets":assets,"bindings":bindings,

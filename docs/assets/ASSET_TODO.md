@@ -379,5 +379,11 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P6.05 targeted package optimization
 - [x] Re-review main 4c1f8ebd9ce9f3a6361207501ad18be0fc778880; oil-refinery model already exists, refined-fuel icon already exists. Eight active expansion models, 12 material mappings, no new art required.
 - [x] Opt-in local 94-payload playtest subset (41 models, 53 icons; 42 mappings including HQ alias), excludes optional music and unused content, retains full immutable 420-ID package and original legacy staging. Negative selection fixtures and repeated-export check.
-- [ ] Confirm native subset and updated compatibility workflow; record measured payload reduction. No broad mesh reduction, new graphics settings or live performance claims; wait for measured gameplay issues.
+- [x] Native run 47189780189 passed compatibility and repeat subset export: 8,224,875 B vs 43,266,929 B full (81.0% reduction). No broad mesh reduction, new graphics settings or live performance claims; wait for measured gameplay issues.
 - [ ] P6.06 targeted visual review/refinement, prioritizing live prototype assets. Keep owner approval separate from technical validation.
+
+## P6.06 visual review preparation and live roster refresh
+- [x] Main 71baa3f447f3f37014e3d9302bebc09e7de4db73 activated manufacturing plant, copper-wire and iron-plate; map existing candidates. Nine active expansion entries, fourteen materials; subset 98 files (42 models, 56 icons), 43 bindings.
+- [x] Offline self-contained visual board for exact candidate versions, existing verified normal/close/far previews where present, 32/64px icons and geometry/clip metadata. Local only; no public upload. Missing normal previews explicitly reported. No changes to models without actual visual evidence.
+- [ ] Verify native board generation and updated subset. Review actual visuals and gameplay screenshots; record prioritized defects, then targeted model corrections. Human art approval remains separate.
+- [ ] P6.07 release asset review is a readiness/gap review, not final commercial certification.
