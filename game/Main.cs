@@ -203,6 +203,9 @@ public partial class Main : Control
         var hq = new Button { Text = Tr("settlement.hq") };
         var research = new Button { Text = Tr("settlement.research") };
         var commanders = new Button { Text = Tr("settlement.commanders") };
+        P0Art.SetIcon(hq,"settlement","hq");
+        P0Art.SetIcon(research,"settlement","tower-research");
+        P0Art.SetIcon(commanders,"settlement","commanders");
         shortcuts.AddChild(hq); shortcuts.AddChild(research); shortcuts.AddChild(commanders);
         hq.Pressed += () => world.InspectTile(StartingRegion.HeadquartersOrigin);
         research.Pressed += () => world.InspectTile(StartingRegion.TowerResearchOrigin);
@@ -664,6 +667,7 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
+                P0Art.SetIcon(card,"settlement",typeId);
                 card.Pressed += () => { world.SelectBuildType(typeId); RefreshBuild(); };
                 cards.AddChild(card);
                 catalogButtons.Add(typeId, card);
@@ -1796,6 +1800,10 @@ public partial class Main : Control
             RemoveChild(effectView);
             effectView.QueueFree();
             world.SetWorldInteraction(true);
+            P0Art.Report();
+            if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
+                (!P0Art.VerifyPackage() || P0Art.AttachedCount==0 || P0Art.FallbackCount!=0))
+            {GD.PushError("P0 integrated model verification failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             GetTree().Quit(0);
         }

@@ -191,7 +191,11 @@ jobs:
         if: matrix.platform == 'linux'
         shell: bash
         run: |
-          bash scripts/dev.sh smoke
+          TOWER_P0_MODE=off bash scripts/dev.sh smoke
+          if [[ "${{ runner.environment }}" == self-hosted ]]; then
+            export TOWER_P0_MODE=required
+            bash scripts/dev.sh smoke
+          fi
           bash scripts/dev.sh export
           if [[ "${{ runner.environment }}" == self-hosted ]]; then
             source "$HOME/Applications/TowerToolchain/environment.sh"

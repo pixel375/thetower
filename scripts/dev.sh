@@ -58,6 +58,7 @@ fi
 # Do not create a large core dump on the player's device.
 ulimit -c 0 || true
 import_status=0
+python3 "$root/scripts/stage-p0-assets.py"
 "$godot" --headless --path "$root/game" --editor --import || import_status=$?
 if [[ "$import_status" == 134 || "$import_status" == 139 ]]; then
   echo "Godot import crashed (exit $import_status); retrying once with existing import cache." >&2

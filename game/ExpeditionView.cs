@@ -128,12 +128,14 @@ public partial class ExpeditionView : Control
     private long? selectedTower;
     private BattlefieldPoint? cursorPoint;
     private readonly Dictionary<long, Node3D> towerNodes = new();
+    private readonly Dictionary<long,P0Visual> towerArt=new(),enemyArt=new();
+    private readonly List<Sprite3D> muzzleSprites=new(),impactSprites=new();
     public int RenderedTowers => towerNodes.Count;
     public string CoinText => coins.Text;
     private Button start = null!, pause = null!;
     private CheckButton auto = null!;
     private readonly Dictionary<long, (Node3D Root, MeshInstance3D HealthBar, MeshInstance3D? ShieldBar)> enemies = new();
-    private readonly Dictionary<(long Id,StatusKind Kind),MeshInstance3D> effectMarkers = new();
+    private readonly Dictionary<(long Id,StatusKind Kind),Node3D> effectMarkers = new();
     private readonly Dictionary<int, Button> speedButtons = new();
     private int resumeSpeed = 1;
     private Vector3 focus = new(12, 0, 8);
@@ -198,23 +200,29 @@ public partial class ExpeditionView : Control
             RotationDegrees = new Vector3(-55, -25, 0), LightEnergy = 1.25f, ShadowEnabled = true
         });
         Box(terrain, new(12,-.18f,8), new(27,.3f,19), new Color("#688950"));
+        P0Art.Attach(terrain,"environment","grass",new Vector3(12,-.025f,8),27,.035f,19);
         var points = Run.Plan.Route.Points;
         for (int i = 1; i < points.Count; i++)
         {
             Vector3 a = ToWorld(points[i-1]), b = ToWorld(points[i]);
             var size = new Vector3(Math.Abs(b.X-a.X)+1.35f,.1f,Math.Abs(b.Z-a.Z)+1.35f);
-            Box(terrain,(a+b)*.5f+new Vector3(0,.01f,0),size,new Color("#baa47e"));
+            if(P0Art.Attach(terrain,"environment","path",(a+b)*.5f+new Vector3(0,.015f,0),size.X,.08f,size.Z)==null)
+                Box(terrain,(a+b)*.5f+new Vector3(0,.01f,0),size,new Color("#baa47e"));
             RenderedSegments++;
         }
         Box(terrain, ToWorld(points[0])+new Vector3(0,.4f,0),new(1.3f,.8f,1.6f),new Color("#795b48"));
         var end = ToWorld(points[^1]);
+        if(P0Art.Attach(terrain,"settlement","hq",end,2.3f,2.1f)==null)
+        {
         Box(terrain,end+new Vector3(0,.25f,0),new(2.3f,.5f,2.3f),new Color("#344a59"));
         Box(terrain,end+new Vector3(0,1,0),new(1.8f,1.5f,1.8f),new Color("#aab6b7"));
         Box(terrain,end+new Vector3(0,1.85f,0),new(2,.2f,2),new Color("#49677c"));
+        }
         foreach(var obstacle in Run.Plan.Obstacles)
         {
             float height=obstacle.Height/1000f, width=obstacle.HalfWidth*2/1000f;
-            Box(terrain,ToWorld(obstacle.Center)+new Vector3(0,height*.5f,0),new(width,height,width),new Color("#778078"));
+            if(P0Art.Attach(terrain,"environment","rock",ToWorld(obstacle.Center),width,height)==null)
+                Box(terrain,ToWorld(obstacle.Center)+new Vector3(0,height*.5f,0),new(width,height,width),new Color("#778078"));
             RenderedObstacles++;
         }
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal };
@@ -327,7 +335,7 @@ public partial class ExpeditionView : Control
             ProgressChanged?.Invoke();
             foreach(var label in damageLabels) label.Visible=false;
             System.Array.Clear(damageLife);
-            foreach(var tracer in shotTracers) tracer.Visible=false;
+            HideShotFeedback();
             RefreshPlacement();
             RefreshHud();
         };
@@ -360,23 +368,28 @@ public partial class ExpeditionView : Control
         towerChoice = new Button { Text = string.Format(Tr("expedition.tower_starter"), BattleTowerCatalog.Starter.Cost), ToggleMode = true };
         towerChoice.TooltipText=Tr("expedition.starter_role");
         towerChoice.Pressed += () => SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Starter.Id);
+        P0Art.SetIcon(towerChoice,"tower",BattleTowerCatalog.Starter.Id);
         buildButtons.AddChild(towerChoice);
         ballistaChoice=new Button {Text=string.Format(Tr("expedition.tower_ballista"),BattleTowerCatalog.Ballista.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.Ballista.Id)};
         ballistaChoice.TooltipText=Tr("expedition.ballista_info");
         ballistaChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Ballista.Id,BattleTowerCatalog.Ballista.Id);
+        P0Art.SetIcon(ballistaChoice,"tower",BattleTowerCatalog.Ballista.Id);
         buildButtons.AddChild(ballistaChoice);
         slowingChoice=new Button {Text=string.Format(Tr("expedition.tower_slowing"),BattleTowerCatalog.Slowing.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.Slowing.Id)};
         slowingChoice.TooltipText=Tr("expedition.slowing_info");
         slowingChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.Slowing.Id,BattleTowerCatalog.Slowing.Id);
+        P0Art.SetIcon(slowingChoice,"tower",BattleTowerCatalog.Slowing.Id);
         buildButtons.AddChild(slowingChoice);
         antiAirChoice=new Button {Text=string.Format(Tr("expedition.tower_anti_air"),BattleTowerCatalog.AntiAir.Cost),ToggleMode=true,Visible=Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id)};
         antiAirChoice.TooltipText=Tr("expedition.anti_air_info");
         antiAirChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=BattleTowerCatalog.AntiAir.Id,BattleTowerCatalog.AntiAir.Id);
+        P0Art.SetIcon(antiAirChoice,"tower",BattleTowerCatalog.AntiAir.Id);
         buildButtons.AddChild(antiAirChoice);
         commanderChoice=new Button { Text=Tr("expedition.commander_free"),ToggleMode=true,Visible=Run.HasStarterCommander };
         commanderChoice.Pressed+=()=>SetPlacementMode(!placing || placementType!=StarterCommander.Id,StarterCommander.Id);
         var placementControls=new HBoxContainer();
         constructionButtons.AddChild(placementControls);
+        P0Art.SetIcon(commanderChoice,"tower",StarterCommander.Id);
         placementControls.AddChild(commanderChoice);
         snap = new CheckButton { Text = Tr("expedition.snap") };
         snap.Toggled += _ => RefreshPlacement();
@@ -449,6 +462,11 @@ public partial class ExpeditionView : Control
             var tracer=Box(terrain,Vector3.Zero,new(.06f,.06f,1),new Color("#ffdb75"));
             tracer.Visible=false;
             shotTracers.Add(tracer);
+            if(P0Art.Effect("muzzle") is Texture2D muzzle && P0Art.Effect("impact") is Texture2D impact)
+            {
+                muzzleSprites.Add(FeedbackSprite(terrain,muzzle,Vector3.Zero,.006f,false));
+                impactSprites.Add(FeedbackSprite(terrain,impact,Vector3.Zero,.006f,false));
+            }
         }
         foreach(var tower in Run.Towers) DrawTower(tower);
         worldReticle=WorldReticle.Create(this);
@@ -457,6 +475,7 @@ public partial class ExpeditionView : Control
         auto.SetPressedNoSignal(Run.Auto);
         if(Run.Speed!=0) resumeSpeed=Run.Speed;
         RefreshHud();
+        P0Art.Report();
     }
 
     public void SetPlacementMode(bool enabled,string? typeId=null)
@@ -492,6 +511,10 @@ public partial class ExpeditionView : Control
             var root = new Node3D { Position = ToWorld(tower.Position) };
             terrain.AddChild(root);
             towerNodes.Add(tower.Id, root);
+            if(P0Art.Attach(root,"tower",tower.TypeId,Vector3.Zero,1.1f,1.5f) is P0Visual art)
+                towerArt[tower.Id]=art;
+            else
+            {
             Box(root,new(0,.15f,0),new(1.1f,.3f,1.1f),new Color("#455960"));
             if(tower.TypeId==BattleTowerCatalog.Ballista.Id)
             {
@@ -516,6 +539,7 @@ public partial class ExpeditionView : Control
             {
                 Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color(tower.TypeId==StarterCommander.Id?"#c6a862":"#b4b7a8"));
                 Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
+            }
             }
         for(int branch=0;branch<3;branch++)
         {
@@ -556,6 +580,7 @@ public partial class ExpeditionView : Control
     public bool SellTower(long id)
     {
         if (!Run.TrySellTower(id)) return false;
+        towerArt.Remove(id);
         if (towerNodes.Remove(id, out var root))
         {
             root.Visible = false;
@@ -730,6 +755,8 @@ public partial class ExpeditionView : Control
     {
         Run.SetSpeed(speed);
         if (speed != 0) resumeSpeed=speed;
+        foreach(var art in towerArt.Values) art.Speed(speed);
+        foreach(var art in enemyArt.Values) art.Speed(speed);
         RefreshHud();
     }
 
@@ -755,7 +782,7 @@ public partial class ExpeditionView : Control
         if(shotVisibleSeconds>0)
         {
             shotVisibleSeconds-=delta;
-            if(shotVisibleSeconds<=0) foreach(var tracer in shotTracers) tracer.Visible=false;
+            if(shotVisibleSeconds<=0) HideShotFeedback();
         }
         for(int i=0;i<damageLabels.Count;i++)
         {
@@ -852,24 +879,47 @@ public partial class ExpeditionView : Control
         camera.LookAt(focus,Vector3.Up);
     }
 
+    private static Sprite3D FeedbackSprite(Node3D parent,Texture2D texture,Vector3 position,float pixelSize,bool visible=true)
+    {
+        var sprite=new Sprite3D {Texture=texture,Position=position,PixelSize=pixelSize,
+            Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,Visible=visible};
+        parent.AddChild(sprite);return sprite;
+    }
+    private void HideShotFeedback()
+    {
+        foreach(var tracer in shotTracers) tracer.Visible=false;
+        foreach(var sprite in muzzleSprites) sprite.Visible=false;
+        foreach(var sprite in impactSprites) sprite.Visible=false;
+    }
     private void ShowShots()
     {
         if(Run.RecentShots.Count==0) return;
-        foreach(var tracer in shotTracers) tracer.Visible=false;
+        HideShotFeedback();
         int index=0;
+        float duration=.12f;
         foreach(var shot in Run.RecentShots.TakeLast(shotTracers.Count))
         {
             var a=ToWorld(shot.Origin)+new Vector3(0,1.1f,0);
             var b=ToWorld(shot.Target)+new Vector3(0,shot.TargetHeight/1000f,0);
             var delta=b-a;
             if(delta.LengthSquared()<.0001f) continue;
-            var tracer=shotTracers[index++];
+            var tower=Run.Towers.FirstOrDefault(t=>t.Position==shot.Origin);
+            var style=P0Art.Shot(tower?.TypeId??"starter-projectile");
+            if(tower!=null && towerArt.TryGetValue(tower.Id,out var art)) art.Attack(delta);
+            var tracer=shotTracers[index];
+            tracer.MaterialOverride=VisualMaterial(style.Color,true);
             tracer.Position=(a+b)*.5f;
-            tracer.Scale=new Vector3(1,1,delta.Length());
+            tracer.Scale=new Vector3(style.Width/.06f,style.Width/.06f,delta.Length());
+            if(index<muzzleSprites.Count)
+            {
+                muzzleSprites[index].Position=a;muzzleSprites[index].Visible=true;
+                impactSprites[index].Position=b;impactSprites[index].Visible=true;
+            }
+            index++;duration=Math.Max(duration,style.Duration);
             tracer.LookAt(b,Vector3.Up);
             tracer.Visible=true;
         }
-        shotVisibleSeconds=.12;
+        shotVisibleSeconds=duration;
     }
 
     private void ShowDamageNumbers()
@@ -1037,6 +1087,7 @@ public partial class ExpeditionView : Control
             root.Visible=false;
             root.QueueFree();
             enemies.Remove(id);
+            enemyArt.Remove(id);
             foreach(var key in effectMarkers.Keys.Where(k=>k.Id==id).ToArray()) effectMarkers.Remove(key);
         }
         foreach(var enemy in Run.ActiveEnemies)
@@ -1048,9 +1099,17 @@ public partial class ExpeditionView : Control
                 terrain.AddChild(root);
                 float size=def.IsBoss?1.15f:enemy.TypeId=="guard"?.82f:.55f;
                 var color=def.IsBoss?new Color("#9d5161"):enemy.TypeId=="guard"?new Color("#b67b48"):new Color("#c76350");
+                var model=P0Art.Attach(root,"enemy",enemy.TypeId,new Vector3(0,.06f,0),def.Movement==EnemyMovement.Ground?size:size*2.4f,size);
+                if(model!=null)
+                {
+                    enemyArt[enemy.Id]=model;model.State("Move");model.Speed(Run.Speed);
+                }
+                else
+                {
                 Box(root,new(0,size*.5f+.06f,0),new(size,size,size),color);
                 if(def.Movement!=EnemyMovement.Ground)
                     Box(root,new(0,size*.5f,0),new(size*2.7f,.12f,size*.7f),def.Movement==EnemyMovement.Flying?new Color("#6f9fa8"):new Color("#b28ad0"));
+                }
                 Box(root,new(0,size+.2f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
                 var bar=Box(root,new(0,size+.25f,0),new(1.1f,.05f,.14f),new Color("#94d080"));
                 MeshInstance3D? shieldBar = null;
@@ -1059,13 +1118,19 @@ public partial class ExpeditionView : Control
                     Box(root,new(0,size+.35f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
                     shieldBar=Box(root,new(0,size+.4f,0),new(1.1f,.05f,.14f),new Color("#79b9df"));
                 }
-                if(def.Armor>0)
+                if(def.Armor>0 && model==null)
                     Box(root,new(0,size*.5f+.06f,0),new(size+.12f,.2f,size+.12f),new Color("#7b858b"));
                 visual=(root,bar,shieldBar);
                 enemies.Add(enemy.Id,visual);
             }
             visual.Root.Position=ToWorld(BattlefieldGeometry.PositionAt(Run.Plan.Route,def.Movement,enemy.Distance)) +
                 new Vector3(0,def.Movement==EnemyMovement.Ground?0:2.5f,0);
+            if(enemyArt.TryGetValue(enemy.Id,out var enemyModel))
+            {
+                var ahead=ToWorld(BattlefieldGeometry.PositionAt(Run.Plan.Route,def.Movement,
+                    Math.Min(BattlefieldGeometry.TravelLength(Run.Plan.Route,def.Movement),enemy.Distance+def.MovementPerTick)));
+                enemyModel.Aim(ahead-new Vector3(visual.Root.Position.X,0,visual.Root.Position.Z));
+            }
             visual.HealthBar.Scale=new Vector3((float)enemy.Health/def.Health,1,1);
             UpdateEffectMarker(enemy.Id,visual.Root,StatusKind.Burn,enemy.Effects.Burn.Active,-.30f,new Color("#f29843"));
             UpdateEffectMarker(enemy.Id,visual.Root,StatusKind.Poison,enemy.Effects.Poison.Active,0,new Color("#8cca65"));
@@ -1083,7 +1148,10 @@ public partial class ExpeditionView : Control
         if(!effectMarkers.TryGetValue(key,out var marker))
         {
             if(!active) return;
-            marker=Box(root,new(offset,1.8f,0),new(.18f,.18f,.18f),color,true);
+            string symbol=kind==StatusKind.Burn?"burn":kind==StatusKind.Poison?"poison":"slow";
+            marker=P0Art.Effect(symbol) is Texture2D texture
+                ?FeedbackSprite(root,texture,new Vector3(offset,1.8f,0),.0045f)
+                :Box(root,new(offset,1.8f,0),new(.18f,.18f,.18f),color,true);
             effectMarkers.Add(key,marker);
         }
         marker.Visible=active;

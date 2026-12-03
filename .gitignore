@@ -23,3 +23,7 @@ obj/
 
 # Godot generates C# script UID sidecars on import; this prototype has no UID-based C# scene references.
 /game/*.cs.uid
+
+# Local, validated generated P0 handoff; do not commit GLBs/icons/effects.
+/game/p0_assets/
+/.p0-stage-*/
