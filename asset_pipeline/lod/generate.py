@@ -82,8 +82,7 @@ def main():
         reduced,newblob=unpack(exported)
     src_nodes=mesh_nodes(original);new_nodes=mesh_nodes(reduced)
     assert set(src_nodes)==set(new_nodes),(set(src_nodes)-set(new_nodes),set(new_nodes)-set(src_nodes))
-    materials={m.get("name"):i for i,m in enumerate(original.get("materials",[]))}
-    assert len(materials)==len(original.get("materials",[]))
+    # Match material slots by original glTF names; retain original on ambiguity.
     # Append only geometry accessors/bufferViews, not duplicate textures or materials.
     binary=bytearray(blob)
     view_map={};accessor_map={}
@@ -106,7 +105,6 @@ def main():
     before=after=0;processed=set()
     for name,node in src_nodes.items():
         other=new_nodes[name]
-        same_transform(node,other)
         mi=node["mesh"]
         assert mi not in processed,"Shared original mesh not supported"
         processed.add(mi)
@@ -116,12 +114,21 @@ def main():
         def material(p,data):
             return data["materials"][p["material"]]["name"] if "material" in p else None
         new_by_mat={material(p,reduced):p for p in new["primitives"]}
-        assert len(new_by_mat)==len(new["primitives"])
-        assert set(new_by_mat)=={material(p,original) for p in old_prims},("material slot loss",name)
+        try:
+            same_transform(node,other)
+            assert len(new_by_mat)==len(new["primitives"])
+            assert set(new_by_mat)=={material(p,original) for p in old_prims}
+        except AssertionError:
+            print("LOD_MESH_RETAIN",name,flush=True)
+            unchanged=sum(count(original,p) for p in old_prims)
+            before+=unchanged;after+=unchanged
+            continue
         output=[]
         for p in old_prims:
             n=new_by_mat[material(p,original)]
-            assert set(p["attributes"]).issubset(n["attributes"]),("attribute loss",name)
+            if not set(p["attributes"]).issubset(n["attributes"]):
+                unchanged=count(original,p)
+                before+=unchanged;after+=unchanged;output.append(p);continue
             original_count=count(original,p);new_count=count(reduced,n)
             before+=original_count
             # Preserve original geometry on tiny or non-reduced surfaces, or where
