@@ -4,3 +4,6 @@ Nine new candidate recipes: paved road, bridge, conveyor belt, worker housing, m
 Initial run 47066917556 failed on inherited validator requiring animation for the static paved road. Corrected publisher routes only paved road and bridge to strict static GLB validation, retains animated validator and exact clip sets for remaining assets, native import/bounds and Studio checks unchanged. Corrected run 47158348905 queued; publication pending verification.
 
 Second run 47158348905 failed on a separate inherited pre-publication Idle assertion for static models. Corrected that assertion at 99a18f4; static and animated verification requirements are still enforced individually. Latest run 47158621649; full native validation remains pending.
+
+## Verified delivery
+Corrected run 47158621649/job 144439499292 succeeded. All nine imported, passed appropriate static/motion checks and Studio playback. Generation 93d2b7d4817734ab0fd2984ce1e9fc7e689e6b9a7dd63f2cdcf724368144c16e. No gameplay transport integration.
