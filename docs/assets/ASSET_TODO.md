@@ -298,3 +298,10 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Nine additional candidate recipes for paved road, bridge, conveyor, worker housing, mech workshop, drone command, worker, mech vehicle, settlement drone. REF04 dirt path reuse. Separate local catalog and Studio v0.26.
 - [ ] Native verification runs 47046897629 (boss), 47065844257 (civilization), 47066917556 (infrastructure). Check runner availability; do not bypass tests or report queued jobs as successful.
 - [ ] P4.03 geographical features, biomes and expedition environment; P5 icons/collectibles/projectiles/effects/audio. Gameplay decisions remain open.
+
+## P4.03 environment samples
+- [x] P3 boss run 47046897629 and P4.01 civilization run 47065844257 succeeded. All 28 proposed enemy/boss identities, four HQ eras and six power facilities have validated placeholders.
+- [x] Correct infrastructure static validator mismatch; corrected run 47158348905 status completed/failure; verify before claiming completion.
+- [x] Eleven environment/biome sample recipes, static checks and Studio v0.27. Native workflow committed b56ad7ce326ab780e18c8ec022b6f7636e72a781; run not yet listed; validation pending. See P4_ENVIRONMENT.md.
+- [ ] Complete P4 validation; check river seam and bridge fit during integration, not a full terrain-generation system yet.
+- [ ] P5 resource/currency icons, collectibles and buried discoveries, projectile/effect and audio presentation coverage; defer commercial refinements.
