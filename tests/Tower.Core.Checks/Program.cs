@@ -499,16 +499,16 @@ Equal(true, idlePolicy.CanManage(civA), "input map copied");
 
 // Authored starting terrain and placement validation (provisional M02.01).
 var startingRegion = new StartingRegion();
-Equal(4, startingRegion.Deposits.Count, "essential deposits");
-Equal(4, startingRegion.Deposits.Select(d => d.ResourceId).Distinct().Count(), "distinct resource types");
-Equal(4, startingRegion.Deposits.Select(d => d.Id).Distinct().Count(), "distinct deposit identities");
+Equal(6, startingRegion.Deposits.Count, "essential and new deposits");
+Equal(6, startingRegion.Deposits.Select(d => d.ResourceId).Distinct().Count(), "distinct resource types");
+Equal(6, startingRegion.Deposits.Select(d => d.Id).Distinct().Count(), "distinct deposit identities");
 Equal(startingRegion.Fingerprint(), new StartingRegion().Fingerprint(), "stable authored terrain");
 foreach (var deposit in startingRegion.Deposits)
 {
     Equal(true, StartingRegion.Owned(deposit.Tile), "starting deposit owned");
     Equal((int)SettlementTerrain.Deposit, (int)startingRegion.TerrainAt(deposit.Tile), "deposit terrain");
     Equal((int)PlacementResult.ProtectedDeposit, (int)startingRegion.CheckPlacement(deposit.Tile, 1, 1), "deposit protected");
-    Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement(new(deposit.Tile.X + 1, deposit.Tile.Z), 1, 1), "adjacent buildable tile");
+    Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement((deposit.ResourceId=="oil"?new SettlementTile(15,1):new SettlementTile(deposit.Tile.X + 1, deposit.Tile.Z)), 1, 1), "adjacent buildable tile");
 }
 Equal(new SettlementTile(-1,-1), StartingRegion.PlotOf(new(-1,-16)), "negative plot floor");
 Equal(new SettlementTile(-2,1), StartingRegion.PlotOf(new(-17,16)), "negative plot boundary");
@@ -517,7 +517,7 @@ Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement(new(5,5),
 Equal((int)PlacementResult.Occupied, (int)startingRegion.CheckPlacement(new(6,7), 2, 1), "HQ overlap");
 Equal((int)PlacementResult.Allowed, (int)startingRegion.CheckPlacement(new(6,7), 2, 1, true), "rotated footprint avoids HQ");
 Equal((int)PlacementResult.NeedsClearing, (int)startingRegion.CheckPlacement(new(1,5), 1, 1), "basic vegetation clearing needed");
-Equal((int)PlacementResult.Unsuitable, (int)startingRegion.CheckPlacement(new(0,14), 1, 1), "major rock unsuitable");
+Equal((int)PlacementResult.Unsuitable, (int)startingRegion.CheckPlacement(new(0,15), 1, 1), "major rock unsuitable");
 Equal((int)PlacementResult.Unowned, (int)startingRegion.CheckPlacement(new(15,5), 2, 1), "cross-plot footprint rejected");
 Equal((int)PlacementResult.Unowned, (int)startingRegion.CheckPlacement(new(-1,5), 1, 1), "unowned negative plot");
 Equal((int)PlacementResult.OutsidePreview, (int)startingRegion.CheckPlacement(new(31,5), 2, 1), "preview boundary");
@@ -528,9 +528,9 @@ Throws<ArgumentOutOfRangeException>(() => startingRegion.TerrainAt(new(-17,0)), 
 
 // Deterministic visible neighboring terrain and safe in-memory vegetation clearing.
 var previewRegion = new StartingRegion();
-Equal(12, previewRegion.PreviewDeposits.Count, "all preview deposits");
-Equal(12, previewRegion.PreviewDeposits.Select(d => d.Id).Distinct().Count(), "preview IDs unique");
-Equal(12, previewRegion.PreviewDeposits.Select(d => d.Tile).Distinct().Count(), "preview deposit tiles unique");
+Equal(14, previewRegion.PreviewDeposits.Count, "all preview deposits");
+Equal(14, previewRegion.PreviewDeposits.Select(d => d.Id).Distinct().Count(), "preview IDs unique");
+Equal(14, previewRegion.PreviewDeposits.Select(d => d.Tile).Distinct().Count(), "preview deposit tiles unique");
 Equal(previewRegion.Fingerprint(), new StartingRegion().Fingerprint(), "preview terrain reproducible");
 foreach (var deposit in previewRegion.PreviewDeposits.Where(d => !StartingRegion.Owned(d.Tile)))
 {
@@ -566,7 +566,8 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(7, startingStock.Materials.Count, "starting catalog");
+Equal(8, startingStock.Materials.Count, "starting catalog");
+Equal(0L,startingStock.Get("coal").Quantity,"coal starts empty");
 Equal(0L,startingStock.Get("processed-stone").Quantity,"new crafted resource starts empty");
 Equal(4L, startingStock.Get("wood").Quantity, "starting wood");
 Equal(2L, startingStock.Get("stone").Quantity, "starting stone");
@@ -2330,6 +2331,13 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<8)
+    {
+        state["Rules"]="settlement-industry-v12";
+        state["RegionVersion"]="settlement-region-v3";
+        state["InventoryVersion"]="settlement-materials-v3";
+        state["Quantities"]!.AsObject().Remove("coal");
+    }
     if(schema<7)
     {
         state["Rules"]="settlement-industry-v11";
@@ -2370,6 +2378,37 @@ try
     Equal(stoneLive.Fingerprint(),storeStone.Load()!.Session.Fingerprint(),"P1 plant save exact");
 }
 finally{if(Directory.Exists(stoneDir))Directory.Delete(stoneDir,true);}
+
+// Coal rollout: retain historical legal construction sites, original
+// extraction identities, and zero new stock after a v7 migration.
+var coalLive=OfflineFixture(false);
+coalLive.AdvanceOffline(120);
+Equal((int)BuildResult.Allowed,(int)coalLive.TryBuild("raw-warehouse",new(15,1)),"existing building next to new oil deposit");
+coalLive.AdvanceOffline(120);
+string coalDir=Path.Combine(Path.GetTempPath(),"tower-coal-"+Guid.NewGuid().ToString("N"));
+try
+{
+    string coalPath=Path.Combine(coalDir,"civilization.json");
+    var coalStore=new SettlementSaveStore(coalPath);
+    Equal(1L,coalStore.Save(coalLive,offlineAnchor,0),"pre-coal construction snapshot");
+    var oldCoalStore=new SettlementSaveStore(HistoricalSave(coalPath,Path.Combine(coalDir,"v7.json"),7));
+    var migratedCoal=oldCoalStore.Load()!.Session;
+    Equal(coalLive.Fingerprint(),migratedCoal.Fingerprint(),"v7 migration preserves existing settlement");
+    Equal("raw-warehouse",migratedCoal.BuildingAt(new(15,1))!.TypeId,"no displacement of saved neighbor");
+    Equal(0L,migratedCoal.Inventory.Get("coal").Quantity,"migration no coal grant");
+    Equal(18L,migratedCoal.Inventory.Get("coal").Capacity!.Value,"existing raw warehouse contributes coal capacity");
+    Equal((int)BuildResult.InvalidTerrain,(int)migratedCoal.TryBuild("coal-mine",new(0,14)),"deposit protected");
+    Equal((int)BuildResult.NoEligibleDeposit,(int)migratedCoal.TryBuild("coal-mine",new(6,6)),"matching adjacency required");
+    Equal((int)BuildResult.Allowed,(int)migratedCoal.TryBuild("coal-mine",new(1,14)),"paid coal extraction");
+    migratedCoal.AdvanceOffline(120);
+    Equal(18L,migratedCoal.Inventory.Get("coal").Quantity,"coal production respects storage");
+    Equal("deposit.coal-1",migratedCoal.BuildingAt(new(1,14))!.DepositId,"coal deposit binding");
+    Equal(2L,oldCoalStore.Save(migratedCoal,offlineAnchor.AddSeconds(120),1),"v8 coal save");
+    Equal(migratedCoal.Fingerprint(),oldCoalStore.Load()!.Session.Fingerprint(),"coal roundtrip exact");
+    var forgedCoal=new SettlementSaveStore(HistoricalSave(Path.Combine(coalDir,"v7.json"),Path.Combine(coalDir,"invalid-v7.json"),7));
+    Throws<InvalidDataException>(()=>forgedCoal.Load(),"old schema cannot include coal mine");
+}
+finally{if(Directory.Exists(coalDir))Directory.Delete(coalDir,true);}
 
 // Live shared allocation and schema-6 credit persistence with two actual
 // workshops. Earn HQ2 through ordinary completed waves, no debug grants.

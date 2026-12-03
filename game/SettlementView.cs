@@ -127,7 +127,7 @@ public partial class SettlementView : Node3D
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
         if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.94f,1.4f,
-            expansion:building.TypeId==SettlementManufacturing.StonePlantId) is P0Visual art)
+            expansion:building.TypeId is "coal-mine" or "stone-processing-plant") is P0Visual art)
             buildingArt[building.Id]=art;
         else
         {
@@ -240,12 +240,13 @@ public partial class SettlementView : Node3D
         {
             var p = new Vector3(deposit.Tile.X + .5f, 0, deposit.Tile.Z + .5f);
             Box(p + new Vector3(0, .045f, 0), new Vector3(.94f, .08f, .94f), new Color("#304f3d"));
-            if(P0Art.Attach(this,"environment",deposit.ResourceId,p,.88f,1.15f)==null)
+            if(P0Art.Attach(this,"environment",deposit.ResourceId,p,.88f,1.15f,
+                expansion:deposit.ResourceId is "coal" or "oil")==null)
             {
             if (deposit.ResourceId == "wood") Tree(p);
             else
             {
-                var color = deposit.ResourceId switch { "copper" => new Color("#c27b43"), "iron" => new Color("#858fa0"), _ => new Color("#a5a69c") };
+                var color = deposit.ResourceId switch { "copper" => new Color("#c27b43"), "iron" => new Color("#858fa0"), "coal"=>new Color("#343a42"), "oil"=>new Color("#242b28"), _ => new Color("#a5a69c") };
                 Box(p + new Vector3(-.12f, .26f, 0), new Vector3(.55f, .48f, .65f), color);
                 Box(p + new Vector3(.23f, .15f, .2f), new Vector3(.32f, .27f, .35f), color);
             }

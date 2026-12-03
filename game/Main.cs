@@ -222,7 +222,7 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank", "processed-stone", "gold" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "gold" })
         {
             var stock = session.Inventory.Get(id);
             if (id == "plank")
@@ -235,6 +235,7 @@ public partial class Main : Control
                 "copper" => Tr("settlement.mat_copper"), "iron" => Tr("settlement.mat_iron"),
                 "gold" => Tr("settlement.mat_gold"),
                 "processed-stone" => Tr("settlement.mat_processed_stone"),
+                "coal" => Tr("settlement.mat_coal"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
@@ -280,6 +281,7 @@ public partial class Main : Control
             "crafted-warehouse" => Tr("settlement.build_crafted_warehouse"),
             "workshop" => Tr("settlement.build_workshop"),
             "stone-processing-plant" => Tr("settlement.build_stone_plant"),
+            "coal-mine" => Tr("settlement.build_coal"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -671,7 +673,7 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                if(typeId==SettlementManufacturing.StonePlantId)
+                if(typeId is "stone-processing-plant" or "coal-mine")
                 {
                     if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
                     {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
@@ -712,6 +714,8 @@ public partial class Main : Control
                 "stone" => Tr("settlement.resource_stone"),
                 "copper" => Tr("settlement.resource_copper"),
                 "iron" => Tr("settlement.resource_iron"),
+                "coal" => Tr("settlement.resource_coal"),
+                "oil" => Tr("settlement.resource_oil"),
                 _ => ""
             };
             selection.Text = result switch
@@ -1161,8 +1165,8 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 7 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
-            catalogButtons.Count == 4 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
+            tracked.GetChildCount() == 8 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            catalogButtons.Count == 5 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
         // Smoke exercises a disposable in-memory preview; it never writes saves or grants resources.
@@ -1204,7 +1208,7 @@ public partial class Main : Control
             }
             if (!cleanHud || title.Text != "THE TOWER" || exit.Text != "Exit" ||
                 detail.Text != "Development build · Starting settlement" ||
-                explanation.Text != "Build extraction facilities and a workshop." || !world.IsReady || world.RenderedDeposits != 12 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
+                explanation.Text != "Build extraction facilities and a workshop." || !world.IsReady || world.RenderedDeposits != 14 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
                 resource.Text != "Wood deposit" || !clear.Disabled ||
                 instructions.Text != "WASD / arrows / middle drag: pan · Wheel: zoom" ||
                 reset.Text != "Reset camera" ||
@@ -1868,6 +1872,14 @@ public partial class Main : Control
             plantOk &= plantSession.Inventory.Get(SettlementManufacturing.ProcessedStoneId).Quantity==4;
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(plantId);
+            plantView.SelectBuildType("coal-mine");plantView.InspectTile(new(1,14));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long coalId=plantSession.BuildingAt(new(1,14))?.Id??0;
+            for(int sec=0;sec<35;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("coal").Quantity==6;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(coalId);
+            if(plantOk)GD.Print("TOWER_P1_COAL_MINE_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");

@@ -11,7 +11,7 @@ public sealed record LoadedSettlement(long Revision,DateTimeOffset AnchorUtc,Set
 /// is corruption detection, not authentication or server-side ownership proof.</summary>
 public sealed class SettlementSaveStore
 {
-    private const int Schema=7;
+    private const int Schema=8;
     private const int MaxBytes=1_048_576;
     private static readonly JsonSerializerOptions Json=new()
     {
@@ -55,7 +55,7 @@ public sealed class SettlementSaveStore
             if(!string.Equals(digest,envelope.Sha256,StringComparison.Ordinal)) return null;
             var payload=JsonSerializer.Deserialize<Payload>(envelope.Payload,Json);
             if(payload==null || payload.State==null || payload.Revision<1 || payload.AnchorUtc.Offset!=TimeSpan.Zero) return null;
-            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or Schema)) throw new NotSupportedException("Unsupported save schema.");
+            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or 7 or Schema)) throw new NotSupportedException("Unsupported save schema.");
             if(payload.Schema==2 && payload.State.BallistaUnlocked) return null;
             if(payload.Schema<4 && payload.State.SlowingUnlocked) return null;
             if(payload.Schema<5 && (payload.State.AntiAirUnlocked || payload.State.Expedition?.Run?.ContentVersion==ExpeditionPlan.AirVersion)) return null;
@@ -71,7 +71,19 @@ public sealed class SettlementSaveStore
                     state.Buildings==null || state.Buildings.Any(b=>b==null || b.TypeId==SettlementManufacturing.StonePlantId))return null;
                 var quantities=new Dictionary<string,long>(state.Quantities,StringComparer.Ordinal)
                     {[SettlementManufacturing.ProcessedStoneId]=0};
-                state=state with {Rules=SettlementSession.RulesVersion,InventoryVersion="settlement-materials-v3",Quantities=quantities};
+                state=state with {Rules="settlement-industry-v12",InventoryVersion="settlement-materials-v3",Quantities=quantities};
+            }
+            if(payload.Schema<8)
+            {
+                if(state.Rules!="settlement-industry-v12" || state.InventoryVersion!="settlement-materials-v3" ||
+                    state.RegionVersion!="settlement-region-v3" || state.Quantities==null ||
+                    state.Quantities.Count!=7 || state.Quantities.ContainsKey("coal") ||
+                    state.Buildings==null || state.Buildings.Any(b=>b==null || b.TypeId=="coal-mine" ||
+                        b.DepositId=="deposit.coal-1" || b.DepositId=="deposit.oil-1" ||
+                        b.Tile==new SettlementTile(0,14) || b.Tile==new SettlementTile(15,0)))return null;
+                var quantities=new Dictionary<string,long>(state.Quantities,StringComparer.Ordinal){["coal"]=0};
+                state=state with {Rules=SettlementSession.RulesVersion,RegionVersion=StartingRegion.Version,
+                    InventoryVersion="settlement-materials-v4",Quantities=quantities};
             }
             var session=SettlementSession.RestoreSaveState(state);
             return new(bytes,new(payload.Revision,payload.AnchorUtc,session,recovered),digest);

@@ -10,7 +10,7 @@ public enum PlacementResult { Allowed, OutsidePreview, Unowned, Occupied, Protec
 public sealed class StartingRegion
 {
     public const int PlotSize = 16;
-    public const string Version = "settlement-region-v3";
+    public const string Version = "settlement-region-v4";
     public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
     private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
     public static readonly SettlementTile TowerResearchOrigin = new(4, 7);
@@ -27,7 +27,11 @@ public sealed class StartingRegion
         new SettlementDeposit("deposit.wood-1", "wood", new(3, 3)),
         new SettlementDeposit("deposit.stone-1", "stone", new(12, 3)),
         new SettlementDeposit("deposit.copper-1", "copper", new(3, 12)),
-        new SettlementDeposit("deposit.iron-1", "iron", new(12, 12))
+        new SettlementDeposit("deposit.iron-1", "iron", new(12, 12)),
+        // Former protected rock tiles: no historical legal building or clearing
+        // can occupy either location. Do not move the four original deposits.
+        new SettlementDeposit("deposit.coal-1", "coal", new(0,14)),
+        new SettlementDeposit("deposit.oil-1", "oil", new(15,0))
     });
 
     public IReadOnlyList<SettlementDeposit> PreviewDeposits { get; }
@@ -44,7 +48,7 @@ public sealed class StartingRegion
                     terrain.Add(new(x, z), SettlementTerrain.ManagementCenter);
         foreach (var tile in new SettlementTile[] { new(1, 5), new(2, 5), new(5, 13), new(13, 7), new(14, 7) })
             terrain.Add(tile, SettlementTerrain.Vegetation);
-        foreach (var tile in new SettlementTile[] { new(0, 14), new(0, 15), new(1, 15), new(14, 0), new(15, 0) })
+        foreach (var tile in new SettlementTile[] { new(0, 15), new(1, 15), new(14, 0) })
             terrain.Add(tile, SettlementTerrain.Rock);
 
         // Provisional reproducible neighboring terrain. No purchases, discoveries or richness rolls.
@@ -57,7 +61,8 @@ public sealed class StartingRegion
                 var rng = new DeterministicRandom(1000UL + (ulong)index);
                 int ox = px * PlotSize, oz = pz * PlotSize;
                 var tile = new SettlementTile(ox + 3 + (int)rng.NextBelow(10), oz + 3 + (int)rng.NextBelow(10));
-                string resource = Deposits[(int)rng.NextBelow((ulong)Deposits.Count)].ResourceId;
+                // Preserve all neighboring preview identities and RNG calls from v3.
+                string resource = Deposits[(int)rng.NextBelow(4UL)].ResourceId;
                 var deposit = new SettlementDeposit("deposit.preview-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), resource, tile);
                 preview.Add(deposit);
                 terrain.Add(tile, SettlementTerrain.Deposit);

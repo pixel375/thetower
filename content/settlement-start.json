@@ -1,5 +1,5 @@
 {
-  "version": "settlement-materials-v3",
+  "version": "settlement-materials-v4",
   "materials": [
     {
       "id": "wood",
@@ -21,6 +21,12 @@
     },
     {
       "id": "iron",
+      "category": "raw",
+      "stock": 0,
+      "capacity": 6
+    },
+    {
+      "id": "coal",
       "category": "raw",
       "stock": 0,
       "capacity": 6

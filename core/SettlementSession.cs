@@ -12,8 +12,8 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v12";
-    public const int StartingExtractionLimit = 4;
+    public const string RulesVersion = "settlement-industry-v13";
+    public const int StartingExtractionLimit = 5;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
     public SettlementInventory Inventory { get; private set; } = SettlementInventory.CreateNew();
@@ -214,6 +214,7 @@ public sealed partial class SettlementSession
         new ExtractionDefinition("quarry", "stone", 2, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 1) })),
         new ExtractionDefinition("copper-mine", "copper", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
         new ExtractionDefinition("iron-mine", "iron", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
+        new ExtractionDefinition("coal-mine", "coal", 5, Array.AsReadOnly(new MaterialAmount[] { new("wood", 3), new("stone", 2) })),
         new ExtractionDefinition("raw-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Raw, 12),
         new ExtractionDefinition("crafted-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Crafted, 8),
         new ExtractionDefinition(SettlementManufacturing.WorkshopId, "plank", SettlementManufacturing.RequiredWork, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),

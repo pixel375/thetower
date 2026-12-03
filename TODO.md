@@ -1032,3 +1032,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - First P1 Stone Processing Plant enabled with provisional recipe and material, real P1 asset/fallback, schema 7 historical inventory migration. Verify both native builds before extending resource/deposit catalog. Processed stone consumers, balance and power rules pending.
 
 - Generic construction cost/refund UI and proportional target constraints implemented. Verify then design safe coal/oil deposit placement and saved-region migration; avoid overwriting existing occupied tiles. No economic value changes.
+
+- Coal Mine and coal resource enabled with safe former-rock deposit migration; oil deposit present but pumping deferred until liquid storage. Schema 8 CI pending. Provisional extraction balance and locations subject to future world-generation design.

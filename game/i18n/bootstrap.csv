@@ -24,6 +24,8 @@ settlement.resource_wood,Wood deposit
 settlement.resource_stone,Stone deposit
 settlement.resource_copper,Copper deposit
 settlement.resource_iron,Iron deposit
+settlement.resource_coal,Coal deposit
+settlement.resource_oil,Oil deposit
 settlement.management_hint,Select a management building
 settlement.hq,HQ
 settlement.research,Research
@@ -39,6 +41,7 @@ settlement.mat_wood,Wood
 settlement.mat_stone,Stone
 settlement.mat_copper,Copper
 settlement.mat_iron,Iron
+settlement.mat_coal,Coal
 settlement.mat_plank,Plank
 settlement.mat_processed_stone,Processed stone
 settlement.inspect_mode,Inspect terrain
@@ -46,6 +49,7 @@ settlement.build_lumber,Lumber facility
 settlement.build_quarry,Stone quarry
 settlement.build_copper,Copper mine
 settlement.build_iron,Iron mine
+settlement.build_coal,Coal Mine
 settlement.build,Construct
 settlement.build_cost,Cost: {0}
 settlement.build_hint,Choose a facility and select a tile.

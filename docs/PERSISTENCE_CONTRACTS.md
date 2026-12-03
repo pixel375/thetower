@@ -39,3 +39,7 @@ The same atomic payload now includes ManufacturingCredits (facility ID → bound
 
 ### Schema 7 — first P1 manufacturing content
 Historical schemas 2–6 must have industry v11 and material catalog v2 with exact six stock IDs and no stone-processing plant or processed-stone entry. Migrate by adding zero processed-stone stock and replacing versions with industry v12/material catalog v3; capacity recomputed from actual authored warehouses. Schema 7 contains the new facility and stock in the same atomic snapshot. Existing ledger and all expedition checkpoints retained. CI pending.
+
+
+### Schema 8 — coal and protected deposit conversion
+Region v4 reuses two former permanently protected rock tiles; schema 7 and earlier must contain region v3, no coal stock/facilities and no occupancy on the converted rock tiles. After prior schema migration, add zero coal to the exact v3 inventory, update industry v13/material v4/region v4, derive coal capacity from restored raw warehouses. Preserve all existing deposit IDs and neighboring preview generation. Oil remains nonextractable. Native verification pending.
