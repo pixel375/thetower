@@ -275,3 +275,9 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [x] Twelve ground enemy model recipes, shared family modules, basic Idle/Move, separate catalog and Studio v0.22. See P3_ENEMIES.md.
 - [ ] Confirm native run 47045156305; fix failures before claiming availability.
 - [ ] P3.02 eight air enemies, P3.03 eight boss identities. No commercial polish or graphics configuration.
+
+## P3 air enemy batch
+- [x] Corrected ground run 47045538064 passed all twelve models and Studio; brass and ivory palette omissions fixed.
+- [x] Eight flying enemy recipes with exact low/high-air proposal labels, reusable family components and basic in-place banking. Studio v0.23, separate local catalog; no flight rules, gameplay changes or graphics configuration.
+- [ ] Confirm native run 47045807020; fix failures before claiming availability.
+- [ ] P3.03 eight proposed boss models, then P4 HQ and power facilities.
