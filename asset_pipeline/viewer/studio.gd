@@ -48,6 +48,10 @@ var active_environment := false
 var active_mixed := false
 var mixed_index := -1
 const ENV_KINDS = ["scout","grass","path","vegetation","rock","wood","stone","copper","iron"]
+var infrastructure_start := -1
+var infrastructure_count := 0
+var infrastructure_status := "P4 infrastructure not installed"
+var active_infrastructure := false
 var civilization_start := -1
 var civilization_count := 0
 var civilization_status := "P4 civilization not installed"
@@ -134,7 +138,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.25")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.26")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -346,6 +350,7 @@ func _refresh_files() -> void:
 	_read_air_enemy_catalog()
 	_read_boss_catalog()
 	_read_civilization_catalog()
+	_read_infrastructure_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -1151,6 +1156,61 @@ func _read_civilization_catalog() -> void:
 	civilization_count = 9
 	civilization_status = "P4 · " + revision.left(8)
 
+func _read_infrastructure_catalog() -> void:
+	infrastructure_count = 0
+	infrastructure_start = -1
+	infrastructure_status = "P4 not installed"
+	var root_path := OS.get_environment("TOWER_INFRASTRUCTURE_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/infrastructure-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	infrastructure_status = "P4 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != 9:
+		return
+	var paths: Array[String] = []
+	var names := ["p4_paved-road.glb","p4_bridge.glb","p4_conveyor-belt.glb","p4_worker-housing.glb","p4_mech-workshop.glb","p4_drone-command.glb","p4_worker.glb","p4_mech-vehicle.glb","p4_settlement-drone.glb"]
+	for i in range(9):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	infrastructure_start = source.item_count
+	local_paths.append_array(paths)
+	for title in ["Paved Road","Bridge","Conveyor Belt","Worker Housing","Mech Workshop","Drone Command","Worker","Mech Vehicle","Settlement Drone"]:
+		source.add_item("P4 · "+title)
+	infrastructure_count = 9
+	infrastructure_status = "P4 · " + revision.left(8)
+
 func _read_environment_catalog() -> void:
 	environment_count = 0
 	mixed_index = -1
@@ -1422,6 +1482,7 @@ func _rebuild() -> void:
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
+	var now_infrastructure := infrastructure_start>0 and source.selected>=infrastructure_start and source.selected<infrastructure_start+infrastructure_count
 	var now_civilization := civilization_start>0 and source.selected>=civilization_start and source.selected<civilization_start+civilization_count
 	var now_civilization_hq := now_civilization and source.selected<civilization_start+3
 	var now_boss := boss_start>0 and source.selected>=boss_start and source.selected<boss_start+boss_count
@@ -1436,13 +1497,14 @@ func _rebuild() -> void:
 	var now_environment := _is_environment()
 	var now_evolution := _is_evolution()
 	var now_mixed := mixed_index > 0 and source.selected == mixed_index
-	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion or active_deposit != now_deposit or active_tower_expansion != now_tower_expansion or active_ground_enemy != now_ground_enemy or active_air_enemy != now_air_enemy or active_boss != now_boss or active_civilization != now_civilization or active_civilization_hq != now_civilization_hq:
-		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic or now_boss or now_civilization_hq else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion or now_deposit or now_tower_expansion or now_ground_enemy or now_air_enemy or now_civilization else 6.5))
+	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion or active_deposit != now_deposit or active_tower_expansion != now_tower_expansion or active_ground_enemy != now_ground_enemy or active_air_enemy != now_air_enemy or active_boss != now_boss or active_civilization != now_civilization or active_civilization_hq != now_civilization_hq or active_infrastructure != now_infrastructure:
+		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic or now_boss or now_civilization_hq else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion or now_deposit or now_tower_expansion or now_ground_enemy or now_air_enemy or now_civilization or now_infrastructure else 6.5))
 	active_evolution = now_evolution
 	active_environment = now_environment
 	active_mixed = now_mixed
 	active_reference = now_reference
 	active_extraction = now_extraction
+	active_infrastructure = now_infrastructure
 	active_civilization = now_civilization
 	active_civilization_hq = now_civilization_hq
 	active_boss = now_boss
@@ -1599,10 +1661,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,0.65 if active_mixed else (1.25 if active_civilization_hq else 0.64 if active_civilization else 0.72 if active_boss else 0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
+		var target := Vector3(0,0.65 if active_mixed else (0.40 if active_infrastructure else 1.25 if active_civilization_hq else 0.64 if active_civilization else 0.72 if active_boss else 0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1624,7 +1686,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic or active_boss or active_civilization_hq else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_civilization else 6.5)))
+	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic or active_boss or active_civilization_hq else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_civilization or active_infrastructure else 6.5)))
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -2246,5 +2308,23 @@ func _smoke() -> void:
 					get_tree().quit(1)
 					return
 		print("STUDIO_CIVILIZATION_OK count=9")
+	if "--studio-infrastructure-smoke" in OS.get_cmdline_user_args():
+		if infrastructure_count!=9 or infrastructure_start<=0:
+			push_error("P4 infrastructure catalog unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(infrastructure_count):
+			source.select(infrastructure_start+i)
+			_rebuild()
+			if not active_infrastructure or view_a.stats.meshes<1 or (view_a.players.is_empty() != (i<2)):
+				push_error("P4 infrastructure preview missing")
+				get_tree().quit(1)
+				return
+			for player in view_a.players:
+				if not player.has_animation("Idle") or not player.is_playing():
+					push_error("P4 infrastructure idle unavailable")
+					get_tree().quit(1)
+					return
+		print("STUDIO_INFRASTRUCTURE_OK count=9")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
