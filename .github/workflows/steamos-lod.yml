@@ -29,3 +29,31 @@ jobs:
           python3 asset_pipeline/lod/publish.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA"
           python3 asset_pipeline/lod/publish.py --root "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/tower-lod-reuse.log"
           grep -F 'LOD_CATALOG_READY count=12' "$RUNNER_TEMP/tower-lod-reuse.log"
+      - name: Validate actual LOD benchmark workloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-lod-lab.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data"
+          export XDG_CONFIG_HOME="$work/config"
+          export XDG_CACHE_HOME="$work/cache"
+          timeout 120 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          for level in 0 1 2; do
+            timeout 180 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer res://Performance.tscn -- --lab-smoke --lab-batched "--lab-lod$level" "--lab-output=$work/lod$level.json" 2>&1 | tee "$work/lod$level.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/lod$level.log"; then exit 1; fi
+            python3 asset_pipeline/review/check_performance.py "$work/lod$level.json" --headless
+          done
+          python3 - "$work" <<'PY'
+          import json,sys,pathlib
+          reports=[json.loads((pathlib.Path(sys.argv[1])/f"lod{i}.json").read_text()) for i in range(3)]
+          for i,r in enumerate(reports):assert r["geometry_mode"]==f"lod{i}"
+          for a,b,c in zip(*(r["rows"] for r in reports)):
+              for k in ("instances","mesh_instances","material_surfaces","animation_players","batch_nodes"):
+                  assert a[k]==b[k]==c[k],k
+              assert a["source_triangles"]>b["source_triangles"]>c["source_triangles"]
+              print("LOD_LAB_TRIANGLES",a["instances"],a["source_triangles"],b["source_triangles"],c["source_triangles"])
+          print("LOD_LAB_PARITY_OK count=3")
+          PY
