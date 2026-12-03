@@ -1,0 +1,1735 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "id": "tower.arrow-tower.model",
+      "icon_id": "tower.arrow-tower.icon",
+      "display_name": "Arrow Tower",
+      "catalog": "reference-catalog",
+      "legacy_stem": "ref01_starter_A",
+      "variant": null,
+      "gameplay_binding": "tower/starter-projectile",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.arrow-tower.model.concept-b",
+      "icon_id": "tower.arrow-tower.icon.concept-b",
+      "display_name": "Arrow Tower",
+      "catalog": "reference-catalog",
+      "legacy_stem": "ref01_starter_B",
+      "variant": "concept-b",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.lumber-harvester.model",
+      "icon_id": "building.lumber-harvester.icon",
+      "display_name": "Lumber Harvester",
+      "catalog": "extraction-catalog",
+      "legacy_stem": "ref02_lumber",
+      "variant": null,
+      "gameplay_binding": "settlement/lumber",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.stone-mine.model",
+      "icon_id": "building.stone-mine.icon",
+      "display_name": "Stone Mine",
+      "catalog": "extraction-catalog",
+      "legacy_stem": "ref02_quarry",
+      "variant": null,
+      "gameplay_binding": "settlement/quarry",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.hq.model.t1",
+      "icon_id": "building.hq.icon.t1",
+      "display_name": "Hq",
+      "catalog": "landmark-catalog",
+      "legacy_stem": "ref03_hq",
+      "variant": "t1",
+      "gameplay_binding": "settlement/hq",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.raw-materials-warehouse.model",
+      "icon_id": "building.raw-materials-warehouse.icon",
+      "display_name": "Raw Materials Warehouse",
+      "catalog": "landmark-catalog",
+      "legacy_stem": "ref03_raw-warehouse",
+      "variant": null,
+      "gameplay_binding": "settlement/raw-warehouse",
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.scout.model",
+      "icon_id": "enemy.scout.icon",
+      "display_name": "Scout",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_scout",
+      "variant": null,
+      "gameplay_binding": "enemy/scout",
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.grass.model",
+      "icon_id": "environment.grass.icon",
+      "display_name": "Grass",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_grass",
+      "variant": null,
+      "gameplay_binding": "environment/grass",
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.dirt-path.model",
+      "icon_id": "environment.dirt-path.icon",
+      "display_name": "Dirt Path",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_path",
+      "variant": null,
+      "gameplay_binding": "environment/path",
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.vegetation.model",
+      "icon_id": "environment.vegetation.icon",
+      "display_name": "Vegetation",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_vegetation",
+      "variant": null,
+      "gameplay_binding": "environment/vegetation",
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.rock.model",
+      "icon_id": "environment.rock.icon",
+      "display_name": "Rock",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_rock",
+      "variant": null,
+      "gameplay_binding": "environment/rock",
+      "approval": "candidate"
+    },
+    {
+      "id": "deposit.wood.model",
+      "icon_id": "deposit.wood.icon",
+      "display_name": "Wood",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_wood",
+      "variant": null,
+      "gameplay_binding": "environment/wood",
+      "approval": "candidate"
+    },
+    {
+      "id": "deposit.stone.model",
+      "icon_id": "deposit.stone.icon",
+      "display_name": "Stone",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_stone",
+      "variant": null,
+      "gameplay_binding": "environment/stone",
+      "approval": "candidate"
+    },
+    {
+      "id": "deposit.copper.model",
+      "icon_id": "deposit.copper.icon",
+      "display_name": "Copper",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_copper",
+      "variant": null,
+      "gameplay_binding": "environment/copper",
+      "approval": "candidate"
+    },
+    {
+      "id": "deposit.iron.model",
+      "icon_id": "deposit.iron.icon",
+      "display_name": "Iron",
+      "catalog": "environment-catalog",
+      "legacy_stem": "ref04_iron",
+      "variant": null,
+      "gameplay_binding": "environment/iron",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.arrow-tower.model.study-mechanical",
+      "icon_id": "tower.arrow-tower.icon.study-mechanical",
+      "display_name": "Arrow Tower",
+      "catalog": "evolution-catalog",
+      "legacy_stem": "ref05_tower-mechanical",
+      "variant": "study-mechanical",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.arrow-tower.model.study-industrial",
+      "icon_id": "tower.arrow-tower.icon.study-industrial",
+      "display_name": "Arrow Tower",
+      "catalog": "evolution-catalog",
+      "legacy_stem": "ref05_tower-industrial",
+      "variant": "study-industrial",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.lumber-harvester.model.study-mechanical",
+      "icon_id": "building.lumber-harvester.icon.study-mechanical",
+      "display_name": "Lumber Harvester",
+      "catalog": "evolution-catalog",
+      "legacy_stem": "ref05_lumber-mechanical",
+      "variant": "study-mechanical",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.lumber-harvester.model.study-industrial",
+      "icon_id": "building.lumber-harvester.icon.study-industrial",
+      "display_name": "Lumber Harvester",
+      "catalog": "evolution-catalog",
+      "legacy_stem": "ref05_lumber-industrial",
+      "variant": "study-industrial",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.tower-research-center.model",
+      "icon_id": "building.tower-research-center.icon",
+      "display_name": "Tower Research Center",
+      "catalog": "civic-catalog",
+      "legacy_stem": "a04_tower-research",
+      "variant": null,
+      "gameplay_binding": "settlement/tower-research",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.commander-control-center.model",
+      "icon_id": "building.commander-control-center.icon",
+      "display_name": "Commander Control Center",
+      "catalog": "civic-catalog",
+      "legacy_stem": "a04_commanders",
+      "variant": null,
+      "gameplay_binding": "settlement/commanders",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.copper-mine.model",
+      "icon_id": "building.copper-mine.icon",
+      "display_name": "Copper Mine",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_copper-mine",
+      "variant": null,
+      "gameplay_binding": "settlement/copper-mine",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.iron-mine.model",
+      "icon_id": "building.iron-mine.icon",
+      "display_name": "Iron Mine",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_iron-mine",
+      "variant": null,
+      "gameplay_binding": "settlement/iron-mine",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.processed-materials-warehouse.model",
+      "icon_id": "building.processed-materials-warehouse.icon",
+      "display_name": "Processed Materials Warehouse",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_crafted-warehouse",
+      "variant": null,
+      "gameplay_binding": "settlement/crafted-warehouse",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.workshop.model",
+      "icon_id": "building.workshop.icon",
+      "display_name": "Workshop",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_workshop",
+      "variant": null,
+      "gameplay_binding": "settlement/workshop",
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.guard.model",
+      "icon_id": "enemy.guard.icon",
+      "display_name": "Guard",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_guard",
+      "variant": null,
+      "gameplay_binding": "enemy/guard",
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.mini-guardian.model",
+      "icon_id": "boss.mini-guardian.icon",
+      "display_name": "Mini Guardian",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_mini-guardian",
+      "variant": null,
+      "gameplay_binding": "enemy/mini-guardian",
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.final-guardian.model",
+      "icon_id": "boss.final-guardian.icon",
+      "display_name": "Final Guardian",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_final-guardian",
+      "variant": null,
+      "gameplay_binding": "enemy/final-guardian",
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.winged-scout.model",
+      "icon_id": "enemy.winged-scout.icon",
+      "display_name": "Winged Scout",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_winged-scout",
+      "variant": null,
+      "gameplay_binding": "enemy/winged-scout",
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.swift-flier.model",
+      "icon_id": "enemy.swift-flier.icon",
+      "display_name": "Swift Flier",
+      "catalog": "playtest-catalog",
+      "legacy_stem": "p0_swift-flier",
+      "variant": null,
+      "gameplay_binding": "enemy/swift-flier",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.heavy-ballista.model",
+      "icon_id": "tower.heavy-ballista.icon",
+      "display_name": "Heavy Ballista",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_heavy-ballista",
+      "variant": null,
+      "gameplay_binding": "tower/heavy-ballista",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.slowing-tower.model",
+      "icon_id": "tower.slowing-tower.icon",
+      "display_name": "Slowing Tower",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_slowing-tower",
+      "variant": null,
+      "gameplay_binding": "tower/slowing-tower",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.anti-air-tower.model",
+      "icon_id": "tower.anti-air-tower.icon",
+      "display_name": "Anti Air Tower",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_anti-air-tower",
+      "variant": null,
+      "gameplay_binding": "tower/anti-air-tower",
+      "approval": "candidate"
+    },
+    {
+      "id": "commander.starter-commander.model",
+      "icon_id": "commander.starter-commander.icon",
+      "display_name": "Starter Commander",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_starter-commander",
+      "variant": null,
+      "gameplay_binding": "tower/starter-commander",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.preview-dual.model",
+      "icon_id": "tower.preview-dual.icon",
+      "display_name": "Preview Dual",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_preview-dual",
+      "variant": null,
+      "gameplay_binding": "tower/preview-dual",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.preview-burn.model",
+      "icon_id": "tower.preview-burn.icon",
+      "display_name": "Preview Burn",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_preview-burn",
+      "variant": null,
+      "gameplay_binding": "tower/preview-burn",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.preview-poison.model",
+      "icon_id": "tower.preview-poison.icon",
+      "display_name": "Preview Poison",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_preview-poison",
+      "variant": null,
+      "gameplay_binding": "tower/preview-poison",
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.preview-slow.model",
+      "icon_id": "tower.preview-slow.icon",
+      "display_name": "Preview Slow",
+      "catalog": "combat-catalog",
+      "legacy_stem": "p0_preview-slow",
+      "variant": null,
+      "gameplay_binding": "tower/preview-slow",
+      "approval": "candidate"
+    },
+    {
+      "id": "building.mission-board.model",
+      "icon_id": "building.mission-board.icon",
+      "display_name": "Mission Board",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_mission-board",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.coal-mine.model",
+      "icon_id": "building.coal-mine.icon",
+      "display_name": "Coal Mine",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_coal-mine",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.oil-pump.model",
+      "icon_id": "building.oil-pump.icon",
+      "display_name": "Oil Pump",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_oil-pump",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.lumber-mill.model",
+      "icon_id": "building.lumber-mill.icon",
+      "display_name": "Lumber Mill",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_lumber-mill",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.stone-processing-plant.model",
+      "icon_id": "building.stone-processing-plant.icon",
+      "display_name": "Stone Processing Plant",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_stone-processing-plant",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.smelter.model",
+      "icon_id": "building.smelter.icon",
+      "display_name": "Smelter",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_smelter",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.manufacturing-plant.model",
+      "icon_id": "building.manufacturing-plant.icon",
+      "display_name": "Manufacturing Plant",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_manufacturing-plant",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.oil-refinery.model",
+      "icon_id": "building.oil-refinery.icon",
+      "display_name": "Oil Refinery",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_oil-refinery",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.liquid-storage-tank.model",
+      "icon_id": "building.liquid-storage-tank.icon",
+      "display_name": "Liquid Storage Tank",
+      "catalog": "settlement-expansion-catalog",
+      "legacy_stem": "p1_liquid-storage-tank",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "deposit.coal.model",
+      "icon_id": "deposit.coal.icon",
+      "display_name": "Coal",
+      "catalog": "deposit-catalog",
+      "legacy_stem": "p1_deposit_coal",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "deposit.oil.model",
+      "icon_id": "deposit.oil.icon",
+      "display_name": "Oil",
+      "catalog": "deposit-catalog",
+      "legacy_stem": "p1_deposit_oil",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.cannon-tower.model",
+      "icon_id": "tower.cannon-tower.icon",
+      "display_name": "Cannon Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_cannon-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.mortar-tower.model",
+      "icon_id": "tower.mortar-tower.icon",
+      "display_name": "Mortar Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_mortar-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.battle-ship.model",
+      "icon_id": "tower.battle-ship.icon",
+      "display_name": "Battle Ship",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_battle-ship",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.gun-tower.model",
+      "icon_id": "tower.gun-tower.icon",
+      "display_name": "Gun Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_gun-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.flamethrower-tower.model",
+      "icon_id": "tower.flamethrower-tower.icon",
+      "display_name": "Flamethrower Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_flamethrower-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.rocket-tower.model",
+      "icon_id": "tower.rocket-tower.icon",
+      "display_name": "Rocket Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_rocket-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.machine-gun.model",
+      "icon_id": "tower.machine-gun.icon",
+      "display_name": "Machine Gun",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_machine-gun",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.poison-tower.model",
+      "icon_id": "tower.poison-tower.icon",
+      "display_name": "Poison Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_poison-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.sniper-tower.model",
+      "icon_id": "tower.sniper-tower.icon",
+      "display_name": "Sniper Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_sniper-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.laser-tower.model",
+      "icon_id": "tower.laser-tower.icon",
+      "display_name": "Laser Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_laser-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.tesla-tower.model",
+      "icon_id": "tower.tesla-tower.icon",
+      "display_name": "Tesla Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_tesla-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.railgun-tower.model",
+      "icon_id": "tower.railgun-tower.icon",
+      "display_name": "Railgun Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_railgun-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.freezing-tower.model",
+      "icon_id": "tower.freezing-tower.icon",
+      "display_name": "Freezing Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_freezing-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.booster-tower.model",
+      "icon_id": "tower.booster-tower.icon",
+      "display_name": "Booster Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_booster-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.road-defense-tower.model",
+      "icon_id": "tower.road-defense-tower.icon",
+      "display_name": "Road Defense Tower",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_road-defense-tower",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "tower.coin-farm.model",
+      "icon_id": "tower.coin-farm.icon",
+      "display_name": "Coin Farm",
+      "catalog": "tower-expansion-catalog",
+      "legacy_stem": "p2_coin-farm",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.crawler.model",
+      "icon_id": "enemy.crawler.icon",
+      "display_name": "Crawler",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_crawler",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.giant-insect.model",
+      "icon_id": "enemy.giant-insect.icon",
+      "display_name": "Giant Insect",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_giant-insect",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.runner.model",
+      "icon_id": "enemy.runner.icon",
+      "display_name": "Runner",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_runner",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.wild-beast.model",
+      "icon_id": "enemy.wild-beast.icon",
+      "display_name": "Wild Beast",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_wild-beast",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.armored-beast.model",
+      "icon_id": "enemy.armored-beast.icon",
+      "display_name": "Armored Beast",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_armored-beast",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.raider.model",
+      "icon_id": "enemy.raider.icon",
+      "display_name": "Raider",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_raider",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.mechanical-walker.model",
+      "icon_id": "enemy.mechanical-walker.icon",
+      "display_name": "Mechanical Walker",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_mechanical-walker",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.armored-vehicle.model",
+      "icon_id": "enemy.armored-vehicle.icon",
+      "display_name": "Armored Vehicle",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_armored-vehicle",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.combat-robot.model",
+      "icon_id": "enemy.combat-robot.icon",
+      "display_name": "Combat Robot",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_combat-robot",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.advanced-combat-robot.model",
+      "icon_id": "enemy.advanced-combat-robot.icon",
+      "display_name": "Advanced Combat Robot",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_advanced-combat-robot",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.experimental-organism.model",
+      "icon_id": "enemy.experimental-organism.icon",
+      "display_name": "Experimental Organism",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_experimental-organism",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.energy-entity.model",
+      "icon_id": "enemy.energy-entity.icon",
+      "display_name": "Energy Entity",
+      "catalog": "ground-enemy-catalog",
+      "legacy_stem": "p3_energy-entity",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.flying-insect.model",
+      "icon_id": "enemy.flying-insect.icon",
+      "display_name": "Flying Insect",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_flying-insect",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.recon-drone.model",
+      "icon_id": "enemy.recon-drone.icon",
+      "display_name": "Recon Drone",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_recon-drone",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.combat-drone.model",
+      "icon_id": "enemy.combat-drone.icon",
+      "display_name": "Combat Drone",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_combat-drone",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.energy-drone.model",
+      "icon_id": "enemy.energy-drone.icon",
+      "display_name": "Energy Drone",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_energy-drone",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.large-flying-creature.model",
+      "icon_id": "enemy.large-flying-creature.icon",
+      "display_name": "Large Flying Creature",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_large-flying-creature",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.armored-aircraft.model",
+      "icon_id": "enemy.armored-aircraft.icon",
+      "display_name": "Armored Aircraft",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_armored-aircraft",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.assault-gunship.model",
+      "icon_id": "enemy.assault-gunship.icon",
+      "display_name": "Assault Gunship",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_assault-gunship",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "enemy.experimental-aircraft.model",
+      "icon_id": "enemy.experimental-aircraft.icon",
+      "display_name": "Experimental Aircraft",
+      "catalog": "air-enemy-catalog",
+      "legacy_stem": "p3_experimental-aircraft",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.giant-crawler.model",
+      "icon_id": "boss.giant-crawler.icon",
+      "display_name": "Giant Crawler",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_giant-crawler",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.armored-beast-alpha.model",
+      "icon_id": "boss.armored-beast-alpha.icon",
+      "display_name": "Armored Beast Alpha",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_armored-beast-alpha",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.heavy-mechanical-walker.model",
+      "icon_id": "boss.heavy-mechanical-walker.icon",
+      "display_name": "Heavy Mechanical Walker",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_heavy-mechanical-walker",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.experimental-guardian.model",
+      "icon_id": "boss.experimental-guardian.icon",
+      "display_name": "Experimental Guardian",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_experimental-guardian",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.colossal-insect.model",
+      "icon_id": "boss.colossal-insect.icon",
+      "display_name": "Colossal Insect",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_colossal-insect",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.mechanical-behemoth.model",
+      "icon_id": "boss.mechanical-behemoth.icon",
+      "display_name": "Mechanical Behemoth",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_mechanical-behemoth",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.war-machine.model",
+      "icon_id": "boss.war-machine.icon",
+      "display_name": "War Machine",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_war-machine",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "boss.energy-anomaly.model",
+      "icon_id": "boss.energy-anomaly.icon",
+      "display_name": "Energy Anomaly",
+      "catalog": "boss-catalog",
+      "legacy_stem": "p3_energy-anomaly",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.hq.model.t2",
+      "icon_id": "building.hq.icon.t2",
+      "display_name": "Hq",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_hq-t2",
+      "variant": "t2",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.hq.model.t3",
+      "icon_id": "building.hq.icon.t3",
+      "display_name": "Hq",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_hq-t3",
+      "variant": "t3",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.hq.model.t4",
+      "icon_id": "building.hq.icon.t4",
+      "display_name": "Hq",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_hq-t4",
+      "variant": "t4",
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.basic-generator.model",
+      "icon_id": "building.basic-generator.icon",
+      "display_name": "Basic Generator",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_basic-generator",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.oil-power-plant.model",
+      "icon_id": "building.oil-power-plant.icon",
+      "display_name": "Oil Power Plant",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_oil-power-plant",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.solar-panel-station.model",
+      "icon_id": "building.solar-panel-station.icon",
+      "display_name": "Solar Panel Station",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_solar-panel-station",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.wind-turbine.model",
+      "icon_id": "building.wind-turbine.icon",
+      "display_name": "Wind Turbine",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_wind-turbine",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.hydroelectric-power-plant.model",
+      "icon_id": "building.hydroelectric-power-plant.icon",
+      "display_name": "Hydroelectric Power Plant",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_hydroelectric-power-plant",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.fusion-reactor.model",
+      "icon_id": "building.fusion-reactor.icon",
+      "display_name": "Fusion Reactor",
+      "catalog": "civilization-catalog",
+      "legacy_stem": "p4_fusion-reactor",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "infrastructure.paved-road.model",
+      "icon_id": "infrastructure.paved-road.icon",
+      "display_name": "Paved Road",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_paved-road",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "infrastructure.bridge.model",
+      "icon_id": "infrastructure.bridge.icon",
+      "display_name": "Bridge",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_bridge",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "infrastructure.conveyor-belt.model",
+      "icon_id": "infrastructure.conveyor-belt.icon",
+      "display_name": "Conveyor Belt",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_conveyor-belt",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.worker-housing.model",
+      "icon_id": "building.worker-housing.icon",
+      "display_name": "Worker Housing",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_worker-housing",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.mech-workshop.model",
+      "icon_id": "building.mech-workshop.icon",
+      "display_name": "Mech Workshop",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_mech-workshop",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "building.drone-command.model",
+      "icon_id": "building.drone-command.icon",
+      "display_name": "Drone Command",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_drone-command",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "unit.worker.model",
+      "icon_id": "unit.worker.icon",
+      "display_name": "Worker",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_worker",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "unit.mech-vehicle.model",
+      "icon_id": "unit.mech-vehicle.icon",
+      "display_name": "Mech Vehicle",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_mech-vehicle",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "unit.settlement-drone.model",
+      "icon_id": "unit.settlement-drone.icon",
+      "display_name": "Settlement Drone",
+      "catalog": "infrastructure-catalog",
+      "legacy_stem": "p4_settlement-drone",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.hill.model",
+      "icon_id": "environment.hill.icon",
+      "display_name": "Hill",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_hill",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.river-straight.model",
+      "icon_id": "environment.river-straight.icon",
+      "display_name": "River Straight",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_river-straight",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.river-bend.model",
+      "icon_id": "environment.river-bend.icon",
+      "display_name": "River Bend",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_river-bend",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.path-intersection.model",
+      "icon_id": "environment.path-intersection.icon",
+      "display_name": "Path Intersection",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_path-intersection",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.natural-obstacle.model",
+      "icon_id": "environment.natural-obstacle.icon",
+      "display_name": "Natural Obstacle",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_natural-obstacle",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.grassland.model",
+      "icon_id": "environment.grassland.icon",
+      "display_name": "Grassland",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_grassland",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.temperate-forest.model",
+      "icon_id": "environment.temperate-forest.icon",
+      "display_name": "Temperate Forest",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_temperate-forest",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.mountainous-region.model",
+      "icon_id": "environment.mountainous-region.icon",
+      "display_name": "Mountainous Region",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_mountainous-region",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.desert.model",
+      "icon_id": "environment.desert.icon",
+      "display_name": "Desert",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_desert",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.frozen-region.model",
+      "icon_id": "environment.frozen-region.icon",
+      "display_name": "Frozen Region",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_frozen-region",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "environment.volcanic-region.model",
+      "icon_id": "environment.volcanic-region.icon",
+      "display_name": "Volcanic Region",
+      "catalog": "biome-catalog",
+      "legacy_stem": "p4_volcanic-region",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "collectible.commander-chest.model",
+      "icon_id": "collectible.commander-chest.icon",
+      "display_name": "Commander Chest",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_commander-chest",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "collectible.mod-chest.model",
+      "icon_id": "collectible.mod-chest.icon",
+      "display_name": "Mod Chest",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_mod-chest",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "collectible.commander-mod.model",
+      "icon_id": "collectible.commander-mod.icon",
+      "display_name": "Commander Mod",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_commander-mod",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "collectible.buried-commander-chest.model",
+      "icon_id": "collectible.buried-commander-chest.icon",
+      "display_name": "Buried Commander Chest",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_buried-commander-chest",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "collectible.buried-mod-chest.model",
+      "icon_id": "collectible.buried-mod-chest.icon",
+      "display_name": "Buried Mod Chest",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_buried-mod-chest",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "currency.coin.model",
+      "icon_id": "currency.coin.icon",
+      "display_name": "Coin",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_coin",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "currency.gem.model",
+      "icon_id": "currency.gem.icon",
+      "display_name": "Gem",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_gem",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "currency.key.model",
+      "icon_id": "currency.key.icon",
+      "display_name": "Key",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_key",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "currency.xp.model",
+      "icon_id": "currency.xp.icon",
+      "display_name": "Xp",
+      "catalog": "collectible-catalog",
+      "legacy_stem": "p5_xp",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.arrow.model",
+      "icon_id": "projectile.arrow.icon",
+      "display_name": "Arrow",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_arrow",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.cannonball.model",
+      "icon_id": "projectile.cannonball.icon",
+      "display_name": "Cannonball",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_cannonball",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.bullet.model",
+      "icon_id": "projectile.bullet.icon",
+      "display_name": "Bullet",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_bullet",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.sniper-round.model",
+      "icon_id": "projectile.sniper-round.icon",
+      "display_name": "Sniper Round",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_sniper-round",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.rocket.model",
+      "icon_id": "projectile.rocket.icon",
+      "display_name": "Rocket",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_rocket",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.missile.model",
+      "icon_id": "projectile.missile.icon",
+      "display_name": "Missile",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_missile",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.mortar-shell.model",
+      "icon_id": "projectile.mortar-shell.icon",
+      "display_name": "Mortar Shell",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_mortar-shell",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.electrical-arc.model",
+      "icon_id": "projectile.electrical-arc.icon",
+      "display_name": "Electrical Arc",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_electrical-arc",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.laser-beam.model",
+      "icon_id": "projectile.laser-beam.icon",
+      "display_name": "Laser Beam",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_laser-beam",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.railgun-projectile.model",
+      "icon_id": "projectile.railgun-projectile.icon",
+      "display_name": "Railgun Projectile",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_railgun-projectile",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.poison-projectile.model",
+      "icon_id": "projectile.poison-projectile.icon",
+      "display_name": "Poison Projectile",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_poison-projectile",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.freezing-projectile.model",
+      "icon_id": "projectile.freezing-projectile.icon",
+      "display_name": "Freezing Projectile",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_freezing-projectile",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.road-spikes.model",
+      "icon_id": "projectile.road-spikes.icon",
+      "display_name": "Road Spikes",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_road-spikes",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    },
+    {
+      "id": "projectile.mechanical-trap.model",
+      "icon_id": "projectile.mechanical-trap.icon",
+      "display_name": "Mechanical Trap",
+      "catalog": "projectile-catalog",
+      "legacy_stem": "p5_mechanical-trap",
+      "variant": null,
+      "gameplay_binding": null,
+      "approval": "candidate"
+    }
+  ],
+  "resource_icons": [
+    {
+      "id": "resource.wood.icon",
+      "legacy_id": "wood",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.stone.icon",
+      "legacy_id": "stone",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.copper-ore.icon",
+      "legacy_id": "copper-ore",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.iron-ore.icon",
+      "legacy_id": "iron-ore",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.coal.icon",
+      "legacy_id": "coal",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.crude-oil.icon",
+      "legacy_id": "crude-oil",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.silver.icon",
+      "legacy_id": "silver",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.gold.icon",
+      "legacy_id": "gold",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.platinum.icon",
+      "legacy_id": "platinum",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.charcoal.icon",
+      "legacy_id": "charcoal",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.copper-ingots.icon",
+      "legacy_id": "copper-ingots",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.iron-ingots.icon",
+      "legacy_id": "iron-ingots",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.sand.icon",
+      "legacy_id": "sand",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.cement-powder.icon",
+      "legacy_id": "cement-powder",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.wooden-planks.icon",
+      "legacy_id": "wooden-planks",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.copper-wire.icon",
+      "legacy_id": "copper-wire",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.iron-plates.icon",
+      "legacy_id": "iron-plates",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.glass.icon",
+      "legacy_id": "glass",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.bricks.icon",
+      "legacy_id": "bricks",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.rubber.icon",
+      "legacy_id": "rubber",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.concrete.icon",
+      "legacy_id": "concrete",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.refined-fuel.icon",
+      "legacy_id": "refined-fuel",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.gears.icon",
+      "legacy_id": "gears",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.wooden-pallets.icon",
+      "legacy_id": "wooden-pallets",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.circuit-boards.icon",
+      "legacy_id": "circuit-boards",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.steel.icon",
+      "legacy_id": "steel",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.plastic.icon",
+      "legacy_id": "plastic",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.silicon.icon",
+      "legacy_id": "silicon",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.electric-motors.icon",
+      "legacy_id": "electric-motors",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.batteries.icon",
+      "legacy_id": "batteries",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.processors.icon",
+      "legacy_id": "processors",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.sensors.icon",
+      "legacy_id": "sensors",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.control-modules.icon",
+      "legacy_id": "control-modules",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.carbon-fiber.icon",
+      "legacy_id": "carbon-fiber",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.ai-control-modules.icon",
+      "legacy_id": "ai-control-modules",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.superconductors.icon",
+      "legacy_id": "superconductors",
+      "catalog": "resource-icon-catalog"
+    },
+    {
+      "id": "resource.energy-cores.icon",
+      "legacy_id": "energy-cores",
+      "catalog": "resource-icon-catalog"
+    }
+  ],
+  "effects": [
+    {
+      "id": "effect.muzzle-flash.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.projectile-trails.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.physical-impact.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.small-explosion.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.large-explosion.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.energy-explosion.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.smoke.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.burning.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.poison.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.slowing.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.freezing.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.electrical.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.shield.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.regeneration.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.booster-aura.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.armor-reduction.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.enemy-defeat.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.boss-defeat.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.hq-damage.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.hq-destruction.sprite",
+      "catalog": "combat-effect-catalog"
+    },
+    {
+      "id": "effect.coin-drop.sprite",
+      "catalog": "combat-effect-catalog"
+    }
+  ],
+  "gameplay_aliases": [
+    {
+      "binding": "settlement/expedition-hq",
+      "target": "building.hq.model.t1",
+      "status": "provisional reuse; actual handoff alias expedition-hq->hq"
+    }
+  ]
+}
