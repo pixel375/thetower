@@ -51,3 +51,8 @@ Verified prior native run 46994883068 (207636d2) succeeded on both platforms. Ad
 ## M04.03 development pass 6 — wave intelligence and tower selection usability
 
 Verified 46995797129 on 3702247d, both native platforms. Replace next-only battle composition with compact current remaining (active plus not yet spawned) and next-wave compositions; preparation lists scheduled enemies, final active encounter retains remaining counts, terminal clears composition. Advisory distinguishes available anti-air loadout without deployed air defense from no air-capable loadout, and clears when an air-capable tower is placed. Advisory only; no new entry or wave gate. Add role tooltips on tower construction buttons. Native smoke exercises mixed flight, deployment/sale, current/next display and final-wave display. No gameplay or unlock balancing changes. CI pending; physical screen layout and controller playtest outstanding.
+
+
+## M04.03 development pass 7 — localization regression repair
+
+Workflow 46996825629 on d7d1c249 failed at the strict bootstrap translation audit on both platforms (unused keys expedition.air_research_advice and expedition.upcoming, caused by dynamic Tr arguments). Use explicit literal Tr calls in both conditional branches; retain exact key-set validation. Extend native smoke to cover a loadout without air capability as well as the previous owned anti-air fixture. No gameplay or economy changes. Native rerun pending; do not advance milestone until verified.

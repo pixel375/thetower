@@ -1429,9 +1429,20 @@ public partial class Main : Control
             for(int i=0;i<10;i++) airSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"winged-scout"),new(12,"guard")}));
             airSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));
             var airSmokePlan=new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.StarterTierTwo.Enemies.Values,airSmokeWaves);
+            world.SetWorldInteraction(false);
+            var noAirView=new ExpeditionView();
+            noAirView.ConfigureDefenseSmoke(airSmokePlan);
+            AddChild(noAirView);
+            if(!noAirView.CompositionText.Contains(Tr("expedition.upcoming")) ||
+                !noAirView.CompositionText.Contains(Tr("expedition.air_research_advice")) ||
+                noAirView.CompositionText.Contains(Tr("expedition.air_deploy_advice")))
+            {
+                GD.PushError("Mixed wave intelligence missing-air-loadout smoke failed.");
+                GetTree().Quit(1);return;
+            }
+            RemoveChild(noAirView);noAirView.QueueFree();
             var airView=new ExpeditionView();
             airView.ConfigureDefenseSmoke(airSmokePlan,BattleTowerCatalog.AntiAir.Id);
-            world.SetWorldInteraction(false);
             AddChild(airView);
             if(!airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
                 !airView.CompositionText.Contains(Tr("expedition.enemy_winged")+" × 1") ||

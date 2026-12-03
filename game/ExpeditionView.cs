@@ -713,16 +713,16 @@ public partial class ExpeditionView : Control
                 return groups.Length==0?Tr("expedition.no_remaining"):string.Join(" · ",groups);
             }
             bool activeWave=Run.Phase==ExpeditionPhase.Active;
-            composition.Text=Tr(activeWave?"expedition.remaining":"expedition.upcoming")+"\n"+Describe(remaining);
+            composition.Text=(activeWave?Tr("expedition.remaining"):Tr("expedition.upcoming"))+"\n"+Describe(remaining);
             var next=activeWave && Run.EncounterIndex+1<Run.Plan.Encounters.Count
                 ?Run.Plan.Encounters[Run.EncounterIndex+1].Spawns.Select(s=>s.EnemyId).ToArray():Array.Empty<string>();
             if(next.Length>0) composition.Text+="\n"+Tr("expedition.next_wave")+"\n"+Describe(next);
             bool flight=remaining.Concat(next).Any(id=>Run.Plan.Enemies[id].Movement!=EnemyMovement.Ground);
             bool deployedAir=Run.Towers.Any(t=>BattleTowerCatalog.Find(t.TypeId)?.TargetsAir==true);
             if(flight && !deployedAir)
-                composition.Text+="\n"+Tr(Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id)
+                composition.Text+="\n"+(Run.HasTowerInLoadout(BattleTowerCatalog.AntiAir.Id)
                     || Run.HasTowerInLoadout(BattleTowerCatalog.DualPurpose.Id)
-                    ?"expedition.air_deploy_advice":"expedition.air_research_advice");
+                    ?Tr("expedition.air_deploy_advice"):Tr("expedition.air_research_advice"));
         }
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
         bool terminal=Run.IsTerminal;
