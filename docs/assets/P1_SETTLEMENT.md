@@ -6,3 +6,6 @@ Nine original model recipes in asset_pipeline/settlement_expansion: Mission Boar
 Local settlement-expansion-catalog, immutable validated GLBs plus editable Blender source, 256px normal and 64px icon. Native sampled bounds/anchors and actual animation imports, Studio v0.19. Original P0 assets and package unchanged. Remaining P1: Coal and Oil natural deposits; evaluate explicit mapping of processed warehouse, no duplicate model required unless design changes. Next P2 remaining tower types; no upgrade variants yet. No release-art approval, no gameplay integration implied.
 
 Native run 47042284521; confirm successful completion before claiming availability.
+
+## Verified building delivery and deposit follow-up
+Run 47042284521/job 144033352764 passed all nine buildings, native import/animation and Studio playback. Generation 682a3eab9670823029b00d50e1aa14ef7d415ff3458cc6100a293d5cd8db7d36. P1.02 adds two original static deposit props: coal (irregular exposed black coal seams in shale) and oil (low glossy seep with irregular earth rim). Separate deposit-catalog; existing REF04 and P0 package unchanged. 1x1 visual envelope only, no richness, unlock or placement rules. Studio v0.20 displays both. Native run 47043954729 pending; initial workflow marker corrected before confirmation. Next P2 tower base collection.
