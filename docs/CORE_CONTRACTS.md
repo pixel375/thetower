@@ -25,3 +25,6 @@ SettlementPower computes an integer capacity ledger with renewable-first dispatc
 
 
 PowerFuelDispatch is a pure projected single-second fuel ledger. Stable ID order, shared opening fuel, optional protected stock, actual residual load only. Whole-unit debit plus bounded generator-local unused fuel equivalent preserves exact cumulative fuel accounting; no grid storage. Projected inventory and credit changes must later be committed atomically with production. Rates/dispatch order provisional; no live caller or schema change.
+
+
+IndustrialPowerAdmission is an isolated conservative preflight. Existing whole-batch allocation selects feasible potential candidates, protects exact selected ingredients plus external reserves, and requests power only for selected powered candidates. Fuel dispatch uses opening inventory; no manufactured output or hypothetical fairness credit commits. Returned reserves are ephemeral. This is not yet the final G-09 cross-class allocation or live production reducer.

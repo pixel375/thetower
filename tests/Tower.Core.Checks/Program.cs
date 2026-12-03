@@ -3126,5 +3126,76 @@ Throws<ArgumentException>(()=>PowerFuelDispatch.Plan(dispatchStock,powerDemands,
     new[]{new FuelGenerator(1,"coal",10,10,10)}),"invalid prepaid credit rejected");
 Throws<ArgumentException>(()=>PowerFuelDispatch.Plan(dispatchStock,powerDemands,0,coalGenerators,
     new Dictionary<string,long>{{"coal",-1}}),"negative reserve rejected");
+// Conservative shared-stock admission: actual authored recipe descriptors,
+// synthetic isolated stock and power demands. No live settlement mutations.
+var admissionStock=SettlementInventory.CreateNew().TryBatch([], [new("copper",4),new("iron",2),new("coal",3)])!;
+var copperCandidate=new IndustrialPowerCandidate(new ManufacturingBatchDemand(11,
+    SettlementManufacturing.CopperRecipe,ProductionMode.Continuous,0),40);
+var ironCandidate=new IndustrialPowerCandidate(new ManufacturingBatchDemand(12,
+    SettlementManufacturing.IronRecipe,ProductionMode.Continuous,0),40);
+var admissionGenerator=new FuelGenerator(20,"coal",100,40);
+var sharedPower=IndustrialPowerAdmission.Plan(admissionStock,new[]{copperCandidate,ironCandidate},
+    0,new[]{admissionGenerator});
+Equal("11,12",string.Join(",",sharedPower.AdmittedIds),"both feasible batches admitted");
+Equal(2L,sharedPower.ProtectedInputs["coal"],"both recipe fuel inputs protected");
+Equal(4L,sharedPower.ProtectedInputs["copper"]+sharedPower.ProtectedInputs["iron"],"all recipe ore protected");
+Equal(80L,sharedPower.Fuel.Delivery.Demand,"eligible powered demand");
+Equal(40L,sharedPower.Fuel.Delivery.Served,"only unreserved coal dispatched");
+Equal(500000,sharedPower.Fuel.Delivery.Efficiency,"shared fuel shortage proportion");
+Equal(2L,sharedPower.Fuel.ProjectedInventory.Get("coal").Quantity,"ingredients remain after fuel debit");
+Equal(4L,sharedPower.Fuel.ProjectedInventory.Get("copper").Quantity,"admission does not consume recipe inputs");
+Equal(0L,sharedPower.Fuel.ProjectedInventory.Get("copper-ingot").Quantity,"admission does not grant hypothetical output");
+Equal(3L,admissionStock.Get("coal").Quantity,"opening stock immutable");
+var sharedPowerReverse=IndustrialPowerAdmission.Plan(admissionStock,new[]{ironCandidate,copperCandidate},
+    0,new[]{admissionGenerator});
+Equal(true,sharedPower.AdmittedIds.SequenceEqual(sharedPowerReverse.AdmittedIds),"admission ordering deterministic");
+Equal(sharedPower.Fuel.Delivery,sharedPowerReverse.Fuel.Delivery,"power ordering deterministic");
+var sharedRenew=IndustrialPowerAdmission.Plan(admissionStock,new[]{copperCandidate,ironCandidate},
+    80,new[]{admissionGenerator});
+Equal(0,sharedRenew.Fuel.Debits.Count,"renewables avoid shared fuel consumption");
+Equal(1000000,sharedRenew.Fuel.Delivery.Efficiency,"renewables restore full power");
+var sharedReserved=IndustrialPowerAdmission.Plan(admissionStock,new[]{copperCandidate,ironCandidate},
+    0,new[]{admissionGenerator},inputReserves:new Dictionary<string,long>{{"coal",1}});
+Equal(3L,sharedReserved.ProtectedInputs["coal"],"external reserve plus recipe inputs");
+Equal(0L,sharedReserved.Fuel.Delivery.Served,"no burn into protected stock");
+Equal(3L,sharedReserved.Fuel.ProjectedInventory.Get("coal").Quantity,"protected fuel remains");
+var sharedBlocked=IndustrialPowerAdmission.Plan(admissionStock.WithCapacity("copper-ingot",0),
+    new[]{copperCandidate,ironCandidate with {RequiredPower=0}},0,new[]{admissionGenerator});
+Equal("12",string.Join(",",sharedBlocked.AdmittedIds),"full-output candidate excluded");
+Equal("11",string.Join(",",sharedBlocked.DeferredIds),"blocked candidate deferred");
+Equal(0L,sharedBlocked.Fuel.Delivery.Demand,"ordinary admission requests no power");
+Equal(0,sharedBlocked.Fuel.Debits.Count,"blocked and ordinary work consume no generator fuel");
+Equal(1L,sharedBlocked.ProtectedInputs["coal"],"only feasible batch protected");
+var pausedCopper=copperCandidate with {Batch=copperCandidate.Batch with {Mode=ProductionMode.Paused}};
+var missingPower=IndustrialPowerAdmission.Plan(SettlementInventory.CreateNew(),
+    new[]{pausedCopper,ironCandidate},0,new[]{admissionGenerator});
+Equal(0,missingPower.AdmittedIds.Count,"paused and missing-input candidates excluded");
+Equal(0L,missingPower.Fuel.Delivery.Demand,"no power for ineligible operations");
+Equal(0,missingPower.ProtectedInputs.Count,"no ingredients reserved for blocked operations");
+var scarceCoal=admissionStock.TryBatch([new("coal",2)],[])!;
+var scarcePower=IndustrialPowerAdmission.Plan(scarceCoal,new[]{copperCandidate,ironCandidate},
+    0,new[]{admissionGenerator},cursor:11);
+Equal("12",string.Join(",",scarcePower.AdmittedIds),"scarce manufacturing inputs use existing rotating allocation");
+Equal(0L,scarcePower.Fuel.Delivery.Served,"cannot burn the admitted batch's last ingredient");
+Equal(1L,scarcePower.Fuel.ProjectedInventory.Get("coal").Quantity,"blackout retains recovery input");
+var circularStock=SettlementInventory.CreateNew().AddWarehouseCapacity(MaterialCategory.Liquid,8)
+    .TryBatch([], [new("oil",2)])!;
+var poweredRefinery=new IndustrialPowerCandidate(new ManufacturingBatchDemand(31,
+    SettlementManufacturing.FuelRecipe,ProductionMode.Continuous,0),40);
+var circularPower=IndustrialPowerAdmission.Plan(circularStock,new[]{poweredRefinery},
+    0,new[]{new FuelGenerator(32,"refined-fuel",40,40)});
+Equal(40L,circularPower.Fuel.Delivery.Demand,"powered refinery eligible for demand");
+Equal(0L,circularPower.Fuel.Delivery.Served,"hypothetical fuel cannot power its own manufacture");
+Equal(0L,circularPower.Fuel.ProjectedInventory.Get("refined-fuel").Quantity,"no circular stock grant");
+var ordinaryRefinery=IndustrialPowerAdmission.Plan(circularStock,
+    new[]{poweredRefinery with {RequiredPower=0}},0,new[]{new FuelGenerator(32,"refined-fuel",40,40)});
+Equal("31",string.Join(",",ordinaryRefinery.AdmittedIds),"unpowered recovery chain can be admitted");
+Equal(0L,ordinaryRefinery.Fuel.Delivery.Demand,"recovery chain not electricity dependent");
+Throws<ArgumentException>(()=>IndustrialPowerAdmission.Plan(admissionStock,
+    new[]{copperCandidate with {RequiredPower=-1}},0,new[]{admissionGenerator}),"negative demand rejected");
+Throws<ArgumentException>(()=>IndustrialPowerAdmission.Plan(admissionStock,
+    new[]{copperCandidate,copperCandidate},0,new[]{admissionGenerator}),"duplicate manufacturing candidate rejected");
+Throws<ArgumentException>(()=>IndustrialPowerAdmission.Plan(admissionStock,
+    new[]{copperCandidate},0,new[]{admissionGenerator with {FacilityId=11}}),"overlapping generator and operation ID rejected");
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
