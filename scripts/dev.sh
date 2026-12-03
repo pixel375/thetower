@@ -41,8 +41,10 @@ EOF
   binary="$root/dist/linux/TheTower.x86_64"
   test -x "$binary"
   if [[ "$mode" == playtest-smoke ]]; then
-    output="$(timeout 30s "$binary" --headless --quit-after 120 -- --smoke-test 2>&1)"
+    status=0
+    output="$(timeout 30s "$binary" --headless --quit-after 120 -- --smoke-test 2>&1)" || status=$?
     printf '%s\n' "$output"
+    ((status == 0))
     grep -q TOWER_BOOTSTRAP_SMOKE_OK <<< "$output"
     echo TOWER_STEAMOS_PLAYTEST_NATIVE_OK
     exit 0
@@ -65,8 +67,10 @@ elif ((import_status != 0)); then
 fi
 dotnet build "$root/game/Tower.Game.csproj" --configuration Debug
 if [[ "$mode" == smoke ]]; then
-  output="$("$godot" --headless --path "$root/game" --quit-after 120 -- --smoke-test 2>&1)"
+  status=0
+  output="$("$godot" --headless --path "$root/game" --quit-after 120 -- --smoke-test 2>&1)" || status=$?
   printf '%s\n' "$output"
+  ((status == 0))
   grep -q 'TOWER_BOOTSTRAP_SMOKE_OK' <<< "$output"
 elif [[ "$mode" == export ]]; then
   mkdir -p "$root/dist/linux"

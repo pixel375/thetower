@@ -121,3 +121,8 @@ Owner's installed launcher stopped on local changes after the initial import fai
 ## M04.03 development pass 20 — playtest feedback: expedition results screen
 
 Owner confirmed game runs on SteamOS and reported no victory screen after final boss, with placeholder art unacceptable long-term. Keep asset development separate; implement centered terminal result overlay for completed, failed and withdrawn runs. Show actual completed encounter count, HQ health, banked rewards, victory bonus and total secured, no payout from UI; return to settlement, local report export and save/exit. Hide world input and focus return control. Restore results on terminal reentry; no endless continuation implemented in prototype and no new reward/balance/save rules. Add native smoke for real tower kills through a reward-enabled small deterministic final encounter fixture, withdrawal, defeat, terminal reentry and return signal. Full authored campaign and recovery remain covered by existing tests. Owner feedback is not explicit M04 acceptance; physical UI and visual review pending. New CI pending.
+
+
+## M04.03 development pass 21 — result screen build repair
+
+Native run 47040301503 on c7424f18 failed compilation on both platforms: new defeat-screen fixture called internal HeadquartersCombatSnapshot.Legacy from game assembly (CS0117). Use the public ExpeditionRun maximumHealth constructor argument instead; retain the one-health defeat fixture and all victory/withdrawal checks. Improve Linux editor/native playtest smoke output to always emit captured logs before rejecting nonzero process status (previous errexit could hide failing assertions). No behavior, art, economy or save changes. New native verification pending; do not advance scope until terminal result tests pass.

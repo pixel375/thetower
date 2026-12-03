@@ -1750,7 +1750,7 @@ public partial class Main : Control
                 resultRun.BankedRewards+resultRun.CompletionRewards!=expectedTotal)
             {GD.PushError("Terminal result reopen failed.");GetTree().Quit(1);return;}
             RemoveChild(reopenedResult);reopenedResult.QueueFree();
-            var defeatRun=new ExpeditionRun(resultPlan,headquarters:HeadquartersCombatSnapshot.Legacy(1),previewRewards:true);
+            var defeatRun=new ExpeditionRun(resultPlan,maximumHealth:1,previewRewards:true);
             var defeatView=new ExpeditionView();
             defeatView.ConfigureOwnedRun(defeatRun);
             AddChild(defeatView);
