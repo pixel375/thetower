@@ -131,6 +131,7 @@ public partial class ExpeditionView : Control
     private readonly Dictionary<long,P0Visual> towerArt=new(),enemyArt=new();
     private readonly Dictionary<long,Label3D> towerStars=new();
     public int TowerStarCount(long id)=>towerStars.TryGetValue(id,out var label)&&label.Visible?label.Text.Length:0;
+    public bool VerifyTowerAim(long id)=>towerArt.TryGetValue(id,out var art)&&art.VerifyStationaryAim();
     private readonly List<Sprite3D> muzzleSprites=new(),impactSprites=new();
     public int RenderedTowers => towerNodes.Count;
     public string CoinText => coins.Text;
@@ -519,34 +520,41 @@ public partial class ExpeditionView : Control
             terrain.AddChild(root);
             towerNodes.Add(tower.Id, root);
             if(P0Art.Attach(root,"tower",tower.TypeId,Vector3.Zero,1.1f,1.5f) is P0Visual art)
-                towerArt[tower.Id]=art;
+            {
+                towerArt[tower.Id]=art;art.Speed(Run.Speed);
+            }
             else
             {
             Box(root,new(0,.15f,0),new(1.1f,.3f,1.1f),new Color("#455960"));
+            var aim=new Node3D {Position=new Vector3(0,.7f,0)};
+            root.AddChild(aim);
+            MeshInstance3D Attachment(Vector3 pos,Vector3 size,Color color)=>
+                Box(aim,pos-new Vector3(0,.7f,0),size,color);
             if(tower.TypeId==BattleTowerCatalog.Ballista.Id)
             {
                 Box(root,new(0,.45f,0),new(.82f,.48f,.82f),new Color("#946f49"));
-                Box(root,new(0,.93f,0),new(.32f,.5f,1.04f),new Color("#8e9d9c"));
-                Box(root,new(0,1.1f,-.3f),new(1.3f,.16f,.24f),new Color("#795633"));
+                Attachment(new(0,.93f,0),new(.32f,.5f,1.04f),new Color("#8e9d9c"));
+                Attachment(new(0,1.1f,-.3f),new(1.3f,.16f,.24f),new Color("#795633"));
             }
             else if(tower.TypeId==BattleTowerCatalog.AntiAir.Id)
             {
                 Box(root,new(0,.45f,0),new(.8f,.5f,.8f),new Color("#696e55"));
-                Box(root,new(0,.93f,0),new(.6f,.4f,.6f),new Color("#a6ae77"));
+                Attachment(new(0,.93f,0),new(.6f,.4f,.6f),new Color("#a6ae77"));
                 for(int i=-1;i<=1;i+=2)
-                    Box(root,new(i*.25f,1.25f,-.13f),new(.18f,.6f,.22f),new Color("#48595b")).RotationDegrees=new Vector3(-30,0,0);
+                    Attachment(new(i*.25f,1.25f,-.13f),new(.18f,.6f,.22f),new Color("#48595b")).RotationDegrees=new Vector3(-30,0,0);
             }
             else if(tower.TypeId==BattleTowerCatalog.Slowing.Id)
             {
                 Box(root,new(0,.45f,0),new(.8f,.5f,.8f),new Color("#537180"));
-                Box(root,new(0,.91f,0),new(.55f,.45f,.55f),new Color("#70b5d3"));
-                Box(root,new(0,1.23f,0),new(.18f,.22f,.18f),new Color("#c3e8ee"));
+                Attachment(new(0,.91f,0),new(.55f,.45f,.55f),new Color("#70b5d3"));
+                Attachment(new(0,1.23f,0),new(.18f,.22f,.18f),new Color("#c3e8ee"));
             }
             else
             {
                 Box(root,new(0,.65f,0),new(.72f,.75f,.72f),new Color(tower.TypeId==StarterCommander.Id?"#c6a862":"#b4b7a8"));
-                Box(root,new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
+                Attachment(new(0,1.1f,-.12f),new(.24f,.24f,.8f),new Color("#465c69"));
             }
+            towerArt[tower.Id]=new P0Visual(root,Array.Empty<AnimationPlayer>(),aim);
             }
         towerStars.Add(tower.Id,TierStars.Create(root,1.8f,TierStars.TowerTier(tower.Tiers)));
     }

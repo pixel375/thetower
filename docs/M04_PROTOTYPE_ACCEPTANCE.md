@@ -178,3 +178,8 @@ Windows run 47157897167 on a0fffff0 passed 10,538 assertions, native startup/exp
 ## M04.03 — visual tier stars
 
 Run 47158649419 on 03c85aa6 passed both native platforms, 10,612 assertions, P0/P1/P2 imports and save recovery. Replace temporary upgrade meshes with billboard stars for ordinary buildings/towers. Provisional convention: actual purchased building nodes and highest applied tower branch, no stars until an upgrade is applied. Exact branches remain in inspection. HQ era indicators deferred. No new model variants, mechanics or save fields. Native smoke exercises paid upgrades, rejection, relocation, scene reconstruction, demolition/sale and 5-2-0. CI pending; glyph readability requires manual review. P4 does not block development.
+
+
+## M04.03 — tier-star QC and stationary tower foundation
+
+Run 47159899920 failed both editor smokes on invalid owned expedition fixture: ConfigureOwnedRun requires RewardPreviewEnabled. Correct fixture to explicitly set previewRewards:true; actual gameplay untouched. Owner requires fixed tower base and only rotating weapon attachment. Source P0 reference/combat models already provide aim_pivot with recoil_slide descendants. Use named imported aim node (never full tower root), convert target world direction to pivot parent coordinates, keep enemy full-body yaw unchanged. Missing socket warns and stays stationary. Fallback primitives separate fixed foundation/support from turning attachment. Newly placed imported tower animation speed follows current run. Native smoke checks fixed mesh global transforms and attachment movement on actual starter model/fallback, plus star lifecycle. CI pending; verify actual visual orientation and all remaining tower attachment assets later. No gameplay/save changes.

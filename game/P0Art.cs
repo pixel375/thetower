@@ -136,7 +136,12 @@ internal static class P0Art
             }
             var fit=new Node3D {Scale=scale,Position=new Vector3(-(lo.X+hi.X)*.5f*scale.X,-lo.Y*scale.Y,-(lo.Z+hi.Z)*.5f*scale.Z)};
             pivot.AddChild(fit);fit.AddChild(model);parent.AddChild(pivot);
-            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray());
+            // Only the weapon attachment may turn. Never fall back to yawing
+            // the imported tower root when an authored aim socket is missing.
+            var aim=group=="tower"?Walk(model).OfType<Node3D>()
+                .FirstOrDefault(n=>n!=model && n.Name.ToString()=="aim_pivot"):null;
+            if(group=="tower" && aim==null) GD.PushWarning("P0_ART missing aim_pivot "+key+"; tower remains stationary");
+            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy");
             visual.State("Idle");
             attached.Add(key);AttachedCount++;return visual;
         }
@@ -182,10 +187,13 @@ internal sealed class P0Visual
 {
     public Node3D Pivot {get;}
     private readonly AnimationPlayer[] players;
+    private readonly Node3D? aim;
+    private readonly Vector3 restRotation;
     private string state="Idle";
-    public P0Visual(Node3D pivot,AnimationPlayer[] players)
+    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false)
     {
-        Pivot=pivot;this.players=players;
+        Pivot=pivot;this.players=players;aim=rotateWhole?pivot:aimNode;
+        restRotation=aim?.Rotation??Vector3.Zero;
         foreach(var player in players) player.AnimationFinished+=_=>Play(player,state);
     }
     private static void Play(AnimationPlayer player,string clip)
@@ -209,8 +217,43 @@ internal sealed class P0Visual
     }
     public void Aim(Vector3 direction)
     {
-        if(direction.X*direction.X+direction.Z*direction.Z>.000001f)
-            Pivot.Rotation=new Vector3(0,Mathf.Atan2(-direction.X,-direction.Z),0);
+        if(aim==null || direction.X*direction.X+direction.Z*direction.Z<=.000001f)return;
+        // Convert world heading to the aim node parent's local space.
+        var horizontal=new Vector3(direction.X,0,direction.Z);
+        var local=aim.GetParent() is Node3D parent?parent.GlobalTransform.Basis.Inverse()*horizontal:horizontal;
+        if(local.X*local.X+local.Z*local.Z>.000001f)
+            aim.Rotation=new Vector3(restRotation.X,Mathf.Atan2(-local.X,-local.Z),restRotation.Z);
+    }
+    // Native smoke verifies actual stationary mesh transforms, not only root.
+    public bool VerifyStationaryAim()
+    {
+        if(aim==null || aim==Pivot || !Pivot.IsAncestorOf(aim))return false;
+        var fixedMeshes=new List<MeshInstance3D>();var movingMeshes=new List<MeshInstance3D>();
+        void Collect(Node node)
+        {
+            if(node is MeshInstance3D mesh)
+            {
+                if(aim.IsAncestorOf(mesh))movingMeshes.Add(mesh);
+                else fixedMeshes.Add(mesh);
+            }
+            foreach(Node child in node.GetChildren())Collect(child);
+        }
+        Collect(Pivot);
+        if(fixedMeshes.Count==0 || movingMeshes.Count==0)return false;
+        var fixedBefore=fixedMeshes.Select(x=>x.GlobalTransform).ToArray();
+        var rootBefore=Pivot.GlobalTransform;
+        var saved=aim.Rotation;
+        try
+        {
+            Aim(Vector3.Forward);
+            var first=movingMeshes.Select(x=>x.GlobalTransform).ToArray();
+            Aim(Vector3.Right);
+            var second=movingMeshes.Select(x=>x.GlobalTransform).ToArray();
+            return Pivot.GlobalTransform==rootBefore &&
+                fixedMeshes.Select(x=>x.GlobalTransform).SequenceEqual(fixedBefore) &&
+                !first.SequenceEqual(second);
+        }
+        finally{aim.Rotation=saved;}
     }
     public void Speed(float value)
     {foreach(var player in players) player.SpeedScale=value;}

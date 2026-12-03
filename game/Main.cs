@@ -1823,11 +1823,14 @@ public partial class Main : Control
             RemoveChild(reopenedStars);reopenedStars.QueueFree();
             var tierRun=new ExpeditionRun(ExpeditionPlan.Starter,
                 permanentTierSnapshot:new System.Collections.Generic.Dictionary<string,TowerTiers>
-                    {[BattleTowerCatalog.Starter.Id]=new(5,5,5)});
+                    {[BattleTowerCatalog.Starter.Id]=new(5,5,5)},previewRewards:true);
             var tierView=new ExpeditionView();tierView.ConfigureOwnedRun(tierRun);AddChild(tierView);
             starOk &= tierView.PlaceTower(new BattlefieldPoint(3000,6000))==TowerPlacementResult.Allowed;
             long tierTower=tierRun.Towers.Single().Id;
             starOk &= tierView.TowerStarCount(tierTower)==0;
+            if(!tierView.VerifyTowerAim(tierTower))
+            {GD.PushError("Tower foundation stationary attachment aim smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_STATIONARY_BASE_AIM_OK");
             for(int i=0;i<2;i++)
                 starOk &= tierView.UpgradeTower(tierTower,1)==TowerUpgradeResult.Allowed && tierView.TowerStarCount(tierTower)==i+1;
             for(int i=0;i<5;i++)

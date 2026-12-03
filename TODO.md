@@ -1024,3 +1024,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - [ ] Replace temporary upgrade mesh markers with compact above-entity tier stars, using actual attained state, including restoration/upgrade/removal and readability checks. Confirm base/unupgraded and multi-branch display convention before implementation. Reuse each base model initially; defer tier-specific model variants (owner revision 2026-12-03, GAME_PLAN.md). No change to gameplay unlocks.
 
 - Implemented initial tier stars for ordinary buildings and towers; provisional highest applied branch convention, base zero stars. Native smoke and manual visual review pending. HQ era stars deferred.
+
+- [ ] Verify stationary tower foundation / aim_pivot attachment only on native P0 and primitive fallback; retain asset contract for P2+ models. Corrected tier-star smoke fixture in same pass. Manual visual review pending.
