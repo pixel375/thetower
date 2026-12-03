@@ -14,7 +14,7 @@ func _run() -> void:
 	var count := 0
 	var seen: Dictionary={}
 	for e: Dictionary in parsed["effects"]:
-		if seen.has(e["id"]) or e["frames"].size()!=8 or e["frame_size"]!=[128,128]:
+		if seen.has(e["id"]) or e["frames"].size()!=8 or e["frame_size"].size()!=2 or float(e["frame_size"][0])!=128.0 or float(e["frame_size"][1])!=128.0:
 			_fail("Invalid effect identity "+str(e["id"]))
 			return
 		seen[e["id"]]=true
