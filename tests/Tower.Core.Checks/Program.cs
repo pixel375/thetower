@@ -566,7 +566,8 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(6, startingStock.Materials.Count, "starting catalog");
+Equal(7, startingStock.Materials.Count, "starting catalog");
+Equal(0L,startingStock.Get("processed-stone").Quantity,"new crafted resource starts empty");
 Equal(4L, startingStock.Get("wood").Quantity, "starting wood");
 Equal(2L, startingStock.Get("stone").Quantity, "starting stone");
 Equal(0L, startingStock.Get("plank").Quantity, "no starting crafted stock");
@@ -776,7 +777,7 @@ Equal("make-plank",authoredRecipe.Id,"stable workshop recipe ID");
 Equal(6,authoredRecipe.Work,"unchanged work requirement");
 Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
 Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
-Equal(1,SettlementManufacturing.Recipes.Count,"only current recipe enabled");
+Equal(2,SettlementManufacturing.Recipes.Count,"workshop and stone plant recipes enabled");
 Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
 Equal(true,SettlementManufacturing.FindRecipe("smelter")==null,"unapproved smelter remains dormant");
 Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("oil-refinery"),"unknown recipe rejected");
@@ -2300,6 +2301,12 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<7)
+    {
+        state["Rules"]="settlement-industry-v11";
+        state["InventoryVersion"]="settlement-materials-v2";
+        state["Quantities"]!.AsObject().Remove("processed-stone");
+    }
     if(legacyT2) state["Expedition"]!["Run"]!["ContentVersion"]=ExpeditionPlan.Version;
     byte[] bytes=System.Text.Encoding.UTF8.GetBytes(payload.ToJsonString());
     envelope["Payload"]=Convert.ToBase64String(bytes);
@@ -2307,6 +2314,33 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
     File.WriteAllText(destination,envelope.ToJsonString());
     return destination;
 }
+
+// P1 first live facility: actual mining, paid construction, simultaneous
+// workshop production, shared crafted storage and exact save/load.
+var stoneLive=OfflineFixture(false);
+stoneLive.AdvanceOffline(120);
+Equal((int)BuildResult.Allowed,(int)stoneLive.TryBuild(SettlementManufacturing.StonePlantId,new(6,6)),"P1 stone plant paid build");
+long stonePlant=stoneLive.BuildingAt(new(6,6))!.Id;
+Equal(0L,stoneLive.Inventory.Get("processed-stone").Quantity,"no free processed stone");
+Equal(true,stoneLive.TrySetProductionMode(stonePlant,ProductionMode.Quantity,2),"stone plant finite order");
+stoneLive.AdvanceOffline(40);
+Equal(2L,stoneLive.Inventory.Get("processed-stone").Quantity,"exact processed stone order");
+Equal(2L,stoneLive.BuildingAt(new(6,6))!.LifetimeOutput,"stone plant actual lifetime output");
+Equal((int)ManufacturingStatus.OrderComplete,(int)stoneLive.CheckManufacturing(stonePlant),"stone plant finite order complete");
+Equal(4L,stoneLive.Inventory.Get("plank").Quantity,"old workshop unaffected");
+Equal((int)BuildResult.Allowed,(int)stoneLive.TryBuild("crafted-warehouse",new(5,5)),"stone plant shared crafted warehouse");
+Equal(12L,stoneLive.Inventory.Get("processed-stone").Capacity!.Value,"processed stone warehouse capacity");
+Equal(true,stoneLive.TrySetProductionMode(stonePlant,ProductionMode.TargetInventory,5),"stone target order");
+stoneLive.AdvanceOffline(120);
+Equal(5L,stoneLive.Inventory.Get("processed-stone").Quantity,"stone target exact");
+string stoneDir=Path.Combine(Path.GetTempPath(),"tower-stone-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var storeStone=new SettlementSaveStore(Path.Combine(stoneDir,"civilization.json"));
+    Equal(1L,storeStone.Save(stoneLive,offlineAnchor,0),"P1 plant saved");
+    Equal(stoneLive.Fingerprint(),storeStone.Load()!.Session.Fingerprint(),"P1 plant save exact");
+}
+finally{if(Directory.Exists(stoneDir))Directory.Delete(stoneDir,true);}
 
 // Live shared allocation and schema-6 credit persistence with two actual
 // workshops. Earn HQ2 through ordinary completed waves, no debug grants.

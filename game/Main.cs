@@ -222,10 +222,10 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank", "gold" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "plank", "processed-stone", "gold" })
         {
             var stock = session.Inventory.Get(id);
-            if (stock.Category == MaterialCategory.Crafted)
+            if (id == "plank")
                 stockRows.AddChild(new Label { Text = Tr("settlement.crafted_materials") });
             if (stock.Category == MaterialCategory.Expedition)
                 stockRows.AddChild(new Label { Text = Tr("settlement.expedition_materials") });
@@ -234,6 +234,7 @@ public partial class Main : Control
                 "wood" => Tr("settlement.mat_wood"), "stone" => Tr("settlement.mat_stone"),
                 "copper" => Tr("settlement.mat_copper"), "iron" => Tr("settlement.mat_iron"),
                 "gold" => Tr("settlement.mat_gold"),
+                "processed-stone" => Tr("settlement.mat_processed_stone"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
@@ -278,6 +279,7 @@ public partial class Main : Control
             "raw-warehouse" => Tr("settlement.build_raw_warehouse"),
             "crafted-warehouse" => Tr("settlement.build_crafted_warehouse"),
             "workshop" => Tr("settlement.build_workshop"),
+            "stone-processing-plant" => Tr("settlement.build_stone_plant"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -529,7 +531,8 @@ public partial class Main : Control
                         ProductionMode.Paused => Tr("settlement.mode_paused"),
                         _ => Tr("settlement.mode_continuous")
                     };
-                    stats.Text = Tr("settlement.plank_recipe") + "\n" + order + "\n" +
+                    stats.Text = (def.Id==SettlementManufacturing.StonePlantId?
+                        Tr("settlement.processed_stone_recipe"):Tr("settlement.plank_recipe")) + "\n" + order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, SettlementManufacturing.RecipeFor(facility.TypeId).Work) +
                         "\n" + statusText;
                 }
@@ -667,7 +670,12 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                P0Art.SetIcon(card,"settlement",typeId);
+                if(typeId==SettlementManufacturing.StonePlantId)
+                {
+                    if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
+                    {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
+                }
+                else P0Art.SetIcon(card,"settlement",typeId);
                 card.Pressed += () => { world.SelectBuildType(typeId); RefreshBuild(); };
                 cards.AddChild(card);
                 catalogButtons.Add(typeId, card);
@@ -1152,7 +1160,7 @@ public partial class Main : Control
         }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
-            tracked.GetChildCount() == 6 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            tracked.GetChildCount() == 7 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 4 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
@@ -1845,6 +1853,23 @@ public partial class Main : Control
             RemoveChild(reopenedTierView);reopenedTierView.QueueFree();
             if(!starOk){GD.PushError("Tier star upgrade/relocation/reopen/removal smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_TIER_STARS_OK building=1 tower=5 branch=5-2-0");
+            var plantSession=new SettlementSession();
+            var plantView=new SettlementView{Session=plantSession};AddChild(plantView);
+            plantView.SelectBuildType("lumber");plantView.InspectTile(new(4,3));
+            bool plantOk=plantView.BuildSelected()==BuildResult.Allowed;
+            plantView.SelectBuildType("quarry");plantView.InspectTile(new(13,3));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<16;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType(SettlementManufacturing.StonePlantId);plantView.InspectTile(new(6,5));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long plantId=plantSession.BuildingAt(new(6,5))?.Id??0;
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get(SettlementManufacturing.ProcessedStoneId).Quantity==4;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(plantId);
+            RemoveChild(plantView);plantView.QueueFree();
+            if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_P1_STONE_PLANT_OK");
             world.SetWorldInteraction(true);
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&

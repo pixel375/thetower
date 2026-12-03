@@ -35,3 +35,7 @@ CivilizationActivityPolicy is a pure immutable transition guard keyed by provisi
 
 ### Schema 6 — manufacturing allocation credit
 The same atomic payload now includes ManufacturingCredits (facility ID → bounded signed fixed-point scheduling credit). Credits are not stock or currency. Reject zero entries, out-of-range credits, orphan/non-manufacturing IDs, paused/completed quantity orders. Schemas 2–5 load with an empty ledger and cannot claim nonempty future credits. Carry valid credits while production temporarily stalls; order replacement, completion and demolition clear the corresponding entry. No new resource or building identities; all existing content versions retained. Schema 6 verification pending.
+
+
+### Schema 7 — first P1 manufacturing content
+Historical schemas 2–6 must have industry v11 and material catalog v2 with exact six stock IDs and no stone-processing plant or processed-stone entry. Migrate by adding zero processed-stone stock and replacing versions with industry v12/material catalog v3; capacity recomputed from actual authored warehouses. Schema 7 contains the new facility and stock in the same atomic snapshot. Existing ledger and all expedition checkpoints retained. CI pending.

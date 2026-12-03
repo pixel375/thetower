@@ -11,7 +11,7 @@ public sealed record LoadedSettlement(long Revision,DateTimeOffset AnchorUtc,Set
 /// is corruption detection, not authentication or server-side ownership proof.</summary>
 public sealed class SettlementSaveStore
 {
-    private const int Schema=6;
+    private const int Schema=7;
     private const int MaxBytes=1_048_576;
     private static readonly JsonSerializerOptions Json=new()
     {
@@ -55,12 +55,25 @@ public sealed class SettlementSaveStore
             if(!string.Equals(digest,envelope.Sha256,StringComparison.Ordinal)) return null;
             var payload=JsonSerializer.Deserialize<Payload>(envelope.Payload,Json);
             if(payload==null || payload.State==null || payload.Revision<1 || payload.AnchorUtc.Offset!=TimeSpan.Zero) return null;
-            if(payload.Schema is not (2 or 3 or 4 or 5 or Schema)) throw new NotSupportedException("Unsupported save schema.");
+            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or Schema)) throw new NotSupportedException("Unsupported save schema.");
             if(payload.Schema==2 && payload.State.BallistaUnlocked) return null;
             if(payload.Schema<4 && payload.State.SlowingUnlocked) return null;
             if(payload.Schema<5 && (payload.State.AntiAirUnlocked || payload.State.Expedition?.Run?.ContentVersion==ExpeditionPlan.AirVersion)) return null;
             if(payload.Schema<6 && (payload.State.ManufacturingCredits==null || payload.State.ManufacturingCredits.Count!=0)) return null;
-            var session=SettlementSession.RestoreSaveState(payload.State);
+            var state=payload.State;
+            if(payload.Schema<7)
+            {
+                // Only the exact historical catalog can migrate; never accept
+                // pre-v7 processed stock or plant records, even if zero.
+                if(state.Rules!="settlement-industry-v11" || state.InventoryVersion!="settlement-materials-v2" ||
+                    state.Quantities==null || state.Quantities.Count!=6 ||
+                    state.Quantities.ContainsKey(SettlementManufacturing.ProcessedStoneId) ||
+                    state.Buildings==null || state.Buildings.Any(b=>b==null || b.TypeId==SettlementManufacturing.StonePlantId))return null;
+                var quantities=new Dictionary<string,long>(state.Quantities,StringComparer.Ordinal)
+                    {[SettlementManufacturing.ProcessedStoneId]=0};
+                state=state with {Rules=SettlementSession.RulesVersion,InventoryVersion="settlement-materials-v3",Quantities=quantities};
+            }
+            var session=SettlementSession.RestoreSaveState(state);
             return new(bytes,new(payload.Revision,payload.AnchorUtc,session,recovered),digest);
         }
         catch(Exception e) when(e is JsonException or FormatException or ArgumentException or OverflowException or EndOfStreamException)

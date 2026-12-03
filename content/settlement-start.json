@@ -1,5 +1,5 @@
 {
-  "version": "settlement-materials-v2",
+  "version": "settlement-materials-v3",
   "materials": [
     {
       "id": "wood",
@@ -27,6 +27,12 @@
     },
     {
       "id": "plank",
+      "category": "crafted",
+      "stock": 0,
+      "capacity": 4
+    },
+    {
+      "id": "processed-stone",
       "category": "crafted",
       "stock": 0,
       "capacity": 4

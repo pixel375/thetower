@@ -27,8 +27,13 @@ public static class SettlementManufacturing
 
     public static ManufacturingRecipe WorkshopRecipe {get;} =
         new(RecipeId,WorkshopId,RequiredWork,Inputs,Outputs[0],MinimumHeadquartersLevel);
+    public const string StonePlantId="stone-processing-plant";
+    public const string ProcessedStoneId="processed-stone";
+    public static ManufacturingRecipe StoneRecipe {get;} =
+        new("process-stone",StonePlantId,8,Array.AsReadOnly(new MaterialAmount[]{new("stone",2)}),
+            new MaterialAmount(ProcessedStoneId,1),1);
     public static IReadOnlyList<ManufacturingRecipe> Recipes {get;} =
-        Array.AsReadOnly(new[]{WorkshopRecipe});
+        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe});
     public static ManufacturingRecipe? FindRecipe(string buildingId) =>
         Recipes.FirstOrDefault(r=>r.BuildingId==buildingId);
     public static ManufacturingRecipe RecipeFor(string buildingId) =>

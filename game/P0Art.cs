@@ -109,13 +109,14 @@ internal static class P0Art
         foreach(Node child in node.GetChildren()) found|=Bounds(child,transform,ref lo,ref hi);
         return found;
     }
-    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0)
+    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false)
     {
         string key=group+"/"+id;
         Node3D? model=null;Node3D? pivot=null;
         try
         {
-            if(Scene(group,id) is not PackedScene scene){Miss(key);return null;}
+            if((expansion?ExpansionArt.Scene(group,id):Scene(group,id)) is not PackedScene scene)
+            {if(!expansion)Miss(key);return null;}
             model=scene.Instantiate<Node3D>();
             var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
             var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
@@ -143,13 +144,14 @@ internal static class P0Art
             if(group=="tower" && aim==null) GD.PushWarning("P0_ART missing aim_pivot "+key+"; tower remains stationary");
             var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy");
             visual.State("Idle");
-            attached.Add(key);AttachedCount++;return visual;
+            if(!expansion){attached.Add(key);AttachedCount++;}
+            return visual;
         }
         catch(Exception ex)
         {
             GD.PushWarning("P0_ART "+key+": "+ex.Message);
             if(pivot!=null) pivot.QueueFree();else if(model!=null) model.Free();
-            Miss(key);return null;
+            if(!expansion)Miss(key);return null;
         }
     }
     public static bool VerifyPackage()

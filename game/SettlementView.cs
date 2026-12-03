@@ -16,6 +16,7 @@ public partial class SettlementView : Node3D
     private readonly Dictionary<long, Node3D> buildingNodes = new();
     private readonly Dictionary<long,P0Visual> buildingArt=new();
     private readonly Dictionary<long,Label3D> buildingStars=new();
+    public bool HasBuildingModel(long id)=>buildingArt.ContainsKey(id);
     public int BuildingStarCount(long id)=>buildingStars.TryGetValue(id,out var label)&&label.Visible?label.Text.Length:0;
     // Immutable per-world resources; all visual instances retain their own
     // transforms, selection and lifetime. Never mutate a cached mesh/material.
@@ -125,7 +126,8 @@ public partial class SettlementView : Node3D
             "copper-mine" => new Color("#c27b43"), "raw-warehouse" => new Color("#8b7558"),
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
-        if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.94f,1.4f) is P0Visual art)
+        if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.94f,1.4f,
+            expansion:building.TypeId==SettlementManufacturing.StonePlantId) is P0Visual art)
             buildingArt[building.Id]=art;
         else
         {

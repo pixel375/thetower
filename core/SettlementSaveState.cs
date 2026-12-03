@@ -77,6 +77,8 @@ public sealed partial class SettlementSession
             }
             else if(def.IsManufacturing)
             {
+                if(state.HeadquartersLevel<SettlementManufacturing.RecipeFor(b.TypeId).MinimumHeadquartersLevel)
+                    throw new FormatException("Manufacturing facility HQ requirement.");
                 bool validOrder=SettlementManufacturing.ValidOrder(b.Mode,b.OrderUnits) ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0 && b.ElapsedSeconds==0);
                 if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>SettlementManufacturing.RecipeFor(b.TypeId).Work+2)

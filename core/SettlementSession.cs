@@ -12,7 +12,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v11";
+    public const string RulesVersion = "settlement-industry-v12";
     public const int StartingExtractionLimit = 4;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -216,7 +216,9 @@ public sealed partial class SettlementSession
         new ExtractionDefinition("iron-mine", "iron", 4, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
         new ExtractionDefinition("raw-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Raw, 12),
         new ExtractionDefinition("crafted-warehouse", "", 0, Array.AsReadOnly(new MaterialAmount[] { new("wood", 4), new("stone", 2) }), MaterialCategory.Crafted, 8),
-        new ExtractionDefinition(SettlementManufacturing.WorkshopId, "plank", SettlementManufacturing.RequiredWork, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) }))
+        new ExtractionDefinition(SettlementManufacturing.WorkshopId, "plank", SettlementManufacturing.RequiredWork, Array.AsReadOnly(new MaterialAmount[] { new("wood", 2), new("stone", 2) })),
+        new ExtractionDefinition(SettlementManufacturing.StonePlantId, SettlementManufacturing.ProcessedStoneId,
+            SettlementManufacturing.StoneRecipe.Work, Array.AsReadOnly(new MaterialAmount[]{new("wood",3),new("stone",2)}))
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
@@ -250,6 +252,8 @@ public sealed partial class SettlementSession
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
         if (!def.IsExtraction)
         {
+            if(def.IsManufacturing && HeadquartersLevel<SettlementManufacturing.RecipeFor(typeId).MinimumHeadquartersLevel)
+                return BuildResult.HeadquartersLimit;
             int allowance = def.IsManufacturing ? StartingWorkshopLimit : StartingWarehouseLimit;
             if (buildings.Count(b => b.TypeId == typeId) >= allowance * HeadquartersLevel)
                 return BuildResult.HeadquartersLimit;
