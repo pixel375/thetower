@@ -86,7 +86,18 @@ public partial class ExpeditionView : Control
     public int VisibleDamageNumbers=>damageLabels.Count(n=>n.Visible);
     public bool BossBarVisible=>bossHealth.Visible;
     public string RewardSummaryText=>rewardSummary.Text;
-    public void ActivateReturnControl()=>back.EmitSignal(Button.SignalName.Pressed);
+    private Control resultOverlay=null!;
+    private Label resultTitle=null!,resultSubtitle=null!,resultStats=null!,resultBank=null!,resultBonus=null!,resultTotal=null!;
+    private Button resultReturn=null!;
+    public bool ResultsVisible=>resultOverlay!=null && resultOverlay.Visible;
+    public string ResultsTitle=>resultTitle.Text;
+    public string ResultsTotal=>resultTotal.Text;
+    public string ResultsBonus=>resultBonus.Text;
+    public void ActivateReturnControl()
+    {
+        if(ResultsVisible) resultReturn.EmitSignal(Button.SignalName.Pressed);
+        else back.EmitSignal(Button.SignalName.Pressed);
+    }
     private ConfirmationDialog withdrawalDialog=null!;
     private bool withdrawalPending;
     private int speedBeforeWithdrawal;
@@ -441,6 +452,7 @@ public partial class ExpeditionView : Control
         }
         foreach(var tower in Run.Towers) DrawTower(tower);
         worldReticle=WorldReticle.Create(this);
+        BuildResultsOverlay();
         SyncEnemies();
         auto.SetPressedNoSignal(Run.Auto);
         if(Run.Speed!=0) resumeSpeed=Run.Speed;
@@ -633,6 +645,80 @@ public partial class ExpeditionView : Control
         return panel;
     }
 
+    private void BuildResultsOverlay()
+    {
+        // Full-viewport input shield; results are derived from the terminal run,
+        // not from a second payout or any transient final-boss animation.
+        var shade=new ColorRect {Color=new Color("#10191dd9"),Visible=false,MouseFilter=MouseFilterEnum.Stop};
+        AddChild(shade);
+        shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        resultOverlay=shade;
+        var center=new CenterContainer {MouseFilter=MouseFilterEnum.Ignore};
+        shade.AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var panel=new PanelContainer {CustomMinimumSize=new Vector2(560,0)};
+        var style=new StyleBoxFlat {BgColor=new Color("#1d292e"),BorderColor=new Color("#6a8588"),
+            ContentMarginLeft=32,ContentMarginRight=32,ContentMarginTop=26,ContentMarginBottom=26};
+        style.SetBorderWidthAll(2);
+        style.SetCornerRadiusAll(12);
+        panel.AddThemeStyleboxOverride("panel",style);
+        center.AddChild(panel);
+        var rows=new VBoxContainer();
+        rows.AddThemeConstantOverride("separation",12);
+        panel.AddChild(rows);
+        Label TextLine(int size,Color color)
+        {
+            var label=new Label {HorizontalAlignment=HorizontalAlignment.Center,
+                AutowrapMode=TextServer.AutowrapMode.WordSmart};
+            label.AddThemeFontSizeOverride("font_size",size);
+            label.AddThemeColorOverride("font_color",color);
+            rows.AddChild(label);
+            return label;
+        }
+        resultTitle=TextLine(40,new Color("#dfc479"));
+        resultSubtitle=TextLine(18,new Color("#c7d7d8"));
+        resultStats=TextLine(17,new Color("#c7d7d8"));
+        rows.AddChild(new HSeparator());
+        resultBank=TextLine(17,new Color("#c7d7d8"));
+        resultBonus=TextLine(17,new Color("#c7d7d8"));
+        resultTotal=TextLine(20,new Color("#a7ddb0"));
+        rows.AddChild(new HSeparator());
+        resultReturn=new Button {Text=Tr("expedition.return"),CustomMinimumSize=new Vector2(0,48)};
+        resultReturn.Pressed+=()=>ReturnRequested?.Invoke();
+        rows.AddChild(resultReturn);
+        if(connected)
+        {
+            var details=new Button {Text=Tr("bootstrap.diagnostics_export"),TooltipText=Tr("bootstrap.diagnostics_info")};
+            details.Pressed+=()=>DiagnosticExportRequested?.Invoke();
+            rows.AddChild(details);
+            var exit=new Button {Text=Tr("expedition.save_exit")};
+            exit.Pressed+=()=>SaveExitRequested?.Invoke();
+            rows.AddChild(exit);
+        }
+    }
+
+    private void RefreshResults()
+    {
+        if(!Run.IsTerminal || ResultsVisible) return;
+        bool won=Run.Phase==ExpeditionPhase.Completed;
+        resultTitle.Text=won?Tr("expedition.victory_title"):
+            Run.Phase==ExpeditionPhase.Failed?Tr("expedition.defeat_title"):Tr("expedition.withdrawn");
+        resultTitle.AddThemeColorOverride("font_color",new Color(won?"#dfc479":Run.Phase==ExpeditionPhase.Failed?"#e6a398":"#c7d7d8"));
+        resultSubtitle.Text=won?Tr("expedition.victory_detail"):Tr("expedition.ended_detail");
+        resultStats.Text=string.Format(Tr("expedition.result_stats"),Run.CompletedEncounters,Run.Plan.Encounters.Count,Run.Health,Run.MaximumHealth);
+        string Line(string name,PreviewRewards reward)=>string.Format(
+            connected?Tr("expedition.gold_reward_line"):Tr("expedition.reward_line"),name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
+        resultBank.Text=Line(connected?Tr("expedition.banked_connected"):Tr("expedition.banked"),Run.BankedRewards);
+        resultBonus.Text=Line(Tr("expedition.completion"),Run.CompletionRewards);
+        resultBonus.Visible=won;
+        resultTotal.Text=Line(Tr("expedition.result_total"),Run.BankedRewards+Run.CompletionRewards);
+        resultBank.Visible=resultTotal.Visible=Run.RewardPreviewEnabled;
+        resultBonus.Visible=won && Run.RewardPreviewEnabled;
+        // Preview fixtures without reward accounting must not imply payout.
+        resultOverlay.Visible=true;
+        resultReturn.GrabFocus();
+    }
+
     public bool StartWave()
     {
         bool started = Run.StartWave();
@@ -680,7 +766,7 @@ public partial class ExpeditionView : Control
             label.Visible=damageLife[i]>0;
         }
         AdvancePreview(TimeSpan.FromSeconds(delta));
-        if(withdrawalPending) return;
+        if(withdrawalPending || ResultsVisible) return;
         var focused = GetViewport().GuiGetFocusOwner();
         if(WorldCursorActive && focused!=null) EndWorldCursor(false);
         if (focused is LineEdit || focused is TextEdit) return;
@@ -704,7 +790,7 @@ public partial class ExpeditionView : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if(withdrawalPending) return;
+        if(withdrawalPending || ResultsVisible) return;
         if(@event is InputEventJoypadButton joy && joy.Pressed && HandleWorldGamepad(joy.ButtonIndex))
         {GetViewport().SetInputAsHandled();return;}
         if(@event is InputEventMouseButton mousePress && mousePress.Pressed) EndWorldCursor(false);
@@ -928,6 +1014,7 @@ public partial class ExpeditionView : Control
             pair.Value.Disabled=terminal;
             pair.Value.SetPressedNoSignal(Run.Speed==pair.Key);
         }
+        RefreshResults();
     }
 
     private string EnemyName(string id)=>id switch

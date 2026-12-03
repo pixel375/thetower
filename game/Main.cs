@@ -1510,6 +1510,7 @@ public partial class Main : Control
             battlefield.ConfirmWithdrawalControl();
             if(expedition!=battlefield || battlefield.Run.Phase!=ExpeditionPhase.Withdrawn ||
                 battlefield.Run.AtRiskRewards!=default || battlefield.CanStart ||
+                !battlefield.ResultsVisible || battlefield.ResultsTitle!=Tr("expedition.withdrawn") ||
                 battlefield.VisibleDamageNumbers!=0 || !battlefield.RewardSummaryText.Contains("At risk: 0 gold",System.StringComparison.Ordinal) ||
                 session.Fingerprint()!=beforePreview)
             {
@@ -1701,6 +1702,63 @@ public partial class Main : Control
             }
             RemoveChild(shieldView);
             shieldView.QueueFree();
+            // Actual tower damage, not ApplyDamage, completes a small reward-enabled
+            // fixture. Verify the final tick opens the results and preserves payout.
+            var resultEnemies=new ExpeditionEnemyDefinition[]{
+                new("scout",1,100,1),new("final-guardian",1,100,1,true,0)};
+            var resultWaves=new System.Collections.Generic.List<ExpeditionEncounter>();
+            for(int i=0;i<10;i++) resultWaves.Add(new(false,new ScheduledEnemy[]{new(0,"scout")},completionCoins:10));
+            resultWaves.Add(new(true,new ScheduledEnemy[]{new(0,"final-guardian")}));
+            var resultPlan=new ExpeditionPlan(BattlefieldRoute.Starter,resultEnemies,resultWaves);
+            var resultRun=new ExpeditionRun(resultPlan,previewRewards:true);
+            var resultView=new ExpeditionView();
+            resultView.ConfigureOwnedRun(resultRun);
+            AddChild(resultView);
+            bool returned=false;
+            resultView.ReturnRequested+=()=>returned=true;
+            if(resultView.ResultsVisible || resultView.PlaceTower(new BattlefieldPoint(2000,4500))!=TowerPlacementResult.Allowed)
+            {
+                GD.PushError("Victory screen initial state failed.");GetTree().Quit(1);return;
+            }
+            for(int i=0;i<11;i++)
+            {
+                if(!resultView.StartWave())
+                {GD.PushError("Victory fixture wave start failed.");GetTree().Quit(1);return;}
+                resultView.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                if(i<10 && resultView.ResultsVisible)
+                {GD.PushError("Victory screen opened prematurely.");GetTree().Quit(1);return;}
+            }
+            var expectedTotal=resultRun.BankedRewards+resultRun.CompletionRewards;
+            string totalText=string.Format(Tr("expedition.gold_reward_line"),Tr("expedition.result_total"),
+                expectedTotal.Resources,expectedTotal.Xp,expectedTotal.Keys,expectedTotal.Gems);
+            if(resultRun.Phase!=ExpeditionPhase.Completed || resultRun.CompletionRewards==default ||
+                !resultView.ResultsVisible || resultView.ResultsTitle!=Tr("expedition.victory_title") ||
+                resultView.ResultsTotal!=totalText || resultView.BossBarVisible ||
+                resultView.AdvancePreview(System.TimeSpan.FromSeconds(1))!=0)
+            {
+                GD.PushError("Victory screen final tick or reward total failed.");GetTree().Quit(1);return;
+            }
+            resultView.ActivateReturnControl();
+            if(!returned){GD.PushError("Victory return control failed.");GetTree().Quit(1);return;}
+            RemoveChild(resultView);resultView.QueueFree();
+            // Reopening a terminal checkpoint uses the same ready-time results
+            // path; no reward is created by rendering it a second time.
+            var reopenedResult=new ExpeditionView();
+            reopenedResult.ConfigureOwnedRun(resultRun);
+            AddChild(reopenedResult);
+            if(!reopenedResult.ResultsVisible || reopenedResult.ResultsTotal!=totalText ||
+                resultRun.BankedRewards+resultRun.CompletionRewards!=expectedTotal)
+            {GD.PushError("Terminal result reopen failed.");GetTree().Quit(1);return;}
+            RemoveChild(reopenedResult);reopenedResult.QueueFree();
+            var defeatRun=new ExpeditionRun(resultPlan,headquarters:HeadquartersCombatSnapshot.Legacy(1),previewRewards:true);
+            var defeatView=new ExpeditionView();
+            defeatView.ConfigureOwnedRun(defeatRun);
+            AddChild(defeatView);
+            defeatView.StartWave();defeatView.AdvancePreview(System.TimeSpan.FromSeconds(100));
+            if(defeatRun.Phase!=ExpeditionPhase.Failed || !defeatView.ResultsVisible ||
+                defeatView.ResultsTitle!=Tr("expedition.defeat_title") || defeatRun.CompletionRewards!=default)
+            {GD.PushError("Defeat result screen failed.");GetTree().Quit(1);return;}
+            RemoveChild(defeatView);defeatView.QueueFree();
             world.SetWorldInteraction(true);
             var effectView=new ExpeditionView();
             string burnSmokeId=BattleTowerCatalog.BurnPreview.Id;

@@ -125,7 +125,13 @@ expedition.pause,Pause
 expedition.resume,Resume
 expedition.fit_map,Fit map
 expedition.return,Return to settlement
-expedition.completed,Encounter sequence completed
+expedition.completed,Victory
+expedition.victory_title,Victory!
+expedition.defeat_title,Defeat
+expedition.victory_detail,Final boss defeated. Expedition complete.
+expedition.ended_detail,Completed encounter rewards are retained.
+expedition.result_stats,"Encounters completed: {0} / {1} · HQ health: {2} / {3}"
+expedition.result_total,Total secured
 expedition.failed,Expedition failed
 expedition.preparation,Preparation
 expedition.paused,Paused

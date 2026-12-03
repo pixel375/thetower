@@ -1007,3 +1007,8 @@ Run 46991946224 on 3fdcfdf passed both platforms (10,264 assertions, native pers
 ## M04.03 acceptance checkpoint — pass 16
 
 Current detailed record: [M04 prototype acceptance](docs/M04_PROTOTYPE_ACCEPTANCE.md). Verified native diagnostic build d11bfe94, run 47034979990, both platforms; SteamOS 10,491 assertions, native recovery and export. Pass 16 contextual combat sidebar implementation pending native verification. Owner decision B-03/A (full survived ordinary-wave rewards including zero kills) verified. Local persistent Auto preference and controller reticle implemented and native tested. Open: physical SteamOS/Windows playtest, controller mappings/display usability, asset integration, independent tower-specific branch requirements and pacing, explicit M04 owner acceptance. No expansion into M05 yet.
+
+
+## M04.03 playtest feedback — results screen
+
+Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Reported missing victory screen and very poor placeholder visuals. Terminal result screen implemented in pass 20; native CI pending. Art production and integration remain priority; keep M04 open until owner explicitly accepts the prototype.
