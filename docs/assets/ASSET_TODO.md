@@ -293,3 +293,8 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 - [ ] Boss native run 47046897629 still queued at check; verify P3 before closure.
 - [ ] Verify civilization run 47065844257; repair native failures. No claim of generated catalog until successful.
 - [ ] P4.02 infrastructure, supporting buildings and settlement units; P4.03 geographical and biome assets. No new graphics configs or gameplay contracts.
+
+## P4.02 infrastructure and entities
+- [x] Nine additional candidate recipes for paved road, bridge, conveyor, worker housing, mech workshop, drone command, worker, mech vehicle, settlement drone. REF04 dirt path reuse. Separate local catalog and Studio v0.26.
+- [ ] Native verification runs 47046897629 (boss), 47065844257 (civilization), 47066917556 (infrastructure). Check runner availability; do not bypass tests or report queued jobs as successful.
+- [ ] P4.03 geographical features, biomes and expedition environment; P5 icons/collectibles/projectiles/effects/audio. Gameplay decisions remain open.
