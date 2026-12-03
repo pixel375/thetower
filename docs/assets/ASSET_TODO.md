@@ -213,3 +213,9 @@ Owner confirmed REF-04 acceptable for now but substantial changes required befor
 - [x] Fixed-size offscreen viewport, original vs static MultiMesh rendering modes, conservative moving hierarchy exclusion, exact asset identity and unique local reports. Studio v0.14.
 - [ ] Confirm 47008160259 and both-mode headless population parity. Actual GPU/visual comparison requires user-operated repeat of both modes at the same target and settings; no measured improvement yet.
 - [ ] LOD generation/validation and distance-based selection; animation/shadow optimization and separate workloads. No art changes or gameplay integration.
+
+## A03 LOD pilot
+- [x] Verify revision 2 native batch parity 47008160259 and record owner graphical benchmark results (static batching median FPS equivalents +56.8/62.4/71.8%); fixed resolution confirmed.
+- [x] Implement actual Blender decimation of six benchmark refs into 12 separate LOD candidates, exact original animation/node/material tables, strict geometry validation and source-bound catalog. Studio v0.15 lab selects LOD0/1/2 independently of batching and records exact hashes.
+- [ ] Verify native runs 47016020109 and 47016140125; fix generation/import or workload parity issues, record achieved triangles and source identity. No graphics improvement claim before owner graphical retest. No production approvals.
+- [ ] Screen visually at gameplay zoom, implement automatic projected-size LOD/hysteresis, spatial batching, animation/shadow optimization and extend remaining assets. Continue expanded settlement assets afterwards.
