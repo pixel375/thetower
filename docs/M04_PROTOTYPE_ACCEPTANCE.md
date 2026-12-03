@@ -240,3 +240,8 @@ Run 47188178414 on 4c1f8ebd passed both native platforms; SteamOS 10,785 core ch
 ## M04.03 — consolidated industry QC
 
 Run 47189755086 on 71baa3f4 passed native SteamOS and Windows, 10,808 core assertions, manufacturing plant and recipe UI smoke, persistence/crash recovery. Add combined actual extraction/smelting/refining/component production test with simultaneous active orders, target capacity, preserved prior products, offline elapsed/idle skip, full-material report, exact online/offline state and durable checkpoint. Bound the expanded inventory list in a scroll container with focus-follow and viewport-aware height; keep existing pin behavior, layout review on physical device remains pending. No schema, balance, recipes or reward changes. Native CI pending. After green QC, prepare isolated electricity allocation and dispatch under G-04–G-09 before activating generators/consumers.
+
+
+## M04.03 — isolated electricity foundation
+
+Run 47191317905 on 11f377fb passed both native platforms, 10,825 core assertions, inventory-scroll smoke, mixed industrial chain parity and crash recovery. Add pure SettlementPower capacity ledger and conservative common efficiency, renewable-first residual fuel request, and fixed-denominator fractional work arithmetic. Validate zero demand, shortage, restoration, surplus, ordering, extreme integer bounds and partition invariance. No live power requirement, resource debit, generator or save format change. Native CI pending. Next fuel dispatch accounting before live integration, following G-04–G-09. Physical inventory layout review still outstanding.

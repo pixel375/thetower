@@ -18,3 +18,7 @@ Status: reversible prototype work; no final save/wire schema, gameplay statistic
 - CI aggregate result uses context tower/native-validation on the exact tested commit, after both native jobs finish. Success only if the build matrix reports success; canceled/skipped/error outcomes never count as passed. The reporting job itself may be canceled or denied permissions; absence is unverified, not pass. No build artifacts are published.
 
 Owner clarification REV-04/A (2026-12-02): the practical integrity criterion is accepted. Ordinary editing of distributed configuration files must not grant gameplay advantages; packaged gameplay definitions and independent verification of restricted online rewards remain mandatory. Absolute prevention of offline executable, memory or save tampering is not required or promised. No release acceptance or security test is waived.
+
+
+## Electricity capacity foundation (isolated)
+SettlementPower computes an integer capacity ledger with renewable-first dispatch request, no demand means no dispatch, common conservative millionth-scale efficiency, and bounded fractional work carry. FuelAvailable is caller-supplied affordable capacity, not raw nameplate; FuelRequested is a request only, never a debit or grant. No live reducer, schema, generator content or fuel accounting yet. See docs/POWER_FOUNDATION.md.

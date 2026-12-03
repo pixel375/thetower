@@ -2999,5 +2999,57 @@ try
 }
 finally {Directory.Delete(playtestDir,true);}
 
+// Isolated electricity foundation: no live generator, fuel debit or
+// settlement mutation. Exact capacity ledger; common fixed-point efficiency.
+var powerDemands=new PowerDemand[]{new(8,30),new(2,70)};
+var powerEmpty=SettlementPower.Balance(Array.Empty<PowerDemand>(),50,100);
+Equal(0L,powerEmpty.Served,"idle draws no generation");
+Equal(0L,powerEmpty.FuelRequested,"idle demands no fuel generation");
+Equal(SettlementPower.FullEfficiency,powerEmpty.Efficiency,"idle no shortage");
+Equal(false,powerEmpty.Shortage,"idle not shortage");
+var powerRenewable=SettlementPower.Balance(powerDemands,120,100);
+Equal(100L,powerRenewable.RenewableUsed,"renewables serve full demand");
+Equal(20L,powerRenewable.RenewableUnused,"renewable surplus discarded");
+Equal(0L,powerRenewable.FuelRequested,"renewable priority");
+Equal(100L,powerRenewable.FuelUnused,"unused fuel generation capacity");
+var powerMixed=SettlementPower.Balance(powerDemands,40,100);
+Equal(40L,powerMixed.RenewableUsed,"mixed renewable first");
+Equal(60L,powerMixed.FuelRequested,"only remaining demand dispatched");
+Equal(100L,powerMixed.Served,"mixed full supply");
+Equal(SettlementPower.FullEfficiency,powerMixed.Efficiency,"mixed full efficiency");
+var powerShort=SettlementPower.Balance(powerDemands,20,30);
+Equal(50L,powerShort.Served,"shortage actual available supply");
+Equal(50L,powerShort.Unserved,"shortage unserved demand");
+Equal(500000,powerShort.Efficiency,"common half efficiency");
+Equal(true,powerShort.Shortage,"shortage flagged");
+Equal(powerShort,SettlementPower.Balance(powerDemands.Reverse(),20,30),"demand input ordering independent");
+var powerOutage=SettlementPower.Balance(powerDemands,0,0);
+Equal(0,powerOutage.Efficiency,"complete outage");
+Equal(100L,powerOutage.Unserved,"outage demand");
+Equal(new PoweredWork(0,123),SettlementPower.ScaleWork(9,0,123),"outage retains fractional work");
+Equal(new PoweredWork(4,500000),SettlementPower.ScaleWork(9,powerShort.Efficiency),"half speed");
+Equal(new PoweredWork(5,0),SettlementPower.ScaleWork(9,powerShort.Efficiency,500000),"half work carries without loss");
+Equal(new PoweredWork(2,500000),SettlementPower.ScaleWork(2,SettlementPower.FullEfficiency,500000),"full speed retains old fraction");
+var powerThird=SettlementPower.Balance(new[]{new PowerDemand(1,3)},1,0);
+Equal(333333,powerThird.Efficiency,"conservative nonintegral efficiency");
+long powerWork=0;int powerRemainder=0;
+for(int n=0;n<1000;n++)
+{
+    var step=SettlementPower.ScaleWork(7,powerThird.Efficiency,powerRemainder);
+    powerWork+=step.Completed;powerRemainder=step.Remainder;
+}
+Equal(SettlementPower.ScaleWork(7000,powerThird.Efficiency),new PoweredWork(powerWork,powerRemainder),"fixed efficiency partition parity");
+var powerHuge=SettlementPower.Balance(new[]{new PowerDemand(1,long.MaxValue)},long.MaxValue-1,long.MaxValue);
+Equal(long.MaxValue,powerHuge.Served,"large supply avoids sum overflow");
+Equal(1L,powerHuge.FuelRequested,"large demand residual");
+Equal(new PoweredWork(long.MaxValue,999999),SettlementPower.ScaleWork(long.MaxValue,SettlementPower.FullEfficiency,999999),"large work avoids multiplication overflow");
+Throws<ArgumentException>(()=>SettlementPower.Balance(new[]{new PowerDemand(1,1),new PowerDemand(1,2)},0,0),"duplicate demand rejected");
+Throws<ArgumentException>(()=>SettlementPower.Balance(new[]{new PowerDemand(0,1)},0,0),"invalid demand ID rejected");
+Throws<ArgumentException>(()=>SettlementPower.Balance(new[]{new PowerDemand(1,0)},0,0),"zero active demand rejected");
+Throws<ArgumentOutOfRangeException>(()=>SettlementPower.Balance(powerDemands,-1,0),"negative capacity rejected");
+Throws<OverflowException>(()=>SettlementPower.Balance(new[]{new PowerDemand(1,long.MaxValue),new PowerDemand(2,1)},0,0),"total demand overflow rejected");
+Throws<ArgumentOutOfRangeException>(()=>SettlementPower.ScaleWork(1,1000001),"invalid efficiency rejected");
+Throws<ArgumentOutOfRangeException>(()=>SettlementPower.ScaleWork(1,1,1000000),"invalid work remainder rejected");
+Throws<ArgumentOutOfRangeException>(()=>SettlementPower.ScaleWork(-1,1),"negative work rejected");
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
