@@ -48,6 +48,10 @@ var active_environment := false
 var active_mixed := false
 var mixed_index := -1
 const ENV_KINDS = ["scout","grass","path","vegetation","rock","wood","stone","copper","iron"]
+var projectile_start := -1
+var projectile_count := 0
+var projectile_status := "P5 projectiles not installed"
+var active_projectile := false
 var collectible_start := -1
 var collectible_count := 0
 var collectible_status := "P5 collectibles not installed"
@@ -146,7 +150,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.28")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.29")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -361,6 +365,7 @@ func _refresh_files() -> void:
 	_read_infrastructure_catalog()
 	_read_biome_catalog()
 	_read_collectible_catalog()
+	_read_projectile_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -1331,6 +1336,61 @@ func _read_collectible_catalog() -> void:
 	collectible_count = 9
 	collectible_status = "P5 · " + revision.left(8)
 
+func _read_projectile_catalog() -> void:
+	projectile_count = 0
+	projectile_start = -1
+	projectile_status = "P5 not installed"
+	var root_path := OS.get_environment("TOWER_PROJECTILE_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/projectile-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	projectile_status = "P5 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != 14:
+		return
+	var paths: Array[String] = []
+	var names := ["p5_arrow.glb","p5_cannonball.glb","p5_bullet.glb","p5_sniper-round.glb","p5_rocket.glb","p5_missile.glb","p5_mortar-shell.glb","p5_electrical-arc.glb","p5_laser-beam.glb","p5_railgun-projectile.glb","p5_poison-projectile.glb","p5_freezing-projectile.glb","p5_road-spikes.glb","p5_mechanical-trap.glb"]
+	for i in range(14):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	projectile_start = source.item_count
+	local_paths.append_array(paths)
+	for title in ["Arrow","Cannonball","Bullet","Sniper Round","Rocket","Missile","Mortar Shell","Electrical Arc","Laser Beam","Railgun Projectile","Poison Projectile","Freezing Projectile","Road Spikes","Mechanical Trap"]:
+		source.add_item("P5 · "+title)
+	projectile_count = 14
+	projectile_status = "P5 · " + revision.left(8)
+
 func _read_environment_catalog() -> void:
 	environment_count = 0
 	mixed_index = -1
@@ -1602,6 +1662,7 @@ func _rebuild() -> void:
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
+	var now_projectile := projectile_start>0 and source.selected>=projectile_start and source.selected<projectile_start+projectile_count
 	var now_collectible := collectible_start>0 and source.selected>=collectible_start and source.selected<collectible_start+collectible_count
 	var now_biome := biome_start>0 and source.selected>=biome_start and source.selected<biome_start+biome_count
 	var now_infrastructure := infrastructure_start>0 and source.selected>=infrastructure_start and source.selected<infrastructure_start+infrastructure_count
@@ -1619,13 +1680,14 @@ func _rebuild() -> void:
 	var now_environment := _is_environment()
 	var now_evolution := _is_evolution()
 	var now_mixed := mixed_index > 0 and source.selected == mixed_index
-	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion or active_deposit != now_deposit or active_tower_expansion != now_tower_expansion or active_ground_enemy != now_ground_enemy or active_air_enemy != now_air_enemy or active_boss != now_boss or active_civilization != now_civilization or active_civilization_hq != now_civilization_hq or active_infrastructure != now_infrastructure or active_biome != now_biome or active_collectible != now_collectible:
-		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic or now_boss or now_civilization_hq else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion or now_deposit or now_tower_expansion or now_ground_enemy or now_air_enemy or now_civilization or now_infrastructure or now_biome or now_collectible else 6.5))
+	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion or active_deposit != now_deposit or active_tower_expansion != now_tower_expansion or active_ground_enemy != now_ground_enemy or active_air_enemy != now_air_enemy or active_boss != now_boss or active_civilization != now_civilization or active_civilization_hq != now_civilization_hq or active_infrastructure != now_infrastructure or active_biome != now_biome or active_collectible != now_collectible or active_projectile != now_projectile:
+		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic or now_boss or now_civilization_hq else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion or now_deposit or now_tower_expansion or now_ground_enemy or now_air_enemy or now_civilization or now_infrastructure or now_biome or now_collectible or now_projectile else 6.5))
 	active_evolution = now_evolution
 	active_environment = now_environment
 	active_mixed = now_mixed
 	active_reference = now_reference
 	active_extraction = now_extraction
+	active_projectile = now_projectile
 	active_collectible = now_collectible
 	active_biome = now_biome
 	active_infrastructure = now_infrastructure
@@ -1785,10 +1847,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,0.65 if active_mixed else (0.23 if active_collectible else 0.30 if active_biome else 0.40 if active_infrastructure else 1.25 if active_civilization_hq else 0.64 if active_civilization else 0.72 if active_boss else 0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
+		var target := Vector3(0,0.65 if active_mixed else (0.13 if active_projectile else 0.23 if active_collectible else 0.30 if active_biome else 0.40 if active_infrastructure else 1.25 if active_civilization_hq else 0.64 if active_civilization else 0.72 if active_boss else 0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure or active_biome or active_collectible else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1810,7 +1872,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic or active_boss or active_civilization_hq else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_civilization or active_infrastructure or active_biome or active_collectible else 6.5)))
+	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic or active_boss or active_civilization_hq else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 6.5)))
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -2476,5 +2538,18 @@ func _smoke() -> void:
 				get_tree().quit(1)
 				return
 		print("STUDIO_COLLECTIBLE_OK count=9")
+	if "--studio-projectile-smoke" in OS.get_cmdline_user_args():
+		if projectile_count!=14 or projectile_start<=0:
+			push_error("P5 projectile catalog unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(projectile_count):
+			source.select(projectile_start+i)
+			_rebuild()
+			if not active_projectile or view_a.stats.meshes<1 or not view_a.players.is_empty():
+				push_error("P5 projectile preview missing")
+				get_tree().quit(1)
+				return
+		print("STUDIO_PROJECTILE_OK count=14")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
