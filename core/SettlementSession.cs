@@ -3,7 +3,9 @@ namespace Tower.Core;
 public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0)
 {
     public bool IsManufacturing => SettlementManufacturing.FindRecipe(Id)!=null;
-    public bool IsExtraction => WarehouseCategory is null && !IsManufacturing;
+    public bool IsGenerator => Id==BasicGeneratorId;
+    public const string BasicGeneratorId="basic-generator";
+    public bool IsExtraction => WarehouseCategory is null && !IsManufacturing && !IsGenerator;
 }
 public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0)
 {
@@ -15,7 +17,9 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v17";
+    public const string RulesVersion = "settlement-industry-v18";
+    private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
+    public PowerCarryCheckpoint PowerCarry=>new(powerCarry.Work.ToArray(),powerCarry.Fuel.ToArray());
     public const int StartingExtractionLimit = 6;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
@@ -231,7 +235,9 @@ public sealed partial class SettlementSession
             SettlementManufacturing.FuelRecipe.Work,Array.AsReadOnly(new MaterialAmount[]{
                 new("wood",4),new("processed-stone",2),new("iron-ingot",1)})),
         new ExtractionDefinition(SettlementManufacturing.FactoryId,"copper-wire",SettlementManufacturing.WireRecipe.Work,
-            Array.AsReadOnly(new MaterialAmount[]{new("wood",5),new("processed-stone",3)}))
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",5),new("processed-stone",3)})),
+        new ExtractionDefinition(ExtractionDefinition.BasicGeneratorId,"",0,
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2)}))
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
@@ -314,6 +320,7 @@ public sealed partial class SettlementSession
         }
         // All extraction credits are available before manufacturing work in this second.
         // Collect equal-sized eligible whole-batch demands before committing any of them.
+        long openingPlates=Inventory.Get("iron-plate").Quantity;
         var due = new List<long>();
         for (int i = 0; i < buildings.Count; i++)
         {
@@ -321,6 +328,7 @@ public sealed partial class SettlementSession
             if (!Definition(building.TypeId).IsManufacturing ||
                 CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
             var recipe=SettlementManufacturing.ActiveRecipe(building);
+            if(recipe.RequiredPower>0)continue;
             int work = building.ElapsedSeconds >= recipe.Work ? building.ElapsedSeconds :
                 building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
             buildings[i] = building with { ElapsedSeconds = work };
@@ -371,8 +379,52 @@ public sealed partial class SettlementSession
             }
             credited=nextCredited;
         }
+        // Preserve the existing unpowered chain and its fairness ledger.
+        // Its actual debits settle first. Newly produced plates cannot feed
+        // the powered phase until the next second. Coal is extracted, never
+        // manufactured, so dispatch cannot burn hypothetical recipe output.
+        var powered=ProjectPowered(Inventory,openingPlates);
+        if(powered!=null)
+        {
+            var updates=new List<(int Index,ExtractionBuilding Building)>();
+            foreach(var result in powered.Tick.Operations)
+            {
+                int index=buildings.FindIndex(x=>x.Id==result.FacilityId);
+                var b=buildings[index];
+                updates.Add((index,b with {ElapsedSeconds=result.Progress,OrderUnits=result.OrderUnits,
+                    LifetimeOutput=checked(b.LifetimeOutput+(result.Completed?1:0))}));
+            }
+            long nextCredited=checked(credited+powered.Tick.Operations.Count(x=>x.Completed));
+            foreach(var update in updates)buildings[update.Index]=update.Building;
+            Inventory=powered.Tick.ProjectedInventory;
+            powerCarry=powered.Checkpoint;
+            poweredCursor=powered.Tick.NextCursor;
+            credited=nextCredited;
+        }
         return credited;
     }
+
+    private long poweredCursor;
+    public static long GeneratorCapacity(ExtractionBuilding b)=>20L*(1+b.PurchasedNodes);
+    public const long GeneratorYield=120;
+    private PowerCarryTick? ProjectPowered(SettlementInventory stock,long openingPlates)
+    {
+        var operations=buildings.Where(b=>Definition(b.TypeId).IsManufacturing)
+            .Select(b=>(Building:b,Recipe:SettlementManufacturing.ActiveRecipe(b)))
+            .Where(x=>x.Recipe.RequiredPower>0)
+            .Select(x=>new PoweredOperation(new IndustrialPowerCandidate(
+                new ManufacturingBatchDemand(x.Building.Id,x.Recipe,x.Building.Mode,x.Building.OrderUnits),
+                x.Recipe.RequiredPower),SettlementManufacturing.WorkPerSecond(x.Building.PurchasedNodes),
+                x.Building.ElapsedSeconds)).ToArray();
+        var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator)
+            .Select(b=>new FuelGenerator(b.Id,"coal",GeneratorCapacity(b),GeneratorYield)).ToArray();
+        if(operations.Length==0 && generators.Length==0)return null;
+        var reserves=new Dictionary<string,long>{{"iron-plate",Math.Max(0,stock.Get("iron-plate").Quantity-openingPlates)}};
+        return PowerCarryState.Advance(stock,operations,0,generators,powerCarry,poweredCursor,inputReserves:reserves);
+    }
+    // Read-only next-tick estimate, not accumulated generation or a debit.
+    public PowerBalance PowerPreview()=>ProjectPowered(Inventory,Inventory.Get("iron-plate").Quantity)?.Tick.Admission.Fuel.Delivery
+        ?? SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0);
 
     // Offline industrial time uses exactly the same reducer as online time.
     // Once all extractors are blocked by capacity and every workshop is
@@ -476,6 +528,11 @@ public sealed partial class SettlementSession
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
+        w.Int64(poweredCursor);
+        w.Count(powerCarry.Work.Length);
+        foreach(var x in powerCarry.Work.OrderBy(x=>x.FacilityId)){w.Int64(x.FacilityId);w.Id(x.RecipeId);w.Int64((int)x.Mode);w.Int64(x.OrderUnits);w.Int64(x.Remainder);}
+        w.Count(powerCarry.Fuel.Length);
+        foreach(var x in powerCarry.Fuel.OrderBy(x=>x.FacilityId)){w.Int64(x.FacilityId);w.Id(x.FuelId);w.Int64(x.OutputPerFuelUnit);w.Int64(x.Credit);}
         w.Count(manufacturingCredits.Count);
         foreach(var pair in manufacturingCredits.OrderBy(x=>x.Key)){w.Int64(pair.Key);w.Int64(pair.Value);}
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
@@ -566,6 +623,7 @@ public sealed partial class SettlementSession
                 next = next.WithCapacity(stock.Id, checked(stock.Capacity!.Value - SettlementProgression.WarehouseBonus(def, buildings[index].PurchasedNodes)));
         if (!PreservesStartingAccess(next, buildings.Where(b => b.Id != id).Select(b => b.TypeId))) return false;
         buildings.RemoveAt(index);
+        powerCarry=PowerCarryState.WithoutFacility(powerCarry,id);
         manufacturingCredits.Remove(id);
         Inventory = next;
         return true;
@@ -605,6 +663,7 @@ public sealed partial class SettlementSession
         string canonical=recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id?"":recipe.Id;
         if(b.RecipeId==canonical && b.Mode==mode && b.OrderUnits==units)return true;
         buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0};
+        powerCarry=PowerCarryState.WithoutFacility(powerCarry,id);
         manufacturingCredits.Remove(id);
         return true;
     }

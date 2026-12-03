@@ -270,3 +270,7 @@ Run 47202847754 on cec9a2ba passed both platforms, 10,986 assertions and native 
 ## M04.03 — powered scheduling compatibility and contention QC
 
 Run 47204667936 on 892a458a passed both platforms, 11,016 core assertions and native recovery. Correct legacy due progress support (including excess work and zero new demand), reject invalid due fractions, and preserve scarce-group rotation against unrelated completions. Add twenty replenished contention rounds with equal actual wins, blocked/finite due tests and exact recipe debit. No live save schema or content changes. Native CI pending. Next activate a minimal live downstream powered chain while preserving unpowered recovery; integrate atomic durable carries, no final cross-class balance yet.
+
+
+## M04.03 — first live electricity chain
+Run 47206539609 on 295299cc passed both platforms, 11,110 assertions. Activate basic coal generator and optional powered gears recipe; preserve existing unpowered recipe chain. Schema13 adds zero gears and empty carry for old saves; validate generator/recipe identities, persist carry and separate cursor, clear on replacement/removal. Live test actual paid construction, blackout, half power, restart and offline parity. Minimal power category/inspection and fallback model; generator art and full monitoring pending. Provisional rates and phase priority not final. Native CI pending.

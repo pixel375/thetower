@@ -1,5 +1,5 @@
 {
-  "version": "settlement-materials-v8",
+  "version": "settlement-materials-v9",
   "materials": [
     {
       "id": "wood",
@@ -63,6 +63,12 @@
     },
     {
       "id": "iron-plate",
+      "category": "crafted",
+      "stock": 0,
+      "capacity": 4
+    },
+    {
+      "id": "gears",
       "category": "crafted",
       "stock": 0,
       "capacity": 4

@@ -287,3 +287,9 @@ expedition.intel_air_ready,Flying enemies · anti-air researched
 expedition.intel_air_missing,Flying enemies · anti-air recommended
 expedition.keep_fighting,Cancel
 expedition.withdraw_confirm,"Completed rewards are kept. Unfinished-wave rewards and battle coins are lost. Withdraw from this expedition?"
+settlement.mat_gears,Gears
+settlement.category_power,Power
+settlement.build_generator,Basic Generator
+settlement.power_status,Power required: {0} · Grid: {1}/{2} · Efficiency: {3}%
+settlement.generator_stats,Capacity: {0} · Coal yield: {1} · Remaining fuel: {2}
+settlement.benefit_generation,+20 generation capacity

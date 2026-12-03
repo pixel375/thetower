@@ -67,3 +67,7 @@ Exact schema 11 industry v16/material v7 migrates to industry v17/material v8 wi
 
 
 Schema 12 verified on native run 47189755086, both platforms (10,808 core assertions, manufacturing plant, native persistence and crash recovery). Consolidated mixed-chain save/online/offline test added; verification pending. No schema change in QC pass.
+
+
+### Schema 13 — live electricity
+Exact v12 industry v17/material v8 migrates to industry v18/material v9 with zero gears and empty power carry/cursor; reject earlier generator/gear records or nonempty power state. New snapshots bind fractional work to actual powered recipe/order and prepaid fuel to generator/coal/yield. Persist sorted carries and cursor with inventory and whole progress. Native CI pending.

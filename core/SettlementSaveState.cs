@@ -11,6 +11,8 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public bool SlowingUnlocked { get; init; }
     public bool AntiAirUnlocked { get; init; }
     public Dictionary<long,int> ManufacturingCredits { get; init; } = new();
+    public PowerCarryCheckpoint PowerCarry { get; init; } = PowerCarryState.Empty();
+    public long PoweredCursor {get;init;}
 }
 
 public sealed partial class SettlementSession
@@ -33,7 +35,8 @@ public sealed partial class SettlementSession
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
             OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
-                ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value)};
+                ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
+                PowerCarry=PowerCarry,PoweredCursor=poweredCursor};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -92,7 +95,9 @@ public sealed partial class SettlementSession
                 if(b.DepositId!="" || b.ElapsedSeconds!=0 || b.LifetimeOutput!=0 ||
                     b.Mode!=ProductionMode.Continuous || b.OrderUnits!=0)
                     throw new FormatException("Invalid saved warehouse.");
-                s.Inventory=s.Inventory.AddWarehouseCapacity(def.WarehouseCategory!.Value,SettlementProgression.WarehouseBonus(def,b.PurchasedNodes));
+                if(def.WarehouseCategory is MaterialCategory category)
+                    s.Inventory=s.Inventory.AddWarehouseCapacity(category,SettlementProgression.WarehouseBonus(def,b.PurchasedNodes));
+                else if(!def.IsGenerator)throw new FormatException("Unknown passive building.");
             }
             s.buildings.Add(b);
         }
@@ -120,6 +125,34 @@ public sealed partial class SettlementSession
                 throw new FormatException("Invalid manufacturing credit.");
             s.manufacturingCredits.Add(pair.Key,pair.Value);
         }
+        if(state.PowerCarry==null || state.PowerCarry.Work==null || state.PowerCarry.Fuel==null ||
+            state.PoweredCursor<0 || state.PoweredCursor>=state.NextId ||
+            state.PowerCarry.Work.Length>ids.Count || state.PowerCarry.Fuel.Length>ids.Count)
+            throw new FormatException("Invalid power checkpoint.");
+        var workIds=new HashSet<long>();var fuelIds=new HashSet<long>();
+        foreach(var entry in state.PowerCarry.Work)
+        {
+            var b=entry==null?null:s.buildings.FirstOrDefault(x=>x.Id==entry.FacilityId);
+            if(entry==null || b==null || !Definition(b.TypeId).IsManufacturing ||
+                !workIds.Add(entry.FacilityId) || entry.Remainder<=0 || entry.Remainder>=SettlementPower.FullEfficiency ||
+                b.Mode==ProductionMode.Paused || (b.Mode==ProductionMode.Quantity && b.OrderUnits==0) ||
+                entry.Mode!=b.Mode || entry.OrderUnits!=b.OrderUnits)
+                throw new FormatException("Invalid powered work checkpoint.");
+            var recipe=SettlementManufacturing.ActiveRecipe(b);
+            if(recipe.RequiredPower<=0 || recipe.Id!=entry.RecipeId || b.ElapsedSeconds>=recipe.Work)
+                throw new FormatException("Invalid powered recipe checkpoint.");
+        }
+        foreach(var entry in state.PowerCarry.Fuel)
+        {
+            var b=entry==null?null:s.buildings.FirstOrDefault(x=>x.Id==entry.FacilityId);
+            if(entry==null || b==null || !Definition(b.TypeId).IsGenerator || !fuelIds.Add(entry.FacilityId) ||
+                entry.FuelId!="coal" || entry.OutputPerFuelUnit!=GeneratorYield ||
+                entry.Credit<=0 || entry.Credit>=GeneratorYield)
+                throw new FormatException("Invalid generator checkpoint.");
+        }
+        s.powerCarry=new(state.PowerCarry.Work.OrderBy(x=>x.FacilityId).ToArray(),
+            state.PowerCarry.Fuel.OrderBy(x=>x.FacilityId).ToArray());
+        s.poweredCursor=state.PoweredCursor;
         if(state.Expedition is { } owned)
         {
             if(state.StarterMiningAssigned || owned.Tier is <1 or >2 ||

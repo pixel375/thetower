@@ -114,7 +114,7 @@ public partial class SettlementView : Node3D
                     :prior.TryGetValue(b.Id,out int elapsed) && elapsed!=b.ElapsedSeconds?"Work":"Idle");
             }
         IndustrialSecondAdvanced?.Invoke();
-        if (credited != 0 || (SelectedBuilding is ExtractionBuilding selectedFacility &&
+        if (credited != 0 || Session.Buildings.Any(b=>SettlementSession.Definition(b.TypeId).IsGenerator) || (SelectedBuilding is ExtractionBuilding selectedFacility &&
             SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing))
             InventoryChanged?.Invoke();
         if (credited != 0 && selected is SettlementTile tile) UpdateHighlight(tile);

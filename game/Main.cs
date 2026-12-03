@@ -226,7 +226,7 @@ public partial class Main : Control
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
-        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "copper-wire", "iron-plate", "oil", "refined-fuel", "gold" })
+        foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "copper-wire", "iron-plate", "gears", "oil", "refined-fuel", "gold" })
         {
             var stock = session.Inventory.Get(id);
             if (id == "plank")
@@ -248,6 +248,7 @@ public partial class Main : Control
                 "refined-fuel" => Tr("settlement.mat_refined_fuel"),
                 "copper-wire" => Tr("settlement.mat_copper_wire"),
                 "iron-plate" => Tr("settlement.mat_iron_plate"),
+                "gears" => Tr("settlement.mat_gears"),
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
@@ -272,6 +273,7 @@ public partial class Main : Control
         categoryChoice.AddItem(Tr("settlement.category_extraction"));
         categoryChoice.AddItem(Tr("settlement.category_storage"));
         categoryChoice.AddItem(Tr("settlement.category_manufacturing"));
+        categoryChoice.AddItem(Tr("settlement.category_power"));
         buildColumn.AddChild(categoryChoice);
         var cards = new GridContainer { Columns = 2 };
         buildColumn.AddChild(cards);
@@ -299,6 +301,7 @@ public partial class Main : Control
             "smelter" => Tr("settlement.build_smelter"),
             "oil-refinery" => Tr("settlement.build_refinery"),
             "manufacturing-plant" => Tr("settlement.build_factory"),
+            "basic-generator" => Tr("settlement.build_generator"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -503,7 +506,7 @@ public partial class Main : Control
                 for(int index=0;index<recipeOptions.Count;index++)
                 {
                     var option=recipeOptions[index];
-                    recipeChoice.AddItem(pinNames[option.Output.ResourceId]);
+                    recipeChoice.AddItem(pinNames[option.Output.ResourceId]+(option.RequiredPower>0?" · ⚡":""));
                     if(option.Id==activeRecipe.Id)recipeChoice.Select(index);
                 }
                 recipeChoice.Visible=recipeOptions.Count>1;
@@ -590,7 +593,15 @@ public partial class Main : Control
                         MaterialCost(active.Outputs)) + "\n" + order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
                         "\n" + statusText;
+                    if(active.RequiredPower>0)
+                    {
+                        var power=session.PowerPreview();
+                        stats.Text+="\n"+string.Format(Tr("settlement.power_status"),active.RequiredPower,power.Served,power.Demand,power.Efficiency/10000);
+                    }
                 }
+                else if(def.IsGenerator)
+                    stats.Text=string.Format(Tr("settlement.generator_stats"),SettlementSession.GeneratorCapacity(facility),SettlementSession.GeneratorYield,
+                        session.PowerCarry.Fuel.FirstOrDefault(x=>x.FacilityId==facility.Id)?.Credit??0);
                 else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
                     : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
@@ -607,7 +618,7 @@ public partial class Main : Control
                     var node = SettlementProgression.NodeCost(facility.PurchasedNodes + 1);
                     upgradeDetails.Text = level + "\n" + string.Format(Tr("settlement.node_cost"), facility.PurchasedNodes + 1, node[0].Quantity, node[1].Quantity);
                     upgradeDetails.Text += "\n" + (def.IsManufacturing ? Tr("settlement.benefit_work") :
-                        def.WarehouseCategory != null ? Tr("settlement.benefit_capacity") : Tr("settlement.benefit_output"));
+                        def.IsGenerator ? Tr("settlement.benefit_generation") : def.WarehouseCategory != null ? Tr("settlement.benefit_capacity") : Tr("settlement.benefit_output"));
                     if (result == UpgradeResult.HeadquartersTier) upgradeDetails.Text += "\n" + Tr("settlement.tier_locked");
                     else if (result == UpgradeResult.StartingAccess) upgradeDetails.Text += "\n" + Tr("settlement.reserve_start");
                     else if (result == UpgradeResult.InsufficientMaterials) upgradeDetails.Text += "\n" + Tr("settlement.build_unaffordable");
@@ -717,7 +728,7 @@ public partial class Main : Control
             catalogButtons.Clear();
             foreach (var def in SettlementSession.Definitions)
             {
-                int group = def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
+                int group = def.IsGenerator ? 3 : def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
                 if (group != category) continue;
                 var card = new Button
                 {
@@ -867,7 +878,7 @@ public partial class Main : Control
             var lines = new System.Collections.Generic.List<string>();
             foreach (var def in SettlementSession.Definitions)
             {
-                if (def.WarehouseCategory != null) continue;
+                if (def.WarehouseCategory != null || def.IsGenerator) continue;
                 long total = 0;
                 foreach (var instance in session.Buildings)
                     if (instance.TypeId == def.Id) total += instance.LifetimeOutput;
@@ -1228,7 +1239,7 @@ public partial class Main : Control
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
             stockRows.GetParent()==stockScroll && stockScroll.GetParent()==stockPanel && stockScroll.FollowFocus &&
             stockPanel.OffsetBottom-stockPanel.OffsetTop>=100 &&
-            tracked.GetChildCount() == 14 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            tracked.GetChildCount() == 15 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 

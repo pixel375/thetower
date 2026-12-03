@@ -10,6 +10,7 @@ public sealed record ManufacturingRecipe(string Id,string BuildingId,int Work,
     IReadOnlyList<MaterialAmount> Inputs,MaterialAmount Output,int MinimumHeadquartersLevel)
 {
     public IReadOnlyList<MaterialAmount> Outputs {get;} = Array.AsReadOnly(new[]{Output});
+    public long RequiredPower {get;init;}
 }
 
 /// <summary>Compiled, provisional starter recipe. Work is integer simulation work, not real-world time.
@@ -51,8 +52,11 @@ public static class SettlementManufacturing
     public static ManufacturingRecipe PlateRecipe {get;} =
         new("make-iron-plate",FactoryId,10,Array.AsReadOnly(new MaterialAmount[]{new("iron-ingot",1)}),
             new MaterialAmount("iron-plate",1),1);
+    public static ManufacturingRecipe GearRecipe {get;} =
+        new ManufacturingRecipe("make-gears",FactoryId,12,Array.AsReadOnly(new MaterialAmount[]{new("iron-plate",1)}),
+            new MaterialAmount("gears",1),1){RequiredPower=40};
     public static IReadOnlyList<ManufacturingRecipe> Recipes {get;} =
-        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe,FuelRecipe,WireRecipe,PlateRecipe});
+        Array.AsReadOnly(new[]{WorkshopRecipe,StoneRecipe,CopperRecipe,IronRecipe,FuelRecipe,WireRecipe,PlateRecipe,GearRecipe});
     public static ManufacturingRecipe? FindRecipe(string buildingId) =>
         Recipes.FirstOrDefault(r=>r.BuildingId==buildingId);
     public static ManufacturingRecipe RecipeFor(string buildingId) =>

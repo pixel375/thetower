@@ -566,7 +566,7 @@ Equal("hq", initialSettlement.ManagementBuildingAt(new(8,8))!, "HQ identity");
 Equal("tower-research", initialSettlement.ManagementBuildingAt(new(5,8))!, "research identity");
 Equal("commanders", initialSettlement.ManagementBuildingAt(new(11,8))!, "commanders identity");
 var startingStock = SettlementInventory.CreateNew();
-Equal(14, startingStock.Materials.Count, "starting catalog");
+Equal(15, startingStock.Materials.Count, "starting catalog");
 Equal(0L,startingStock.Get("copper-wire").Quantity,"wire starts empty");
 Equal(0L,startingStock.Get("iron-plate").Quantity,"plates start empty");
 Equal(0L,startingStock.Get("refined-fuel").Quantity,"fuel starts empty");
@@ -792,12 +792,12 @@ Equal("make-plank",authoredRecipe.Id,"stable workshop recipe ID");
 Equal(6,authoredRecipe.Work,"unchanged work requirement");
 Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
 Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
-Equal(7,SettlementManufacturing.Recipes.Count,"seven compiled recipes enabled");
+Equal(8,SettlementManufacturing.Recipes.Count,"eight compiled recipes enabled");
 Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
 Equal(2,SettlementManufacturing.EligibleRecipes("smelter",1).Count,"two eligible smelter recipes");
 Equal(true,SettlementManufacturing.FindRecipe("workshop","smelt-iron")==null,"recipe cannot cross facility types");
 Equal("refine-fuel",SettlementManufacturing.RecipeFor("oil-refinery").Id,"refinery recipe enabled");
-Equal(2,SettlementManufacturing.EligibleRecipes("manufacturing-plant",1).Count,"two factory recipes");
+Equal(3,SettlementManufacturing.EligibleRecipes("manufacturing-plant",1).Count,"three factory recipes");
 Throws<ArgumentException>(()=>SettlementManufacturing.RecipeFor("lumber-mill"),"unknown recipe rejected");
 // Atomic recipe accounting independent of extraction credit.
 var recipeStock = SettlementInventory.CreateNew();
@@ -2348,6 +2348,13 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<13)
+    {
+        state["Rules"]="settlement-industry-v17";
+        state["InventoryVersion"]="settlement-materials-v8";
+        state["Quantities"]!.AsObject().Remove("gears");
+        state.Remove("PowerCarry");state.Remove("PoweredCursor");
+    }
     if(schema<12)
     {
         state["Rules"]="settlement-industry-v16";
@@ -2655,6 +2662,35 @@ try
     Equal(true,mixedReport.SkippedIdleSeconds>0,"fully stalled mixed chain skips idle time");
     Equal(2L,mixedStore.Save(mixedOffline,offlineAnchor.AddSeconds(600),1),"mixed settled checkpoint");
     Equal(mixedOffline.Fingerprint(),mixedStore.Load()!.Session.Fingerprint(),"mixed chain durable recovery");
+    var migratedPower=new SettlementSaveStore(HistoricalSave(mixedPath,Path.Combine(fuelDir,"v12.json"),12)).Load()!.Session;
+    Equal(mixedOffline.Fingerprint(),migratedPower.Fingerprint(),"schema12 migration preserves old industry");
+    Equal(true,migratedPower.TrySetProductionMode(smeltId,ProductionMode.Paused,0),"isolate generator coal");
+    Equal(true,migratedPower.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),"powered gear order");
+    migratedPower.AdvanceOneSecond();
+    Equal(0,migratedPower.Buildings.Single(x=>x.Id==factory).ElapsedSeconds,"blackout no new work");
+    Equal(0L,migratedPower.Inventory.Get("gears").Quantity,"blackout no gears");
+    Equal((int)BuildResult.Allowed,(int)migratedPower.TryBuild("basic-generator",new(8,4)),"paid basic generator");
+    long generator=migratedPower.BuildingAt(new(8,4))!.Id;
+    Equal(500000,migratedPower.PowerPreview().Efficiency,"initial half power");
+    migratedPower.AdvanceOneSecond();
+    Equal(500000,migratedPower.PowerCarry.Work.Single().Remainder,"live powered fraction");
+    Equal(100L,migratedPower.PowerCarry.Fuel.Single().Credit,"live paid fuel remainder");
+    string powerPath=Path.Combine(fuelDir,"power.json");
+    var powerStore=new SettlementSaveStore(powerPath);
+    Equal(1L,powerStore.Save(migratedPower,offlineAnchor,0),"live power checkpoint");
+    var powerRestored=powerStore.Load()!.Session;
+    Equal(migratedPower.Fingerprint(),powerRestored.Fingerprint(),"live power checkpoint exact");
+    for(int sec=0;sec<60;sec++)migratedPower.AdvanceOneSecond();
+    powerRestored.AdvanceOffline(60);
+    Equal(migratedPower.Fingerprint(),powerRestored.Fingerprint(),"live power online offline parity");
+    Equal(1L,powerRestored.Inventory.Get("gears").Quantity,"powered gear output");
+    Equal(0L,powerRestored.Inventory.Get("iron-plate").Quantity,"powered recipe exact debit");
+    Equal(0,powerRestored.PowerCarry.Work.Length,"finished order no carry");
+    Equal(0L,powerRestored.PowerPreview().Demand,"completed order no power");
+    Equal(true,powerRestored.TryDemolish(generator),"remove paid generator");
+    Equal(0,powerRestored.PowerCarry.Fuel.Length,"demolition clears fuel carry");
+    var forgedPower=new SettlementSaveStore(HistoricalSave(powerPath,Path.Combine(fuelDir,"invalid-v12.json"),12));
+    Throws<InvalidDataException>(()=>forgedPower.Load(),"old schema cannot claim generator");
 }
 finally{if(Directory.Exists(fuelDir))Directory.Delete(fuelDir,true);}
 
