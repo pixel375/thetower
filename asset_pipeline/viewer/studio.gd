@@ -48,6 +48,10 @@ var active_environment := false
 var active_mixed := false
 var mixed_index := -1
 const ENV_KINDS = ["scout","grass","path","vegetation","rock","wood","stone","copper","iron"]
+var air_enemy_start := -1
+var air_enemy_count := 0
+var air_enemy_status := "P3 air enemies not installed"
+var active_air_enemy := false
 var ground_enemy_start := -1
 var ground_enemy_count := 0
 var ground_enemy_status := "P3 ground enemies not installed"
@@ -121,7 +125,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.22")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.23")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -330,6 +334,7 @@ func _refresh_files() -> void:
 	_read_deposit_catalog()
 	_read_tower_expansion_catalog()
 	_read_ground_enemy_catalog()
+	_read_air_enemy_catalog()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -970,6 +975,61 @@ func _read_ground_enemy_catalog() -> void:
 	ground_enemy_count = 12
 	ground_enemy_status = "P3 · " + revision.left(8)
 
+func _read_air_enemy_catalog() -> void:
+	air_enemy_count = 0
+	air_enemy_start = -1
+	air_enemy_status = "P3 not installed"
+	var root_path := OS.get_environment("TOWER_AIR_ENEMY_ROOT")
+	if root_path.is_empty():
+		var home := OS.get_environment("HOME")
+		if home.is_empty():
+			return
+		root_path = home.path_join("tower-build-cache/air-enemy-catalog")
+	var file := FileAccess.open(root_path.path_join("current.json"),FileAccess.READ)
+	if file == null:
+		return
+	air_enemy_status = "P3 catalog invalid"
+	if file.get_length() > 262144:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or parsed.get("schema") != 1:
+		return
+	var hex := RegEx.new()
+	hex.compile("^[0-9a-f]{64}$")
+	var sha := RegEx.new()
+	sha.compile("^[0-9a-f]{40}$")
+	var generation: Variant = parsed.get("generation")
+	var revision: Variant = parsed.get("verified_revision")
+	var entries: Variant = parsed.get("models")
+	if not generation is String or hex.search(generation) == null or not revision is String or sha.search(revision) == null:
+		return
+	if not entries is Array or entries.size() != 8:
+		return
+	var paths: Array[String] = []
+	var names := ["p3_flying-insect.glb","p3_recon-drone.glb","p3_combat-drone.glb","p3_energy-drone.glb","p3_large-flying-creature.glb","p3_armored-aircraft.glb","p3_assault-gunship.glb","p3_experimental-aircraft.glb"]
+	for i in range(8):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or entry.get("file") != names[i]:
+			return
+		var checksum: Variant = entry.get("sha256")
+		if not checksum is String or hex.search(checksum) == null:
+			return
+		var path := root_path.path_join("generations").path_join(generation).path_join("models").path_join(names[i])
+		var model := FileAccess.open(path,FileAccess.READ)
+		if model == null or model.get_length() > MAX_GLB_BYTES or model.get_length() != entry.get("bytes"):
+			return
+		model.close()
+		if FileAccess.get_sha256(path) != checksum:
+			return
+		paths.append(path)
+	air_enemy_start = source.item_count
+	local_paths.append_array(paths)
+	for title in ["Flying Insect","Recon Drone","Combat Drone","Energy Drone","Large Flying Creature","Armored Aircraft","Assault Gunship","Experimental Aircraft"]:
+		source.add_item("P3 · "+title)
+	air_enemy_count = 8
+	air_enemy_status = "P3 · " + revision.left(8)
+
 func _read_environment_catalog() -> void:
 	environment_count = 0
 	mixed_index = -1
@@ -1241,6 +1301,7 @@ func _rebuild() -> void:
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
+	var now_air_enemy := air_enemy_start>0 and source.selected>=air_enemy_start and source.selected<air_enemy_start+air_enemy_count
 	var now_ground_enemy := ground_enemy_start>0 and source.selected>=ground_enemy_start and source.selected<ground_enemy_start+ground_enemy_count
 	var now_tower_expansion := tower_expansion_start>0 and source.selected>=tower_expansion_start and source.selected<tower_expansion_start+tower_expansion_count
 	var now_deposit := deposit_start>0 and source.selected>=deposit_start and source.selected<deposit_start+deposit_count
@@ -1251,13 +1312,14 @@ func _rebuild() -> void:
 	var now_environment := _is_environment()
 	var now_evolution := _is_evolution()
 	var now_mixed := mixed_index > 0 and source.selected == mixed_index
-	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion or active_deposit != now_deposit or active_tower_expansion != now_tower_expansion or active_ground_enemy != now_ground_enemy:
-		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion or now_deposit or now_tower_expansion or now_ground_enemy else 6.5))
+	if active_reference != now_reference or active_extraction != now_extraction or active_landmark != now_landmark or active_environment != now_environment or active_mixed != now_mixed or active_evolution != now_evolution or active_civic != now_civic or active_combat != now_combat or active_playtest != now_playtest or active_settlement_expansion != now_settlement_expansion or active_deposit != now_deposit or active_tower_expansion != now_tower_expansion or active_ground_enemy != now_ground_enemy or active_air_enemy != now_air_enemy:
+		zoom = 10.5 if now_mixed else (4.6 if now_landmark or now_civic else (2.4 if now_reference or now_extraction or now_environment or now_evolution or now_combat or now_playtest or now_settlement_expansion or now_deposit or now_tower_expansion or now_ground_enemy or now_air_enemy else 6.5))
 	active_evolution = now_evolution
 	active_environment = now_environment
 	active_mixed = now_mixed
 	active_reference = now_reference
 	active_extraction = now_extraction
+	active_air_enemy = now_air_enemy
 	active_ground_enemy = now_ground_enemy
 	active_tower_expansion = now_tower_expansion
 	active_deposit = now_deposit
@@ -1410,10 +1472,10 @@ func _update_cameras() -> void:
 		size *= 3.0 if stress.selected == 1 else 5.5
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
-		var target := Vector3(0,0.65 if active_mixed else (0.43 if active_ground_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
+		var target := Vector3(0,0.65 if active_mixed else (0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1435,7 +1497,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy else 6.5)))
+	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy else 6.5)))
 
 func _viewport_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -1999,5 +2061,23 @@ func _smoke() -> void:
 					get_tree().quit(1)
 					return
 		print("STUDIO_GROUND_ENEMY_OK count=12")
+	if "--studio-air-enemy-smoke" in OS.get_cmdline_user_args():
+		if air_enemy_count!=8 or air_enemy_start<=0:
+			push_error("P3 air enemy catalog unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(air_enemy_count):
+			source.select(air_enemy_start+i)
+			_rebuild()
+			if not active_air_enemy or view_a.stats.meshes<1 or view_a.players.is_empty():
+				push_error("P3 air enemy preview missing")
+				get_tree().quit(1)
+				return
+			for player in view_a.players:
+				if not player.has_animation("Idle") or not player.has_animation("Move") or not player.is_playing():
+					push_error("P3 air clips unavailable")
+					get_tree().quit(1)
+					return
+		print("STUDIO_AIR_ENEMY_OK count=8")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
