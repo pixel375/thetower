@@ -2822,6 +2822,65 @@ try
     Equal(oilPower.Fingerprint(),newPowerReload.Fingerprint(),"mixed power persistence");
     Equal(true,newPowerReload.LastPowerTick==null,"telemetry deliberately not persisted");
     Equal(60L,newPowerReload.InstalledPowerCapacity,"installed capacity reconstructed from buildings");
+    // Consolidated live electricity witness: use already paid mixed
+    // generation, pause ordinary production to isolate fuel conservation,
+    // and compare individual ticks with split offline intervals and reload.
+    var powerQcOnline=newPowerStore.Load()!.Session;
+    foreach(var b in powerQcOnline.Buildings.Where(b=>SettlementSession.Definition(b.TypeId).IsManufacturing && b.Id!=factory).ToArray())
+        Equal(true,powerQcOnline.TrySetProductionMode(b.Id,ProductionMode.Paused,0),"QC isolate ordinary fuel production");
+    string unchangedOrder=powerQcOnline.Fingerprint();
+    Equal(true,powerQcOnline.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),"QC reapply same powered order");
+    Equal(unchangedOrder,powerQcOnline.Fingerprint(),"QC idempotent powered order preserves carry");
+    var carryBeforeMove=System.Text.Json.JsonSerializer.Serialize(powerQcOnline.PowerCarry);
+    var stockBeforeMove=powerQcOnline.Inventory;
+    Equal(true,powerQcOnline.TryRelocate(new Dictionary<long,SettlementTile>{{oilGenerator,new(11,4)}}),"QC move paid oil generator");
+    Equal(oilGenerator,powerQcOnline.BuildingAt(new(11,4))!.Id,"QC generator identity retained");
+    Equal(carryBeforeMove,System.Text.Json.JsonSerializer.Serialize(powerQcOnline.PowerCarry),"QC moving preserves fuel and work carry");
+    Equal(true,ReferenceEquals(stockBeforeMove,powerQcOnline.Inventory),"QC relocation costs no fuel or materials");
+    string powerQcPath=Path.Combine(fuelDir,"power-qc.json");
+    var powerQcStore=new SettlementSaveStore(powerQcPath);
+    Equal(1L,powerQcStore.Save(powerQcOnline,offlineAnchor,0),"QC initial mixed generation checkpoint");
+    var powerQcSplit=powerQcStore.Load()!.Session;
+    var resetPowerOrder=powerQcStore.Load()!.Session;
+    var priorFuelCarry=resetPowerOrder.PowerCarry.Fuel.Single();
+    long priorFuelStock=resetPowerOrder.Inventory.Get("refined-fuel").Quantity;
+    Equal(true,resetPowerOrder.TrySetProductionMode(factory,ProductionMode.Paused,0),"QC pause clears unpaid work");
+    Equal(0,resetPowerOrder.PowerCarry.Work.Length,"QC order replacement discards fractional work");
+    Equal(0,resetPowerOrder.Buildings.Single(x=>x.Id==factory).ElapsedSeconds,"QC order replacement clears whole work");
+    Equal(priorFuelCarry,resetPowerOrder.PowerCarry.Fuel.Single(),"QC order replacement retains generator carry");
+    resetPowerOrder.AdvanceOneSecond();
+    Equal(priorFuelStock,resetPowerOrder.Inventory.Get("refined-fuel").Quantity,"QC paused factory burns no fuel");
+    Equal(priorFuelCarry,resetPowerOrder.PowerCarry.Fuel.Single(),"QC idle generator retains paid fuel");
+    long qcFuelOpening=powerQcOnline.Inventory.Get("refined-fuel").Quantity;
+    long qcCreditOpening=powerQcOnline.PowerCarry.Fuel.Single().Credit;
+    long qcFuelDebited=0,qcFuelGenerated=0,qcSolarGenerated=0,qcShortage=0;
+    for(int sec=0;sec<120;sec++)
+    {
+        long creditBefore=powerQcOnline.PowerCarry.Fuel.SingleOrDefault(x=>x.FacilityId==oilGenerator)?.Credit??0;
+        powerQcOnline.AdvanceOneSecond();
+        var sample=powerQcOnline.LastPowerTick!;
+        var row=sample.Generators.Single(x=>x.FacilityId==oilGenerator);
+        Equal(creditBefore+row.FuelDebited*240,row.Generated+row.NextCredit,"QC exact oil energy conservation per tick");
+        Equal(row.Generated,sample.Delivery.FuelRequested,"QC actual oil dispatch agrees with grid");
+        Equal(sample.Delivery.Demand,sample.Delivery.Served+sample.Delivery.Unserved,"QC demand conservation");
+        Equal(Math.Min(sample.Delivery.Demand,20L),sample.Delivery.RenewableUsed,"QC solar always first");
+        Equal(row.FuelDebited,sample.FuelDebits.Where(x=>x.ResourceId=="refined-fuel").Sum(x=>x.Quantity),"QC actual inventory debit agrees with generator");
+        qcFuelDebited+=row.FuelDebited;qcFuelGenerated+=row.Generated;qcSolarGenerated+=sample.Delivery.RenewableUsed;
+        if(sample.Delivery.Shortage)qcShortage++;
+    }
+    long qcCreditClosing=powerQcOnline.PowerCarry.Fuel.SingleOrDefault(x=>x.FacilityId==oilGenerator)?.Credit??0;
+    Equal(qcCreditOpening+240*qcFuelDebited,qcFuelGenerated+qcCreditClosing,"QC cumulative oil conservation");
+    Equal(qcFuelOpening-qcFuelDebited,powerQcOnline.Inventory.Get("refined-fuel").Quantity,"QC cumulative inventory debit");
+    Equal(true,qcFuelGenerated>0 && qcSolarGenerated>0,"QC both supply types actually dispatched");
+    Equal(1L,powerQcOnline.Inventory.Get("gears").Quantity,"QC finite gear output exactly one");
+    var qcPart1=powerQcSplit.AdvanceOffline(7);
+    Equal(2L,powerQcStore.Save(powerQcSplit,offlineAnchor.AddSeconds(7),1),"QC mid-order checkpoint");
+    powerQcSplit=powerQcStore.Load()!.Session;
+    var qcPart2=powerQcSplit.AdvanceOffline(113);
+    Equal(120L,qcPart1.ElapsedSeconds+qcPart2.ElapsedSeconds,"QC split offline elapsed conservation");
+    Equal(qcShortage,qcPart1.PowerShortageSeconds+qcPart2.PowerShortageSeconds,"QC split offline shortage parity");
+    Equal(powerQcOnline.Fingerprint(),powerQcSplit.Fingerprint(),"QC 120 second online split offline restart parity");
+
     for(int sec=0;sec<60;sec++)oilPower.AdvanceOneSecond();
     newPowerReload.AdvanceOffline(60);
     Equal(oilPower.Fingerprint(),newPowerReload.Fingerprint(),"mixed generation online offline parity");

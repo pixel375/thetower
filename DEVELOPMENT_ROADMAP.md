@@ -819,3 +819,6 @@ Run 46991946224 on 3fdcfdf passed both platforms (10,264 assertions, native pers
 
 
 Owner visual progression revision (2026-12-03): prioritize one base model per building/tower identity and above-entity tier stars for initial higher-tier presentation. Defer tier-specific meshes and branch variants; retain distinct HQ-era art as later scope. Implement state-derived indicators when the relevant tier presentation is defined; do not invent tier gates or change the existing 5–2–0 branch rules. See GAME_PLAN.md visual progression revision.
+
+
+M04.03 electricity scope checkpoint (2026-12-03): native offline optimization and visual compile correction verified (47249846527, 11,205 assertions). Consolidated paid mixed generation conservation, management lifecycle and durable split-offline tests pending native verification. Starter electricity is provisional, not the full M05.03 acceptance: final balancing, cross-class allocation, further generators, sustained active performance and owner physical review remain open. Next review M04.03 acceptance and recorded interaction-blocking UI issues before claiming M04 complete or entering formal M05.

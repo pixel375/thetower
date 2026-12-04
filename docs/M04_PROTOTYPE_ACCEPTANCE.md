@@ -298,3 +298,7 @@ Run 47246275276 on bb0f899e verified both platforms (11,183 core assertions, TOW
 
 ## M04.03 — offline electricity verified; concurrent visual compile correction
 Run 47248690179 on beed2892 passed both native platforms, 11,205 core assertions, native monitor and crash recovery. Stable blackout skip, exact shortage duration and physical playtest notes verified/recorded. Concurrent visual run 47249074072 on 27602aab failed both game compilations despite core passing 11,205 checks; correct spawn portal local names without reverting visual changes. Native verification pending. Consolidated electricity QC remains next, no further features until main green.
+
+
+## M04.03 — consolidated prototype electricity QC
+Run 47249846527 on 1c90e32a passed both native platforms, 11,205 core assertions, P4 assets, power monitor and native recovery. New mixed-generation conservation, management lifecycle and split offline durable parity witness added. CI pending. No new balance or schema changes. After green, scoped starter electricity is ready for prototype acceptance review; M04 owner acceptance, UI clipping and physical visual/control verification remain open. M05 formal expansion remains gated by M04 owner acceptance; additional industrial work must not imply full milestone acceptance.

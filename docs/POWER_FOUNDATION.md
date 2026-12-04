@@ -62,3 +62,7 @@ Verified monitoring workflow 47246275276 on bb0f899e: both platforms, 11,183 ass
 
 
 Offline optimization verified: run 47248690179 passed SteamOS and Windows with 11,205 core assertions. Subsequent visual-only run 47249074072 passed the same core checks but failed game compilation; unrelated naming collisions corrected, full native verification pending. Final consolidated live power QC remains open.
+
+
+## Consolidated prototype electricity QC
+Visual correction run 47249846527 on 1c90e32a passed both platforms, 11,205 assertions, monitor/package/crash markers. Add live mixed-generation witness over 120 seconds using paid oil/solar and an existing finite gear order. Verify exact per-tick and cumulative fuel-energy conservation, actual inventory debit, renewable priority, demand accounting, no idle consumption, idempotent order application, order reset retains generator carry, relocation retains identity/carry and stock, split offline intervals with a durable mid-order checkpoint. No new gameplay rules or save schema changes. Native verification pending. Scope is starter prototype electricity only: final cross-class proportional fairness, further generators, balancing, sustained-active large settlement performance, trusted online state, physical UX and owner acceptance remain open under M05/M09/M10. Do not equate this pass with final industrial acceptance.
