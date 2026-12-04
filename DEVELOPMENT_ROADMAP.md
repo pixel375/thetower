@@ -203,7 +203,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.03 — First playable prototype acceptance
 
-- Status: IN PROGRESS — scoped automated prototype acceptance verified through c16b5d4b (47269442289; 11,856 assertions on both platforms); owner physical playtest and explicit approval outstanding. Industrial observational benchmark pending. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
+- Status: AWAITING OWNER ACCEPTANCE — scoped automated prototype acceptance verified through 5bb1e04a (47272101159; 11,862 assertions each, industrial observational benchmarks passed); owner physical playtest and explicit approval outstanding. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
 - Dependencies: M04.01–02
 - Primary decision IDs: S-01, S-03, O-05, O-06
 - Deliverable and acceptance evidence: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.
@@ -841,3 +841,18 @@ Corrective run 47268329006 on 9f4aac71 passed SteamOS and Windows, 11,856 core a
 
 ## M04.03 — native acceptance baseline and industrial benchmark
 Latest native run [47269442289](https://github.com/pixel375/thetower/actions/runs/47269442289) on c16b5d4b passed SteamOS self-hosted Linux X64 and Windows, 11,856 assertions each, power monitor, persistence, externally forced termination recovery and export (194 files each). All recent scoped automated electricity, integrated expedition, HUD and P7.14 visual changes are green. Add opt-in CI --benchmark measurement using two existing paid prototype snapshots (mixed generation and stable blackout), one hour each: measure direct live simulation and offline catch-up elapsed milliseconds and thread allocation bytes, record demand/shortage seconds and simulated/skipped time, assert exact final fingerprint and shortage/time parity. Timing is observational, not a pass threshold; small fixtures may stall and do not represent sustained active large settlements or rendered frame-time. Native results pending. M04 explicit owner approval remains outstanding; do not enter formal M05 or approve P8/P9. Owner can playtest the last verified build now; new benchmark does not change runtime gameplay.
+
+
+## M04.03 — verified benchmark and owner acceptance handoff (2026-12-04)
+Native run [47272101159](https://github.com/pixel375/thetower/actions/runs/47272101159) on 5bb1e04a passed both platforms and aggregate, 11,862 core assertions each, persistence/crash recovery and 194-file export each. P7.15 successor 32157b5c changes only the visual review document; the tested executable sources are identical. No repair needed.
+
+| Paid prototype scenario | Platform | Live 3600 ticks (ms) | Offline 3600s (ms) | Live allocations (bytes) | Offline allocations (bytes) | Simulated / skipped |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Mixed generation, 14 buildings | SteamOS | 209.660 | 10.116 | 112515384 | 1804256 | 34 / 3566 |
+| Mixed generation, 14 buildings | Windows | 302.595 | 10.247 | 112515384 | 1804504 | 34 / 3566 |
+| Stable blackout, 13 buildings | SteamOS | 608.317 | 0.213 | 175227760 | 55008 | 0 / 3600 |
+| Stable blackout, 13 buildings | Windows | 473.604 | 0.187 | 175113288 | 55232 | 0 / 3600 |
+
+Each scenario had identical online/offline and cross-platform final fingerprints. Mixed generation: 11 demand seconds, zero shortage; stable blackout: 3600 demand/shortage seconds. Timings are individual observational samples; thread allocations are cumulative allocations, not retained RAM. Results support existing stall fast-forward, not a late-game FPS or sustained-active scalability claim. No timing threshold or further speculative optimization justified by these samples.
+
+**Automated M04.03 prototype scope verified; awaiting explicit owner approval.** Latest owner screenshots in P7.15 show improved lighting, grid, HQ era, construction controls and accessible expedition exit; they do not establish exact binary, controller interaction, physical save/resume, frame-time or gameplay acceptance. See docs/P7_CONSOLIDATED_VISUAL_REVIEW.md. Owner should use the existing launcher to update, check mining/building/research, powered production, tower placement and wave banking, save/quit/reopen and return, and report blockers or explicitly approve provisional M04 gameplay for M05. No demand for final art/UI approval. P8/P9 remain deferred. Final balance, physical suspend/power loss, cloud/multi-civilization and large active industry benchmarks remain tracked future work. Avoid repeated speculative prototype changes while the owner gate remains open; repair concrete defects, or proceed to M05.01 only on explicit approval.
