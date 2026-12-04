@@ -3,3 +3,6 @@ Main reviewed 00c23851a7e5716af21f1ffb29099d839c7a8d2b. Starter route is orthogo
 
 ## Geometry correction
 Initial run 47276171899 failed at Blender entrance measurement: height 2.66047549 > 2.50. Generic beam orientation made the .59 cross-section extend upward. Replace with explicitly pitched box of .14 vertical thickness and .59 route depth; projected height approximately 2.44. Preserve original 2.50 cap, 1.50 x 1.75 aperture, route anchor and all validation. Other candidates were not reached in failed run. No catalog publication occurred. Corrective native run pending; P8.04 gated on pass. Lighting and main unchanged.
+
+## Native completion
+Corrected run 47276837016 passed. Immutable generation c007441952091f564e74580d924b20dd14f8c11ab22f36ea31a800f0e2345979. Entrance 2.434389 high, 2448 triangles, SHA 4fa65f90d7e46d597a36642fa24a7c1721d9b608aa10d001fbf499a86d52d6c4; rock 2.12 high, 204 triangles, SHA fca24004602d47bab6dfeb2540e2f45fc51d3a91f1189ccd0cffaf9a81b4745e; border .46 high, 716 triangles, SHA 3c2d6d4f29321ae1f8b99d661ae74e5fe2f09620c8f2bc9462e5df869cc86c06. All three imports, original envelopes, portal aperture and cache reuse passed. No live substitution yet.

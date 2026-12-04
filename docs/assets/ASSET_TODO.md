@@ -494,6 +494,11 @@ Run 47273129571 passed. Immutable generation 9d34f686b99ad286034dbd871d1837d81f9
 ## Native completion
 Run 47273697953 passed, immutable generation 36936a8d1809e4ce4f137849f04a6858c8712db08881375e361d20714c8de3fb. Ballista height 1.213599, 3864 triangles, 26 mesh objects, radius .450025, SHA 9f2992706424207637976e7acb0d05fb4c28c6027a0932e94a6956a770cb0857; slowing height 1.286315, 3500 triangles, 17 meshes, radius .373626, SHA 4f4989b29ac149036a5d021ae8b9859ccdd8de8de0aea62e77ec9903266cdd80; anti-air height 1.414812, 3372 triangles, 17 meshes, radius .415351, SHA 83609f4c4fdf14293ec0b8c037fb2040a664b07222c355ca902f3b919817cd84. All footprint .93 x .93, native import/animated clearance/stationary transforms and cache reuse passed. Technical only; visual selection, mesh optimization, physical performance and integration pending.
 
-- [ ] P8.03 native static environment generation/import: entrance, obstacle rock and outside-playable border; verify aperture, bounds, no overlays. See P8_ENVIRONMENT.md. No new live art or gameplay changes.
+- [x] P8.03 native static environment generation/import: entrance, obstacle rock and outside-playable border; verify aperture, bounds, no overlays. See P8_ENVIRONMENT.md. No new live art or gameplay changes.
 
-- [ ] P8.03 corrective run: initial workflow 47276171899 failed entrance height (2.66047549 vs 2.50 cap). Explicit pitched crown geometry corrected; retain aperture and original limits. Remaining models not tested by failed run. Verify full generation, import and cache reuse before P8.04. No main edits.
+- [x] P8.03 corrective run: initial workflow 47276171899 failed entrance height (2.66047549 vs 2.50 cap). Explicit pitched crown geometry corrected; retain aperture and original limits. Remaining models not tested by failed run. Verify full generation, import and cache reuse before P8.04. No main edits.
+
+## Native completion
+Corrected run 47276837016 passed. Immutable generation c007441952091f564e74580d924b20dd14f8c11ab22f36ea31a800f0e2345979. Entrance 2.434389 high, 2448 triangles, SHA 4fa65f90d7e46d597a36642fa24a7c1721d9b608aa10d001fbf499a86d52d6c4; rock 2.12 high, 204 triangles, SHA fca24004602d47bab6dfeb2540e2f45fc51d3a91f1189ccd0cffaf9a81b4745e; border .46 high, 716 triangles, SHA 3c2d6d4f29321ae1f8b99d661ae74e5fe2f09620c8f2bc9462e5df869cc86c06. All three imports, original envelopes, portal aperture and cache reuse passed. No live substitution yet.
+
+- [ ] P8.04 generate and validate six landmark candidates: four HQ eras, research and commander centers. Thin footings, unique shapes, real Idle, fixed structure, existing 2x2 fit. No live art changes. See P8_LANDMARKS.md.
