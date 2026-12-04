@@ -290,3 +290,7 @@ No workflow/check registered for e353c473 at inspection; previous failure 472377
 
 ## M04.03 — electricity monitoring
 Run 47241234356 on 2241a567 passed Windows/SteamOS (11,166 assertions, P4 generation, 36 models/icons, 76 clips, recovery/export). Add compact grid summary in inventory and per-generator inspection, separate actual last tick from current projection, verify idle no fuel, refinery boundary telemetry, immutable preview and load reset. No save schema or balancing changes. Native CI pending. Next offline stall optimization/QC.
+
+
+## M04.03 — offline electricity optimization
+Run 47246275276 on bb0f899e verified both platforms (11,183 core assertions, TOWER_POWER_MONITOR_OK, 36 model/icon package and crash recovery). Add stable blackout fast-forward and exact admitted shortage duration in welcome-back report; test full-state online/offline parity, 24-hour blackout with zero simulated ticks, refinery recovery and paid-fuel continuation. Native verification pending. Owner supplied six physical playtest screenshots Dec 3; see docs/PLAYTEST_VISUAL_REFERENCE_2026-12-03.md for observed UI/art issues and proposed later design acceptance checks. No design rewrite or source image publication. Next consolidated electricity QC; UI issues tracked for separate targeted design pass.

@@ -2768,6 +2768,44 @@ try
     Equal(1L,boundary.LastPowerTick.FuelDebits.Single().Quantity,"actual fuel unit debited");
     Equal(40L,boundary.LastPowerTick.Generators.Single().Generated,"actual generator output");
     Equal(200L,boundary.LastPowerTick.Generators.Single().NextCredit,"actual fuel carry sample");
+    // The empty tank cannot be skipped while the unpowered refinery can
+    // recover it. Exact offline shortage time includes the first second.
+    var offlineBoundary=boundaryStore.Load()!.Session;
+    var boundaryReport=offlineBoundary.AdvanceOffline(2);
+    Equal(2L,boundaryReport.SimulatedSeconds,"fuel recovery cannot be skipped");
+    Equal(1L,boundaryReport.PowerShortageSeconds,"exact refinery handoff shortage time");
+    Equal(boundary.Fingerprint(),offlineBoundary.Fingerprint(),"fuel handoff online offline parity");
+
+    // Freeze all ordinary orders in a paid empty-fuel fixture. Fill existing
+    // extractors normally, then compare skipped blackout with real ticks.
+    var blackoutLive=boundaryStore.Load()!.Session;
+    foreach(var b in blackoutLive.Buildings.Where(b=>SettlementSession.Definition(b.TypeId).IsManufacturing && b.Id!=factory).ToArray())
+        Equal(true,blackoutLive.TrySetProductionMode(b.Id,ProductionMode.Paused,0),"blackout isolate ordinary facility");
+    blackoutLive.AdvanceOffline(120);
+    Equal(40L,blackoutLive.PowerPreview().Demand,"stalled powered demand remains eligible");
+    Equal(0L,blackoutLive.PowerPreview().Served,"installed but empty oil generation");
+    Equal(true,blackoutLive.TryAssignStarterMining(true),"blackout phase commander assigned");
+    string blackoutPath=Path.Combine(fuelDir,"offline-blackout.json");
+    var blackoutStore=new SettlementSaveStore(blackoutPath);
+    Equal(1L,blackoutStore.Save(blackoutLive,offlineAnchor,0),"blackout checkpoint");
+    var blackoutOffline=blackoutStore.Load()!.Session;
+    for(int sec=0;sec<600;sec++)blackoutLive.AdvanceOneSecond();
+    var blackoutReport=blackoutOffline.AdvanceOffline(600);
+    Equal(0L,blackoutReport.SimulatedSeconds,"stable blackout skips all simulated ticks");
+    Equal(600L,blackoutReport.SkippedIdleSeconds,"stable blackout skipped duration");
+    Equal(600L,blackoutReport.PowerShortageSeconds,"stable blackout shortage duration");
+    Equal(blackoutLive.Fingerprint(),blackoutOffline.Fingerprint(),"blackout skip preserves all state and commander/extraction phases");
+    Equal(true,blackoutOffline.LastPowerTick==null,"skip does not fabricate telemetry");
+    var longBlackout=blackoutStore.Load()!.Session;
+    var longBlackoutReport=longBlackout.AdvanceOffline(86400);
+    Equal(0L,longBlackoutReport.SimulatedSeconds,"24-hour stable blackout requires no per-second ticks");
+    Equal(86400L,longBlackoutReport.PowerShortageSeconds,"24-hour blackout duration exact");
+    Equal(blackoutOffline.PowerCarry.Work.Single().Remainder,longBlackout.PowerCarry.Work.Single().Remainder,"long blackout retains fractional work");
+    // Prepaid fuel is usable even when inventory is empty; do not skip it.
+    var prepaidReport=boundary.AdvanceOffline(1);
+    Equal(1L,prepaidReport.SimulatedSeconds,"prepaid fuel requires simulation");
+    Equal(0L,prepaidReport.PowerShortageSeconds,"prepaid fuel supplies full demand");
+    Equal(160L,boundary.PowerCarry.Fuel.Single().Credit,"prepaid fuel decreases on actual work");
     Equal(40L,oilPower.PowerPreview().FuelRequested,"oil supplies full load");
     long beforeFuel=oilPower.Inventory.Get("refined-fuel").Quantity;
     oilPower.AdvanceOneSecond();

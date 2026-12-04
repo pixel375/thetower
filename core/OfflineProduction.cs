@@ -7,7 +7,12 @@ public readonly record struct OfflineMaterialChange(string MaterialId,long Befor
 public readonly record struct OfflineWorkshopStatus(long BuildingId,ManufacturingStatus Status);
 public sealed record OfflineProductionReport(long ElapsedSeconds,long SimulatedSeconds,long SkippedIdleSeconds,
     IReadOnlyList<OfflineMaterialChange> MaterialChanges,IReadOnlyList<OfflineWorkshopStatus> Workshops,
-    IReadOnlyList<string> FullMaterials);
+    IReadOnlyList<string> FullMaterials)
+{
+    // Counts industrial seconds with admitted demand exceeding actual supply,
+    // including provably stalled blackout intervals. Not a persisted ledger.
+    public long PowerShortageSeconds {get;init;}
+}
 
 /// <summary>In-memory UTC high-water clock for ordinary offline production.
 /// Persist the returned anchor atomically with the resulting settlement in

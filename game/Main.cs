@@ -1155,6 +1155,9 @@ public partial class Main : Control
                     foreach(var change in offlineReport.MaterialChanges)
                         report+="\n"+change.MaterialId+": "+change.NetChange.ToString("+#;-#;0");
                     if(offlineReport.FullMaterials.Count>0) report+="\n"+Tr("settlement.offline_full")+": "+string.Join(", ",offlineReport.FullMaterials);
+                    if(offlineReport.PowerShortageSeconds>0)
+                        report+="\n"+string.Format(Tr("settlement.offline_power_shortage"),
+                            System.TimeSpan.FromSeconds(offlineReport.PowerShortageSeconds).ToString(@"d\.hh\:mm\:ss"));
                 }
                 summary.DialogText=report;
                 summary.PopupCentered(new Vector2I(440,220));

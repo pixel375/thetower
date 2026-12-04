@@ -467,19 +467,22 @@ public sealed partial class SettlementSession
     {
         if(seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
         var before=Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal);
-        long remaining=seconds, simulated=0, skipped=0;
+        long remaining=seconds, simulated=0, skipped=0, shortageSeconds=0;
         while(remaining>0)
         {
-            if(IndustryStalled())
+            if(IndustryStalled(out bool stalledShortage))
             {
                 SkipStalledIndustry(remaining);
-                // Current stall predicate proves no active manufacturing or
-                // extraction output; skipped seconds deliver no electricity.
+                // Extraction phases still advance, but no material, work,
+                // credit or cursor can change. A stalled demand may remain
+                // entirely unserved throughout this skipped interval.
                 LastPowerTick=null;
+                if(stalledShortage)shortageSeconds=checked(shortageSeconds+remaining);
                 skipped=remaining;
                 break;
             }
             AdvanceOneSecond();
+            if(LastPowerTick?.Delivery.Shortage==true)shortageSeconds++;
             remaining--;
             simulated++;
         }
@@ -491,11 +494,13 @@ public sealed partial class SettlementSession
         var full=Inventory.Materials.Values.Where(s=>s.Capacity is long limit && s.Quantity>=limit)
             .Select(s=>s.Id).ToArray();
         return new OfflineProductionReport(seconds,simulated,skipped,Array.AsReadOnly(changes),
-            Array.AsReadOnly(blocked),Array.AsReadOnly(full));
+            Array.AsReadOnly(blocked),Array.AsReadOnly(full)){PowerShortageSeconds=shortageSeconds};
     }
 
-    private bool IndustryStalled()
+    private bool IndustryStalled(out bool powerShortage)
     {
+        powerShortage=false;
+        bool poweredReady=false;
         foreach(var building in buildings)
         {
             var def=Definition(building.TypeId);
@@ -504,8 +509,24 @@ public sealed partial class SettlementSession
                 var stock=Inventory.Get(def.ResourceId);
                 if(stock.Quantity<stock.Capacity!.Value) return false;
             }
-            else if(def.IsManufacturing && CheckManufacturing(building.Id)==ManufacturingStatus.Ready) return false;
+            else if(def.IsManufacturing && CheckManufacturing(building.Id)==ManufacturingStatus.Ready)
+            {
+                if(SettlementManufacturing.ActiveRecipe(building).RequiredPower==0)return false;
+                poweredReady=true;
+            }
         }
+        // With extraction full and no ready ordinary recipe, opening stock
+        // is invariant. A pure projected powered tick proves whether any
+        // paid fuel, whole/fractional work or actual completion can change.
+        // Do not skip due work that needs no new electricity, partial supply,
+        // renewable recovery, or unused prepaid fuel capable of dispatch.
+        if(!poweredReady)return true;
+        var tick=ProjectPowered(Inventory,Inventory.Get("iron-plate").Quantity,
+            Inventory.Get("refined-fuel").Quantity)?.Tick;
+        if(tick==null)return false;
+        var delivery=tick.Admission.Fuel.Delivery;
+        if(delivery.Served!=0 || tick.Operations.Any(x=>x.Completed))return false;
+        powerShortage=delivery.Shortage;
         return true;
     }
 

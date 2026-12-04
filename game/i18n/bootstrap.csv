@@ -301,3 +301,4 @@ settlement.grid_actual,Last second · Renewable {0} · Fuel power {1} · Fuel us
 settlement.grid_no_sample,No recent simulated power sample
 settlement.grid_no_fuel,None
 settlement.generator_last,Last second · Output {0} · Fuel units used {1}
+settlement.offline_power_shortage,Power shortage duration: {0}

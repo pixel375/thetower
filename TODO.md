@@ -1070,3 +1070,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - e353c473 corrective commit had no workflow registered at inspection. Fix live refinery-to-oil generation same-second fuel handoff, test explicit empty-tank boundary and subsequent recovery; retain stock-preparation fix. New native verification required before monitoring.
 
 - Refined fuel timing run 47241234356 passed both platforms (11,166 assertions, verified P4 model integration). Electricity monitoring and actual-vs-projected telemetry added, native CI pending. Next offline stall optimization and consolidated power QC. No save/balance changes.
+
+- Monitoring run 47246275276 passed both platforms (11,183 assertions). Stable blackout fast-forward and offline shortage reporting implemented; CI pending. Next consolidated power QC. Owner screenshots 2026-12-03 recorded in docs/PLAYTEST_VISUAL_REFERENCE_2026-12-03.md: build-menu overlap/icon clipping, HQ visual era, inventory readability and expedition overflow/terrain seams. Later design pass; no screenshot binaries in public repo.
