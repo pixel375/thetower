@@ -1089,3 +1089,9 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - [x] Lighting 47253957846 and foundation 47254582422 passed both platforms; 23 structures audited, 18 recessed. P7.01–P7.12 technical checks complete. Consolidated evidence and owner checklist: `docs/P7_CONSOLIDATED_VISUAL_REVIEW.md`.
 - [ ] Owner physical playtest of latest build: settlement ground contact/lighting/grid/HQ, construction menu, expedition camera/path/reticle/muzzle. Capture current screenshots; report actual visual or interaction issues. No final visual approval or M04 acceptance inferred.
 - [ ] Keep P8 art direction and P9 full UI/inventory redesign deferred until review and owner direction. Continue unrelated gameplay development independently.
+
+
+## M04.03 — main-game continuation checkpoint
+- [x] Consolidated live starter electricity automated QC: f2f6b249 tests carried unchanged into green descendant 3ad51168, workflow 47254582422, 11,830 assertions on each native platform; actual monitoring, persistence and forced termination recovery passed. Earlier cancelled 47253762701 superseded, not a failure requiring rerun. Scope only; M04 owner gate, final balance, cross-class allocation, sustained active performance and M05 remain open.
+- [ ] Expedition sidebar overflow fix f03c54cf: bounded focus-following vertical scroll and fixed return/save footer, wrapping status/tower details. Native workflow 47255503225 pending; physically verify 1280x800, selected/unselected and active wave, mouse/controller focus and safe exit. No save/combat semantics changed. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
+- [ ] Next after green: review integrated M04 acceptance, remaining idle-grid/inventory readability and interaction blockers; do not duplicate P7.13 or begin P8/P9 without direction.
