@@ -1,0 +1,32 @@
+name: SteamOS P8 consolidated candidate review
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p8_review/**'
+      - '.github/workflows/steamos-p8-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p8-review
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Audit exact candidates and legacy contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/p8_review/review.py --cache "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/p8-review.log"
+          grep -F 'P8_REVIEW_READY count=38' "$RUNNER_TEMP/p8-review.log"
+          python3 asset_pipeline/p8_review/review.py --cache "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/p8-review-reuse.log"
+          grep -F 'P8_REVIEW_READY count=38' "$RUNNER_TEMP/p8-review-reuse.log"
+          cmp "$RUNNER_TEMP/p8-review.log" "$RUNNER_TEMP/p8-review-reuse.log"
