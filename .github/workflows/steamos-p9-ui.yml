@@ -1,4 +1,4 @@
-name: SteamOS P9 settlement HUD trial
+name: SteamOS P9 inventory redesign trial
 on:
   push:
     branches: [assets/development]
@@ -22,16 +22,17 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: a20bd591f98ac9f7c7a579b7d5cf6ab8a7768660
+          ref: 8c9c5571583cf6ee4004c809873bb8712f06e4d6
           path: ui-main
           persist-credentials: false
-      - name: Validate shared style and settlement dock in native game
+      - name: Validate inventory tiles, icons and detail in native game
         shell: bash
         run: |
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           ulimit -c 0 || true
           python3 asset_pipeline/p9_ui/apply.py --checkout "$PWD/ui-main"
+          python3 asset_pipeline/p9_ui/material_icons.py --cache "$TOWER_BUILD_CACHE" --checkout "$PWD/ui-main"
           work="$(mktemp -d "$RUNNER_TEMP/p9-ui.XXXXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
           export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
@@ -40,8 +41,9 @@ jobs:
           bash ui-main/scripts/dev.sh playtest-smoke 2>&1 | tee "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P9_HUD_THEME_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P9_SETTLEMENT_DOCK_OK' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'P9_INVENTORY_TILES_OK count=15 groups=4' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P0_GAME_PACKAGE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK' "$RUNNER_TEMP/p9-ui.log"
-          echo P9_SETTLEMENT_HUD_OK
+          echo P9_INVENTORY_OK
