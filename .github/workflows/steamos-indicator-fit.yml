@@ -1,0 +1,74 @@
+name: SteamOS P7 indicators and muzzle alignment trial
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/fitting/indicator_trial.py'
+      - '.github/workflows/steamos-indicator-fit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-steamos-indicator-fit
+  cancel-in-progress: false
+jobs:
+  trial:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b0158675d646e4c0e746fdd8060a873562c6d69a'
+          path: _fit_main
+          persist-credentials: false
+      - name: Apply exact-context fitting trial to disposable main checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C _fit_main rev-parse HEAD)" = 'b0158675d646e4c0e746fdd8060a873562c6d69a'
+          python3 asset_pipeline/fitting/indicator_trial.py --main-dir _fit_main --apply
+          git -C _fit_main diff --check
+          test "$(git -C _fit_main diff --name-only | wc -l)" -eq 3
+          git -C _fit_main diff --exit-code -- core content
+      - name: Native game smoke with original P0 and expansion assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          work="$(mktemp -d "$RUNNER_TEMP/tower-indicator-fit.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_CONFIG_HOME/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\neditor/import/use_multiple_threads = false\n' > "$XDG_CONFIG_HOME/godot/editor_settings-4.7.tres"
+          export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required
+          cd _fit_main
+          bash scripts/dev.sh smoke 2>&1 | tee "$RUNNER_TEMP/tower-indicator-fit.log"
+          grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/tower-indicator-fit.log"
+          grep -F 'SETTLEMENT_FIT hq ' "$RUNNER_TEMP/tower-indicator-fit.log"
+          test "$(grep -E 'TOWER_FIT_VERIFY [a-z-]+ .*ok=True' "$RUNNER_TEMP/tower-indicator-fit.log" | sed -E 's/.*TOWER_FIT_VERIFY ([a-z-]+).*/\1/' | sort -u | wc -l)" -eq 9
+          test "$(grep -E 'ENEMY_FIT_VERIFY [a-z-]+ .*ok=True' "$RUNNER_TEMP/tower-indicator-fit.log" | sed -E 's/.*ENEMY_FIT_VERIFY ([a-z-]+).*/\1/' | sort -u | wc -l)" -eq 6
+          test "$(grep -E 'ENVIRONMENT_FIT_OK [a-z-]+ width=' "$RUNNER_TEMP/tower-indicator-fit.log" | sed -E 's/.*ENVIRONMENT_FIT_OK ([a-z-]+).*/\1/' | sort -u | wc -l)" -eq 10
+          if grep -F 'Environment fit exceeds dimensions' "$RUNNER_TEMP/tower-indicator-fit.log"; then exit 1; fi
+          grep -E 'STRUCTURE_FIT_OK hq before=' "$RUNNER_TEMP/tower-indicator-fit.log"
+          grep -E 'STRUCTURE_FIT_OK copper-mine before=' "$RUNNER_TEMP/tower-indicator-fit.log"
+          grep -E 'STRUCTURE_FIT_OK manufacturing-plant before=' "$RUNNER_TEMP/tower-indicator-fit.log"
+          if grep -F 'Structure fit exceeds dimensions' "$RUNNER_TEMP/tower-indicator-fit.log"; then exit 1; fi
+          python3 - "$RUNNER_TEMP/tower-indicator-fit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          expected=set("hq tower-research commanders lumber quarry copper-mine iron-mine raw-warehouse crafted-warehouse workshop coal-mine oil-pump liquid-storage-tank stone-processing-plant smelter oil-refinery manufacturing-plant basic-generator oil-power-plant solar-panel-station".split())
+          rows=re.findall(r'STRUCTURE_FIT_VERIFY ([a-z-]+) before=([0-9.]+) after=([0-9.]+) body_x=([0-9.]+) body_z=([0-9.]+) source_review=(True|False) ok=(True|False)',log)
+          assert set(x[0] for x in rows)==expected, "Missing or unexpected direct structure audits"
+          assert all(ok=="True" and float(a)>=float(b)-.001 and float(a)<=float(b)*1.30+.002 and 0<=float(x)<=1.001 and 0<=float(z)<=1.001 for _,b,a,x,z,_,ok in rows)
+          live=set(re.findall(r'STRUCTURE_FIT_OK ([a-z-]+) before=',log))
+          assert expected-{"raw-warehouse","crafted-warehouse","basic-generator","oil-power-plant","solar-panel-station"}<=live<=expected, "Live smoke fixture coverage regression"
+          assert any(float(a)>float(b)*1.10 for _,b,a,*_ in rows),"No meaningful height improvement"
+          print("STRUCTURE_BODY_AUDIT_OK",len(expected),"live",len(live),"source_review",sorted(set(n for n,_,_,_,_,flag,_ in rows if flag=="True")))
+          PY
+          test "$(grep -E 'MUZZLE_SOCKET_VERIFY [a-z-]+ ok=True' "$RUNNER_TEMP/tower-indicator-fit.log" | sed -E 's/.*MUZZLE_SOCKET_VERIFY ([a-z-]+).*/\1/' | sort -u | wc -l)" -eq 9
+          grep -F 'EXPANSION_GAME_PACKAGE_OK models=36' "$RUNNER_TEMP/tower-indicator-fit.log"
+          echo INDICATOR_FIT_TRIAL_OK

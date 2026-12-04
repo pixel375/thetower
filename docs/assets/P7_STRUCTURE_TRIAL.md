@@ -4,3 +4,5 @@ P7.05 native run 47206603138 and regression 47206602959 passed. Current main 295
 
 ## Coverage correction
 Run 47209086463: native smoke reached success but post-smoke assertion failed because only 15 distinct structures were instantiated (both warehouses absent). No body proxy below .70 in those 15. Correction directly imports all 17 settlement candidates within `VerifyPackage`, checks actual dimensions and logs exact `STRUCTURE_FIT_VERIFY` roster. The previous 15 live smoke identities remain required, independently of direct audits. Retain pinned main for repeatable diagnosis. No alteration of fit targets or core. Newer main 213c8185e3cd13668b7326faf235e1246b3f1e9b has generator/gear production; existing basic generator and gears candidates require coordinated staging and mapping, outside this correction. Corrected native run pending.
+
+Corrected run 47237588768 and footprint regression 47237588726 succeeded. P7.07 moves trial to current main with generator staging and expands direct structure audit to 20. Detailed corrected log retrieval unavailable due to connector timeouts; no new body proxy values asserted.
