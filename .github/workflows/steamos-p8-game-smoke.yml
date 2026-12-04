@@ -1,0 +1,54 @@
+name: SteamOS P8 isolated native gameplay smoke
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p8_review/game_smoke.py'
+      - '.github/workflows/steamos-p8-game-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p8-game-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 978da70fb59f316972b236b6d68cb0e94b262174
+          path: trial-main
+          persist-credentials: false
+      - name: Verify exact trial and test both native exports
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/p8_review/game_smoke.py --cache "$TOWER_BUILD_CACHE" --checkout "$PWD/trial-main"
+          trial="$TOWER_BUILD_CACHE/p8-runtime-trial/generations/74011f2e8f4b0a8085761c75d3dece1e6ae91a9b3fcf8ee0b2673efc749a31ff"
+          work="$(mktemp -d "$RUNNER_TEMP/p8-game-smoke.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          for choice in A B; do
+            export XDG_DATA_HOME="$work/$choice/data" XDG_CONFIG_HOME="$work/$choice/config" XDG_CACHE_HOME="$work/$choice/cache"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required TOWER_P8_ISOLATED_TRIAL=1
+            export TOWER_HANDOFF_ROOT="$trial/p0-$choice"
+            bash trial-main/scripts/dev.sh playtest-smoke 2>&1 | tee "$RUNNER_TEMP/p8-game-$choice.log"
+            case "$choice" in
+              A) generation=b8ce603a0a06abd01da95d2397cb969dcba9b1196a95db23bb4697d8a6408bec ;;
+              B) generation=2a07e688c84814cbedc8723090b659531cffa63b8eb0314928a2fc08722dd228 ;;
+            esac
+            grep -F "P0_GAME_PACKAGE_OK generation=$generation models=33 icons=33 effects=8" "$RUNNER_TEMP/p8-game-$choice.log"
+            grep -F 'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' "$RUNNER_TEMP/p8-game-$choice.log"
+            grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/p8-game-$choice.log"
+            grep -F 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK' "$RUNNER_TEMP/p8-game-$choice.log"
+            echo "P8_GAME_TRIAL_OK variant=$choice generation=$generation"
+          done
+          echo P8_GAME_TRIAL_BOTH_OK
