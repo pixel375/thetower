@@ -8,7 +8,11 @@ public sealed record PoweredOperation(IndustrialPowerCandidate Candidate,int Nom
 public sealed record PoweredOperationResult(long FacilityId,bool Admitted,bool Completed,
     int Progress,int Remainder,long OrderUnits);
 public sealed record IndustrialPoweredTickPlan(IndustrialPowerAdmissionPlan Admission,
-    IReadOnlyList<PoweredOperationResult> Operations,SettlementInventory ProjectedInventory,long NextCursor);
+    IReadOnlyList<PoweredOperationResult> Operations,SettlementInventory ProjectedInventory,long NextCursor)
+{
+    public IReadOnlyDictionary<long,MaterialEfficiencyEpoch> CompletedMaterialEpochs {get;init;}=
+        new System.Collections.ObjectModel.ReadOnlyDictionary<long,MaterialEfficiencyEpoch>(new Dictionary<long,MaterialEfficiencyEpoch>());
+}
 
 /// <summary>Pure atomic single-second projection. Admission is conservative:
 /// potential complete batches fit opening inputs, capacity and order targets.
@@ -50,6 +54,7 @@ public static class IndustrialPoweredTick
                 x.Candidate with {RequiredPower=0} : x.Candidate),
             renewableAvailable,generators,cursor,fairnessCredits,inputReserves);
         var results=new Dictionary<long,PoweredOperationResult>();
+        var completedEpochs=new Dictionary<long,MaterialEfficiencyEpoch>();
         var projected=admission.Fuel.ProjectedInventory;
         long nextCursor=cursor;
         bool rotated=false;
@@ -70,8 +75,10 @@ public static class IndustrialPoweredTick
             int remainder=work.Remainder;
             if(completed)
             {
-                projected=projected.TryBatch(batch.Recipe.Inputs,batch.Recipe.Outputs) ??
+                var materialQuote=batch.MaterialQuote();
+                projected=projected.TryBatch(materialQuote?.Debits??batch.Recipe.Inputs,batch.Recipe.Outputs) ??
                     throw new InvalidOperationException("Admitted recipe became unaffordable.");
+                if(materialQuote!=null)completedEpochs.Add(id,materialQuote.NextEpoch);
                 total-=batch.Recipe.Work;
                 if(batch.Mode==ProductionMode.Quantity && --units==0)
                 {total=0;remainder=0;}
@@ -88,6 +95,7 @@ public static class IndustrialPoweredTick
             results.Add(id,new(id,false,false,row.Progress,row.Remainder,row.Candidate.Batch.Units));
         }
         return new IndustrialPoweredTickPlan(admission,
-            Array.AsReadOnly(results.Values.OrderBy(x=>x.FacilityId).ToArray()),projected,nextCursor);
+            Array.AsReadOnly(results.Values.OrderBy(x=>x.FacilityId).ToArray()),projected,nextCursor)
+        {CompletedMaterialEpochs=new System.Collections.ObjectModel.ReadOnlyDictionary<long,MaterialEfficiencyEpoch>(completedEpochs)};
     }
 }

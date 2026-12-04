@@ -41,7 +41,7 @@ public static class IndustrialPowerAdmission
         if(inputReserves!=null)
             foreach(var pair in inputReserves)protectedStock.Add(pair.Key,pair.Value);
         foreach(long id in admission.SelectedIds)
-            foreach(var ingredient in byId[id].Batch.Recipe.Inputs)
+            foreach(var ingredient in byId[id].Batch.CompletionInputs())
                 protectedStock[ingredient.ResourceId]=checked(
                     protectedStock.GetValueOrDefault(ingredient.ResourceId)+ingredient.Quantity);
         var active=admission.SelectedIds.Where(id=>byId[id].RequiredPower>0)

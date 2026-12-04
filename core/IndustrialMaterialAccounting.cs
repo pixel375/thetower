@@ -44,8 +44,8 @@ public static class IndustrialMaterialAccounting
     /// <summary>Read-only next completion quote. Caller must independently
     /// verify facility ownership, recipe/order, output capacity, actual work,
     /// energy, material allocation and stock, then commit stock AND epoch
-    /// together only on success. Do not submit zero-debit projected recipes
-    /// to the current ordinary whole-batch planner.</summary>
+    /// together only on success. Attach the epoch to the authored demand
+    /// rather than submitting a synthetic zero-input recipe to the planner.</summary>
     public static MaterialEfficiencyBatch Next(MaterialEfficiencyEpoch epoch,
         long expectedFacilityId,string expectedBuildingId,string expectedRecipeId,int expectedSavings)
     {

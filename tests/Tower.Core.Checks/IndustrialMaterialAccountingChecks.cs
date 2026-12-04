@@ -80,6 +80,61 @@ internal static class IndustrialMaterialAccountingChecks
         var hugeQuote=Next(huge);
         Require(hugeQuote.NextEpoch.CompletedBatches==long.MaxValue &&
             hugeQuote.Debits.Sum(x=>x.Quantity)<=1,"large count exact arithmetic");
+        // The prior nine paid completions are a synthetic epoch fixture.
+        // Only a validated future settlement owner can create a live epoch.
+        var prepaid=new ManufacturingBatchDemand(7,SettlementManufacturing.GearRecipe,
+            ProductionMode.Quantity,1){MaterialEpoch=gear with {CompletedBatches=9}};
+        var unpaid=new ManufacturingBatchDemand(8,SettlementManufacturing.GearRecipe,ProductionMode.Quantity,1)
+            {MaterialEpoch=new MaterialEfficiencyEpoch(8,"manufacturing-plant","make-gears",1000)};
+        var mixed=ManufacturingBatchPlanner.Plan(empty,new[]{unpaid,prepaid},0);
+        Require(mixed.SelectedIds.SequenceEqual(new long[]{7}) &&
+            mixed.ProjectedInventory.Get("gears").Quantity==1 &&
+            mixed.ProjectedInventory.Get("iron-plate").Quantity==0 &&
+            mixed.CompletedMaterialEpochs.Count==1 &&
+            mixed.CompletedMaterialEpochs[7].CompletedBatches==10,"prepaid batch admitted without fresh input");
+        var both=ManufacturingBatchPlanner.Plan(empty.TryBatch([], [new("iron-plate",1)])!,
+            new[]{unpaid,prepaid},0);
+        Require(both.SelectedIds.Count==2 && both.ProjectedInventory.Get("gears").Quantity==2 &&
+            both.ProjectedInventory.Get("iron-plate").Quantity==0 &&
+            both.CompletedMaterialEpochs[8].CompletedBatches==1,"mixed costs exact shared allocation");
+        var capped=ManufacturingBatchPlanner.Plan(empty.WithCapacity("gears",0),new[]{prepaid},0);
+        Require(capped.SelectedIds.Count==0 && capped.CompletedMaterialEpochs.Count==0,
+            "prepaid does not bypass storage");
+        var paused=ManufacturingBatchPlanner.Plan(empty,new[]{prepaid with {Mode=ProductionMode.Paused,Units=0}},0);
+        Require(paused.SelectedIds.Count==0 && paused.CompletedMaterialEpochs.Count==0,"pause does not spend prepayment");
+        var target=ManufacturingBatchPlanner.Plan(empty,new[]{prepaid with {Mode=ProductionMode.TargetInventory,Units=1},
+            new ManufacturingBatchDemand(9,SettlementManufacturing.GearRecipe,ProductionMode.TargetInventory,1)
+            {MaterialEpoch=prepaid.MaterialEpoch! with {FacilityId=9}}},0);
+        Require(target.SelectedIds.Count==1 && target.CompletedMaterialEpochs.Count==1 &&
+            target.ProjectedInventory.Get("gears").Quantity==1,"prepaid still respects shared target");
+        Reject(()=>ManufacturingBatchPlanner.Plan(empty,new[]{prepaid with {FacilityId=42}},0),"wrong owner in planner");
+        Reject(()=>ManufacturingBatchPlanner.Plan(empty,new[]{prepaid with {Recipe=SettlementManufacturing.GearRecipe with {Inputs=Array.Empty<MaterialAmount>()}}},0),
+            "synthetic empty recipe");
+        Reject(()=>ManufacturingBatchPlanner.Plan(empty,new[]{prepaid with {Recipe=SettlementManufacturing.GearRecipe with {Output=new("gold",1)}}},0),
+            "substituted output");
+
+        var candidate=new IndustrialPowerCandidate(prepaid,40);
+        var op=new PoweredOperation(candidate,1,11);
+        var blackout=IndustrialPoweredTick.Plan(empty,new[]{op},0,Array.Empty<FuelGenerator>());
+        Require(blackout.Operations.Single().Admitted && !blackout.Operations.Single().Completed &&
+            blackout.CompletedMaterialEpochs.Count==0 && blackout.ProjectedInventory.Get("gears").Quantity==0,
+            "prepaid batch still needs electricity");
+        var partial=IndustrialPoweredTick.Plan(empty,new[]{op},20,Array.Empty<FuelGenerator>());
+        Require(!partial.Operations.Single().Completed && partial.Operations.Single().Remainder==500000 &&
+            partial.CompletedMaterialEpochs.Count==0,"partial work does not advance accounting");
+        var completeTick=IndustrialPoweredTick.Plan(empty,new[]{op},40,Array.Empty<FuelGenerator>());
+        Require(completeTick.Operations.Single().Completed && completeTick.Operations.Single().OrderUnits==0 &&
+            completeTick.CompletedMaterialEpochs[7].CompletedBatches==10 &&
+            completeTick.ProjectedInventory.Get("gears").Quantity==1 &&
+            !completeTick.Admission.ProtectedInputs.ContainsKey("iron-plate"),"actual powered completion advances prepaid epoch");
+        var nextPaid=prepaid with {MaterialEpoch=completeTick.CompletedMaterialEpochs[7]};
+        var nextTick=IndustrialPoweredTick.Plan(completeTick.ProjectedInventory,
+            new[]{new PoweredOperation(new IndustrialPowerCandidate(nextPaid,40),1,11)},40,Array.Empty<FuelGenerator>());
+        Require(!nextTick.Operations.Single().Admitted && nextTick.CompletedMaterialEpochs.Count==0,
+            "next batch must pay again");
+        Require(empty.Get("gears").Quantity==0 && prepaid.MaterialEpoch!.CompletedBatches==9,
+            "planning never mutates opening stock or epoch");
+        Console.WriteLine("TOWER_M05_PREPAID_ALLOCATION_OK");
         Console.WriteLine("TOWER_M05_MATERIAL_ACCOUNTING_OK recipes="+SettlementManufacturing.Recipes.Count);
         return checks;
     }
