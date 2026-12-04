@@ -700,6 +700,7 @@ public partial class Main : Control
         string GridText(SettlementSession source)
         {
             var grid=source.PowerPreview();
+            if(grid.Demand==0)return string.Format(Tr("settlement.grid_idle"),source.InstalledPowerCapacity);
             return string.Format(Tr("settlement.grid_summary"),source.InstalledPowerCapacity,
                 grid.Served,grid.Demand,grid.Efficiency/10000);
         }
@@ -2085,8 +2086,10 @@ public partial class Main : Control
             plantView.SelectBuildType("oil-power-plant");plantView.InspectTile(new(10,4));
             plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
             long oilPowerId=plantSession.BuildingAt(new(10,4))?.Id??0;
+            plantOk &= plantSession.PowerPreview().Demand==0 && GridText(plantSession)=="Power idle · Capacity 80";
             plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-gears",ProductionMode.Quantity,1);
-            plantOk &= plantSession.PowerPreview().Efficiency==SettlementPower.FullEfficiency;
+            plantOk &= plantSession.PowerPreview().Efficiency==SettlementPower.FullEfficiency &&
+                GridText(plantSession)=="Power 40/40 · 100% · Capacity 80";
             for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
             plantOk &= plantSession.Inventory.Get("gears").Quantity==1;
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
@@ -2095,7 +2098,7 @@ public partial class Main : Control
             plantOk &= plantSession.InstalledPowerCapacity==80 &&
                 plantSession.LastPowerTick is { } finalPower && finalPower.Delivery.Served==40 &&
                 finalPower.Delivery.RenewableUsed==20 &&
-                GridText(plantSession).Contains("80") && GridActualText(plantSession).Contains("20");
+                GridText(plantSession)=="Power idle · Capacity 80" && GridActualText(plantSession).Contains("20");
             if(plantOk)GD.Print("TOWER_POWER_MONITOR_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
