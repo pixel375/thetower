@@ -490,7 +490,7 @@ public partial class Main : Control
                 _ => Tr("settlement.build_hint")
             };
         }
-        void RefreshManagement()
+        void RefreshManagement(PowerBalance? preview=null)
         {
             var facility = world.SelectedBuilding;
             bool moving = world.MovingBuildingId != null;
@@ -606,8 +606,7 @@ public partial class Main : Control
                         "\n" + statusText;
                     if(active.RequiredPower>0)
                     {
-                        var power=session.PowerPreview();
-                        stats.Text+="\n"+string.Format(Tr("settlement.power_status"),active.RequiredPower,power.Served,power.Demand,power.Efficiency/10000);
+                        stats.Text+="\n"+RecipePowerText(active.RequiredPower,preview??session.PowerPreview());
                     }
                 }
                 else if(def.IsGenerator)
@@ -620,7 +619,7 @@ public partial class Main : Control
                     if(fuel!=null && session.LastPowerTick?.Generators.FirstOrDefault(x=>x.FacilityId==facility.Id) is FuelGeneratorDispatch sample)
                         stats.Text+="\n"+string.Format(Tr("settlement.generator_last"),sample.Generated,sample.FuelDebited);
                     else if(fuel==null)
-                        stats.Text+="\n"+GridText(session);
+                        stats.Text+="\n"+GridText(session,preview);
                 }
                 else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
@@ -697,9 +696,12 @@ public partial class Main : Control
             if (pendingDemolition is long id && !world.DemolishSelected(id)) stats.Text = Tr("settlement.reserve_start");
             pendingDemolition = null;
         };
-        string GridText(SettlementSession source)
+        string RecipePowerText(long required,PowerBalance grid) => grid.Demand==0
+            ? string.Format(Tr("settlement.power_status_idle"),required)
+            : string.Format(Tr("settlement.power_status"),required,grid.Served,grid.Demand,grid.Efficiency/10000);
+        string GridText(SettlementSession source,PowerBalance? preview=null)
         {
-            var grid=source.PowerPreview();
+            var grid=preview??source.PowerPreview();
             if(grid.Demand==0)return string.Format(Tr("settlement.grid_idle"),source.InstalledPowerCapacity);
             return string.Format(Tr("settlement.grid_summary"),source.InstalledPowerCapacity,
                 grid.Served,grid.Demand,grid.Efficiency/10000);
@@ -714,12 +716,14 @@ public partial class Main : Control
         }
         void RefreshStock()
         {
-            gridStatus.Visible=gridActual.Visible=session.InstalledPowerCapacity>0 || session.PowerPreview().Demand>0;
+            // One immutable projection for this refresh, shared by inventory and inspection.
+            var preview=session.PowerPreview();
+            gridStatus.Visible=gridActual.Visible=session.InstalledPowerCapacity>0 || preview.Demand>0;
             if(gridStatus.Visible)
             {
-                gridStatus.Text=GridText(session);
+                gridStatus.Text=GridText(session,preview);
                 gridActual.Text=GridActualText(session);
-                gridStatus.Modulate=session.PowerPreview().Shortage?new Color("#ffca82"):Colors.White;
+                gridStatus.Modulate=preview.Shortage?new Color("#ffca82"):Colors.White;
             }
             foreach (var pair in stockLabels)
             {
@@ -728,7 +732,7 @@ public partial class Main : Control
                 pinLabels[pair.Key].Text = pinNames[pair.Key] + "  " + pair.Value.Text;
             }
             RefreshBuild();
-            RefreshManagement();
+            RefreshManagement(preview);
         }
         // Register HQ purchase callbacks only after every control captured by
         // RefreshStock/RefreshManagement is definitely assigned.
@@ -2086,10 +2090,16 @@ public partial class Main : Control
             plantView.SelectBuildType("oil-power-plant");plantView.InspectTile(new(10,4));
             plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
             long oilPowerId=plantSession.BuildingAt(new(10,4))?.Id??0;
-            plantOk &= plantSession.PowerPreview().Demand==0 && GridText(plantSession)=="Power idle · Capacity 80";
+            string displayFingerprint=plantSession.Fingerprint();
+            var idlePreview=plantSession.PowerPreview();
+            plantOk &= idlePreview.Demand==0 && GridText(plantSession,idlePreview)=="Power idle · Capacity 80" &&
+                RecipePowerText(40,idlePreview)=="Recipe power: 40 · Grid idle" &&
+                plantSession.Fingerprint()==displayFingerprint;
             plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-gears",ProductionMode.Quantity,1);
-            plantOk &= plantSession.PowerPreview().Efficiency==SettlementPower.FullEfficiency &&
-                GridText(plantSession)=="Power 40/40 · 100% · Capacity 80";
+            var activePreview=plantSession.PowerPreview();
+            plantOk &= activePreview.Efficiency==SettlementPower.FullEfficiency &&
+                GridText(plantSession,activePreview)=="Power 40/40 · 100% · Capacity 80" &&
+                RecipePowerText(40,activePreview)=="Recipe power: 40 · Grid 40/40 · 100%";
             for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
             plantOk &= plantSession.Inventory.Get("gears").Quantity==1;
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")

@@ -290,7 +290,8 @@ expedition.withdraw_confirm,"Completed rewards are kept. Unfinished-wave rewards
 settlement.mat_gears,Gears
 settlement.category_power,Power
 settlement.build_generator,Basic Generator
-settlement.power_status,Power required: {0} · Grid: {1}/{2} · Efficiency: {3}%
+settlement.power_status,Recipe power: {0} · Grid {1}/{2} · {3}%
+settlement.power_status_idle,Recipe power: {0} · Grid idle
 settlement.generator_stats,Capacity: {0} · Fuel: {1} · Yield: {2} · Remaining fuel: {3}
 settlement.benefit_generation,+{0} generation capacity
 settlement.build_oil_power,Oil Power Plant
