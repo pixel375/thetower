@@ -2353,12 +2353,17 @@ try
     var combined=territoryStore.Load()!.Session;
     Equal((int)TerritoryPurchaseStatus.Allowed,(int)combined.TryPurchaseTerritory(eastPlot,true),"M05 QC ordinary expansion");
     Equal((int)TerritoryPurchaseStatus.Allowed,(int)combined.TryPurchaseTerritory(specialPlot,true),"M05 QC special expansion");
+    // Base iron storage is only six units. Pay for a warehouse so this
+    // witness can verify the full uncapped 7.56-unit expectation.
+    Equal((int)BuildResult.Allowed,(int)combined.TryBuild("raw-warehouse",new(6,5)),"M05 QC paid storage expansion");
+    Equal(18L,combined.Inventory.Get("iron").Capacity!.Value,"M05 QC expanded iron capacity");
     long toEvent=SettlementEvents.IntervalSeconds-combined.EventElapsedSeconds%SettlementEvents.IntervalSeconds;
     combined.AdvanceOffline(toEvent);
     Equal(true,combined.EventWindow.Active,"M05 QC event starts on owned expansion");
     Equal((int)BuildResult.Allowed,(int)combined.TryBuild("iron-mine",richTile),"M05 QC paid rich extractor during event");
     long combinedId=combined.BuildingAt(richTile)!.Id;
     long combinedOpening=combined.Inventory.Get("iron").Quantity;
+    Equal(true,combined.Inventory.Get("iron").Capacity!.Value-combinedOpening>=8,"M05 QC uncapped test headroom");
     for(int i=0;i<10;i++)combined.AdvanceOneSecond();
     Equal(combinedOpening+3,combined.Inventory.Get("iron").Quantity,"M05 QC twelve work seconds at 126 percent");
     Equal(78,combined.BuildingAt(richTile)!.RichnessCarry,"M05 QC event and richness fraction");
@@ -2397,6 +2402,7 @@ try
     var combinedReport=combinedOffline.AdvanceOffline(120);
     Equal(120L,combinedReport.SimulatedSeconds+combinedReport.SkippedIdleSeconds,"M05 QC exact elapsed accounting");
     Equal(false,combined.EventWindow.Active,"M05 QC bonus naturally expires");
+    Equal(combined.Inventory.Get("iron").Capacity!.Value,combined.Inventory.Get("iron").Quantity,"M05 QC later production capped normally");
     Equal(combined.Fingerprint(),combinedOffline.Fingerprint(),"M05 QC relocation cap expiration parity");
     Equal(4L,combined.Gems,"M05 QC no event gem grant");
     Equal(buyerXp,combined.Experience,"M05 QC no passive XP");

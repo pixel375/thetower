@@ -70,6 +70,18 @@ jobs:
         shell: pwsh
         run: python tests/settlement_entry_checks.py
       - name: Deterministic core regression checks
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          # Unhandled managed assertions can abort with SIGABRT on Linux.
+          # Contain dumps here too, before any Godot/native testing begins.
+          ulimit -Sc 0
+          ulimit -Hc 0
+          export DOTNET_DbgEnableMiniDump=0
+          echo "TOWER_CORE_DUMP_LIMIT=$(ulimit -c)"
+          dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
+      - name: Deterministic core regression checks (Windows)
+        if: matrix.platform == 'windows'
         run: dotnet run --project tests/Tower.Core.Checks/Tower.Core.Checks.csproj --configuration Release -- --benchmark
       - name: PHP and MariaDB disposable checks (SteamOS rootless Podman)
         if: matrix.platform == 'linux' && runner.environment == 'self-hosted'
