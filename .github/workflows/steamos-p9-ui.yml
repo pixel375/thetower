@@ -1,4 +1,4 @@
-name: SteamOS P9 expedition HUD trial
+name: SteamOS P9 responsive HUD and input audit
 on:
   push:
     branches: [assets/development]
@@ -22,10 +22,10 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: a996e9a7de497506ce562d7dbaf036c7568bc3a9
+          ref: 12ab57ab5aaf78587d01111135ebf855d3c3f9f9
           path: ui-main
           persist-credentials: false
-      - name: Validate expedition dock, results and cumulative HUD in native game
+      - name: Validate cumulative HUD and deferred layout checks
         shell: bash
         run: |
           set -euo pipefail
@@ -49,4 +49,9 @@ jobs:
           grep -F 'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK' "$RUNNER_TEMP/p9-ui.log"
-          echo P9_EXPEDITION_OK
+          binary="$PWD/ui-main/dist/linux/TheTower.x86_64"
+          for resolution in 1280x800 1280x720 1680x1050; do
+            timeout 45s "$binary" --headless --quit-after 300 -- "--p9-layout-qa=$resolution" 2>&1 | tee "$RUNNER_TEMP/p9-layout-$resolution.log"
+            grep -F "P9_LAYOUT_QA_OK $resolution" "$RUNNER_TEMP/p9-layout-$resolution.log"
+          done
+          echo P9_RESPONSIVE_OK

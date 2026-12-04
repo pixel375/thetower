@@ -560,7 +560,7 @@ Run 47397805029 passed, published generation 63ae048ba7b65465b674e90f322359eeaa3
 - [x] P9.02 settlement HUD hierarchy and dock.
 - [x] P9.03 complete inventory redesign.
 - [x] P9.04 construction and contextual management.
-- [ ] P9.05 expedition HUD and results.
+- [x] P9.05 expedition HUD and results.
 - [ ] P9.06 responsive, input and localization checks.
 - [ ] P9.07 combined review and reversible handoff; P8 A/B owner decision still open.
 
@@ -582,4 +582,9 @@ Run 47410634191 passed: exact 15 original resource icons, 15 tiles/4 groups, sel
 ## P9.04 verified completion
 Run 47448495160 passed all four construction category checks, fixed actions, scrollable inspector, inventory and settlement dock, full required packages and native export smoke. No physical layout/controller approval.
 
-- [ ] P9.05 validate expedition top HUD, fixed wave/navigation dock, contextual tower construction/upgrades and results reward grouping. P9.06 responsive/controller audit next.
+- [x] P9.05 validate expedition top HUD, fixed wave/navigation dock, contextual tower construction/upgrades and results reward grouping. P9.06 responsive/controller audit next.
+
+## P9.05 verified completion
+Run 47449151437 passed cumulative settlement/inventory/construction, expedition dock and results group, full required packages and native export smoke. Both dock/results markers in all exercised views. No physical visual/layout/controller approval.
+
+- [ ] P9.06a actual deferred native layout rects at three logical resolutions, inventory focus and gamepad camera gating; fix failures and complete remaining responsive checks before combined P8/P9 handoff.
