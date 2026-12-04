@@ -203,7 +203,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.03 — First playable prototype acceptance
 
-- Status: IN PROGRESS — verified native usability, persistence and rendering through 21111014 (47013351401); automated balance observations and owner playtest pending. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
+- Status: IN PROGRESS — scoped automated prototype acceptance verified through c16b5d4b (47269442289; 11,856 assertions on both platforms); owner physical playtest and explicit approval outstanding. Industrial observational benchmark pending. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
 - Dependencies: M04.01–02
 - Primary decision IDs: S-01, S-03, O-05, O-06
 - Deliverable and acceptance evidence: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.
@@ -837,3 +837,7 @@ Run 47262648074 on 511c61b0 failed both platforms at deterministic core compilat
 
 ## M04.03 — integrated QC verified; shared power-display projection
 Corrective run 47268329006 on 9f4aac71 passed SteamOS and Windows, 11,856 core assertions on SteamOS, native persistence and crash recovery. Integrated powered industry/banked and frozen expedition/repeated checkpoint/withdrawal test accepted in automated prototype scope. Concurrent P7.14 visual workflow 47268940881 on e2b7d66c also passed; preserve its changes. Reduce repeated read-only power projection calls during a stock refresh: share one current projection between inventory and inspected facility; independent management refresh still computes fresh values if needed. Selected powered recipe explicitly reports idle grid when demand is zero and distinguishes nominal recipe power from current grid load. Native smoke exercises idle/active display and read-only fingerprint. No simulation changes, measured performance claim, or M04 owner acceptance. Next verify native workflow and review physical acceptance gates before M05; P8/P9 separate.
+
+
+## M04.03 — native acceptance baseline and industrial benchmark
+Latest native run [47269442289](https://github.com/pixel375/thetower/actions/runs/47269442289) on c16b5d4b passed SteamOS self-hosted Linux X64 and Windows, 11,856 assertions each, power monitor, persistence, externally forced termination recovery and export (194 files each). All recent scoped automated electricity, integrated expedition, HUD and P7.14 visual changes are green. Add opt-in CI --benchmark measurement using two existing paid prototype snapshots (mixed generation and stable blackout), one hour each: measure direct live simulation and offline catch-up elapsed milliseconds and thread allocation bytes, record demand/shortage seconds and simulated/skipped time, assert exact final fingerprint and shortage/time parity. Timing is observational, not a pass threshold; small fixtures may stall and do not represent sustained active large settlements or rendered frame-time. Native results pending. M04 explicit owner approval remains outstanding; do not enter formal M05 or approve P8/P9. Owner can playtest the last verified build now; new benchmark does not change runtime gameplay.

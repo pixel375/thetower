@@ -2822,6 +2822,42 @@ try
     Equal(oilPower.Fingerprint(),newPowerReload.Fingerprint(),"mixed power persistence");
     Equal(true,newPowerReload.LastPowerTick==null,"telemetry deliberately not persisted");
     Equal(60L,newPowerReload.InstalledPowerCapacity,"installed capacity reconstructed from buildings");
+    // Observational performance on real paid prototype fixtures, not a timing gate.
+    // Include actual per-second work, stable offline skipping and exact state parity.
+    if(args.Contains("--benchmark",StringComparer.Ordinal))
+    {
+        foreach(var scenario in new[]{(Name:"mixed-generation",Store:newPowerStore,Seconds:3600),
+            (Name:"stable-blackout",Store:blackoutStore,Seconds:3600)})
+        {
+            var warm=scenario.Store.Load()!.Session;
+            warm.AdvanceOneSecond();warm.AdvanceOffline(1);
+            var measuredLive=scenario.Store.Load()!.Session;
+            var measuredOffline=scenario.Store.Load()!.Session;
+            long demandSeconds=0,shortageSeconds=0;
+            long liveAllocatedBefore=GC.GetAllocatedBytesForCurrentThread();
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            for(int sec=0;sec<scenario.Seconds;sec++)
+            {
+                measuredLive.AdvanceOneSecond();
+                if(measuredLive.LastPowerTick?.Delivery.Demand>0)demandSeconds++;
+                if(measuredLive.LastPowerTick?.Delivery.Shortage==true)shortageSeconds++;
+            }
+            timer.Stop();
+            double liveMs=timer.Elapsed.TotalMilliseconds;
+            long liveAllocated=GC.GetAllocatedBytesForCurrentThread()-liveAllocatedBefore;
+            long offlineAllocatedBefore=GC.GetAllocatedBytesForCurrentThread();
+            timer.Restart();
+            var measuredReport=measuredOffline.AdvanceOffline(scenario.Seconds);
+            timer.Stop();
+            double offlineMs=timer.Elapsed.TotalMilliseconds;
+            long offlineAllocated=GC.GetAllocatedBytesForCurrentThread()-offlineAllocatedBefore;
+            Equal(measuredLive.Fingerprint(),measuredOffline.Fingerprint(),"industry benchmark exact parity "+scenario.Name);
+            Equal((long)scenario.Seconds,measuredReport.SimulatedSeconds+measuredReport.SkippedIdleSeconds,"industry benchmark time accounting "+scenario.Name);
+            Equal(shortageSeconds,measuredReport.PowerShortageSeconds,"industry benchmark shortage parity "+scenario.Name);
+            Console.WriteLine(FormattableString.Invariant(
+                $"TOWER_INDUSTRY_BENCHMARK scenario={scenario.Name} buildings={measuredLive.Buildings.Count} seconds={scenario.Seconds} demand_seconds={demandSeconds} shortage_seconds={shortageSeconds} simulated={measuredReport.SimulatedSeconds} skipped={measuredReport.SkippedIdleSeconds} live_ms={liveMs:F3} offline_ms={offlineMs:F3} live_alloc_bytes={liveAllocated} offline_alloc_bytes={offlineAllocated} fingerprint={measuredLive.Fingerprint()}"));
+        }
+    }
     // Consolidated live electricity witness: use already paid mixed
     // generation, pause ordinary production to isolate fuel conservation,
     // and compare individual ticks with split offline intervals and reload.
