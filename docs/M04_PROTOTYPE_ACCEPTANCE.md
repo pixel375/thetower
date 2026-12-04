@@ -274,3 +274,7 @@ Run 47204667936 on 892a458a passed both platforms, 11,016 core assertions and na
 
 ## M04.03 — first live electricity chain
 Run 47206539609 on 295299cc passed both platforms, 11,110 assertions. Activate basic coal generator and optional powered gears recipe; preserve existing unpowered recipe chain. Schema13 adds zero gears and empty carry for old saves; validate generator/recipe identities, persist carry and separate cursor, clear on replacement/removal. Live test actual paid construction, blackout, half power, restart and offline parity. Minimal power category/inspection and fallback model; generator art and full monitoring pending. Provisional rates and phase priority not final. Native CI pending.
+
+
+## M04.03 — mixed generation and civilization models
+Run 47209333090 on 213c8185 passed SteamOS and Windows (11,129 assertions, schema13, live half-power and offline parity, crash recovery). Earlier run canceled by correction. Add solar and oil generation, P4.01 verified civilization catalog staging and basic/solar/oil model/icon mapping, schema14 migration retaining coal state, mixed power save/offline tests and native paid generation smoke. Provisional rates/recipes/footprints. Asset catalog 47065844257 technically validated candidate; full physical review still needed. Native CI pending. Next actual power monitoring and offline stall QC.

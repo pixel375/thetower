@@ -146,8 +146,9 @@ public sealed partial class SettlementSession
         {
             var b=entry==null?null:s.buildings.FirstOrDefault(x=>x.Id==entry.FacilityId);
             if(entry==null || b==null || !Definition(b.TypeId).IsGenerator || !fuelIds.Add(entry.FacilityId) ||
-                entry.FuelId!="coal" || entry.OutputPerFuelUnit!=GeneratorYield ||
-                entry.Credit<=0 || entry.Credit>=GeneratorYield)
+                GeneratorFuel(b.TypeId)==null || entry.FuelId!=GeneratorFuel(b.TypeId) ||
+                entry.OutputPerFuelUnit!=GeneratorFuelYield(b.TypeId) ||
+                entry.Credit<=0 || entry.Credit>=GeneratorFuelYield(b.TypeId))
                 throw new FormatException("Invalid generator checkpoint.");
         }
         s.powerCarry=new(state.PowerCarry.Work.OrderBy(x=>x.FacilityId).ToArray(),

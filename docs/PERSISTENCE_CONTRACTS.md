@@ -71,3 +71,6 @@ Schema 12 verified on native run 47189755086, both platforms (10,808 core assert
 
 ### Schema 13 — live electricity
 Exact v12 industry v17/material v8 migrates to industry v18/material v9 with zero gears and empty power carry/cursor; reject earlier generator/gear records or nonempty power state. New snapshots bind fractional work to actual powered recipe/order and prepaid fuel to generator/coal/yield. Persist sorted carries and cursor with inventory and whole progress. Native CI pending.
+
+
+Schema14: exact industry v18/material v9 schema13 migrates to v19, no new quantities or credits; reject oil/solar records in historical schemas. Validate fuel identity and rate against actual generator type; renewables cannot hold fuel carry. Native CI pending.

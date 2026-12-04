@@ -302,6 +302,8 @@ public partial class Main : Control
             "oil-refinery" => Tr("settlement.build_refinery"),
             "manufacturing-plant" => Tr("settlement.build_factory"),
             "basic-generator" => Tr("settlement.build_generator"),
+            "oil-power-plant" => Tr("settlement.build_oil_power"),
+            "solar-panel-station" => Tr("settlement.build_solar"),
             _ => Tr("settlement.build_iron")
         };
         var stats = new Label();
@@ -600,8 +602,13 @@ public partial class Main : Control
                     }
                 }
                 else if(def.IsGenerator)
-                    stats.Text=string.Format(Tr("settlement.generator_stats"),SettlementSession.GeneratorCapacity(facility),SettlementSession.GeneratorYield,
-                        session.PowerCarry.Fuel.FirstOrDefault(x=>x.FacilityId==facility.Id)?.Credit??0);
+                {
+                    string? fuel=SettlementSession.GeneratorFuel(facility.TypeId);
+                    stats.Text=fuel==null?string.Format(Tr("settlement.renewable_stats"),SettlementSession.GeneratorCapacity(facility)):
+                        string.Format(Tr("settlement.generator_stats"),SettlementSession.GeneratorCapacity(facility),pinNames[fuel],
+                            SettlementSession.GeneratorFuelYield(facility.TypeId),
+                            session.PowerCarry.Fuel.FirstOrDefault(x=>x.FacilityId==facility.Id)?.Credit??0);
+                }
                 else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
                     : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
@@ -618,7 +625,7 @@ public partial class Main : Control
                     var node = SettlementProgression.NodeCost(facility.PurchasedNodes + 1);
                     upgradeDetails.Text = level + "\n" + string.Format(Tr("settlement.node_cost"), facility.PurchasedNodes + 1, node[0].Quantity, node[1].Quantity);
                     upgradeDetails.Text += "\n" + (def.IsManufacturing ? Tr("settlement.benefit_work") :
-                        def.IsGenerator ? Tr("settlement.benefit_generation") : def.WarehouseCategory != null ? Tr("settlement.benefit_capacity") : Tr("settlement.benefit_output"));
+                        def.IsGenerator ? string.Format(Tr("settlement.benefit_generation"),SettlementSession.GeneratorCapacity(facility with {PurchasedNodes=0})) : def.WarehouseCategory != null ? Tr("settlement.benefit_capacity") : Tr("settlement.benefit_output"));
                     if (result == UpgradeResult.HeadquartersTier) upgradeDetails.Text += "\n" + Tr("settlement.tier_locked");
                     else if (result == UpgradeResult.StartingAccess) upgradeDetails.Text += "\n" + Tr("settlement.reserve_start");
                     else if (result == UpgradeResult.InsufficientMaterials) upgradeDetails.Text += "\n" + Tr("settlement.build_unaffordable");
@@ -741,7 +748,7 @@ public partial class Main : Control
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                if(typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant")
+                if(def.IsGenerator || typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant")
                 {
                     if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
                     {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
@@ -2012,6 +2019,24 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(factoryId);
             if(plantOk)GD.Print("TOWER_P1_MANUFACTURING_PLANT_OK");
+            plantView.SelectBuildType("basic-generator");plantView.InspectTile(new(8,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long basicId=plantSession.BuildingAt(new(8,4))?.Id??0;
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("solar-panel-station");plantView.InspectTile(new(9,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long solarId=plantSession.BuildingAt(new(9,4))?.Id??0;
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("oil-power-plant");plantView.InspectTile(new(10,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long oilPowerId=plantSession.BuildingAt(new(10,4))?.Id??0;
+            plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-gears",ProductionMode.Quantity,1);
+            plantOk &= plantSession.PowerPreview().Efficiency==SettlementPower.FullEfficiency;
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("gears").Quantity==1;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(basicId) && plantView.HasBuildingModel(solarId) && plantView.HasBuildingModel(oilPowerId);
+            if(plantOk)GD.Print("TOWER_P4_GENERATION_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");

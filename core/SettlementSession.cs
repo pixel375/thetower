@@ -3,7 +3,8 @@ namespace Tower.Core;
 public sealed record ExtractionDefinition(string Id, string ResourceId, int IntervalSeconds, IReadOnlyList<MaterialAmount> Costs, MaterialCategory? WarehouseCategory = null, long CapacityBonus = 0)
 {
     public bool IsManufacturing => SettlementManufacturing.FindRecipe(Id)!=null;
-    public bool IsGenerator => Id==BasicGeneratorId;
+    public bool IsGenerator => Id is BasicGeneratorId or OilGeneratorId or SolarGeneratorId;
+    public const string OilGeneratorId="oil-power-plant", SolarGeneratorId="solar-panel-station";
     public const string BasicGeneratorId="basic-generator";
     public bool IsExtraction => WarehouseCategory is null && !IsManufacturing && !IsGenerator;
 }
@@ -17,7 +18,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v18";
+    public const string RulesVersion = "settlement-industry-v19";
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
     public PowerCarryCheckpoint PowerCarry=>new(powerCarry.Work.ToArray(),powerCarry.Fuel.ToArray());
     public const int StartingExtractionLimit = 6;
@@ -237,7 +238,11 @@ public sealed partial class SettlementSession
         new ExtractionDefinition(SettlementManufacturing.FactoryId,"copper-wire",SettlementManufacturing.WireRecipe.Work,
             Array.AsReadOnly(new MaterialAmount[]{new("wood",5),new("processed-stone",3)})),
         new ExtractionDefinition(ExtractionDefinition.BasicGeneratorId,"",0,
-            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2)}))
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2)})),
+        new ExtractionDefinition(ExtractionDefinition.OilGeneratorId,"",0,
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",5),new("processed-stone",2)})),
+        new ExtractionDefinition(ExtractionDefinition.SolarGeneratorId,"",0,
+            Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("processed-stone",2),new("copper-wire",1)}))
     });
 
     public static ExtractionDefinition Definition(string id) => Definitions.FirstOrDefault(d => d.Id == id)
@@ -405,8 +410,20 @@ public sealed partial class SettlementSession
     }
 
     private long poweredCursor;
-    public static long GeneratorCapacity(ExtractionBuilding b)=>20L*(1+b.PurchasedNodes);
+    public static long GeneratorCapacity(ExtractionBuilding b)=>(b.TypeId==ExtractionDefinition.OilGeneratorId?40L:20L)*(1+b.PurchasedNodes);
     public const long GeneratorYield=120;
+    public static string? GeneratorFuel(string typeId)=>typeId switch
+    {
+        ExtractionDefinition.BasicGeneratorId=>"coal",
+        ExtractionDefinition.OilGeneratorId=>"refined-fuel",
+        _=>null
+    };
+    public static long GeneratorFuelYield(string typeId)=>typeId switch
+    {
+        ExtractionDefinition.BasicGeneratorId=>GeneratorYield,
+        ExtractionDefinition.OilGeneratorId=>240,
+        _=>0
+    };
     private PowerCarryTick? ProjectPowered(SettlementInventory stock,long openingPlates)
     {
         var operations=buildings.Where(b=>Definition(b.TypeId).IsManufacturing)
@@ -416,11 +433,12 @@ public sealed partial class SettlementSession
                 new ManufacturingBatchDemand(x.Building.Id,x.Recipe,x.Building.Mode,x.Building.OrderUnits),
                 x.Recipe.RequiredPower),SettlementManufacturing.WorkPerSecond(x.Building.PurchasedNodes),
                 x.Building.ElapsedSeconds)).ToArray();
-        var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator)
-            .Select(b=>new FuelGenerator(b.Id,"coal",GeneratorCapacity(b),GeneratorYield)).ToArray();
-        if(operations.Length==0 && generators.Length==0)return null;
+        var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator && GeneratorFuel(b.TypeId)!=null)
+            .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b.TypeId))).ToArray();
+        long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity);
+        if(operations.Length==0 && generators.Length==0 && renewable==0)return null;
         var reserves=new Dictionary<string,long>{{"iron-plate",Math.Max(0,stock.Get("iron-plate").Quantity-openingPlates)}};
-        return PowerCarryState.Advance(stock,operations,0,generators,powerCarry,poweredCursor,inputReserves:reserves);
+        return PowerCarryState.Advance(stock,operations,renewable,generators,powerCarry,poweredCursor,inputReserves:reserves);
     }
     // Read-only next-tick estimate, not accumulated generation or a debit.
     public PowerBalance PowerPreview()=>ProjectPowered(Inventory,Inventory.Get("iron-plate").Quantity)?.Tick.Admission.Fuel.Delivery

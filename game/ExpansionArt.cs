@@ -33,7 +33,7 @@ internal static class ExpansionArt
                     throw new FormatException("Invalid proposal identity");
                 rows.Add(key,row.Clone());
             }
-            if(rows.Count!=27)throw new FormatException("Incomplete proposal roster");
+            if(rows.Count!=36)throw new FormatException("Incomplete proposal roster");
             available=true;
         }
         catch(Exception ex){rows.Clear();GD.PushWarning("EXPANSION_ART "+ex.Message);}
@@ -79,7 +79,7 @@ internal static class ExpansionArt
             node.Free();
             if(!ok){GD.PushError("EXPANSION_ART invalid model "+pair.Key);return false;}
         }
-        GD.Print($"EXPANSION_GAME_PACKAGE_OK models=27 icons=27 clips={clips} proposal_only=true");
+        GD.Print($"EXPANSION_GAME_PACKAGE_OK models=36 icons=36 clips={clips} proposal_only=true");
         return true;
     }
 }

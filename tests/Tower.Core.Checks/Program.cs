@@ -2348,6 +2348,7 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<14)state["Rules"]="settlement-industry-v18";
     if(schema<13)
     {
         state["Rules"]="settlement-industry-v17";
@@ -2691,6 +2692,44 @@ try
     Equal(0,powerRestored.PowerCarry.Fuel.Length,"demolition clears fuel carry");
     var forgedPower=new SettlementSaveStore(HistoricalSave(powerPath,Path.Combine(fuelDir,"invalid-v12.json"),12));
     Throws<InvalidDataException>(()=>forgedPower.Load(),"old schema cannot claim generator");
+    var legacyCoal=new SettlementSaveStore(HistoricalSave(powerPath,Path.Combine(fuelDir,"v13.json"),13)).Load()!.Session;
+    Equal(powerStore.Load()!.Session.Fingerprint(),legacyCoal.Fingerprint(),"schema13 preserves coal and fractional work");
+    Equal((int)BuildResult.Allowed,(int)legacyCoal.TryBuild("solar-panel-station",new(9,4)),"paid solar station");
+    Equal(20L,legacyCoal.PowerPreview().RenewableUsed,"solar serves demand first");
+    Equal(20L,legacyCoal.PowerPreview().FuelRequested,"coal serves residual load");
+    Equal(1000000,legacyCoal.PowerPreview().Efficiency,"solar plus coal full efficiency");
+    legacyCoal.AdvanceOneSecond();
+    Equal(80L,legacyCoal.PowerCarry.Fuel.Single().Credit,"solar reduces prepaid fuel consumption");
+    Equal(true,legacyCoal.TryDemolish(generator),"remove coal before oil test");
+    legacyCoal.AdvanceOffline(40);
+    // Use the original pre-completion snapshot for a separate oil + solar test.
+    var oilPower=powerStore.Load()!.Session;
+    Equal(true,oilPower.TryDemolish(generator),"remove coal generator");
+    Equal((int)BuildResult.Allowed,(int)oilPower.TryBuild("oil-power-plant",new(10,4)),"paid oil power plant");
+    long oilGenerator=oilPower.BuildingAt(new(10,4))!.Id;
+    Equal(40L,oilPower.PowerPreview().FuelRequested,"oil supplies full load");
+    long beforeFuel=oilPower.Inventory.Get("refined-fuel").Quantity;
+    oilPower.AdvanceOneSecond();
+    Equal(beforeFuel-1,oilPower.Inventory.Get("refined-fuel").Quantity,"oil generator debits refined fuel");
+    Equal(200L,oilPower.PowerCarry.Fuel.Single().Credit,"oil generator exact fuel carry");
+    Equal("refined-fuel",oilPower.PowerCarry.Fuel.Single().FuelId,"oil carry bound to fuel identity");
+    Equal((int)BuildResult.Allowed,(int)oilPower.TryBuild("solar-panel-station",new(9,4)),"paid solar alongside oil");
+    Equal(20L,oilPower.PowerPreview().RenewableUsed,"solar priority over oil");
+    Equal(20L,oilPower.PowerPreview().FuelRequested,"oil reduced by solar");
+    string newPowerPath=Path.Combine(fuelDir,"mixed-power.json");
+    var newPowerStore=new SettlementSaveStore(newPowerPath);
+    Equal(1L,newPowerStore.Save(oilPower,offlineAnchor,0),"mixed power save");
+    var newPowerReload=newPowerStore.Load()!.Session;
+    Equal(oilPower.Fingerprint(),newPowerReload.Fingerprint(),"mixed power persistence");
+    for(int sec=0;sec<60;sec++)oilPower.AdvanceOneSecond();
+    newPowerReload.AdvanceOffline(60);
+    Equal(oilPower.Fingerprint(),newPowerReload.Fingerprint(),"mixed generation online offline parity");
+    Equal(1L,newPowerReload.Inventory.Get("gears").Quantity,"mixed generation completes gears");
+    Equal(0L,newPowerReload.PowerPreview().FuelRequested,"completed order no generation");
+    Equal(true,newPowerReload.TryDemolish(oilGenerator),"oil removal");
+    Equal(0,newPowerReload.PowerCarry.Fuel.Length,"oil removal discards carry");
+    var forgedV13=new SettlementSaveStore(HistoricalSave(newPowerPath,Path.Combine(fuelDir,"invalid-v13.json"),13));
+    Throws<InvalidDataException>(()=>forgedV13.Load(),"old schema cannot claim solar or oil");
 }
 finally{if(Directory.Exists(fuelDir))Directory.Delete(fuelDir,true);}
 

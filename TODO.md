@@ -1062,3 +1062,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Power carry checkpoint 47204667936 passed both native platforms (11,016 assertions). Legacy due work and actual contested completion cursor QC implemented; native verification pending. Next live minimal generator/downstream consumer integration with unpowered recovery and schema migration. Final allocation balance remains open.
 
 - Electricity scheduling QC 47206539609 passed both platforms (11,110 assertions). First live Basic Generator + powered gears recipe, schema13, live save/offline tests and minimal power inspection implemented; native verification pending. Next generator asset integration, renewable supply, monitoring and full contention QC. Rates and priority provisional.
+
+- Live electricity run 47209333090 passed both platforms (11,129 assertions). Add solar and refined-fuel oil generation and verified P4.01 catalog staging, native model/production smoke and schema14 mixed generation migration/parity tests; CI pending. Next power monitoring and offline stall optimization/QC. Provisional balancing remains open.

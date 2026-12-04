@@ -9,6 +9,7 @@ MARKER=".tower-expansion-generated"
 CATALOGS=(
  ("settlement-expansion-catalog","settlement","p1_","mission-board coal-mine oil-pump lumber-mill stone-processing-plant smelter manufacturing-plant oil-refinery liquid-storage-tank"),
  ("deposit-catalog","environment","p1_deposit_","coal oil"),
+ ("civilization-catalog","settlement","p4_","hq-t2 hq-t3 hq-t4 basic-generator oil-power-plant solar-panel-station wind-turbine hydroelectric-power-plant fusion-reactor"),
  ("tower-expansion-catalog","tower","p2_","cannon-tower mortar-tower battle-ship gun-tower flamethrower-tower rocket-tower machine-gun poison-tower sniper-tower laser-tower tesla-tower railgun-tower freezing-tower booster-tower road-defense-tower coin-farm"),
 )
 def need(ok,msg):
@@ -54,18 +55,18 @@ def main():
                 need(meta==entry["report"] and meta["status"]=="CANDIDATE" and meta["integration_approved"] is False,"Not a proposal "+name)
                 need(meta.get("gameplay_id",meta.get("kind"))==id,"ID mismatch "+name)
                 clips=entry["animations"]
-                expected_clips=[] if group=="environment" else ["Idle","Attack"] if group=="tower" else ["Idle"] if id in ("mission-board","liquid-storage-tank") else ["Idle","Work","Blocked"]
+                expected_clips=[] if group=="environment" else ["Idle","Attack"] if group=="tower" else ["Idle"] if id in ("mission-board","liquid-storage-tank","hq-t2","hq-t3","hq-t4") else ["Idle","Work","Blocked"]
                 need(set(clips)==set(expected_clips),"Clip mismatch "+name)
                 modelrel=f"models/{group}/{id}.glb";iconrel=f"icons/{group}/{id}.png"
                 files[modelrel]=(model,entry["sha256"]);files[iconrel]=(icon,entry["files"]["icon64"])
                 rows.append(dict(group=group,id=id,model=modelrel,icon=iconrel,clips=clips,proposal_only=True,sha256=entry["sha256"],icon_sha256=entry["files"]["icon64"],source_generation=gen))
-        need(len(rows)==27 and len(files)==54,"Incomplete expansion")
+        need(len(rows)==36 and len(files)==72,"Incomplete expansion")
         manifest=dict(schema=1,proposal_only=True,generations=generations,models=rows)
         content=json.dumps(manifest,sort_keys=True,indent=2)+"\n"
         if DEST.is_dir() and not DEST.is_symlink() and (DEST/MARKER).is_file():
             try:
                 if (DEST/"manifest.json").read_text()==content and all(digest(safe(DEST,k))==v[1] for k,v in files.items()):
-                    print("EXPANSION_STAGE_READY cached models=27 icons=27");return
+                    print("EXPANSION_STAGE_READY cached models=36 icons=36");return
             except (OSError,ValueError):pass
         with tempfile.TemporaryDirectory(prefix=".expansion-stage-",dir=ROOT) as tmp:
             out=Path(tmp)/"package";out.mkdir()
@@ -74,7 +75,7 @@ def main():
                 need(digest(dst)==sha,"Copy mismatch "+rel)
             (out/"manifest.json").write_text(content);(out/MARKER).write_text("proposal-only\n")
             clear();os.rename(out,DEST)
-        print("EXPANSION_STAGE_READY models=27 icons=27",json.dumps(generations,sort_keys=True))
+        print("EXPANSION_STAGE_READY models=36 icons=36",json.dumps(generations,sort_keys=True))
     except (OSError,ValueError,KeyError,TypeError) as exc:
         clear();print("EXPANSION_STAGE_FALLBACK",exc)
         if mode=="required":raise
