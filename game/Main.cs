@@ -27,6 +27,13 @@ public partial class Main : Control
         {
             GD.PushError("Invalid persistence QA arguments.");GetTree().Quit(1);return;
         }
+        void QaTrace(string stage)
+        {
+            if(qaMode==null)return;
+            System.Console.Error.WriteLine($"TOWER_PERSISTENCE_TRACE mode={qaMode} stage={stage}");
+            System.Console.Error.Flush();
+        }
+        QaTrace("ready-enter");
         if (smoke)
             TranslationServer.SetLocale("en");
 
@@ -51,18 +58,24 @@ public partial class Main : Control
                     if(!System.IO.File.Exists(savePath+".bak")) throw new System.InvalidOperationException("QA backup missing.");
                     System.IO.File.WriteAllText(savePath,"corrupt QA primary");
                 }
+                QaTrace("load-start");
                 saveStore=new SettlementSaveStore(savePath);
                 var loaded=saveStore.Load();
+                QaTrace("load-complete");
                 if(qaMode is ("resume" or "recover" or "crash-resume") && loaded==null) throw new System.InvalidOperationException("QA save missing.");
                 if(loaded!=null)
                 {
                     session=loaded.Session;saveRevision=loaded.Revision;recovered=loaded.RecoveredFromBackup;
                     var clock=new OfflineProductionClock(loaded.AnchorUtc);
+                    QaTrace("offline-start");
                     offlineReport=clock.CatchUp(session,saveAnchor);
+                    QaTrace("offline-complete");
                     saveAnchor=clock.AnchorUtc;
                 }
                 // Commit offline credit and anchor before allowing player actions.
+                QaTrace("initial-save-start");
                 saveRevision=saveStore.Save(session,saveAnchor,saveRevision);
+                QaTrace("initial-save-complete");
             }
             catch(System.Exception ex)
             {
@@ -111,8 +124,10 @@ public partial class Main : Control
             catch(System.Exception ex) when(ex is System.IO.IOException or System.UnauthorizedAccessException)
             { GD.PushWarning("Local wave preference could not be saved."); }
         }
+        QaTrace("world-start");
         var world = new SettlementView { Session = session };
         AddChild(world);
+        QaTrace("world-ready");
         if(!smoke)
         {
             double fraction=(startupObserved-saveAnchor).TotalSeconds;
@@ -1241,6 +1256,7 @@ public partial class Main : Control
         // ordinary civilization. It drives the real entry/return/exit handlers.
         if(qaMode!=null)
         {
+            QaTrace("qa-controls-ready");
             void Require(bool ok,string message)
             {
                 if(!ok) throw new System.InvalidOperationException("Persistence QA: "+message);
@@ -1254,8 +1270,10 @@ public partial class Main : Control
                     Require(world.BuildSelected()==BuildResult.Allowed,"build lumber");
                     world.SelectBuildType("quarry");world.InspectTile(new(13,3));
                     Require(world.BuildSelected()==BuildResult.Allowed,"build quarry");
+                    QaTrace("seed-expedition-entry");
                     expeditionButton.EmitSignal(Button.SignalName.Pressed);
                     Require(expedition!=null,"open actual expedition");
+                    QaTrace("seed-expedition-ready");
                     var seeded=expedition!;
                     Require(seeded.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)==TowerPlacementResult.Allowed,"deploy commander");
                     Require(seeded.PlaceTower(new BattlefieldPoint(4000,1500))==TowerPlacementResult.Allowed,"deploy ordinary tower");

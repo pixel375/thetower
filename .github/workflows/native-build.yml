@@ -191,6 +191,36 @@ jobs:
         if: matrix.platform == 'linux'
         shell: bash
         run: |
+          # dev.sh's child-shell ulimit cannot protect direct exported QA launches.
+          # Keep this whole Linux native test step (including crash QA) dump-free.
+          ulimit -Sc 0
+          ulimit -Hc 0
+          export DOTNET_DbgEnableMiniDump=0
+          resource_snapshot() {
+            echo "TOWER_NATIVE_RESOURCE phase=$1"
+            free -m || true
+            df -h "${RUNNER_TEMP}" "$GITHUB_WORKSPACE" || true
+            for f in /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.events; do
+              if [[ -r "$f" ]]; then printf '%s: ' "$f"; cat "$f"; fi
+            done
+          }
+          native_qa() {
+            local phase="$1" log="$2" status=0
+            shift 2
+            resource_snapshot "$phase"
+            echo "TOWER_NATIVE_START phase=$phase core_limit=$(ulimit -c)"
+            # Capture stdout/stderr independently of the Godot log: early native
+            # startup crashes may precede log initialization or flushing.
+            timeout --kill-after=5s 30s dist/linux/TheTower.x86_64 --headless --log-file "$log" --quit-after 120 -- "$@" || status=$?
+            if ((status != 0)); then
+              echo "::error::Native QA phase $phase failed (exit $status)"
+              if [[ -f "$log" ]]; then tail -n 100 "$log"; fi
+              resource_snapshot "$phase-failed"
+              return "$status"
+            fi
+            echo "TOWER_NATIVE_EXIT phase=$phase status=0"
+          }
+          resource_snapshot before-build
           TOWER_P0_MODE=off bash scripts/dev.sh smoke
           if [[ "${{ runner.environment }}" == self-hosted ]]; then
             export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required
@@ -202,16 +232,18 @@ jobs:
             bash scripts/dev.sh playtest-smoke
           fi
           log="$RUNNER_TEMP/tower-export.log"
-          timeout 30s dist/linux/TheTower.x86_64 --headless --log-file "$log" --quit-after 120 -- --smoke-test
+          native_qa export-smoke "$log" --smoke-test
           grep -q TOWER_BOOTSTRAP_SMOKE_OK "$log"
           qa_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           for phase in seed resume recover; do
             log="$RUNNER_TEMP/tower-persistence-$phase.log"
-            timeout 30s dist/linux/TheTower.x86_64 --headless --log-file "$log" --quit-after 120 -- --persistence-qa="$phase" --persistence-id="$qa_id"
+            native_qa "$phase" "$log" --persistence-qa="$phase" --persistence-id="$qa_id"
             grep -q "TOWER_PERSISTENCE_${phase^^}_OK" "$log"
           done
           echo TOWER_NATIVE_PERSISTENCE_OK
+          resource_snapshot forced-crash-recovery
           python3 scripts/check_native_crash.py dist/linux/TheTower.x86_64 "$RUNNER_TEMP" "$qa_id"
+          resource_snapshot native-complete
       - name: Windows editor smoke and native export
         if: matrix.platform == 'windows'
         shell: pwsh
