@@ -255,13 +255,23 @@ public partial class ExpeditionView : Control
         bossHealth=new ProgressBar { Visible=false, ShowPercentage=false, CustomMinimumSize=new Vector2(0,12) };
         headerRows.AddChild(bossHealth);
 
-        var side = Panel(LayoutPreset.TopRight,-310,110,-16,110);
-        var rows = new VBoxContainer();
-        side.AddChild(rows);
+        // Keep the sidebar within the viewport even when wave or tower details grow.
+        // Navigation stays outside the scrollable content so an owned run can always be saved.
+        var side = Panel(LayoutPreset.RightWide,-310,110,-16,-16);
+        var sideLayout = new VBoxContainer();
+        side.AddChild(sideLayout);
+        var sideScroll = new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode=ScrollContainer.ScrollMode.Auto, FollowFocus=true,
+            SizeFlagsVertical=SizeFlags.ExpandFill };
+        sideLayout.AddChild(sideScroll);
+        var rows = new VBoxContainer { SizeFlagsHorizontal=SizeFlags.ExpandFill };
+        sideScroll.AddChild(rows);
+        var navigation = new VBoxContainer();
+        sideLayout.AddChild(navigation);
         rows.AddChild(new Label { Text = connected?string.Format(Tr("expedition.connected_tier"),connectedTier):Tr("expedition.preview_title") });
         generalNotice = new Label { Text = connected?Tr("expedition.connected_notice"):Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
         rows.AddChild(generalNotice);
-        status = new Label();
+        status = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
         rows.AddChild(status);
         composition = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(250,0) };
         rows.AddChild(composition);
@@ -356,13 +366,13 @@ public partial class ExpeditionView : Control
             SetSpeed(0);
             withdrawalDialog.PopupCentered(new Vector2I(440,180));
         };
-        rows.AddChild(back);
+        navigation.AddChild(back);
         if(connected)
         {
             var saveExit=new Button { Text=Tr("expedition.save_exit") };
             saveExitControl=saveExit;
             saveExit.Pressed+=()=>SaveExitRequested?.Invoke();
-            rows.AddChild(saveExit);
+            navigation.AddChild(saveExit);
         }
         var buildPanel = Panel(LayoutPreset.CenterBottom,-260,-112,260,-16);
         var buildRows = new VBoxContainer();
@@ -416,7 +426,7 @@ public partial class ExpeditionView : Control
         var deselect = new Button { Text = Tr("expedition.back_build") };
         deselect.Pressed += () => SetPlacementMode(false);
         upgradeButtons.AddChild(deselect);
-        selectedDetails = new Label { Visible = false };
+        selectedDetails = new Label { Visible = false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         rows.AddChild(selectedDetails);
         targeting = new OptionButton { Visible = false };
         targeting.AddItem(Tr("expedition.target_first"));
