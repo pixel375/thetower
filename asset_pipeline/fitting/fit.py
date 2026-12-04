@@ -37,7 +37,7 @@ def run(root,main_dir,main_sha,revision,godot):
     key="08b869b5e371aee8ea917f3a52127f80753f77d50de58faa633130bf60388f95"
     folder=root/"playtest-asset-subset"/"generations"/key
     manifest=read(root,folder/"manifest.json");verify_subset(folder,manifest)
-    require(manifest["generation"]==key and manifest["reviewed_main"]=="11f377fb31944133d049c57bdc0b4645d51d5786","Subset identity")
+    require(manifest["generation"]==key and manifest["reviewed_main"]=="71baa3f447f3f37014e3d9302bebc09e7de4db73","Subset identity")
     # Current main has no new active structures/material IDs at this pinned revision.
     materials={x["id"] for x in json.loads((main_dir/"content/settlement-start.json").read_text())["materials"]}
     require(materials==set(manifest["material_icons"]),"Material roster drift")
