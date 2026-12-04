@@ -829,3 +829,7 @@ P7 visual stabilization checkpoint: main 3ad51168c1f2dd22e3c5e4b49616aef0823f20e
 
 ## M04.03 — integrated powered settlement and expedition recovery QC
 Inventory/idle power run 47260780022 on 79f08ca5 passed both native platforms (11,830 core assertions, power monitor, crash recovery and export). Add a combined regression starting from the already-paid mixed generation fixture: bank a real first wave, save an active second wave, enforce settlement management lock, compare 120 actual industrial seconds with offline catch-up through a durable checkpoint, verify finite gear output, frozen battle and no passive or duplicate reward, reload again and withdraw/return with exact settlement parity. No gameplay, save schema, economy or UI design changes. Native validation pending; next review integrated acceptance and physical playtest blockers before formal M05. P8/P9 remain separate.
+
+
+## M04.03 — integrated QC nullable-flow correction
+Run 47262648074 on 511c61b0 failed both platforms at deterministic core compilation (CS8602, Program.cs:2849). The new fixture compared a null-suppressed expedition reference with null using a custom assertion; the compiler cannot infer the assertion guarantees non-null. Replace with explicit null-coalescing throw at entry, and assert successful start of each wave. Preserve the complete paid-industry/owned-expedition, offline, persistence and reward checks. No production changes or weakened compiler settings. Corrective native CI pending; do not advance M04 acceptance until runtime results are verified.

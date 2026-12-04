@@ -2844,13 +2844,13 @@ try
     // Integrated M04 witness: paid mixed generation and finite powered work
     // coexist with an owned battle, one banked wave and a frozen active wave.
     var integratedIndustry=powerQcStore.Load()!.Session;
-    var integratedBattle=integratedIndustry.BeginStarterExpedition()!;
-    Equal(true,integratedBattle!=null,"integrated paid industry expedition entry");
-    integratedBattle.StartWave();
+    var integratedBattle=integratedIndustry.BeginStarterExpedition()
+        ?? throw new InvalidOperationException("integrated paid industry expedition entry refused");
+    Equal(true,integratedBattle.StartWave(),"integrated paid industry first wave starts");
     integratedBattle.AdvanceHost(TimeSpan.FromSeconds(30));
     Equal(1,integratedBattle.WaveReceipts.Count,"integrated first wave completed");
     Equal(true,integratedIndustry.SyncExpeditionRewards(),"integrated first wave banked");
-    integratedBattle.StartWave();
+    Equal(true,integratedBattle.StartWave(),"integrated second wave starts");
     integratedBattle.AdvanceHost(TimeSpan.FromMilliseconds(1375));
     Equal((int)ExpeditionPhase.Active,(int)integratedBattle.Phase,"integrated active second wave");
     int integratedTick=integratedBattle.EncounterTick;
