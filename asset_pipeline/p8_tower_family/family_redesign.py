@@ -13,6 +13,14 @@ from settlement import apply_palette
 
 IDS=("heavy-ballista","slowing-tower","anti-air-tower")
 class FamilyTower(Tower):
+    # Keep edge rounding widths and original authored geometry; reduce only
+    # redundant subdivisions on small tabletop pieces.
+    def finish(self,o,name,loc,mat,parent,bevel):
+        o=super().finish(o,name,loc,mat,parent,bevel)
+        for mod in o.modifiers:
+            if mod.type=="BEVEL":mod.segments=2 if bevel>=.025 else 1
+        return o
+
     def footing(self,material="stone"):
         # Four grounded shoes; no wide raised ornamental plinth.
         for x in (-.34,.34):
@@ -85,8 +93,60 @@ class FamilyTower(Tower):
             recoil.rotation_euler.x=tilt
             recoil.keyframe_insert(data_path="location",frame=frame)
             recoil.keyframe_insert(data_path="rotation_euler",frame=frame)
-        recoil.animation_data.action.name="Attack"
+        attack=recoil.animation_data.action
+        attack.name="Attack"
+        recoil.animation_data.action=None
+        track=recoil.animation_data.nla_tracks.new()
+        track.name="Attack"
+        strip=track.strips.new("Attack",1,attack)
+        strip.blend_type="REPLACE";strip.extrapolation="NOTHING";track.mute=True
+        for frame,offset in [(1,0),(7,.004),(13,0),(19,-.004),(25,0)]:
+            recoil.location.y=offset
+            recoil.rotation_euler.x=0
+            recoil.keyframe_insert(data_path="location",frame=frame)
+            recoil.keyframe_insert(data_path="rotation_euler",frame=frame)
+        idle=recoil.animation_data.action
+        idle.name="Idle"
+        recoil.animation_data.action=None
+        track=recoil.animation_data.nla_tracks.new()
+        track.name="Idle"
+        strip=track.strips.new("Idle",1,idle)
+        strip.blend_type="REPLACE";strip.extrapolation="NOTHING";track.mute=True
+        self.recoil=recoil
+        self.choose("Idle")
         return aim
+    def choose(self,name):
+        for track in self.recoil.animation_data.nla_tracks:track.mute=track.name!=name
+        bpy.context.scene.frame_set(1)
+
+def compact(tower,aim):
+    # Never merge across motion parents, preserving aim, recoil and sockets.
+    for parent in (tower.root,aim,tower.recoil):
+        groups={}
+        for obj in list(parent.children):
+            if obj.type=="MESH":
+                groups.setdefault(obj.data.materials[0].name,[]).append(obj)
+        for material,objects in groups.items():
+            bpy.ops.object.select_all(action="DESELECT")
+            for obj in objects:obj.select_set(True)
+            bpy.context.view_layer.objects.active=objects[0]
+            bpy.ops.object.convert(target="MESH")
+            if len(objects)>1:bpy.ops.object.join()
+            bpy.context.object.name=parent.name+"_"+material
+    bpy.ops.object.select_all(action="DESELECT")
+
+def measure_states(tower,aim):
+    reports=[]
+    for name in ("Idle","Attack"):
+        tower.choose(name)
+        reports.append(measure(tower,aim))
+    tower.choose("Idle")
+    r=reports[1]
+    r["bounds_min"]=[min(x["bounds_min"][i] for x in reports) for i in range(3)]
+    r["bounds_max"]=[max(x["bounds_max"][i] for x in reports) for i in range(3)]
+    r["animated_yaw_radius_m"]=max(x["animated_yaw_radius_m"] for x in reports)
+    r["clips"]=["Idle","Attack"]
+    return r
 
 def main():
     parser=argparse.ArgumentParser()
@@ -102,15 +162,24 @@ def main():
     tower.root.name="P8_"+args.variant
     apply_palette(tower.materials)
     aim=tower.build()
-    report=measure(tower,aim)
-    report.update(art_revision=4,gameplay_preview_id=args.variant,variant_name=args.variant,
-        provenance="Original P8 candidate geometry using original reference helpers; no third-party art",
-        review_status="PROPOSED_NOT_INTEGRATED")
+    source=measure_states(tower,aim)
     args.output.parent.mkdir(parents=True,exist_ok=True)
+    # Editable unmerged source retained.
     bpy.ops.wm.save_as_mainfile(filepath=str(args.output.with_suffix(".blend")))
+    compact(tower,aim)
+    report=measure_states(tower,aim)
+    original={"heavy-ballista":(3864,26),"slowing-tower":(3500,17),"anti-air-tower":(3372,17)}[args.variant]
+    assert report["triangles"]<original[0] and report["mesh_objects"]<original[1]
+    assert report["triangles"]==source["triangles"]
+    report.update(art_revision=4,gameplay_preview_id=args.variant,variant_name=args.variant,
+        provenance="Original P8 geometry, reduced bevel subdivisions and per-parent material merging; no third-party art",
+        source_mesh_objects=source["mesh_objects"],prior_triangles=original[0],prior_mesh_objects=original[1],
+        review_status="PROPOSED_NOT_INTEGRATED")
+    for track in tower.recoil.animation_data.nla_tracks:track.mute=False
     result=bpy.ops.export_scene.gltf(filepath=str(args.output),export_format="GLB",export_yup=True,export_apply=True,
-        export_animations=True,export_cameras=False,export_lights=False)
+        export_animations=True,export_animation_mode="NLA_TRACKS",export_cameras=False,export_lights=False)
     assert "FINISHED" in result
+    tower.choose("Idle")
     args.output.with_suffix(".json").write_text(json.dumps(report,indent=2)+"\n")
     render_previews(args.output.parent/args.output.stem)
     print("P8_FAMILY_MODEL_OK",json.dumps(report))

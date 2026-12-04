@@ -27,11 +27,11 @@ func _run() -> void:
 			return
 		var player: AnimationPlayer = null
 		for p in model.find_children("*","AnimationPlayer",true,false):
-			if p.has_animation("Attack"):
+			if p.has_animation("Attack") and p.has_animation("Idle"):
 				player=p
 				break
 		if player == null:
-			_fail("missing Attack "+filename)
+			_fail("missing Idle/Attack "+filename)
 			return
 		var meshes := model.find_children("*","MeshInstance3D",true,false)
 		if meshes.is_empty() or not model.find_children("*","Camera3D",true,false).is_empty() or not model.find_children("*","Light3D",true,false).is_empty():
@@ -44,28 +44,48 @@ func _run() -> void:
 		if stationary.is_empty():
 			_fail("missing stationary structure "+filename)
 			return
-		player.play("Attack")
-		var rest := muzzle.global_position
-		var movement := 0.0
-		var clip := player.get_animation("Attack")
-		for frame in range(25):
-			player.seek(clip.length*float(frame)/24.0,true)
-			movement=maxf(movement,muzzle.global_position.distance_to(rest))
-			for degrees in [0,45,90,135,180,225,270,315]:
-				aim.rotation.y=deg_to_rad(float(degrees))
-				for mesh: MeshInstance3D in meshes:
-					if stationary.has(mesh) and not mesh.global_transform.is_equal_approx(stationary[mesh]):
-						_fail("stationary base moved "+filename)
-						return
-					var bounds: AABB=mesh.global_transform*mesh.get_aabb()
-					if bounds.position.x < -0.551 or bounds.end.x > 0.551 or bounds.position.z < -0.551 or bounds.end.z > 0.551 or bounds.position.y < -0.002 or bounds.end.y > 1.451:
-						_fail("imported animated envelope "+filename+" "+str(bounds))
-						return
-				aim.rotation.y=0.0
-		if movement < 0.025:
-			_fail("missing recoil motion "+filename)
-			return
-		print("P8_FAMILY_IMPORTED ",filename," animated_muzzle_m=",movement," meshes=",meshes.size())
+		var vertices:={}
+		for mesh:MeshInstance3D in meshes:
+			var points:=PackedVector3Array()
+			for surface in range(mesh.mesh.get_surface_count()):
+				var local_vertices:PackedVector3Array=mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+				points.append_array(local_vertices)
+			if points.is_empty():
+				_fail("empty mesh "+filename)
+				return
+			vertices[mesh]=points
+		for clip_name:String in ["Idle","Attack"]:
+			player.play(clip_name)
+			player.seek(0,true)
+			var rest:=muzzle.global_position
+			var movement:=0.0
+			var clip:=player.get_animation(clip_name)
+			for frame in range(25):
+				player.seek(clip.length*float(frame)/24.0,true)
+				movement=maxf(movement,muzzle.global_position.distance_to(rest))
+				for degrees in [0,45,90,135,180,225,270,315]:
+					aim.rotation.y=deg_to_rad(float(degrees))
+					for mesh:MeshInstance3D in meshes:
+						if stationary.has(mesh) and not mesh.global_transform.is_equal_approx(stationary[mesh]):
+							_fail("stationary base moved "+filename)
+							return
+						var bounds:AABB=mesh.global_transform*mesh.get_aabb()
+						if not bounds.position.is_finite() or not bounds.end.is_finite() or bounds.position.x<-.551 or bounds.end.x>.551 or bounds.position.z<-.551 or bounds.end.z>.551 or bounds.position.y<-.002 or bounds.end.y>1.451:
+							# Joined meshes can have a conservative AABB. Exact
+							# imported vertices enforce the same geometry limits.
+							var transform:Transform3D=mesh.global_transform
+							var points:PackedVector3Array=vertices[mesh]
+							for v in points:
+								var point:Vector3=transform*v
+								if not point.is_finite() or absf(point.x)>.551 or absf(point.z)>.551 or point.y<-.002 or point.y>1.451:
+									_fail("imported animated envelope "+filename+" "+clip_name+" "+str(point))
+									return
+					aim.rotation.y=0.0
+			if movement<(.025 if clip_name=="Attack" else .002) or muzzle.global_position.distance_to(rest)>.002:
+				_fail("motion or seam "+filename+" "+clip_name+" "+str(movement))
+				return
+			print("P8_FAMILY_STATE_OK ",filename," ",clip_name," movement=",movement)
+		print("P8_FAMILY_IMPORTED ",filename," meshes=",meshes.size())
 		root.remove_child(model)
 		model.free()
 	print("P8_FAMILY_IMPORT_OK count=3")

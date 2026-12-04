@@ -39,7 +39,7 @@ def verify(target,key):
         model=target/"models"/entry["file"]
         assert model.stat().st_size==entry["bytes"] and digest(model)==entry["sha256"]
         stats=validate(model)
-        assert "Attack" in stats["animations"],stats
+        assert set(stats["animations"])=={"Idle","Attack"},stats
         for suffix in (".blend",".json"):
             p=target/"source"/(name+suffix)
             assert not p.is_symlink() and digest(p)==entry["files"][suffix]
@@ -50,6 +50,7 @@ def verify(target,key):
         report=json.loads((target/"source"/(name+".json")).read_text())
         assert report["status"]=="CANDIDATE" and report["footprint_m"]==1.10 and report["art_revision"]==4
         assert report["animated_yaw_radius_m"]<=.55 and report["gameplay_preview_id"]==name.removeprefix("p8_")
+        assert report["triangles"]<report["prior_triangles"] and report["mesh_objects"]<report["prior_mesh_objects"] and report["clips"]==["Idle","Attack"]
     return manifest
 
 def main():
@@ -97,7 +98,7 @@ def main():
                             subprocess.run([blender,"--background","--factory-startup","--python-exit-code","1",
                                 "--python",str(HERE/"family_redesign.py"),"--","--variant",name.removeprefix("p8_"),"--output",str(raw)],check=True,timeout=600)
                     stats=validate(raw)
-                    assert "Attack" in stats["animations"],stats
+                    assert set(stats["animations"])=={"Idle","Attack"},stats
                     for view,pixels in VIEWS.items():check_png(work/name/(view+".png"),pixels)
                     if not hit:store(asset_cache,name,recipe,VIEWS,work)
                     dest=batch/"models"/raw.name
@@ -125,9 +126,14 @@ def main():
                 (probe/"project.godot").write_text('config_version=5\n[application]\nconfig/name="Tower reference validation"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
                 shutil.copyfile(HERE/"probe.gd",probe/"probe.gd")
                 env=dict(os.environ,TOWER_REF_MODELS=str(batch/"models"),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
-                result=subprocess.run([godot,"--headless","--path",str(probe),"--script","res://probe.gd"],
-                    env=env,capture_output=True,text=True,timeout=120)
-                print(result.stdout);print(result.stderr)
+                try:
+                    result=subprocess.run([godot,"--headless","--path",str(probe),"--quit-after","600","--script","res://probe.gd"],
+                        env=env,capture_output=True,text=True,timeout=120)
+                except subprocess.TimeoutExpired as exc:
+                    for stream in (exc.stdout,exc.stderr):
+                        if stream:print(stream.decode("utf-8",errors="replace") if isinstance(stream,bytes) else stream,flush=True)
+                    raise
+                print(result.stdout,flush=True);print(result.stderr,flush=True)
                 assert result.returncode==0 and "P8_FAMILY_IMPORT_OK count=3" in result.stdout and "SCRIPT ERROR" not in result.stderr
                 os.rename(batch,target)
             print("P8_FAMILY_BUILT",key)
