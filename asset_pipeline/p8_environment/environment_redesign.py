@@ -28,8 +28,11 @@ class Environment(Tower):
                 self.box("Teal face insert",(x,-.22,1.34),(.18,.035,.37),"teal",bevel=.012)
             self.box("Gate lintel",(0,0,2.15),(2.24,.49,.23),"wood",bevel=.028)
             for side in (-1,1):
-                self.beam("Pitched crown beam",(0,0,2.37),(side*1.00,0,2.24),
-                          .16,.59,"wood_dark",bevel=.016)
+                # Explicit roof orientation: thickness is vertical, broad
+                # cross-section runs along the route, not up the roof.
+                crown=self.box("Pitched crown beam",(side*.50,0,2.30),
+                               (1.04,.59,.14),"wood_dark",bevel=.016)
+                crown.rotation_euler.y=side*math.atan(.13)
             self.box("Central carved badge",(0,-.29,2.14),(.35,.08,.24),"teal",bevel=.018)
             self.empty("route_anchor",(0,0,0),self.root)
         elif kind=="rock":
