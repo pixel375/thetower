@@ -2209,6 +2209,46 @@ try
     Equal(true,buyer.Inventory.Get(eastDeposit.ResourceId).Quantity>0,"territory resource available after extraction");
     Equal((int)TerritoryPurchaseStatus.Allowed,(int)buyer.TryPurchaseTerritory(specialPlot,true),"territory live special victory purchase");
     Equal(4L,buyer.Gems,"territory special gem debit");
+    // The fixed prototype southeast deposit is iron at 126% for the legacy seed.
+    var richDeposit=buyer.Territories.Plots.Single(p=>p.Plot==specialPlot).Deposit;
+    Equal("iron",richDeposit.ResourceId,"richness witness iron deposit");
+    Equal(126,buyer.DepositRichnessPercent(richDeposit.Id),"richness deterministic percent");
+    var richTile=new[]{new SettlementTile(richDeposit.Tile.X+1,richDeposit.Tile.Z),
+        new SettlementTile(richDeposit.Tile.X-1,richDeposit.Tile.Z),new SettlementTile(richDeposit.Tile.X,richDeposit.Tile.Z+1),
+        new SettlementTile(richDeposit.Tile.X,richDeposit.Tile.Z-1)}.First(p=>buyer.Region.TerrainAt(p)==SettlementTerrain.Grass);
+    buyer.AdvanceOffline(120);
+    Equal((int)BuildResult.Allowed,(int)buyer.TryBuild("iron-mine",richTile),"richness paid extractor");
+    long richId=buyer.BuildingAt(richTile)!.Id;
+    long richOpening=buyer.Inventory.Get("iron").Quantity;
+    for(int i=0;i<4;i++)buyer.AdvanceOneSecond();
+    Equal(richOpening+1,buyer.Inventory.Get("iron").Quantity,"richness first cycle whole output");
+    Equal(26,buyer.BuildingAt(richTile)!.RichnessCarry,"richness fraction carried");
+    var richStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"richness.json"));
+    Equal(1L,richStore.Save(buyer,DateTimeOffset.UnixEpoch,0),"richness fractional checkpoint");
+    var richOffline=richStore.Load()!.Session;
+    Equal(buyer.Fingerprint(),richOffline.Fingerprint(),"richness fraction durable");
+    for(int i=0;i<12;i++)buyer.AdvanceOneSecond();
+    richOffline.AdvanceOffline(12);
+    Equal(richOpening+5,buyer.Inventory.Get("iron").Quantity,"richness four cycles yield five");
+    Equal(4,buyer.BuildingAt(richTile)!.RichnessCarry,"richness exact fractional remainder");
+    Equal(buyer.Fingerprint(),richOffline.Fingerprint(),"richness active offline parity");
+    for(int i=0;i<120;i++)buyer.AdvanceOneSecond();
+    richOffline.AdvanceOffline(120);
+    Equal(buyer.Fingerprint(),richOffline.Fingerprint(),"richness capacity and offline skip parity");
+    Equal(buyer.Inventory.Get("iron").Capacity!.Value,buyer.Inventory.Get("iron").Quantity,"richness capped output");
+    int cappedCarry=buyer.BuildingAt(richTile)!.RichnessCarry;
+    long cappedLifetime=buyer.BuildingAt(richTile)!.LifetimeOutput;
+    var cappedReport=buyer.AdvanceOffline(3600);
+    Equal(3600L,cappedReport.SimulatedSeconds+cappedReport.SkippedIdleSeconds,"richness capped elapsed accounting");
+    Equal(cappedCarry,buyer.BuildingAt(richTile)!.RichnessCarry,"richness full storage does not accrue");
+    Equal(cappedLifetime,buyer.BuildingAt(richTile)!.LifetimeOutput,"richness full storage no output");
+    var legacyRich=new SettlementSaveStore(HistoricalSave(Path.Combine(territorySaveDir,"richness.json"),
+        Path.Combine(territorySaveDir,"legacy15.json"),15)).Load()!.Session;
+    Equal(0,legacyRich.BuildingAt(richTile)!.RichnessCarry,"richness legacy migration no retroactive carry");
+    Equal(richOpening+1,legacyRich.Inventory.Get("iron").Quantity,"richness legacy preserves credited stock");
+    var forgedRich=new SettlementSaveStore(HistoricalSave(Path.Combine(territorySaveDir,"richness.json"),
+        Path.Combine(territorySaveDir,"forged15.json"),15,retainFutureFlags:true));
+    Throws<InvalidDataException>(()=>forgedRich.Load(),"richness legacy future carry rejected");
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
     Equal(buyerKeys,buyer.Keys,"territory no restricted key grant");
     Equal(buyerGold,buyer.Inventory.Get("gold").Quantity,"territory no unearned gold");
@@ -2467,6 +2507,11 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<4) state.Remove("SlowingUnlocked");
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
+    }
+    if(schema<16)
+    {
+        state["Rules"]="settlement-industry-v19";
+        if(!retainFutureFlags)foreach(var row in state["Buildings"]!.AsArray())row!.AsObject().Remove("RichnessCarry");
     }
     if(schema<15 && !retainFutureFlags)state.Remove("Territory");
     if(schema<14)state["Rules"]="settlement-industry-v18";

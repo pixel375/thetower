@@ -74,15 +74,18 @@ public sealed partial class SettlementSession
             if(b==null || b.Id<1 || b.Id>=state.NextId || !ids.Add(b.Id) || !tiles.Add(b.Tile) ||
                 s.Region.CheckPlacement(b.Tile,1,1)!=PlacementResult.Allowed ||
                 b.PurchasedNodes<0 || b.PurchasedNodes>2 || b.PurchasedNodes>SettlementProgression.MaximumTier(state.HeadquartersLevel) ||
-                b.LifetimeOutput<0 || b.ElapsedSeconds<0 || b.DepositId==null || b.RecipeId==null)
+                b.LifetimeOutput<0 || b.ElapsedSeconds<0 || b.DepositId==null || b.RecipeId==null ||
+                b.RichnessCarry is <0 or >99)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
             if(!def.IsManufacturing && b.RecipeId!="")throw new FormatException("Non-manufacturing recipe selection.");
+            if(!def.IsExtraction && b.RichnessCarry!=0)throw new FormatException("Non-extractor richness carry.");
             if(def.IsExtraction)
             {
                 var deposit=s.EligibleDeposit(def,b.Tile);
                 if(deposit==null || deposit.Value.Id!=b.DepositId || !deposits.Add(b.DepositId) ||
-                    b.ElapsedSeconds>=def.IntervalSeconds || b.Mode!=ProductionMode.Continuous || b.OrderUnits!=0)
+                    b.ElapsedSeconds>=def.IntervalSeconds || b.Mode!=ProductionMode.Continuous || b.OrderUnits!=0 ||
+                    (s.DepositRichnessPercent(b.DepositId)==100 && b.RichnessCarry!=0))
                     throw new FormatException("Invalid saved extraction.");
             }
             else if(def.IsManufacturing)

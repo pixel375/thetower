@@ -86,7 +86,8 @@ settlement.demolish,Demolish
 settlement.demolish_confirm,Demolish this building? Refund: {0}.
 settlement.no_refund,None
 settlement.warehouse_stats,+{0} capacity per eligible material
-settlement.production_stats,Lifetime output: {0} · {1} units / {2}s
+settlement.production_stats,Lifetime output: {0} · Base {1} units / {2}s
+settlement.extraction_richness,Deposit productivity: {0}%
 settlement.upgrade,Purchase upgrade
 settlement.upgrade_hq,Upgrade HQ
 settlement.building_level,Building level {0}
@@ -309,7 +310,7 @@ settlement.territory_buy,Purchase land
 settlement.territory_summary,"Plot {0} / {1} · {2} · Deposit: {3}"
 settlement.territory_cost,Gems {0} (owned {1}) · Level {2}
 settlement.territory_victory,Requires L1T{0} victory
-settlement.territory_owned,Owned · Richness {0}% (production bonus pending)
+settlement.territory_owned,Owned · Richness {0}%
 settlement.territory_ready,Available to purchase
 settlement.territory_adjacent,Acquire an adjacent plot first.
 settlement.territory_victory_locked,Required expedition victory not completed.

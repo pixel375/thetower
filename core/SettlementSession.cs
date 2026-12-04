@@ -11,6 +11,8 @@ public sealed record ExtractionDefinition(string Id, string ResourceId, int Inte
 public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0)
 {
     public string RecipeId { get; init; } = "";
+    // Hundredths of one material earned by an admitted extraction cycle.
+    public int RichnessCarry {get;init;}
 }
 public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess, ExpeditionInProgress }
 
@@ -18,7 +20,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v19";
+    public const string RulesVersion = "settlement-industry-v20";
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
     public PowerCarryCheckpoint PowerCarry=>new(powerCarry.Work.ToArray(),powerCarry.Fuel.ToArray());
     public const int StartingExtractionLimit = 6;
@@ -566,6 +568,12 @@ public sealed partial class SettlementSession
         }
     }
 
+    public int DepositRichnessPercent(string depositId)
+    {
+        var plot=Territories.Plots.FirstOrDefault(p=>p.Deposit.Id==depositId);
+        return plot==null?100:Territories.Reveal(plot.Plot)?.RichnessPercent??100;
+    }
+
     private long AdvanceExtractionSecond()
     {
         long credited=0;
@@ -579,7 +587,16 @@ public sealed partial class SettlementSession
             {
                 var stock = Inventory.Get(def.ResourceId);
                 long remaining = Math.Max(0, stock.Capacity!.Value - stock.Quantity);
-                long units = Math.Min(remaining, SettlementProgression.ExtractionOutput(building.PurchasedNodes));
+                // A full or over-capacity store performs no productive work.
+                // Preserve prior fractional carry; never bank blocked whole units.
+                long units=0;
+                if(remaining>0)
+                {
+                    long hundredths=SettlementProgression.ExtractionOutput(building.PurchasedNodes)*
+                        DepositRichnessPercent(building.DepositId)+building.RichnessCarry;
+                    units=Math.Min(remaining,hundredths/100);
+                    building=building with {RichnessCarry=(int)(hundredths%100)};
+                }
                 if (units > 0)
                 {
                     var next = Inventory.TryBatch([], [new MaterialAmount(def.ResourceId, units)])!;
@@ -626,7 +643,7 @@ public sealed partial class SettlementSession
             w.Int64(building.Tile.X); w.Int64(building.Tile.Z);
             w.Int64(building.DepositId.Length == 0 ? 0 : 1);
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
-            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput);
+            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry);
             w.Int64(building.PurchasedNodes); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
             w.Int64(building.RecipeId.Length==0?0:1);
             if(building.RecipeId.Length!=0)w.Id(building.RecipeId);
@@ -667,7 +684,8 @@ public sealed partial class SettlementSession
                 if (count > StartingDepositLimit) return null;
                 deposits[depositId] = count;
             }
-            final.Add(b with { Tile = tile, DepositId = depositId });
+            final.Add(b with { Tile = tile, DepositId = depositId,
+                RichnessCarry=b.DepositId==depositId?b.RichnessCarry:0 });
         }
         return final;
     }
