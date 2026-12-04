@@ -55,7 +55,9 @@ public partial class SettlementView : Node3D
     {
         // One small surface per plot, no per-tile scene nodes or runtime
         // terrain regeneration. World-space samples match along shared borders.
-        var tool=new SurfaceTool();
+        // The committed mesh is independently owned; the temporary builder
+        // must not wait for a background finalizer to release its native data.
+        using var tool=new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         int size=StartingRegion.PlotSize,ox=plot.X*size,oz=plot.Z*size;
         const int step=2;

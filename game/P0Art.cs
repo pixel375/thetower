@@ -84,7 +84,7 @@ internal static class P0Art
     {
         if(!fixedBuildIcons.TryGetValue(source,out var icon))
         {
-            var image=source.GetImage();
+            using var image=source.GetImage();
             if(image==null || image.IsEmpty())return;
             if(image.IsCompressed() && image.Decompress()!=Error.Ok)return;
             image.Resize(24,24,Image.Interpolation.Lanczos);
@@ -107,7 +107,17 @@ internal static class P0Art
     private static IEnumerable<Node> Walk(Node root)
     {
         yield return root;
-        foreach(Node child in root.GetChildren()) foreach(var item in Walk(child)) yield return item;
+        // Avoid temporary native-backed GetChildren arrays for every visited
+        // model node. These traversals do not mutate the child list.
+        for(int i=0,count=root.GetChildCount();i<count;i++)
+            foreach(var item in Walk(root.GetChild(i)))yield return item;
+    }
+    // Node.Name returns a temporary native-backed StringName wrapper.
+    // Release it synchronously after comparison, not on the GC finalizer.
+    private static bool HasName(Node node,string expected)
+    {
+        using var name=node.Name;
+        return name.ToString()==expected;
     }
     private static bool Bounds(Node node,Transform3D parent,ref Vector3 lo,ref Vector3 hi)
     {
@@ -123,7 +133,8 @@ internal static class P0Art
                 hi=new Vector3(Math.Max(hi.X,p.X),Math.Max(hi.Y,p.Y),Math.Max(hi.Z,p.Z));found=true;
             }
         }
-        foreach(Node child in node.GetChildren()) found|=Bounds(child,transform,ref lo,ref hi);
+        for(int i=0,count=node.GetChildCount();i<count;i++)
+            found|=Bounds(node.GetChild(i),transform,ref lo,ref hi);
         return found;
     }
     // Rest-pose horizontal envelope: fixed mesh corners plus the full
@@ -136,7 +147,7 @@ internal static class P0Art
     private static (Vector3 Scale,float Sweep) TowerFit(Node3D model,Vector3 lo,Vector3 hi,float width,float height)
     {
         var size=hi-lo;var center=(lo+hi)*.5f;
-        var aim=Walk(model).OfType<Node3D>().FirstOrDefault(n=>n!=model && n.Name.ToString()=="aim_pivot");
+        var aim=Walk(model).OfType<Node3D>().FirstOrDefault(n=>n!=model && HasName(n,"aim_pivot"));
         float sweep=Math.Max(size.X,size.Z);
         if(aim!=null)
         {
@@ -297,9 +308,9 @@ internal static class P0Art
             // Only the weapon attachment may turn. Never fall back to yawing
             // the imported tower root when an authored aim socket is missing.
             var aim=group=="tower"?Walk(model).OfType<Node3D>()
-                .FirstOrDefault(n=>n!=model && n.Name.ToString()=="aim_pivot"):null;
+                .FirstOrDefault(n=>n!=model && HasName(n,"aim_pivot")):null;
             if(group=="tower" && aim==null) GD.PushWarning("P0_ART missing aim_pivot "+key+"; tower remains stationary");
-            var muzzle=aim==null?null:Walk(aim).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="muzzle_01");
+            var muzzle=aim==null?null:Walk(aim).OfType<Node3D>().FirstOrDefault(n=>HasName(n,"muzzle_01"));
             var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy",size.Y*scale.Y-recess,muzzle);
             if(group=="settlement")
             {
@@ -396,8 +407,8 @@ internal static class P0Art
                     var fit=TowerFit(node,lo,hi,1.1f,1.9f);
                     var size=hi-lo;
                     ok &= fit.Sweep<=1.1001f && size.Y*fit.Scale.Y<=1.9001f && fit.Scale.X>0 && fit.Scale.Y>0 && fit.Scale.X==fit.Scale.Z;
-                    var socketAim=Walk(node).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="aim_pivot");
-                    var socket=socketAim==null?null:Walk(socketAim).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="muzzle_01");
+                    var socketAim=Walk(node).OfType<Node3D>().FirstOrDefault(n=>HasName(n,"aim_pivot"));
+                    var socket=socketAim==null?null:Walk(socketAim).OfType<Node3D>().FirstOrDefault(n=>HasName(n,"muzzle_01"));
                     bool socketOk=socket!=null && socketAim!=null && socketAim.IsAncestorOf(socket) && ModelTransform(socket,node).Origin.IsFinite();
                     ok &= socketOk;
                     GD.Print($"MUZZLE_SOCKET_VERIFY {parts[1]} ok={socketOk}");
@@ -493,7 +504,7 @@ internal sealed class P0Visual
                 if(aim.IsAncestorOf(mesh))movingMeshes.Add(mesh);
                 else fixedMeshes.Add(mesh);
             }
-            foreach(Node child in node.GetChildren())Collect(child);
+            for(int i=0,count=node.GetChildCount();i<count;i++)Collect(node.GetChild(i));
         }
         Collect(Pivot);
         if(fixedMeshes.Count==0 || movingMeshes.Count==0)return false;

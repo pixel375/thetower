@@ -1295,8 +1295,11 @@ public partial class Main : Control
                     Require(expedition!=null,"open actual expedition");
                     QaTrace("seed-expedition-ready");
                     var seeded=expedition!;
+                    QaTrace("seed-place-commander-start");
                     Require(seeded.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)==TowerPlacementResult.Allowed,"deploy commander");
+                    QaTrace("seed-place-commander-complete");
                     Require(seeded.PlaceTower(new BattlefieldPoint(4000,1500))==TowerPlacementResult.Allowed,"deploy ordinary tower");
+                    QaTrace("seed-place-tower-complete");
                     if(qaMode=="crash-seed")
                     {
                         seeded.SetAutoControl(true);
@@ -1323,13 +1326,19 @@ public partial class Main : Control
                         return;
                     }
                     Require(seeded.StartWave(),"start first wave");
+                    QaTrace("seed-first-wave-start");
                     seeded.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    QaTrace("seed-first-wave-complete");
                     Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"bank first completed wave");
                     Require(seeded.StartWave(),"start second wave");
+                    QaTrace("seed-second-wave-start");
                     seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
+                    QaTrace("seed-second-wave-checkpoint");
                     Require(seeded.Run.EncounterTick==13 && seeded.Run.Phase==ExpeditionPhase.Active,"mid-wave checkpoint");
                     seeded.SetAutoControl(true);
+                    QaTrace("seed-save-exit-start");
                     seeded.ActivateSaveExitControl();
+                    QaTrace("seed-save-exit-requested");
                     return;
                 }
                 if(qaMode=="crash-resume")
