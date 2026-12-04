@@ -3,6 +3,8 @@ namespace Tower.Core;
 // M05.01 territory ownership foundation. Live local gem debit and durable
 // checkpoints are connected; terrain access, UI and trusted issuance are not yet.
 public enum TerritoryBiome { Grassland, Woodland, RockyUplands }
+// Integer weights sum to 10,000. Visual sampling only; never changes deposits or placement.
+public readonly record struct BiomeBlend(int Grassland,int Woodland,int RockyUplands);
 public enum TerritoryPurchaseStatus
 {
     Allowed, UnknownPlot, AlreadyOwned, NotAdjacent, PlayerLevel, ExpeditionVictory,
@@ -54,6 +56,46 @@ public sealed class TerritoryLedger
     }
 
     public bool Owns(SettlementTile plot)=>owned.Contains(plot);
+
+    public TerritoryBiome BiomeAtPlot(SettlementTile plot)
+    {
+        if(plot==Home)return TerritoryBiome.Grassland;
+        return plots.FirstOrDefault(p=>p.Plot==plot)?.Biome
+            ??throw new ArgumentOutOfRangeException(nameof(plot));
+    }
+
+    // Sample shared world vertices, not per-plot random colors. Blend over an
+    // eight-tile band centered on each plot boundary; clamp at world edges.
+    // Ownership, discovery and building/clearing operations cannot affect this.
+    public BiomeBlend BiomeAtVertex(int x,int z)
+    {
+        if(x< -StartingRegion.PlotSize || x>2*StartingRegion.PlotSize ||
+            z< -StartingRegion.PlotSize || z>2*StartingRegion.PlotSize)
+            throw new ArgumentOutOfRangeException(nameof(x));
+        static (int Lower,int Upper,int Weight) Axis(int coordinate)
+        {
+            int size=StartingRegion.PlotSize;
+            int shifted=Math.Clamp(coordinate,-size/2,size+size/2)+size/2;
+            int lower=shifted/size-1;
+            return (lower,Math.Min(1,lower+1),Math.Clamp((shifted%size-size/4)*100/(size/2),0,100));
+        }
+        var ax=Axis(x);var az=Axis(z);
+        int grass=0,wood=0,rock=0;
+        void Add(int px,int pz,int weight)
+        {
+            switch(BiomeAtPlot(new(px,pz)))
+            {
+                case TerritoryBiome.Grassland:grass+=weight;break;
+                case TerritoryBiome.Woodland:wood+=weight;break;
+                case TerritoryBiome.RockyUplands:rock+=weight;break;
+            }
+        }
+        Add(ax.Lower,az.Lower,(100-ax.Weight)*(100-az.Weight));
+        Add(ax.Upper,az.Lower,ax.Weight*(100-az.Weight));
+        Add(ax.Lower,az.Upper,(100-ax.Weight)*az.Weight);
+        Add(ax.Upper,az.Upper,ax.Weight*az.Weight);
+        return new(grass,wood,rock);
+    }
 
     public TerritoryCheckpoint Capture()=>new(Version,seed,OwnedPlots.ToArray());
 

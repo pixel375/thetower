@@ -2301,7 +2301,8 @@ public partial class Main : Control
                 RefreshStock();RefreshProgress();
                 world.InspectTile(new(16,5));
                 var beforePurchase=session.Fingerprint();
-                landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1;
+                landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1 &&
+                    world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==9;
                 territoryBuy.EmitSignal(Button.SignalName.Pressed);
                 landOk &= territoryDialog.Visible && territoryDialog.DialogText.Contains("No keys or collectible rewards") && pendingTerritory==new SettlementTile(1,0);
                 territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);territoryDialog.Hide();
@@ -2320,7 +2321,8 @@ public partial class Main : Control
                 string afterPurchase=session.Fingerprint();
                 territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
                 world.RefreshTerritoryArt();world.RefreshTerritoryArt();
-                landOk &= session.Fingerprint()==afterPurchase && world.RenderedOwnedPlots==2;
+                landOk &= session.Fingerprint()==afterPurchase && world.RenderedOwnedPlots==2 &&
+                    world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==10;
                 if(!landOk){GD.PushError("Territory successful purchase/cancel/stale selection/visual refresh smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_TERRITORY_PURCHASE_OK earned=3 spent=1 remaining=2 owned=2");
             }

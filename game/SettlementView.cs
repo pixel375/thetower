@@ -15,6 +15,10 @@ public partial class SettlementView : Node3D
     public TerritoryPreview? SelectedTerritory=>selected is SettlementTile tile && StartingRegion.InPreview(tile)
         ? Session.Territories.Plots.FirstOrDefault(p=>p.Plot==StartingRegion.PlotOf(tile)) : null;
     private readonly Dictionary<SettlementTile,MeshInstance3D> plotGround=new();
+    private readonly Dictionary<SettlementTile,(MeshInstance3D Node,bool Owned)> biomeSurfaces=new();
+    private readonly StandardMaterial3D biomeSurfaceMaterial=new() {VertexColorUseAsAlbedo=true,Roughness=.9f};
+    public int RenderedBiomeSurfaces=>biomeSurfaces.Count;
+    public int BiomeSurfaceBuilds {get;private set;}
     private readonly HashSet<SettlementTile> griddedPlots=new();
     public int RenderedOwnedPlots=>griddedPlots.Count;
 
@@ -24,6 +28,18 @@ public partial class SettlementView : Node3D
         {
             bool owned=Session.Territories.Owns(pair.Key);
             pair.Value.MaterialOverride=Material(owned?new Color("#6e9758"):new Color("#465b48"));
+            if(!biomeSurfaces.TryGetValue(pair.Key,out var surface))
+            {
+                var meshNode=new MeshInstance3D {Mesh=CreateBiomeSurface(pair.Key,owned),
+                    MaterialOverride=biomeSurfaceMaterial,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+                AddChild(meshNode);
+                biomeSurfaces.Add(pair.Key,(meshNode,owned));
+            }
+            else if(surface.Owned!=owned)
+            {
+                surface.Node.Mesh=CreateBiomeSurface(pair.Key,owned);
+                biomeSurfaces[pair.Key]=(surface.Node,owned);
+            }
             if(!owned || !griddedPlots.Add(pair.Key))continue;
             int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
             var line=new Color("#617b4f");
@@ -33,6 +49,40 @@ public partial class SettlementView : Node3D
                 Box(new Vector3(ox+8,.003f,oz+i),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
             }
         }
+    }
+
+    private ArrayMesh CreateBiomeSurface(SettlementTile plot,bool owned)
+    {
+        // One small surface per plot, no per-tile scene nodes or runtime
+        // terrain regeneration. World-space samples match along shared borders.
+        var tool=new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        int size=StartingRegion.PlotSize,ox=plot.X*size,oz=plot.Z*size;
+        const int step=2;
+        var grass=new Color("#6e9758");
+        var woodland=new Color("#587b4e");
+        var rocky=new Color("#8d9278");
+        var lockTint=new Color("#263b30");
+        void Vertex(int x,int z)
+        {
+            var w=Session.Territories.BiomeAtVertex(x,z);
+            var color=new Color((grass.R*w.Grassland+woodland.R*w.Woodland+rocky.R*w.RockyUplands)/10000f,
+                (grass.G*w.Grassland+woodland.G*w.Woodland+rocky.G*w.RockyUplands)/10000f,
+                (grass.B*w.Grassland+woodland.B*w.Woodland+rocky.B*w.RockyUplands)/10000f);
+            if(!owned)color=color.Lerp(lockTint,.46f);
+            // Inset to match existing slabs; sample the actual logical border.
+            float vx=x==ox?x+.03f:x==ox+size?x-.03f:x;
+            float vz=z==oz?z+.03f:z==oz+size?z-.03f:z;
+            tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(vx,-.029f,vz));
+        }
+        for(int z=oz;z<oz+size;z+=step)
+            for(int x=ox;x<ox+size;x+=step)
+            {
+                Vertex(x,z);Vertex(x+step,z);Vertex(x+step,z+step);
+                Vertex(x,z);Vertex(x+step,z+step);Vertex(x,z+step);
+            }
+        BiomeSurfaceBuilds++;
+        return tool.Commit();
     }
 
     public TerritoryPurchaseStatus PurchaseSelectedTerritory(SettlementTile expectedPlot,bool warningAcknowledged)

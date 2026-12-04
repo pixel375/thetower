@@ -559,6 +559,21 @@ Equal(8,territory.Plots.Select(p=>p.Id).Distinct().Count(),"territory stable uni
 Equal(1,territory.OwnedPlots.Count,"territory home only initially");
 Equal(true,territory.Owns(TerritoryLedger.Home),"territory home protected");
 Equal(true,territory.Plots.SequenceEqual(TerritoryLedger.Create(123).Plots),"territory public previews reproducible");
+// Public biome blend describes existing terrain without changing any saved
+// topology, richness, costs, deposits or ownership.
+Equal(TerritoryBiome.Grassland,territory.BiomeAtPlot(TerritoryLedger.Home),"biome guaranteed home grassland");
+Equal(new BiomeBlend(10000,0,0),territory.BiomeAtVertex(8,8),"biome central center remains grassland");
+Equal(new BiomeBlend(5000,5000,0),territory.BiomeAtVertex(16,8),"biome east shared border blends woodland");
+Equal(new BiomeBlend(0,10000,0),territory.BiomeAtVertex(24,8),"biome east center woodland");
+Equal(new BiomeBlend(0,0,10000),territory.BiomeAtVertex(24,24),"biome southeast center rocky");
+for(int bz=-16;bz<=32;bz++)
+    for(int bx=-16;bx<=32;bx++)
+    {
+        var blend=territory.BiomeAtVertex(bx,bz);
+        Equal(10000,blend.Grassland+blend.Woodland+blend.RockyUplands,"biome normalized sample");
+        Equal(true,blend.Grassland>=0 && blend.Woodland>=0 && blend.RockyUplands>=0,"biome nonnegative sample");
+    }
+Throws<ArgumentOutOfRangeException>(()=>territory.BiomeAtVertex(int.MaxValue,0),"biome outside rejected");
 foreach(var plot in territory.Plots)
 {
     Equal(true,previewRegion.PreviewDeposits.Contains(plot.Deposit),"territory reuses existing deposits");
@@ -581,6 +596,7 @@ Equal((int)TerritoryPurchaseStatus.Allowed,(int)eastPurchase.Status,"territory a
 Equal(9L,eastPurchase.GemsRemaining,"territory exact gem debit");
 Equal(false,territory.Owns(eastPlot),"territory original ledger immutable");
 Equal(true,eastPurchase.Ledger.Owns(eastPlot),"territory new ownership");
+Equal(territory.BiomeAtVertex(16,8),eastPurchase.Ledger.BiomeAtVertex(16,8),"biome ownership never changes blend");
 var revealedEast=eastPurchase.Ledger.Reveal(eastPlot)??throw new InvalidOperationException("territory reveal missing");
 Equal(true,revealedEast.RichnessPercent>=100 && revealedEast.RichnessPercent<=150,"territory provisional richness bound");
 var eastRepeat=TerritoryLedger.Create(123).Purchase(eastPlot,2,0,10,true);
