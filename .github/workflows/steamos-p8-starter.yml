@@ -1,0 +1,32 @@
+name: SteamOS P8 starter tower redesign candidates
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p8_starter/**'
+      - '.github/workflows/steamos-p8-starter.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p8-starter
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and validate isolated Blender candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          root="$TOWER_BUILD_CACHE/p8-starter-catalog"
+          python3 asset_pipeline/p8_starter/publish.py --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-starter.log"
+          grep -F 'P8_STARTER_CATALOG_READY count=2' "$RUNNER_TEMP/p8-starter.log"
+          python3 asset_pipeline/p8_starter/publish.py --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-starter-reuse.log"
+          grep -F P8_STARTER_CACHE_HIT "$RUNNER_TEMP/p8-starter-reuse.log"

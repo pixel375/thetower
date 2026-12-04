@@ -480,3 +480,8 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P7.15 third physical screenshot review
 - [x] Corrected lighting run 47268940881 and later main 47272101159 passed. Two owner screenshots (2026-12-04) show improved exposure, shadows and grid continuity, T2 HQ, separated Build panel and clean expedition path. Keep P7.14 lighting as provisional baseline; no new tuning or code changes.
 - [ ] Remaining artistic issues (landmark foundations, industry coherence, tower silhouettes, flat battlefield, temporary edge-on portal) tracked in P8. Full dashboard-to-game UI and inventory redesign remain P9. No explicit owner art approval inferred from screenshots, no exact executable/performance/controller confirmation. P7 technical work complete; gameplay not blocked. Seek explicit art/UI direction before broad redesign.
+
+## P8 — Artistic refinement (owner authorized continuation 2026-12-04)
+- [x] Owner: keep lighting. Freeze P7.14 gameplay lighting (.78 sun/.22 ambient/.80 shadow opacity); do not adjust it in subsequent art passes unless owner requests.
+- [ ] P8.01 starter tower A/B redesigned candidates: separate catalog, Blender and native animated clearance, stationary base, five previews, exact hash; verify workflow. See P8_STARTER_REDESIGN.md. No live asset replacement before comparison.
+- [ ] P8.02 other current tower silhouettes and attachments, using selected direction; P8.03 expedition terrain/portal/environment; P8.04 HQ/management foundations; P8.05 industrial/extraction coherence; P8.06 enemies/commanders and consolidated prototype handoff. Sequence provisional; preserve original model and stable IDs, no upgrade variants, no gameplay changes. P9 game UI/inventory separately planned.
