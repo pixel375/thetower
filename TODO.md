@@ -1074,3 +1074,11 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Monitoring run 47246275276 passed both platforms (11,183 assertions). Stable blackout fast-forward and offline shortage reporting implemented; CI pending. Next consolidated power QC. Owner screenshots 2026-12-03 recorded in docs/PLAYTEST_VISUAL_REFERENCE_2026-12-03.md: build-menu overlap/icon clipping, HQ visual era, inventory readability and expedition overflow/terrain seams. Later design pass; no screenshot binaries in public repo.
 
 - Offline optimization 47248690179 passed both platforms (11,205 assertions). Concurrent P7 visual run 47249074072 failed game compilation due to spawn portal local naming collisions; corrected in ExpeditionView without reverting visuals or altering gameplay. Native verification pending. Next consolidated electricity QC.
+
+- [x] P7.09 corrected native workflow 47249846527 passed; owner visual verification still open. P7.10 scoped build-catalog fix: bounded focus-following scroll, fixed 24px icons, ellipsis with full tooltips, all four category smoke checks; native validation pending. No gameplay changes.
+
+## P9 — Complete game UI and inventory redesign (owner request, 2026-12-03)
+- [ ] Dedicated later design/implementation pass, after prototype visual stabilization and coordinated P8 art direction. Do not start a full redesign during P7 functional fixes.
+- [ ] Replace dashboard-like panels with coherent game-oriented settlement and expedition HUDs, world-first presentation, consistent icons, visual hierarchy, contextual actions and compact management surfaces. Preserve always-visible HQ health/coins/wave, existing building/tower functions and progression rules.
+- [ ] Redesign inventory and resource presentation: readable resource icons, quantities/capacity, category navigation, tracked/pinned resources, production and power feedback, responsive scrolling; retain actual inventory semantics and save data.
+- [ ] Design and review alternatives with owner before committing to theme/layout; validate desktop and Steam Deck 1280x800, mouse/keyboard/controller navigation, focus, readable localization, no overflow or obscured battlefield. Major art/UI direction and precise inventory interaction remain open decisions.

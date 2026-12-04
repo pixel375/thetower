@@ -5,3 +5,8 @@ Owner screenshots reviewed. Expedition: temporary single ground surface, disjoin
 
 ## Native compile correction
 Run 47249074072 failed on both platforms after 11,205 core assertions passed: local spawn position `start` shadowed the wave-start Button field and loop variable `side` collided with the sidebar local (CS0136, CS0029, CS1061, CS1503). Rename only to `portalOrigin` and `postSide`; preserve portal, path, camera, HQ, assets and all UI behavior. Corrective native workflow pending. Visual effectiveness still requires physical review.
+
+## P7.10 construction catalog
+Corrected visual build 47249846527 passed. Bounded construction ScrollContainer follows focus; bottom offset -76 preserves space above Build toggle at -60. Fixed 24x24 resized icons avoid shrinking when text is long; labels use ellipsis and full name/cost tooltip. Native smoke exercises all four categories, expected card counts and fixed icon dimensions when required art is staged. Physical layout confirmation still needed.
+
+Owner requested eventual complete game-like UI and inventory redesign, rather than dashboard look. Recorded dedicated P9 in TODO.md after prototype visual stabilization and coordinated art direction. No full redesign started.

@@ -269,10 +269,15 @@ public partial class Main : Control
             stockRows.AddChild(row);
         }
 
-        var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -334, 380, -70);
+        var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -410, 436, -76);
         buildPanel.Visible = false;
-        var buildColumn = new VBoxContainer();
-        buildPanel.AddChild(buildColumn);
+        // A bounded scroll region prevents long catalog categories and hints
+        // from expanding downward into the separately anchored Build toggle.
+        var buildScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode=ScrollContainer.ScrollMode.Auto, FollowFocus=true };
+        buildPanel.AddChild(buildScroll);
+        var buildColumn = new VBoxContainer { SizeFlagsHorizontal=SizeFlags.ExpandFill };
+        buildScroll.AddChild(buildColumn);
         var categoryChoice = new OptionButton();
         categoryChoice.AddItem(Tr("settlement.category_extraction"));
         categoryChoice.AddItem(Tr("settlement.category_storage"));
@@ -286,7 +291,7 @@ public partial class Main : Control
         buildColumn.AddChild(inspectMode);
         var cost = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
         buildColumn.AddChild(cost);
-        var buildStatus = new Label { Text = Tr("settlement.build_hint") };
+        var buildStatus = new Label { Text = Tr("settlement.build_hint"), AutowrapMode=TextServer.AutowrapMode.WordSmart };
         buildColumn.AddChild(buildStatus);
         var build = new Button { Text = Tr("settlement.build"), Disabled = true };
         buildColumn.AddChild(build);
@@ -769,20 +774,19 @@ public partial class Main : Control
                 var card = new Button
                 {
                     Text = BuildingName(def.Id),
+                    TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,
+                    Alignment=HorizontalAlignment.Left,
                     ToggleMode = true,
                     CustomMinimumSize = new Vector2(160, 48),
                     SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    TooltipText = string.Format(Tr("settlement.build_cost"), MaterialCost(def.Costs))
+                    TooltipText = BuildingName(def.Id)+"\n"+string.Format(Tr("settlement.build_cost"), MaterialCost(def.Costs))
                 };
                 card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
                     def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
                 string typeId = def.Id;
-                if(def.IsGenerator || typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant")
-                {
-                    if(ExpansionArt.Icon("settlement",typeId) is Texture2D icon)
-                    {card.Icon=icon;card.ExpandIcon=true;card.AddThemeConstantOverride("icon_max_width",32);}
-                }
-                else P0Art.SetIcon(card,"settlement",typeId);
+                var cardIcon=def.IsGenerator || typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant"
+                    ?ExpansionArt.Icon("settlement",typeId):P0Art.Icon("settlement",typeId);
+                if(cardIcon!=null) P0Art.SetFixedBuildIcon(card,cardIcon);
                 card.Pressed += () => { world.SelectBuildType(typeId); RefreshBuild(); };
                 cards.AddChild(card);
                 catalogButtons.Add(typeId, card);
@@ -1270,6 +1274,22 @@ public partial class Main : Control
         {
             buildToggle.EmitSignal(Button.SignalName.Pressed);
             panelSwitching = buildPanel.Visible && !stockPanel.Visible;
+            // Every category must retain the scroll boundary, a readable fixed
+            // icon when available, and the full untruncated name in its tooltip.
+            bool requireIcons=System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
+                System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required";
+            int[] expectedCards={6,3,5,3};
+            for(int category=0;category<expectedCards.Length;category++)
+            {
+                categoryChoice.Select(category);PopulateCategory(category);
+                panelSwitching &= catalogButtons.Count==expectedCards[category] &&
+                    catalogButtons.Values.All(card=>!card.ExpandIcon && card.TextOverrunBehavior==TextServer.OverrunBehavior.TrimEllipsis &&
+                        card.TooltipText.StartsWith(card.Text+"\n",System.StringComparison.Ordinal) &&
+                        (card.Icon==null?!requireIcons:card.Icon.GetWidth()==24 && card.Icon.GetHeight()==24));
+            }
+            categoryChoice.Select(0);PopulateCategory(0);
+            panelSwitching &= buildScroll.GetParent()==buildPanel && buildColumn.GetParent()==buildScroll &&
+                buildScroll.FollowFocus && buildPanel.OffsetBottom<buildTogglePanel.OffsetTop;
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
             panelSwitching = panelSwitching && stockPanel.Visible && !buildPanel.Visible && world.SelectedBuildType == null;
             inventoryButton.EmitSignal(Button.SignalName.Pressed);

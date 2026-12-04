@@ -79,6 +79,22 @@ internal static class P0Art
     }
     public static Texture2D? Icon(string group,string id)=>Texture($"icons/{group}/{id}.png");
     public static Texture2D? Effect(string id)=>Texture($"effects/{id}.svg");
+    private static readonly Dictionary<Texture2D,Texture2D> fixedBuildIcons=new();
+    public static void SetFixedBuildIcon(Button button,Texture2D source)
+    {
+        if(!fixedBuildIcons.TryGetValue(source,out var icon))
+        {
+            var image=source.GetImage();
+            if(image==null || image.IsEmpty())return;
+            if(image.IsCompressed() && image.Decompress()!=Error.Ok)return;
+            image.Resize(24,24,Image.Interpolation.Lanczos);
+            icon=ImageTexture.CreateFromImage(image);
+            fixedBuildIcons[source]=icon;
+        }
+        button.Icon=icon;
+        button.ExpandIcon=false;
+        button.IconAlignment=HorizontalAlignment.Left;
+    }
     public static void SetIcon(Button button,string group,string id)
     {
         if(Icon(group,id) is Texture2D icon)
