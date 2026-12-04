@@ -1,0 +1,14 @@
+# Owner visual playtest observations — December 3, 2026
+
+Basis: six owner-provided screenshots in asset development conversation; no assertion of exact executable revision from screenshots. Main fit commit 7cbced9 and native build 47243988375 passed; historical fit correction 47244006210 passed. Inspected main bb0f899eb91d57b77f87da37644da96c70a59d37.
+
+| Priority | Observed | Proposed next step / owner |
+|---|---|---|
+| High | Expedition towers occupy small screen area and show little side detail; large surrounding empty space. | Main camera fit/angle trial with usable viewport, preserve simulation. Source FitMap size 25; camera offset (0,24,18). |
+| High | Triangular terrain artifacts and visible route seams; brown spawn cube. | Asset/main: diagnose grass/path depth overlap, mesh geometry and joints; candidate spawn gate, keep route geometry. Cause not yet proven. |
+| High | Build toggle overlaps panel, especially Manufacturing. Long building labels crowd icons. | Main UI: fixed icon column and text wrap/ellipsis, responsive layout, dedicated toggle space. Existing ExpansionArt.Icon and P0Art.SetIcon source paths; no proof of missing icon files. |
+| High | HQ level 13, T2, still primitive visual. | Main: bind staged HQ T2–T4 by approved civilization tier; source presently attaches hq unconditionally. Do not change progression or use separate models for normal upgrades. |
+| Medium | Settlement foundations look thick/rounded; deposit pads dark; heavy grid lines/shadows. | Asset geometry and main lighting/grid trial; blend with ground while respecting footprint and deposit visibility. |
+| Medium | Industrial buildings still visually small relative to landmark structures. | Check visual hierarchy after camera/grid/lighting changes; targeted source model revision if needed. Oil power plant previously flagged body depth .680. |
+
+No screenshot file copied into repository. This is a visual review and handoff, not a claim of fixes or art approval. P8 remains deferred.
