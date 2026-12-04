@@ -1,7 +1,8 @@
 using Tower.Core;
 
 /// <summary>One legal fresh HQ1 settlement, no test stock injections, save
-/// editing, rewards, demolition refunds, upgrades or territory purchases.
+/// editing, rewards, demolition refunds, upgrades or territory purchases
+/// during construction; paid upgrade validation follows the initial witness.
 /// A bounded witness for current provisional construction and production,
 /// not a proof that every player ordering or future unlock is reachable.</summary>
 internal static class IndustrialReachabilityChecks
@@ -117,6 +118,48 @@ internal static class IndustrialReachabilityChecks
             "no progression or expedition grants required for current catalog");
         Console.WriteLine("TOWER_M05_INDUSTRIAL_REACHABILITY_OK facilities="+settlement.Buildings.Count+
             " recipes="+SettlementManufacturing.Recipes.Count+" power="+settlement.InstalledPowerCapacity);
+        // Test each actual facility's projected node effect against the
+        // purchased state. The second node stays HQ-gated in this fixture.
+        foreach(var original in settlement.Buildings.ToArray())
+        {
+            var def=SettlementSession.Definition(original.TypeId);
+            Until(()=>settlement.CheckUpgrade(original.Id)==UpgradeResult.Allowed,
+                "afford first node "+def.Id);
+            string beforePreview=settlement.Fingerprint();
+            var effect=SettlementProgression.InspectEffect(original);
+            var expectedKind=def.IsExtraction?IndustrialEffectKind.Extraction:
+                def.IsManufacturing?IndustrialEffectKind.Manufacturing:
+                def.IsGenerator?IndustrialEffectKind.Generation:IndustrialEffectKind.Storage;
+            long expectedBase=def.IsGenerator?(def.Id==ExtractionDefinition.OilGeneratorId?40:20):
+                def.WarehouseCategory!=null?def.CapacityBonus:1;
+            long expectedDelta=def.IsGenerator?expectedBase:def.WarehouseCategory!=null?4:1;
+            Require(effect.Kind==expectedKind && effect.Current==expectedBase &&
+                effect.Next==expectedBase+expectedDelta,"base/next effect "+def.Id);
+            Require(settlement.Fingerprint()==beforePreview,"preview is read-only "+def.Id);
+            var before=settlement.Inventory;
+            Require(settlement.TryUpgrade(original.Id)==UpgradeResult.Allowed,"purchase node "+def.Id);
+            var upgraded=settlement.Buildings.Single(b=>b.Id==original.Id);
+            Require(upgraded.PurchasedNodes==1,"paid node state "+def.Id);
+            foreach(var cost in SettlementProgression.NodeCost(1))
+                Require(settlement.Inventory.Get(cost.ResourceId).Quantity==
+                    before.Get(cost.ResourceId).Quantity-cost.Quantity,"exact node debit "+def.Id);
+            var current=SettlementProgression.InspectEffect(upgraded);
+            Require(current.Current==effect.Next && current.Next==expectedBase+2*expectedDelta,
+                "effect after purchase "+def.Id);
+            if(def.WarehouseCategory is MaterialCategory category)
+                foreach(var stock in before.Materials.Values.Where(s=>s.Category==category))
+                    Require(settlement.Inventory.Get(stock.Id).Capacity==stock.Capacity+expectedDelta,
+                        "actual warehouse increase "+stock.Id);
+            Require(settlement.CheckUpgrade(original.Id)==UpgradeResult.HeadquartersTier,
+                "second node stays gated "+def.Id);
+            string locked=settlement.Fingerprint();
+            Require(settlement.TryUpgrade(original.Id)==UpgradeResult.HeadquartersTier &&
+                settlement.Fingerprint()==locked,"locked purchase atomic "+def.Id);
+            var complete=SettlementProgression.InspectEffect(upgraded with {PurchasedNodes=2});
+            Require(complete.Current==current.Next && complete.Next==null,"complete effect "+def.Id);
+        }
+        Require(settlement.InstalledPowerCapacity==160,"paid generator capacity doubled");
+        Console.WriteLine("TOWER_M05_INDUSTRIAL_UPGRADE_EFFECTS_OK facilities="+settlement.Buildings.Count);
         return checks;
     }
 }

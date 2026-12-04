@@ -375,7 +375,7 @@ public partial class Main : Control
         productionChoice.ItemSelected += index => productionUnits.Visible = index == 1 || index == 2;
         var upgradeOverview = new Button { Text = Tr("settlement.upgrades"), Visible = false };
         column.AddChild(upgradeOverview);
-        var upgradeDetails = new Label { Visible = false };
+        var upgradeDetails = new Label { Visible = false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(upgradeDetails);
         long? upgradeInstance = null;
         bool showUpgradeDetails = false;
@@ -597,6 +597,19 @@ public partial class Main : Control
             dependencyDialog.PopupCentered(new Vector2I(540,340));
             return true;
         }
+        string IndustrialEffectText(IndustrialUpgradeEffect effect)
+        {
+            string name=effect.Kind switch
+            {
+                IndustrialEffectKind.Manufacturing=>Tr("settlement.benefit_work"),
+                IndustrialEffectKind.Generation=>Tr("settlement.benefit_generation"),
+                IndustrialEffectKind.Storage=>Tr("settlement.benefit_capacity"),
+                _=>Tr("settlement.benefit_output")
+            };
+            return effect.Next is long next
+                ? string.Format(Tr("settlement.upgrade_effect_next"),name,effect.Current,next)
+                : string.Format(Tr("settlement.upgrade_effect_current"),name,effect.Current);
+        }
         void RefreshManagement(PowerBalance? preview=null)
         {
             var facility = world.SelectedBuilding;
@@ -747,16 +760,23 @@ public partial class Main : Control
                 var result = session.CheckUpgrade(facility.Id);
                 upgrade.Disabled = result != UpgradeResult.Allowed;
                 string level = string.Format(Tr("settlement.building_level"), SettlementProgression.DisplayLevel(facility.PurchasedNodes));
-                if (result == UpgradeResult.Complete) upgradeDetails.Text = level + " · " + Tr("settlement.upgrade_complete");
-                else
+                if(showUpgradeDetails)
                 {
-                    var node = SettlementProgression.NodeCost(facility.PurchasedNodes + 1);
-                    upgradeDetails.Text = level + "\n" + string.Format(Tr("settlement.node_cost"), facility.PurchasedNodes + 1, node[0].Quantity, node[1].Quantity);
-                    upgradeDetails.Text += "\n" + (def.IsManufacturing ? Tr("settlement.benefit_work") :
-                        def.IsGenerator ? string.Format(Tr("settlement.benefit_generation"),SettlementSession.GeneratorCapacity(facility with {PurchasedNodes=0})) : def.WarehouseCategory != null ? Tr("settlement.benefit_capacity") : Tr("settlement.benefit_output"));
-                    if (result == UpgradeResult.HeadquartersTier) upgradeDetails.Text += "\n" + Tr("settlement.tier_locked");
-                    else if (result == UpgradeResult.StartingAccess) upgradeDetails.Text += "\n" + Tr("settlement.reserve_start");
-                    else if (result == UpgradeResult.InsufficientMaterials) upgradeDetails.Text += "\n" + Tr("settlement.build_unaffordable");
+                    var effect=SettlementProgression.InspectEffect(facility);
+                    upgradeDetails.Text=level+"\n"+IndustrialEffectText(effect);
+                    if(effect.Next==null)
+                        upgradeDetails.Text+="\n"+Tr("settlement.upgrade_complete");
+                    else
+                    {
+                        var node=SettlementProgression.NodeCost(facility.PurchasedNodes+1);
+                        upgradeDetails.Text+="\n"+string.Format(Tr("settlement.node_cost"),facility.PurchasedNodes+1,node[0].Quantity,node[1].Quantity)
+                            +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(node));
+                    }
+                    if(result==UpgradeResult.ExpeditionInProgress)
+                        upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
+                    else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
+                        upgradeDetails.Text+="\n"+UpgradeStatus(result);
+                    upgradeDetails.Text+="\n"+Tr("settlement.upgrade_nominal");
                 }
             }
 
@@ -784,7 +804,10 @@ public partial class Main : Control
         };
         upgrade.Pressed += () =>
         {
-            if (world.SelectedManagement != "hq") world.UpgradeSelected();
+            if(!center.Visible || !upgrade.Visible || upgrade.Disabled || !showUpgradeDetails ||
+                session.ManagementLocked || world.MovingBuildingId!=null ||
+                world.SelectedBuilding is not ExtractionBuilding selected || selected.Id!=upgradeInstance)return;
+            world.UpgradeSelected();
             RefreshStock();
         };
         move.Pressed += () =>
@@ -1623,14 +1646,26 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            string hiddenUpgradeBefore=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            bool hiddenUpgradeSafe=session.Fingerprint()==hiddenUpgradeBefore;
             showUpgradeDetails = true;
             RefreshManagement();
-            if (!upgradeDetails.Visible || !upgrade.Visible || world.SelectedBuilding?.Id != smokeWorkshop)
+            if (!hiddenUpgradeSafe || !upgradeDetails.Visible || !upgrade.Visible ||
+                world.SelectedBuilding?.Id != smokeWorkshop ||
+                !upgradeDetails.Text.Contains("Nominal work per second: 1 → 2") ||
+                !upgradeDetails.Text.Contains("T1: 3 wood + 2 stone") ||
+                !upgradeDetails.Text.Contains("Owned / required:") ||
+                session.Fingerprint()!=hiddenUpgradeBefore ||
+                IndustrialEffectText(new(IndustrialEffectKind.Generation,40,80))!="Installed generation capacity: 40 → 80" ||
+                IndustrialEffectText(new(IndustrialEffectKind.Storage,8,12))!="Added capacity per material: 8 → 12" ||
+                IndustrialEffectText(new(IndustrialEffectKind.Extraction,3,null))!="Base units per cycle: 3")
             {
                 GD.PushError("Settlement expanded upgrade view smoke failed.");
                 GetTree().Quit(1);
                 return;
             }
+            GD.Print("TOWER_INDUSTRIAL_UPGRADE_UI_OK");
             world.ClearInspection();
             center.Visible = false;
             RefreshManagement();

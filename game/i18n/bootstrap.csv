@@ -131,9 +131,9 @@ settlement.open_build,Build
 settlement.close,Close
 settlement.upgrades,Upgrades
 settlement.hide_upgrades,Back to overview
-settlement.benefit_work,+1 work per second
-settlement.benefit_capacity,+4 capacity per eligible material
-settlement.benefit_output,+1 unit per production cycle
+settlement.benefit_work,Nominal work per second
+settlement.benefit_capacity,Added capacity per material
+settlement.benefit_output,Base units per cycle
 settlement.move_ready,Valid destination · confirm move
 expedition.open_preview,Expeditions
 expedition.preview_title,Battlefield preview
@@ -294,7 +294,7 @@ settlement.build_generator,Basic Generator
 settlement.power_status,Recipe power: {0} · Grid {1}/{2} · {3}%
 settlement.power_status_idle,Recipe power: {0} · Grid idle
 settlement.generator_stats,Capacity: {0} · Fuel: {1} · Yield: {2} · Remaining fuel: {3}
-settlement.benefit_generation,+{0} generation capacity
+settlement.benefit_generation,Installed generation capacity
 settlement.build_oil_power,Oil Power Plant
 settlement.build_solar,Solar Panel Station
 settlement.renewable_stats,Renewable capacity: {0} · No fuel required
@@ -327,3 +327,8 @@ settlement.dependency_explanation,"Per-batch inputs, not total order costs. Stoc
 settlement.dependency_material,{0} {1} · Stock {2}/{3}
 settlement.dependency_facility,{0} · Built {1} · HQ {2} · Work/interval {3}
 settlement.dependency_power,Power demand: {0}
+settlement.upgrade_effect_next,{0}: {1} → {2}
+settlement.upgrade_effect_current,{0}: {1}
+settlement.upgrade_owned,Owned / required: {0}
+settlement.upgrade_expedition_locked,Unavailable during an expedition
+settlement.upgrade_nominal,"Actual output depends on resources, storage, richness and available power."

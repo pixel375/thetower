@@ -2,6 +2,13 @@ namespace Tower.Core;
 
 public enum UpgradeResult { Allowed, UnknownBuilding, Complete, HeadquartersTier, PlayerLevel, InsufficientMaterials, StartingAccess, UnknownAttribute, RecipeUnavailable, ExpeditionInProgress }
 
+public enum IndustrialEffectKind { Extraction, Manufacturing, Storage, Generation }
+
+/// <summary>Nominal effect of this facility's purchased nodes, not a
+/// prediction of actual throughput. A next effect does not imply affordability
+/// or eligibility. Richness, available inputs, power and capacity still apply.</summary>
+public sealed record IndustrialUpgradeEffect(IndustrialEffectKind Kind,long Current,long? Next);
+
 /// <summary>Provisional individual two-node linear branch; actual nodes, costs and presentation
 /// can expand without introducing an independent purchased ordinary building level.</summary>
 public static class SettlementProgression
@@ -23,6 +30,24 @@ public static class SettlementProgression
     public static long ExtractionOutput(int purchasedNodes) => checked(1L + purchasedNodes);
     public static long WarehouseBonus(ExtractionDefinition definition, int purchasedNodes)
         => checked(definition.CapacityBonus + 4L * purchasedNodes);
+
+    public static IndustrialUpgradeEffect InspectEffect(ExtractionBuilding building)
+    {
+        int nodes=building.PurchasedNodes;
+        if(nodes is < 0 or > 2)throw new ArgumentOutOfRangeException(nameof(building));
+        var def=SettlementSession.Definition(building.TypeId);
+        IndustrialEffectKind kind=def.IsManufacturing?IndustrialEffectKind.Manufacturing:
+            def.IsGenerator?IndustrialEffectKind.Generation:
+            def.WarehouseCategory!=null?IndustrialEffectKind.Storage:IndustrialEffectKind.Extraction;
+        long Value(int n)=>kind switch
+        {
+            IndustrialEffectKind.Manufacturing=>SettlementManufacturing.WorkPerSecond(n),
+            IndustrialEffectKind.Generation=>SettlementSession.GeneratorCapacity(building with {PurchasedNodes=n}),
+            IndustrialEffectKind.Storage=>WarehouseBonus(def,n),
+            _=>ExtractionOutput(n)
+        };
+        return new(kind,Value(nodes),nodes==2?null:Value(nodes+1));
+    }
 
     public static UpgradeResult CheckNode(int purchasedNodes, int headquartersLevel)
     {
