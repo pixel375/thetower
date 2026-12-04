@@ -13,6 +13,7 @@ public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile T
     public string RecipeId { get; init; } = "";
     public int PowerEfficiencyNodes { get; init; }
     public int MaterialEfficiencyNodes { get; init; }
+    public int FuelEfficiencyNodes { get; init; }
     public long MaterialEpochBatches { get; init; }
     // Hundredths of one material earned by an admitted extraction cycle.
     public int RichnessCarry {get;init;}
@@ -23,7 +24,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v23";
+    public const string RulesVersion = "settlement-industry-v24";
     public long EventElapsedSeconds {get;private set;}
     public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
@@ -462,6 +463,7 @@ public sealed partial class SettlementSession
         ExtractionDefinition.OilGeneratorId=>240,
         _=>0
     };
+    public static long GeneratorFuelYield(ExtractionBuilding b)=>IndustrialResearch.FuelYield(GeneratorFuelYield(b.TypeId),b.FuelEfficiencyNodes);
     private PowerCarryTick? ProjectPowered(SettlementInventory stock,long openingPlates,long openingFuel)
     {
         var operations=buildings.Where(b=>Definition(b.TypeId).IsManufacturing)
@@ -472,7 +474,7 @@ public sealed partial class SettlementSession
                 x.Recipe.RequiredPower),SettlementManufacturing.WorkPerSecond(x.Building.PurchasedNodes),
                 x.Building.ElapsedSeconds)).ToArray();
         var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator && GeneratorFuel(b.TypeId)!=null)
-            .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b.TypeId))).ToArray();
+            .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b))).ToArray();
         long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity);
         if(operations.Length==0 && generators.Length==0 && renewable==0)return null;
         var reserves=new Dictionary<string,long>{
@@ -661,7 +663,7 @@ public sealed partial class SettlementSession
             w.Int64(building.DepositId.Length == 0 ? 0 : 1);
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
             w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry);
-            w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64(building.MaterialEfficiencyNodes); w.Int64(building.MaterialEpochBatches); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
+            w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64(building.MaterialEfficiencyNodes); w.Int64(building.FuelEfficiencyNodes); w.Int64(building.MaterialEpochBatches); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
             w.Int64(building.RecipeId.Length==0?0:1);
             if(building.RecipeId.Length!=0)w.Id(building.RecipeId);
         }
@@ -719,6 +721,8 @@ public sealed partial class SettlementSession
             invested.AddRange(IndustrialResearch.PowerNodeCost(tier));
         for(int tier=1;tier<=building.MaterialEfficiencyNodes;tier++)
             invested.AddRange(IndustrialResearch.MaterialNodeCost(tier));
+        for(int tier=1;tier<=building.FuelEfficiencyNodes;tier++)
+            invested.AddRange(IndustrialResearch.FuelNodeCost(tier));
         return invested.GroupBy(c => c.ResourceId, StringComparer.Ordinal)
             .Select(group => new MaterialAmount(group.Key, group.Sum(c => c.Quantity) / 2))
             .Where(c => c.Quantity > 0).OrderBy(c => c.ResourceId, StringComparer.Ordinal).ToArray();
@@ -877,6 +881,38 @@ public sealed partial class SettlementSession
         // Keep existing work but discard stale material-allocation entitlement.
         buildings[index]=b with {MaterialEfficiencyNodes=b.MaterialEfficiencyNodes+1,MaterialEpochBatches=0};
         manufacturingCredits.Remove(id);
+        Inventory=next;
+        return UpgradeResult.Allowed;
+    }
+
+    public UpgradeResult CheckFuelResearch(long id)
+    {
+        if(ManagementLocked)return UpgradeResult.ExpeditionInProgress;
+        var b=buildings.FirstOrDefault(x=>x.Id==id);
+        if(b==null)return UpgradeResult.UnknownBuilding;
+        if(GeneratorFuel(b.TypeId)==null)return UpgradeResult.RecipeUnavailable;
+        var gate=SettlementProgression.CheckNode(b.FuelEfficiencyNodes,HeadquartersLevel);
+        if(gate!=UpgradeResult.Allowed)return gate;
+        var next=Inventory.TryBatch(IndustrialResearch.FuelNodeCost(b.FuelEfficiencyNodes+1),[]);
+        if(next==null)return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(x=>x.TypeId))
+            ?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+
+    public UpgradeResult TryResearchFuel(long id)
+    {
+        var gate=CheckFuelResearch(id);
+        if(gate!=UpgradeResult.Allowed)return gate;
+        int index=buildings.FindIndex(b=>b.Id==id);
+        var b=buildings[index];
+        var updated=b with {FuelEfficiencyNodes=b.FuelEfficiencyNodes+1};
+        var next=Inventory.TryBatch(IndustrialResearch.FuelNodeCost(updated.FuelEfficiencyNodes),[])!;
+        // Previously paid fuel keeps only its absolute remaining usable
+        // output. New yield applies to future fuel debits, not old credit.
+        var checkpoint=powerCarry with {Fuel=powerCarry.Fuel.Select(c=>c.FacilityId==id?
+            c with {OutputPerFuelUnit=GeneratorFuelYield(updated)}:c).ToArray()};
+        buildings[index]=updated;
+        powerCarry=checkpoint;
         Inventory=next;
         return UpgradeResult.Allowed;
     }

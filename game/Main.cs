@@ -767,7 +767,7 @@ public partial class Main : Control
                     string? fuel=SettlementSession.GeneratorFuel(facility.TypeId);
                     stats.Text=fuel==null?string.Format(Tr("settlement.renewable_stats"),SettlementSession.GeneratorCapacity(facility)):
                         string.Format(Tr("settlement.generator_stats"),SettlementSession.GeneratorCapacity(facility),pinNames[fuel],
-                            SettlementSession.GeneratorFuelYield(facility.TypeId),
+                            SettlementSession.GeneratorFuelYield(facility),
                             session.PowerCarry.Fuel.FirstOrDefault(x=>x.FacilityId==facility.Id)?.Credit??0);
                     if(fuel!=null && session.LastPowerTick?.Generators.FirstOrDefault(x=>x.FacilityId==facility.Id) is FuelGeneratorDispatch sample)
                         stats.Text+="\n"+string.Format(Tr("settlement.generator_last"),sample.Generated,sample.FuelDebited);

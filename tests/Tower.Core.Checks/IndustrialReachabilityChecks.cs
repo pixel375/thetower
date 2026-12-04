@@ -319,11 +319,11 @@ internal static class IndustrialReachabilityChecks
             }
             AlterMaterialSave("legacy18-no-material",18,0,0,true,true);
             AlterMaterialSave("legacy18-future-material",18,1,9,false,true);
-            AlterMaterialSave("invalid19-negative-epoch",19,1,-1,false);
-            AlterMaterialSave("invalid19-epoch-without-research",19,0,9,false);
-            AlterMaterialSave("invalid19-exceeds-lifetime",19,1,prepaidFactory.LifetimeOutput+1,false);
-            AlterMaterialSave("invalid19-hq-tier",19,2,9,false);
-            AlterMaterialSave("invalid19-negative-tier",19,-1,0,false);
+            AlterMaterialSave("invalid20-negative-epoch",20,1,-1,false);
+            AlterMaterialSave("invalid20-epoch-without-research",20,0,9,false);
+            AlterMaterialSave("invalid20-exceeds-lifetime",20,1,prepaidFactory.LifetimeOutput+1,false);
+            AlterMaterialSave("invalid20-hq-tier",20,2,9,false);
+            AlterMaterialSave("invalid20-negative-tier",20,-1,0,false);
 
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);
@@ -336,6 +336,65 @@ internal static class IndustrialReachabilityChecks
         }
         finally{if(Directory.Exists(materialDir))Directory.Delete(materialDir,true);}
         Console.WriteLine("TOWER_M05_LIVE_MATERIAL_RESEARCH_OK");
+
+        // Independent generator efficiency changes usable output per future
+        // paid fuel unit, not installed capacity or old prepaid fuel credit.
+        long coalPlant=settlement.Buildings.Single(b=>b.TypeId=="basic-generator").Id;
+        long solarPlant=settlement.Buildings.Single(b=>b.TypeId=="solar-panel-station").Id;
+        long oilPlant=settlement.Buildings.Single(b=>b.TypeId=="oil-power-plant").Id;
+        Require(settlement.CheckFuelResearch(solarPlant)==UpgradeResult.RecipeUnavailable,"solar has no fuel branch");
+        Require(settlement.TryDemolish(solarPlant),"remove renewable supply in test witness");
+        Order(smelter,"smelt-iron");
+        Order(factory,"make-iron-plate");
+        Require(settlement.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),"fuel research powered order");
+        Until(()=>settlement.PowerCarry.Fuel.Any(c=>c.FacilityId==coalPlant) &&
+            settlement.CheckFuelResearch(coalPlant)==UpgradeResult.Allowed,"earned partial fuel credit and research cost");
+        var previousCredit=settlement.PowerCarry.Fuel.Single(c=>c.FacilityId==coalPlant);
+        var previousFuelStock=settlement.Inventory;
+        long installed=settlement.InstalledPowerCapacity;
+        Require(settlement.TryResearchFuel(coalPlant)==UpgradeResult.Allowed,"buy individual generator efficiency");
+        var upgradedCoal=settlement.Buildings.Single(b=>b.Id==coalPlant);
+        var upgradedCredit=settlement.PowerCarry.Fuel.Single(c=>c.FacilityId==coalPlant);
+        Require(upgradedCoal.FuelEfficiencyNodes==1 && IndustrialResearch.DisplayLevel(upgradedCoal)==3 &&
+            SettlementSession.GeneratorFuelYield(upgradedCoal)==132 && settlement.InstalledPowerCapacity==installed,
+            "fuel yield independent of capacity");
+        Require(upgradedCredit.Credit==previousCredit.Credit && upgradedCredit.OutputPerFuelUnit==132,
+            "previously paid fuel credit unchanged");
+        Require(SettlementSession.GeneratorFuelYield(settlement.Buildings.Single(b=>b.Id==oilPlant))==240,
+            "other plant does not inherit research");
+        foreach(var cost in IndustrialResearch.FuelNodeCost(1))
+            Require(settlement.Inventory.Get(cost.ResourceId).Quantity==previousFuelStock.Get(cost.ResourceId).Quantity-cost.Quantity,
+                "fuel research payment "+cost.ResourceId);
+        string lockedFuel=settlement.Fingerprint();
+        Require(settlement.TryResearchFuel(coalPlant)==UpgradeResult.HeadquartersTier &&
+            settlement.Fingerprint()==lockedFuel,"second fuel tier locked without debit");
+        Require(!IndustrialResearch.ValidFuelOwnership(upgradedCoal with {FuelEfficiencyNodes=2},1) &&
+            !IndustrialResearch.ValidFuelOwnership(upgradedCoal with {TypeId="solar-panel-station"},1),"invalid fuel research state");
+        string fuelDir=Path.Combine(Path.GetTempPath(),"tower-fuel-research-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SettlementSaveStore(Path.Combine(fuelDir,"settlement.json"));
+            var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+            Require(store.Save(settlement,anchor,0)==1,"save upgraded fuel credit");
+            var restored=store.Load()!.Session;
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"restore fuel ownership and credit");
+            for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
+            restored.AdvanceOffline(30);
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"fuel efficiency online/offline parity");
+            Require(restored.CheckManufacturing(factory)==ManufacturingStatus.OrderComplete,"fuel researched gear completes");
+        }
+        finally{if(Directory.Exists(fuelDir))Directory.Delete(fuelDir,true);}
+        Require(IndustrialResearch.FuelYield(120,2)==144 && IndustrialResearch.FuelYield(240,2)==288,
+            "provisional second tier yields");
+        var generatorStock=SettlementInventory.CreateNew().TryBatch([], [new("coal",1)])!;
+        var demand=new[]{new PowerDemand(2,132)};
+        var plan=PowerFuelDispatch.Plan(generatorStock,demand,0,new[]{new FuelGenerator(1,"coal",132,132)});
+        Require(plan.Delivery.Served==132 && plan.Debits.Single().Quantity==1 &&
+            plan.Generators.Single().NextCredit==0,"new fuel unit provides improved yield");
+        var renewable=PowerFuelDispatch.Plan(generatorStock,demand,132,new[]{new FuelGenerator(1,"coal",132,132)});
+        Require(renewable.Debits.Count==0 && renewable.Generators.Single().Generated==0,
+            "researched generation still renewable-first");
+        Console.WriteLine("TOWER_M05_FUEL_RESEARCH_OK");
         return checks;
     }
 }

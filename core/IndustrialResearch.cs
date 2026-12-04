@@ -38,6 +38,23 @@ public static class IndustrialResearch
         };
     }
     public static IReadOnlyList<MaterialAmount> NextMaterialCosts(ExtractionBuilding b)=>BatchDemand(b).CompletionInputs();
+    // Provisional yield bonus, NOT an identical percentage fuel-cost discount.
+    public static int FuelYieldBonus(int nodes)=>nodes switch
+    {
+        0=>0,1=>10,2=>20,
+        _=>throw new ArgumentOutOfRangeException(nameof(nodes))
+    };
+    public static long FuelYield(long authored,int nodes)
+    {
+        int bonus=FuelYieldBonus(nodes);
+        if(authored<0 || (authored==0 && nodes!=0))throw new ArgumentOutOfRangeException(nameof(authored));
+        return checked((long)((System.Numerics.BigInteger)authored*(100+bonus)/100));
+    }
+    public static IReadOnlyList<MaterialAmount> FuelNodeCost(int tier)=>SettlementProgression.NodeCost(tier);
+    public static bool ValidFuelOwnership(ExtractionBuilding b,int hqLevel)=>
+        b.FuelEfficiencyNodes>=0 && b.FuelEfficiencyNodes<=2 &&
+        b.FuelEfficiencyNodes<=SettlementProgression.MaximumTier(hqLevel) &&
+        (b.FuelEfficiencyNodes==0 || SettlementSession.GeneratorFuel(b.TypeId)!=null);
     public static int DisplayLevel(ExtractionBuilding b)=>
-        checked(SettlementProgression.DisplayLevel(b.PurchasedNodes)+b.PowerEfficiencyNodes+b.MaterialEfficiencyNodes);
+        checked(SettlementProgression.DisplayLevel(b.PurchasedNodes)+b.PowerEfficiencyNodes+b.MaterialEfficiencyNodes+b.FuelEfficiencyNodes);
 }

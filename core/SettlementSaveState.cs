@@ -82,6 +82,7 @@ public sealed partial class SettlementSession
                 b.RichnessCarry is <0 or >99)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
+            if(!IndustrialResearch.ValidFuelOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved fuel research.");
             if(!IndustrialResearch.ValidMaterialOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved material research.");
             if(!IndustrialResearch.ValidPowerOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved efficiency research.");
             if(!def.IsManufacturing && b.RecipeId!="")throw new FormatException("Non-manufacturing recipe selection.");
@@ -163,8 +164,8 @@ public sealed partial class SettlementSession
             var b=entry==null?null:s.buildings.FirstOrDefault(x=>x.Id==entry.FacilityId);
             if(entry==null || b==null || !Definition(b.TypeId).IsGenerator || !fuelIds.Add(entry.FacilityId) ||
                 GeneratorFuel(b.TypeId)==null || entry.FuelId!=GeneratorFuel(b.TypeId) ||
-                entry.OutputPerFuelUnit!=GeneratorFuelYield(b.TypeId) ||
-                entry.Credit<=0 || entry.Credit>=GeneratorFuelYield(b.TypeId))
+                entry.OutputPerFuelUnit!=GeneratorFuelYield(b) ||
+                entry.Credit<=0 || entry.Credit>=GeneratorFuelYield(b))
                 throw new FormatException("Invalid generator checkpoint.");
         }
         s.powerCarry=new(state.PowerCarry.Work.OrderBy(x=>x.FacilityId).ToArray(),
