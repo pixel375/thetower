@@ -476,3 +476,7 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P7.14 second physical screenshot review
 - [x] Owner provided three updated screenshots. HQ T2, construction spacing, icons, idle power labels, expedition path and Save & exit show improvements. Overbright lighting and fragmented grid visible; expedition board still vertically compressed. No performance/controller or final visual acceptance inferred.
 - [x] Main e2b7d66ce467257d5eb03d2efc0495ceac8dfbc3 lowers sun .95→.78 and ambient .55→.22, shadow opacity .72→.80, neutralizes light colors; grid .014→.022 and raised slightly, camera 18/28→23/28. Native and physical review pending. No gameplay or source asset changes. P8/P9 remain deferred.
+
+## P7.15 third physical screenshot review
+- [x] Corrected lighting run 47268940881 and later main 47272101159 passed. Two owner screenshots (2026-12-04) show improved exposure, shadows and grid continuity, T2 HQ, separated Build panel and clean expedition path. Keep P7.14 lighting as provisional baseline; no new tuning or code changes.
+- [ ] Remaining artistic issues (landmark foundations, industry coherence, tower silhouettes, flat battlefield, temporary edge-on portal) tracked in P8. Full dashboard-to-game UI and inventory redesign remain P9. No explicit owner art approval inferred from screenshots, no exact executable/performance/controller confirmation. P7 technical work complete; gameplay not blocked. Seek explicit art/UI direction before broad redesign.
