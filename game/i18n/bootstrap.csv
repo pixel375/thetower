@@ -323,7 +323,7 @@ settlement.biome_rocky,Rocky uplands
 settlement.biome_grassland,Grassland
 settlement.event_active,"Extraction +{0}% · {1}"
 settlement.dependency_open,Production chain
-settlement.dependency_explanation,"Per-batch inputs, not total order costs. Stock and installed facilities at opening; construction, storage and fuel are separate requirements."
+settlement.dependency_explanation,"Base recipe inputs before individual research, not total order costs. Stock and installed facilities at opening; construction, storage and fuel are separate requirements."
 settlement.dependency_material,{0} {1} · Stock {2}/{3}
 settlement.dependency_facility,{0} · Built {1} · HQ {2} · Work/interval {3}
 settlement.dependency_power,Power demand: {0}
@@ -337,3 +337,10 @@ settlement.upgrade_power,Electricity efficiency
 settlement.power_research_current,Power savings: {0}%
 settlement.power_research_next,Next: {0}%
 settlement.power_research_scope,Applies only to powered recipes in this facility.
+settlement.upgrade_material,Material efficiency
+settlement.material_research_current,Material savings: {0}%
+settlement.material_research_scope,Average savings across completed batches; paid rounding stays with this recipe.
+settlement.material_prepaid,Prepaid (no new ingredients)
+settlement.material_next_batch,Next batch costs above · {0}% material savings
+settlement.recipe_draft_power,Power after Apply: {0}
+settlement.recipe_epoch_reset,Changing recipes resets prepaid rounding.

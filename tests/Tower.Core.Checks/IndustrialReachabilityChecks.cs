@@ -284,6 +284,47 @@ internal static class IndustrialReachabilityChecks
             Require(store.Save(settlement,anchor,0)==1,"save prepaid gear");
             var restored=store.Load()!.Session;
             Require(restored.Fingerprint()==settlement.Fingerprint(),"restore prepaid epoch");
+            // Verify actual save-loader rejection even when the checksum
+            // has been recomputed. This is validation, not authentication.
+            var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(materialDir,"settlement.json")))!.AsObject();
+            byte[] originalPayload=Convert.FromBase64String(envelope["Payload"]!.GetValue<string>());
+            void AlterMaterialSave(string name,int schema,int nodes,long batches,bool accepted,bool clearAll=false)
+            {
+                var copy=System.Text.Json.Nodes.JsonNode.Parse(originalPayload)!.AsObject();
+                copy["Schema"]=schema;
+                var state=copy["State"]!.AsObject();
+                if(schema==18)state["Rules"]="settlement-industry-v22";
+                var rows=state["Buildings"]!.AsArray();
+                if(clearAll)
+                    foreach(var row in rows)
+                    {
+                        row!.AsObject().Remove("MaterialEfficiencyNodes");
+                        row.AsObject().Remove("MaterialEpochBatches");
+                    }
+                var target=rows.Single(b=>b!["Id"]!.GetValue<long>()==factory)!;
+                target["MaterialEfficiencyNodes"]=nodes;
+                target["MaterialEpochBatches"]=batches;
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
+                var modified=envelope.DeepClone().AsObject();
+                modified["Payload"]=Convert.ToBase64String(bytes);
+                modified["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                string path=Path.Combine(materialDir,name+".json");
+                File.WriteAllText(path,modified.ToJsonString());
+                SettlementSession? loaded=null;
+                try{loaded=new SettlementSaveStore(path).Load()?.Session;}
+                catch(InvalidDataException) when(!accepted){}
+                Require((loaded!=null)==accepted,"material save validation "+name);
+                if(accepted)Require(loaded!.Buildings.All(b=>b.MaterialEfficiencyNodes==0 && b.MaterialEpochBatches==0),
+                    "legacy material ownership remains zero");
+            }
+            AlterMaterialSave("legacy18-no-material",18,0,0,true,true);
+            AlterMaterialSave("legacy18-future-material",18,1,9,false,true);
+            AlterMaterialSave("invalid19-negative-epoch",19,1,-1,false);
+            AlterMaterialSave("invalid19-epoch-without-research",19,0,9,false);
+            AlterMaterialSave("invalid19-exceeds-lifetime",19,1,prepaidFactory.LifetimeOutput+1,false);
+            AlterMaterialSave("invalid19-hq-tier",19,2,9,false);
+            AlterMaterialSave("invalid19-negative-tier",19,-1,0,false);
+
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);
             Require(restored.Fingerprint()==settlement.Fingerprint(),"material online/offline parity");

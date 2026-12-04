@@ -378,6 +378,7 @@ public partial class Main : Control
         var upgradeBranch=new OptionButton {Visible=false};
         upgradeBranch.AddItem(Tr("settlement.upgrade_speed"));
         upgradeBranch.AddItem(Tr("settlement.upgrade_power"));
+        upgradeBranch.AddItem(Tr("settlement.upgrade_material"));
         upgradeBranch.Select(0);
         column.AddChild(upgradeBranch);
         var upgradeDetails = new Label { Visible = false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -602,6 +603,11 @@ public partial class Main : Control
             dependencyDialog.PopupCentered(new Vector2I(540,340));
             return true;
         }
+        string NextIngredientText(ExtractionBuilding facility)
+        {
+            var costs=IndustrialResearch.NextMaterialCosts(facility);
+            return costs.Count==0?Tr("settlement.material_prepaid").ToString():MaterialCost(costs);
+        }
         string IndustrialEffectText(IndustrialUpgradeEffect effect)
         {
             string name=effect.Kind switch
@@ -665,8 +671,16 @@ public partial class Main : Control
                 var draft=recipeOptions[recipeChoice.Selected];
                 if(draft.Id!=SettlementManufacturing.ActiveRecipe(facility).Id)
                 {
+                    // Changing recipes starts a fresh material epoch. Keep
+                    // purchased research but never preview another recipe's credit.
+                    var projected=facility with {RecipeId=draft.Id,MaterialEpochBatches=0};
+                    var projectedRecipe=SettlementManufacturing.ActiveRecipe(projected);
                     recipePreview.Text=string.Format(Tr("settlement.recipe_after_apply"),
-                        MaterialCost(draft.Inputs),MaterialCost(draft.Outputs));
+                        NextIngredientText(projected),MaterialCost(projectedRecipe.Outputs));
+                    if(projectedRecipe.RequiredPower>0 && facility.PowerEfficiencyNodes>0)
+                        recipePreview.Text+="\n"+string.Format(Tr("settlement.recipe_draft_power"),projectedRecipe.RequiredPower);
+                    if(facility.MaterialEfficiencyNodes>0)
+                        recipePreview.Text+="\n"+Tr("settlement.recipe_epoch_reset");
                     recipePreview.Visible=true;
                 }
             }
@@ -707,7 +721,10 @@ public partial class Main : Control
             upgradeOverview.Text = showUpgradeDetails ? Tr("settlement.hide_upgrades") : Tr("settlement.upgrades");
             upgradeDetails.Visible = selectedUpgradeId != null && showUpgradeDetails;
             upgrade.Visible = upgradeDetails.Visible;
-            upgradeBranch.Visible=upgradeDetails.Visible && facility!=null && IndustrialResearch.SupportsPower(facility.TypeId);
+            upgradeBranch.Visible=upgradeDetails.Visible && workshopSelected;
+            bool supportsPower=facility!=null && IndustrialResearch.SupportsPower(facility.TypeId);
+            upgradeBranch.SetItemDisabled(1,!supportsPower);
+            if(!supportsPower && upgradeBranch.Selected==1)upgradeBranch.Select(0);
             upgrade.Disabled = true;
             if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
             else if (facility != null)
@@ -734,10 +751,12 @@ public partial class Main : Control
                         _ => Tr("settlement.mode_continuous")
                     };
                     var active=SettlementManufacturing.ActiveRecipe(facility);
-                    stats.Text = string.Format(Tr("settlement.generic_recipe"),MaterialCost(IndustrialResearch.NextMaterialCosts(facility)),
+                    stats.Text = string.Format(Tr("settlement.generic_recipe"),NextIngredientText(facility),
                         MaterialCost(active.Outputs)) + "\n" + order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
                         "\n" + statusText;
+                    if(facility.MaterialEfficiencyNodes>0)
+                        stats.Text+="\n"+string.Format(Tr("settlement.material_next_batch"),IndustrialResearch.MaterialSavings(facility.MaterialEfficiencyNodes)/100);
                     if(active.RequiredPower>0)
                     {
                         stats.Text+="\n"+RecipePowerText(active.RequiredPower,preview??session.PowerPreview());
@@ -764,21 +783,24 @@ public partial class Main : Control
                     extractionStock.Quantity>=extractionStock.Capacity!.Value)
                     stats.Text+="\n"+Tr("settlement.extraction_full");
                 upgrade.Text = Tr("settlement.upgrade");
-                bool powerBranch=upgradeBranch.Visible && upgradeBranch.Selected==1;
-                var result = powerBranch?session.CheckPowerResearch(facility.Id):session.CheckUpgrade(facility.Id);
+                bool powerBranch=upgradeBranch.Visible && supportsPower && upgradeBranch.Selected==1;
+                bool materialBranch=upgradeBranch.Visible && upgradeBranch.Selected==2;
+                var result = materialBranch?session.CheckMaterialResearch(facility.Id):
+                    powerBranch?session.CheckPowerResearch(facility.Id):session.CheckUpgrade(facility.Id);
                 upgrade.Disabled = result != UpgradeResult.Allowed;
                 string level = string.Format(Tr("settlement.building_level"), IndustrialResearch.DisplayLevel(facility));
                 if(showUpgradeDetails)
                 {
-                    if(powerBranch)
+                    if(powerBranch || materialBranch)
                     {
-                        int nodes=facility.PowerEfficiencyNodes;
-                        int current=IndustrialResearch.PowerSavings(nodes)/100;
-                        upgradeDetails.Text=level+"\n"+string.Format(Tr("settlement.power_research_current"),current);
+                        int nodes=materialBranch?facility.MaterialEfficiencyNodes:facility.PowerEfficiencyNodes;
+                        int Savings(int n)=>materialBranch?IndustrialResearch.MaterialSavings(n):IndustrialResearch.PowerSavings(n);
+                        int current=Savings(nodes)/100;
+                        upgradeDetails.Text=level+"\n"+string.Format(materialBranch?Tr("settlement.material_research_current"):Tr("settlement.power_research_current"),current);
                         if(nodes<2)
                         {
-                            var cost=IndustrialResearch.PowerNodeCost(nodes+1);
-                            upgradeDetails.Text+="\n"+string.Format(Tr("settlement.power_research_next"),IndustrialResearch.PowerSavings(nodes+1)/100)
+                            var cost=materialBranch?IndustrialResearch.MaterialNodeCost(nodes+1):IndustrialResearch.PowerNodeCost(nodes+1);
+                            upgradeDetails.Text+="\n"+string.Format(Tr("settlement.power_research_next"),Savings(nodes+1)/100)
                                 +"\n"+string.Format(Tr("settlement.node_cost"),nodes+1,cost[0].Quantity,cost[1].Quantity)
                                 +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(cost));
                         }
@@ -787,7 +809,7 @@ public partial class Main : Control
                             upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
                         else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
                             upgradeDetails.Text+="\n"+UpgradeStatus(result);
-                        upgradeDetails.Text+="\n"+Tr("settlement.power_research_scope");
+                        upgradeDetails.Text+="\n"+(materialBranch?Tr("settlement.material_research_scope"):Tr("settlement.power_research_scope"));
                     }
                     else
                     {
@@ -838,7 +860,8 @@ public partial class Main : Control
             if(!center.Visible || !upgrade.Visible || upgrade.Disabled || !showUpgradeDetails ||
                 session.ManagementLocked || world.MovingBuildingId!=null ||
                 world.SelectedBuilding is not ExtractionBuilding selected || selected.Id!=upgradeInstance)return;
-            if(upgradeBranch.Visible && upgradeBranch.Selected==1)world.ResearchPowerSelected();
+            if(upgradeBranch.Visible && upgradeBranch.Selected==2)world.ResearchMaterialSelected();
+            else if(upgradeBranch.Visible && upgradeBranch.Selected==1)world.ResearchPowerSelected();
             else world.UpgradeSelected();
             RefreshStock();
         };
@@ -2460,6 +2483,35 @@ public partial class Main : Control
             powerUiOk &= !upgradeBranch.Visible && upgradeBranch.Selected==0 && !upgrade.Visible;
             if(!powerUiOk){GD.PushError("Facility electricity research UI smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_POWER_RESEARCH_UI_OK");
+            for(int sec=0;sec<120 && session.CheckMaterialResearch(factoryId)!=UpgradeResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.InspectTile(new(7,5));upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            upgradeBranch.Select(2);upgradeBranch.EmitSignal("item_selected",2L);
+            bool materialUiOk=upgradeBranch.Visible && !upgrade.Disabled &&
+                upgradeDetails.Text.Contains("Material savings: 0%") && upgradeDetails.Text.Contains("Next: 10%");
+            string beforeMaterialUi=session.Fingerprint();
+            center.Visible=false;upgrade.EmitSignal(Button.SignalName.Pressed);
+            materialUiOk &= session.Fingerprint()==beforeMaterialUi;
+            center.Visible=true;upgrade.EmitSignal(Button.SignalName.Pressed);
+            var paidMaterial=session.BuildingAt(new(7,5))!;
+            materialUiOk &= paidMaterial.MaterialEfficiencyNodes==1 && paidMaterial.PowerEfficiencyNodes==1 &&
+                paidMaterial.PurchasedNodes==0 && IndustrialResearch.DisplayLevel(paidMaterial)==3 &&
+                upgradeDetails.Text.Contains("Material savings: 10%") && upgrade.Disabled &&
+                stats.Text.Contains("10% material savings") && world.BuildingStarCount(factoryId)==1;
+            materialUiOk &= NextIngredientText(paidMaterial with {RecipeId="make-gears",MaterialEpochBatches=9})=="Prepaid (no new ingredients)";
+            string beforeLockedMaterial=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            materialUiOk &= session.Fingerprint()==beforeLockedMaterial;
+            recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
+            materialUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Changing recipes resets prepaid rounding") &&
+                session.Fingerprint()==beforeLockedMaterial;
+            world.InspectTile(new(6,4));upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            materialUiOk &= upgradeBranch.Visible && upgradeBranch.Selected==0 && upgradeBranch.IsItemDisabled(1) &&
+                !upgradeBranch.IsItemDisabled(2);
+            upgradeBranch.Select(2);upgradeBranch.EmitSignal("item_selected",2L);
+            materialUiOk &= upgradeDetails.Text.Contains("Material savings: 0%");
+            if(!materialUiOk){GD.PushError("Facility material research UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_MATERIAL_RESEARCH_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
