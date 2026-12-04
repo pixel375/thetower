@@ -561,7 +561,7 @@ Equal(true,territory.Owns(TerritoryLedger.Home),"territory home protected");
 Equal(true,territory.Plots.SequenceEqual(TerritoryLedger.Create(123).Plots),"territory public previews reproducible");
 // Public biome blend describes existing terrain without changing any saved
 // topology, richness, costs, deposits or ownership.
-Equal(TerritoryBiome.Grassland,territory.BiomeAtPlot(TerritoryLedger.Home),"biome guaranteed home grassland");
+Equal((int)TerritoryBiome.Grassland,(int)territory.BiomeAtPlot(TerritoryLedger.Home),"biome guaranteed home grassland");
 Equal(new BiomeBlend(10000,0,0),territory.BiomeAtVertex(8,8),"biome central center remains grassland");
 Equal(new BiomeBlend(5000,5000,0),territory.BiomeAtVertex(16,8),"biome east shared border blends woodland");
 Equal(new BiomeBlend(0,10000,0),territory.BiomeAtVertex(24,8),"biome east center woodland");
