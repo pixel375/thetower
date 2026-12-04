@@ -541,4 +541,9 @@ Run 47383689367 passed, generation 9965a3193a831a63cfeece516b8bd998beda398c8e5e2
 ## P8.07b.2 verified completion
 Runs 47384989613 (review) and 47384989789 (trial packages) passed. Refreshed board 407e2cc09a71fa3b259cc16758ba9621280baffd17d2b2ac7fa2096050107a1e. Trial generation 74011f2e8f4b0a8085761c75d3dece1e6ae91a9b3fcf8ee0b2673efc749a31ff, A P0 b8ce603a0a06abd01da95d2397cb969dcba9b1196a95db23bb4697d8a6408bec, B P0 2a07e688c84814cbedc8723090b659531cffa63b8eb0314928a2fc08722dd228. Both original P0 stager runs and trial cache reuse passed; 35 replacements each, 3 explicit static exceptions, no active staging changes.
 
-- [ ] P8.07c.1 native export smoke of both trial variants against pinned latest main; full required package markers, isolated save/editor directories, no main changes. P8.07c.2 generator presentation and environment binding follow after baseline.
+- [x] P8.07c.1 native export smoke of both trial variants against pinned latest main; full required package markers, isolated save/editor directories, no main changes. P8.07c.2 generator presentation and environment binding follow after baseline.
+
+## P8.07c.1 verified completion
+Run 47391494961 passed both native export variants against 978da70fb59f316972b236b6d68cb0e94b262174. Both full 33 P0 / 36 expansion package verifications, smoke and native startup markers; zero missing fallbacks. B 939 attachments, 22 unique, 54 building facing checks zero failures, foundation audit 23 with 22 recessed, 47 P0 and 75 expansion clips. Both variant marker present. No graphical FPS or physical visual acceptance. Main unchanged.
+
+- [ ] P8.07c.2 validate isolated presentation patch (actual generator dispatch, authored gateway and margin borders) on A/B native exports. No main or default changes. c.3 reversible handoff and owner visual review next.
