@@ -825,3 +825,7 @@ M04.03 electricity scope checkpoint (2026-12-03): native offline optimization an
 
 
 P7 visual stabilization checkpoint: main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed passed native workflow 47254582422 on both platforms; 23 foundation audits, 18 recessed. P7.13 technical review documented in docs/P7_CONSOLIDATED_VISUAL_REVIEW.md. Physical visual acceptance remains open. P8 major artistic redesign and P9 game-like UI/inventory redesign are deferred, separate owner-directed phases; no change to M04/M05 gameplay acceptance or balance.
+
+
+## M04.03 — integrated powered settlement and expedition recovery QC
+Inventory/idle power run 47260780022 on 79f08ca5 passed both native platforms (11,830 core assertions, power monitor, crash recovery and export). Add a combined regression starting from the already-paid mixed generation fixture: bank a real first wave, save an active second wave, enforce settlement management lock, compare 120 actual industrial seconds with offline catch-up through a durable checkpoint, verify finite gear output, frozen battle and no passive or duplicate reward, reload again and withdraw/return with exact settlement parity. No gameplay, save schema, economy or UI design changes. Native validation pending; next review integrated acceptance and physical playtest blockers before formal M05. P8/P9 remain separate.
