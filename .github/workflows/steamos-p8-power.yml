@@ -1,0 +1,32 @@
+name: SteamOS P8 storage, advanced processing and power candidates
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p8_power/**'
+      - '.github/workflows/steamos-p8-power.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p8-power
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and validate isolated Blender candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          root="$TOWER_BUILD_CACHE/p8-power-catalog"
+          python3 asset_pipeline/p8_power/publish.py --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-power.log"
+          grep -F 'P8_POWER_CATALOG_READY count=9' "$RUNNER_TEMP/p8-power.log"
+          python3 asset_pipeline/p8_power/publish.py --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-power-reuse.log"
+          grep -F P8_POWER_CACHE_HIT "$RUNNER_TEMP/p8-power-reuse.log"
