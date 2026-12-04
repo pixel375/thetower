@@ -16,6 +16,9 @@ public partial class SettlementView : Node3D
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
     private readonly Dictionary<long,P0Visual> buildingArt=new();
+    private Node3D? headquartersArtRoot;
+    private int headquartersArtTier;
+    public int HeadquartersArtTier=>headquartersArtTier;
     private readonly Dictionary<long,Label3D> buildingStars=new();
     public bool HasBuildingModel(long id)=>buildingArt.ContainsKey(id);
     public int BuildingStarCount(long id)=>buildingStars.TryGetValue(id,out var label)&&label.Visible?label.Text.Length:0;
@@ -227,7 +230,7 @@ public partial class SettlementView : Node3D
             for (int x = -1; x <= 1; x++)
                 Box(new Vector3(x * 16 + 8, -.18f, z * 16 + 8), new Vector3(15.94f, .3f, 15.94f),
                     x == 0 && z == 0 ? new Color("#6e9758") : new Color("#465b48"));
-        var line = new Color("#506f44");
+        var line = new Color("#688653");
         for (int i = 0; i <= StartingRegion.PlotSize; i++)
         {
             Box(new Vector3(i, .005f, 8), new Vector3(.025f, .025f, 16), line);
@@ -248,28 +251,20 @@ public partial class SettlementView : Node3D
         foreach (var deposit in region.PreviewDeposits)
         {
             var p = new Vector3(deposit.Tile.X + .5f, 0, deposit.Tile.Z + .5f);
-            Box(p + new Vector3(0, .045f, 0), new Vector3(.94f, .08f, .94f), new Color("#304f3d"));
-            if(P0Art.Attach(this,"environment",deposit.ResourceId,p+new Vector3(0,.085f,0),.96f,1.45f,
+            if(P0Art.Attach(this,"environment",deposit.ResourceId,p,.96f,1.45f,
                 expansion:deposit.ResourceId is "coal" or "oil",emphasizeHeight:true)==null)
             {
-            if (deposit.ResourceId == "wood") Tree(p+new Vector3(0,.085f,0));
+            if (deposit.ResourceId == "wood") Tree(p);
             else
             {
                 var color = deposit.ResourceId switch { "copper" => new Color("#c27b43"), "iron" => new Color("#858fa0"), "coal"=>new Color("#343a42"), "oil"=>new Color("#242b28"), _ => new Color("#a5a69c") };
-                Box(p + new Vector3(-.12f, .39f, 0), new Vector3(.65f, .60f, .75f), color);
-                Box(p + new Vector3(.23f, .265f, .2f), new Vector3(.38f, .36f, .42f), color);
+                Box(p + new Vector3(-.12f, .30f, 0), new Vector3(.65f, .60f, .75f), color);
+                Box(p + new Vector3(.23f, .18f, .2f), new Vector3(.38f, .36f, .42f), color);
             }
             }
             RenderedDeposits++;
         }
-        // HQ covers the same 2x2 cells reserved in the pure world model.
-        if(P0Art.Attach(this,"settlement","hq",new Vector3(8,0,8),1.98f,2.8f)==null)
-        {
-        Box(new Vector3(8, .18f, 8), new Vector3(1.96f, .36f, 1.96f), new Color("#37495c"));
-        Box(new Vector3(8, .95f, 8), new Vector3(1.5f, 1.2f, 1.5f), new Color("#c3b49a"));
-        Box(new Vector3(8, 1.64f, 8), new Vector3(1.7f, .2f, 1.7f), new Color("#435b75"));
-        Box(new Vector3(8, 1.95f, 8), new Vector3(.7f, .45f, .7f), new Color("#7198b5"));
-        }
+        RefreshHeadquartersArt();
         RenderedManagementBuildings = 1;
         DrawCenter(StartingRegion.TowerResearchOrigin, new Color("#527d9b"), true);
         DrawCenter(StartingRegion.CommandersOrigin, new Color("#99734d"), false);
@@ -291,6 +286,28 @@ public partial class SettlementView : Node3D
         P0Art.Report();
     }
 
+    public void RefreshHeadquartersArt()
+    {
+        int tier=Math.Clamp(Session.MaximumUpgradeTier,1,4);
+        if(headquartersArtRoot!=null && headquartersArtTier==tier)return;
+        if(headquartersArtRoot!=null)
+        {
+            RemoveChild(headquartersArtRoot);
+            headquartersArtRoot.QueueFree();
+        }
+        var root=new Node3D {Position=new Vector3(8,0,8)};
+        AddChild(root);
+        headquartersArtRoot=root;headquartersArtTier=tier;
+        P0Visual? art=tier==1?null:P0Art.Attach(root,"settlement",$"hq-t{tier}",Vector3.Zero,1.98f,2.8f,expansion:true);
+        art??=P0Art.Attach(root,"settlement","hq",Vector3.Zero,1.98f,2.8f);
+        if(art==null)
+        {
+            Box(new Vector3(0,.18f,0),new Vector3(1.96f,.36f,1.96f),new Color("#37495c"),root);
+            Box(new Vector3(0,.95f,0),new Vector3(1.5f,1.2f,1.5f),new Color("#c3b49a"),root);
+            Box(new Vector3(0,1.64f,0),new Vector3(1.7f,.2f,1.75f),new Color("#435b75"),root);
+            Box(new Vector3(0,1.95f,0),new Vector3(.7f,.45f,.7f),new Color("#7198b5"),root);
+        }
+    }
     private void DrawCenter(SettlementTile origin, Color color, bool research)
     {
         var p = new Vector3(origin.X + 1, 0, origin.Z + 1);
@@ -329,6 +346,7 @@ public partial class SettlementView : Node3D
     public override void _Process(double delta)
     {
         if (camera == null) return;
+        RefreshHeadquartersArt();
         industrialSeconds += delta;
         // Retain elapsed backlog, but bound work per rendered frame.
         for (int i = 0; i < 8 && industrialSeconds >= 1; i++)

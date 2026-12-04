@@ -202,23 +202,21 @@ public partial class ExpeditionView : Control
         {
             RotationDegrees = new Vector3(-55, -25, 0), LightEnergy = 1.25f, ShadowEnabled = true
         });
-        Box(terrain, new(12,-.18f,8), new(27,.3f,19), new Color("#688950"));
-        P0Art.Attach(terrain,"environment","grass",new Vector3(12,-.025f,8),27,.035f,19);
+        // Temporarily omit overlapping decorative ground/path GLBs.
+        Box(terrain, new(12,-.18f,8), new(27,.3f,19), new Color("#78965a"));
         var points = Run.Plan.Route.Points;
-        for (int i = 1; i < points.Count; i++)
+        DrawContinuousRoute();
+        var start=ToWorld(points[0]);
+        var gate=new Node3D {Position=start};
+        terrain.AddChild(gate);
+        var forward=ToWorld(points[1])-start;
+        gate.Rotation=new Vector3(0,Mathf.Atan2(forward.X,forward.Z),0);
+        for(int side=-1;side<=1;side+=2)
         {
-            Vector3 a = ToWorld(points[i-1]), b = ToWorld(points[i]);
-            var size = new Vector3(Math.Abs(b.X-a.X)+1.35f,.1f,Math.Abs(b.Z-a.Z)+1.35f);
-            // Keep the continuous route-colored strip under the art. The
-            // authored path runs along local Z; swap fit dimensions for X
-            // segments so the decorative center follows the actual route.
-            Box(terrain,(a+b)*.5f+new Vector3(0,.01f,0),size,new Color("#baa47e"));
-            bool alongX=Math.Abs(b.X-a.X)>Math.Abs(b.Z-a.Z);
-            P0Art.Attach(terrain,"environment","path",(a+b)*.5f+new Vector3(0,.065f,0),
-                alongX?size.Z:size.X,.045f,alongX?size.X:size.Z,alongX?Mathf.Pi/2:0);
-            RenderedSegments++;
+            Box(gate,new Vector3(side*.76f,.78f,0),new Vector3(.24f,1.56f,.30f),new Color("#80664b"));
+            Box(gate,new Vector3(side*.76f,.14f,0),new Vector3(.38f,.28f,.44f),new Color("#68706a"));
         }
-        Box(terrain, ToWorld(points[0])+new Vector3(0,.4f,0),new(1.3f,.8f,1.6f),new Color("#795b48"));
+        Box(gate,new Vector3(0,1.62f,0),new Vector3(1.84f,.24f,.38f),new Color("#a68156"));
         var end = ToWorld(points[^1]);
         if(P0Art.Attach(terrain,"settlement","hq",end,2.3f,2.8f)==null)
         {
@@ -478,6 +476,7 @@ public partial class ExpeditionView : Control
         }
         foreach(var tower in Run.Towers) DrawTower(tower);
         worldReticle=WorldReticle.Create(this);
+        UpdateCameraFraming();
         BuildResultsOverlay();
         SyncEnemies();
         auto.SetPressedNoSignal(Run.Auto);
@@ -814,6 +813,7 @@ public partial class ExpeditionView : Control
         var axis=keyboard+CameraGamepad.Pan();
         if(axis.LengthSquared()>1) axis=axis.Normalized();
         camera.Size=Math.Clamp(camera.Size*CameraGamepad.ZoomFactor(delta),9f,42f);
+        UpdateCameraFraming();
         if(axis!=Vector2.Zero)
         {
             Pan(axis*camera.Size*(float)delta*.65f);
@@ -863,14 +863,43 @@ public partial class ExpeditionView : Control
             mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
         {
             camera.Size=Math.Clamp(camera.Size*(mouse.ButtonIndex==MouseButton.WheelUp?.88f:1.14f),9f,42f);
+            UpdateCameraFraming();
             GetViewport().SetInputAsHandled();
         }
     }
 
+    private void DrawContinuousRoute()
+    {
+        var points=Run.Plan.Route.Points;
+        var rectangles=new List<Rect2>();
+        const float half=.675f;
+        for(int i=1;i<points.Count;i++)
+        {
+            var a=ToWorld(points[i-1]);var b=ToWorld(points[i]);
+            rectangles.Add(new Rect2(new Vector2(Math.Min(a.X,b.X)-half,Math.Min(a.Z,b.Z)-half),
+                new Vector2(Math.Abs(a.X-b.X)+2*half,Math.Abs(a.Z-b.Z)+2*half)));
+            RenderedSegments++;
+        }
+        // Disjoint cells covering the original route rectangles, with no
+        // overlapping coplanar tops at bends.
+        var xs=rectangles.SelectMany(r=>new[]{r.Position.X,r.End.X}).Distinct().OrderBy(x=>x).ToArray();
+        var zs=rectangles.SelectMany(r=>new[]{r.Position.Y,r.End.Y}).Distinct().OrderBy(z=>z).ToArray();
+        for(int x=1;x<xs.Length;x++)for(int z=1;z<zs.Length;z++)
+        {
+            float w=xs[x]-xs[x-1],d=zs[z]-zs[z-1];
+            if(w<=.0001f || d<=.0001f)continue;
+            var center=new Vector2((xs[x]+xs[x-1])*.5f,(zs[z]+zs[z-1])*.5f);
+            if(rectangles.Any(r=>r.HasPoint(center)))
+                Box(terrain,new Vector3(center.X,.01f,center.Y),new Vector3(w,.1f,d),new Color("#baa47e"));
+        }
+    }
     public void FitMap()
     {
         focus=new Vector3(12,0,8);
-        camera.Size=25f;
+        var viewport=GetViewportRect().Size;
+        float h=Math.Max(1f,viewport.Y),w=Math.Max(1f,viewport.X);
+        float reserved=Math.Min(320f,w*.30f);
+        camera.Size=Math.Clamp(Math.Max(28f*h/Math.Max(1f,w-reserved),18f),9f,42f);
         PositionCamera();
     }
     private void Pan(Vector2 delta)
@@ -881,8 +910,17 @@ public partial class ExpeditionView : Control
     }
     private void PositionCamera()
     {
-        camera.Position=focus+new Vector3(0,24,18);
+        camera.Position=focus+new Vector3(0,18,28);
         camera.LookAt(focus,Vector3.Up);
+        UpdateCameraFraming();
+    }
+    private void UpdateCameraFraming()
+    {
+        var viewport=GetViewportRect().Size;
+        float reserved=Math.Min(320f,Math.Max(1f,viewport.X)*.30f);
+        camera.HOffset=camera.Size*reserved/(2*Math.Max(1f,viewport.Y));
+        if(worldReticle!=null)
+            worldReticle.Position=camera.UnprojectPosition(focus)-worldReticle.Size*.5f;
     }
 
     private static Sprite3D FeedbackSprite(Node3D parent,Texture2D texture,Vector3 position,float pixelSize,bool visible=true)
