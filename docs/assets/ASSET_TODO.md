@@ -519,3 +519,5 @@ Run 47363806169 passed; generation 038776ca4ef7dcf7a4f0265ae1e1a15fae26d797ad5a3
 - [ ] P8.06 generate six enemy and one commander candidates, validate Idle/Move and Idle/Attack, bounds, fixed commander base and sockets. See P8_UNITS.md. P8.07 consolidated candidate/contract review next; no automatic replacement.
 
 - [ ] P8.06 corrective validation: run 47367308732 failed winged-scout animated min Z (-.03965 vs -.025); adjust flyer-specific geometry normalization without relaxing checks. First four Blender models passed but full native validation, swift-flier and commander outstanding. Recheck seven-model catalog and cache before P8.07.
+
+- [ ] P8.06 second corrective validation: run 47370085895 all seven Blender models passed, native probe timed out at 120s without printed diagnostics. Harden typed arrays, cache vertex arrays and preserve timeout output; no bounds/geometry/sample changes. Require full import marker and cache reuse before P8.07.

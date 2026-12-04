@@ -137,10 +137,18 @@ def main():
                 (probe/"project.godot").write_text('config_version=5\n[application]\nconfig/name="Tower reference validation"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
                 shutil.copyfile(HERE/"probe.gd",probe/"probe.gd")
                 env=dict(os.environ,TOWER_REF_MODELS=str(batch/"models"),XDG_DATA_HOME=str(work/"data"),XDG_CONFIG_HOME=str(work/"config"),XDG_CACHE_HOME=str(work/"cache"))
-                result=subprocess.run([godot,"--headless","--path",str(probe),"--script","res://probe.gd"],
-                    env=env,capture_output=True,text=True,timeout=120)
-                print(result.stdout);print(result.stderr)
-                assert result.returncode==0 and "P8_UNITS_IMPORT_OK count=7" in result.stdout and "SCRIPT ERROR" not in result.stderr
+                # Fail fast if a deferred script error leaves the main loop alive;
+                # retain subprocess diagnostics even when the wall-clock limit fires.
+                try:
+                    result=subprocess.run([godot,"--headless","--path",str(probe),"--quit-after","600","--script","res://probe.gd"],
+                        env=env,capture_output=True,text=True,timeout=120)
+                except subprocess.TimeoutExpired as exc:
+                    for stream in (exc.stdout,exc.stderr):
+                        if stream:
+                            print(stream.decode("utf-8",errors="replace") if isinstance(stream,bytes) else stream,flush=True)
+                    raise
+                print(result.stdout,flush=True);print(result.stderr,flush=True)
+                assert result.returncode==0 and "P8_UNITS_IMPORT_OK count=7" in result.stdout and "SCRIPT ERROR" not in result.stderr and "SCRIPT ERROR" not in result.stdout
                 os.rename(batch,target)
             print("P8_UNITS_BUILT",key)
         atomic_json(root/"current.json",{"schema":1,"generation":key,"verified_revision":args.revision,"models":manifest["models"]})

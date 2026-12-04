@@ -5,6 +5,7 @@ func _fail(message: String) -> void:
 	push_error(message)
 	quit(1)
 func _run() -> void:
+	print("P8_UNITS_PROBE_START")
 	var directory:=OS.get_environment("TOWER_REF_MODELS")
 	var sizes:={"scout":.72,"guard":1.0,"mini-guardian":1.28,"final-guardian":1.55,"winged-scout":.74,"swift-flier":.68,"starter-commander":1.1}
 	for id:String in sizes:
@@ -14,6 +15,7 @@ func _run() -> void:
 		var width:float=nominal*2.4 if flying else nominal
 		var height:float=1.45 if commander else nominal
 		var filename:String="p8_"+id+".glb"
+		print("P8_UNITS_PROBE_MODEL ",filename)
 		var doc:=GLTFDocument.new()
 		var state:=GLTFState.new()
 		if doc.append_from_file(directory.path_join(filename),state)!=OK:
@@ -41,7 +43,12 @@ func _run() -> void:
 		if meshes.is_empty() or not model.find_children("*","Camera3D",true,false).is_empty() or not model.find_children("*","Light3D",true,false).is_empty():
 			_fail("render contents "+filename)
 			return
-		var required:Array[String]=["Idle","Attack"] if commander else ["Idle","Move"]
+		var required:Array[String]=["Idle","Move"]
+		if commander:
+			required[1]="Attack"
+		var angles:Array[int]=[0]
+		if commander:
+			angles.assign([0,45,90,135,180,225,270,315])
 		var player:AnimationPlayer
 		for p:AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
 			if p.has_animation(required[0]) and p.has_animation(required[1]):
@@ -57,7 +64,20 @@ func _run() -> void:
 			if fixed.is_empty():
 				_fail("no fixed commander structure")
 				return
+		# Cache local vertices once. Animation moves nodes, not mesh surfaces.
+		# This retains exactly the same vertex-level fallback and sampling.
+		var vertices:={}
+		for mesh:MeshInstance3D in meshes:
+			var points:=PackedVector3Array()
+			for surface in range(mesh.mesh.get_surface_count()):
+				var local_vertices:PackedVector3Array=mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+				points.append_array(local_vertices)
+			if points.is_empty():
+				_fail("empty vertex surface "+filename)
+				return
+			vertices[mesh]=points
 		for clip_name:String in required:
+			print("P8_UNITS_PROBE_CLIP ",filename," ",clip_name)
 			player.play(clip_name)
 			player.seek(0,true)
 			var rest:=motion.transform
@@ -66,7 +86,7 @@ func _run() -> void:
 			for frame in range(61):
 				player.seek(clip.length*float(frame)/60.0,true)
 				moving=moving or not motion.transform.is_equal_approx(rest)
-				for degrees:int in ([0,45,90,135,180,225,270,315] if commander else [0]):
+				for degrees:int in angles:
 					if commander:aim.rotation.y=deg_to_rad(float(degrees))
 					for mesh:MeshInstance3D in meshes:
 						if fixed.has(mesh) and not mesh.global_transform.is_equal_approx(fixed[mesh]):
@@ -75,13 +95,13 @@ func _run() -> void:
 						var a:AABB=mesh.global_transform*mesh.get_aabb()
 						if not a.position.is_finite() or not a.end.is_finite() or a.position.y<(-.028 if flying else -.003) or a.end.y>height+.004 or maxf(absf(a.position.x),absf(a.end.x))>width*.5+.004 or maxf(absf(a.position.z),absf(a.end.z))>width*.5+.004:
 							# AABB may be conservative on rotating parts; check actual vertices.
-							for surface in range(mesh.mesh.get_surface_count()):
-								var verts:PackedVector3Array=mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-								for v in verts:
-									var point:Vector3=mesh.global_transform*v
-									if not point.is_finite() or point.y<(-.028 if flying else -.003) or point.y>height+.004 or absf(point.x)>width*.5+.004 or absf(point.z)>width*.5+.004:
-										_fail("animated envelope "+filename+" "+clip_name+" "+str(point))
-										return
+							var verts:PackedVector3Array=vertices[mesh]
+							var transform:Transform3D=mesh.global_transform
+							for v in verts:
+								var point:Vector3=transform*v
+								if not point.is_finite() or point.y<(-.028 if flying else -.003) or point.y>height+.004 or absf(point.x)>width*.5+.004 or absf(point.z)>width*.5+.004:
+									_fail("animated envelope "+filename+" "+clip_name+" "+str(point))
+									return
 					if commander:aim.rotation.y=0
 			if not moving or not motion.transform.is_equal_approx(rest):
 				_fail("motion or seam "+filename+" "+clip_name)
