@@ -2163,6 +2163,50 @@ Equal(2,campaign.HighestStarterVictory,"replay withdrawal cannot erase tier prog
 Equal(3L,campaign.Keys,"replay withdrawal no key");
 Equal(7L,campaign.Gems,"replay withdrawal no gem");
 
+// M05.01 durable territory purchases use an independent copy of earned campaign
+// progress; no changes to the original campaign fixture or fabricated currency.
+string territorySaveDir=Path.Combine(Path.GetTempPath(),"tower-territory-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var territoryStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"civilization.json"));
+    Equal(1L,territoryStore.Save(campaign,DateTimeOffset.UnixEpoch,0),"territory earned campaign base");
+    var buyer=territoryStore.Load()!.Session;
+    Equal(1,buyer.Territories.OwnedPlots.Count,"territory new schema home only");
+    string buyerBefore=buyer.Fingerprint();
+    Equal((int)TerritoryPurchaseStatus.OfflineWarningRequired,(int)buyer.TryPurchaseTerritory(eastPlot),"territory live warning");
+    Equal(buyerBefore,buyer.Fingerprint(),"territory live warning no mutation");
+    var lockedBuyerRun=buyer.BeginStarterExpedition()??throw new InvalidOperationException("territory buyer expedition refused");
+    Equal((int)TerritoryPurchaseStatus.ManagementLocked,(int)buyer.TryPurchaseTerritory(eastPlot,true),"territory live management locked");
+    lockedBuyerRun.Withdraw();buyer.FinishExpedition();
+    long buyerXp=buyer.Experience,buyerKeys=buyer.Keys,buyerGold=buyer.Inventory.Get("gold").Quantity;
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)buyer.TryPurchaseTerritory(eastPlot,true),"territory live paid purchase");
+    Equal(6L,buyer.Gems,"territory real gem debit");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)buyer.TryPurchaseTerritory(specialPlot,true),"territory live special victory purchase");
+    Equal(4L,buyer.Gems,"territory special gem debit");
+    Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
+    Equal(buyerKeys,buyer.Keys,"territory no restricted key grant");
+    Equal(buyerGold,buyer.Inventory.Get("gold").Quantity,"territory no unearned gold");
+    Equal(2L,territoryStore.Save(buyer,DateTimeOffset.UnixEpoch.AddSeconds(1),1),"territory expanded save");
+    var loadedBuyer=territoryStore.Load()!.Session;
+    Equal(buyer.Fingerprint(),loadedBuyer.Fingerprint(),"territory exact persisted ownership and currency");
+    Equal(buyer.Territories.Reveal(eastPlot)!,loadedBuyer.Territories.Reveal(eastPlot)!,"territory persisted reveal");
+    Equal((int)TerritoryPurchaseStatus.AlreadyOwned,(int)loadedBuyer.TryPurchaseTerritory(eastPlot,true),"territory reload no duplicate purchase");
+    Equal(4L,loadedBuyer.Gems,"territory duplicate no new debit");
+    var checkpoint=buyer.Territories.Capture();
+    Throws<FormatException>(()=>TerritoryLedger.Restore(checkpoint with {OwnedPlots=[TerritoryLedger.Home,TerritoryLedger.Home]},buyer.PlayerLevel,buyer.HighestStarterVictory),"territory duplicate checkpoint rejected");
+    Throws<FormatException>(()=>TerritoryLedger.Restore(checkpoint with {OwnedPlots=[TerritoryLedger.Home,specialPlot]},buyer.PlayerLevel,buyer.HighestStarterVictory),"territory disconnected checkpoint rejected");
+    Throws<FormatException>(()=>TerritoryLedger.Restore(checkpoint with {OwnedPlots=[eastPlot]},buyer.PlayerLevel,buyer.HighestStarterVictory),"territory missing home rejected");
+    Throws<FormatException>(()=>TerritoryLedger.Restore(checkpoint,buyer.PlayerLevel,0),"territory saved special requires victory");
+    var basePath=Path.Combine(territorySaveDir,"legacy-base.json");
+    new SettlementSaveStore(basePath).Save(campaign,DateTimeOffset.UnixEpoch,0);
+    var migrated=new SettlementSaveStore(HistoricalSave(basePath,Path.Combine(territorySaveDir,"legacy14.json"),14)).Load()!.Session;
+    Equal(campaign.Fingerprint(),migrated.Fingerprint(),"territory schema14 migration exact home-only state");
+    var forged=new SettlementSaveStore(HistoricalSave(Path.Combine(territorySaveDir,"civilization.json"),Path.Combine(territorySaveDir,"forged14.json"),14,retainFutureFlags:true));
+    Throws<InvalidDataException>(()=>forged.Load(),"territory legacy schema cannot claim expansion");
+}
+finally{if(Directory.Exists(territorySaveDir))Directory.Delete(territorySaveDir,true);}
+
+
 // M04.02 fixed commander, mutually exclusive roles and one free initial deployment.
 var commanderSession=new SettlementSession();
 Equal(0,StarterCommander.ModSlots,"starter zero modification slots");
@@ -2393,6 +2437,7 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<15 && !retainFutureFlags)state.Remove("Territory");
     if(schema<14)state["Rules"]="settlement-industry-v18";
     if(schema<13)
     {

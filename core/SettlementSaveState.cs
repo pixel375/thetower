@@ -13,6 +13,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public Dictionary<long,int> ManufacturingCredits { get; init; } = new();
     public PowerCarryCheckpoint PowerCarry { get; init; } = PowerCarryState.Empty();
     public long PoweredCursor {get;init;}
+    public TerritoryCheckpoint? Territory {get;init;}
 }
 
 public sealed partial class SettlementSession
@@ -36,7 +37,7 @@ public sealed partial class SettlementSession
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
             OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
-                PowerCarry=PowerCarry,PoweredCursor=poweredCursor};
+                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture()};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -109,6 +110,8 @@ public sealed partial class SettlementSession
         if(!PreservesStartingAccess(s.Inventory,s.buildings.Select(b=>b.TypeId)))
             throw new FormatException("Saved settlement cannot restore starting access.");
         s.Experience=state.Experience;s.Keys=state.Keys;s.Gems=state.Gems;
+        if(state.Territory==null)throw new FormatException("Missing territory checkpoint.");
+        s.Territories=TerritoryLedger.Restore(state.Territory,s.PlayerLevel,state.HighestStarterVictory);
         s.HeadquartersLevel=state.HeadquartersLevel;s.CombatTiers=state.CombatTiers;
         s.StarterUnlocks=state.StarterUnlocks;s.HighestStarterVictory=state.HighestStarterVictory;
         s.BallistaUnlocked=state.BallistaUnlocked;s.SlowingUnlocked=state.SlowingUnlocked;s.AntiAirUnlocked=state.AntiAirUnlocked;

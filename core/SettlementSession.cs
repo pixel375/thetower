@@ -24,6 +24,18 @@ public sealed partial class SettlementSession
     public const int StartingExtractionLimit = 6;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
+    public TerritoryLedger Territories { get; private set; } = TerritoryLedger.Create();
+
+    // Until trusted online discovery exists, local purchases always require the
+    // offline warning acknowledgement. No restricted rewards or XP are issued.
+    public TerritoryPurchaseStatus TryPurchaseTerritory(SettlementTile plot,bool offlineWarningAcknowledged=false)
+    {
+        var purchase=Territories.Purchase(plot,PlayerLevel,HighestStarterVictory,Gems,
+            online:false,offlineWarningAcknowledged:offlineWarningAcknowledged,managementLocked:ManagementLocked);
+        if(purchase.Status!=TerritoryPurchaseStatus.Allowed)return purchase.Status;
+        Territories=purchase.Ledger;Gems=purchase.GemsRemaining;
+        return purchase.Status;
+    }
     public SettlementInventory Inventory { get; private set; } = SettlementInventory.CreateNew();
     private readonly List<ExtractionBuilding> buildings = new();
     private long nextId = 1;
@@ -593,6 +605,9 @@ public sealed partial class SettlementSession
         w.Count(manufacturingCredits.Count);
         foreach(var pair in manufacturingCredits.OrderBy(x=>x.Key)){w.Int64(pair.Key);w.Int64(pair.Value);}
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
+        var territory=Territories.Capture();
+        w.Id(territory.Version);w.UInt64(territory.Seed);w.Count(territory.OwnedPlots.Length);
+        foreach(var plot in territory.OwnedPlots){w.Int64(plot.X);w.Int64(plot.Z);}
         w.Int64(starterMiningAssigned?1:0); w.Int64(starterMiningSeconds);
         w.Int64(StarterUnlocks.A); w.Int64(StarterUnlocks.B); w.Int64(StarterUnlocks.C); w.Int64(BallistaUnlocked?1:0); w.Int64(SlowingUnlocked?1:0); w.Int64(AntiAirUnlocked?1:0);
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>()) w.Int64(CombatTiers.At(attribute));

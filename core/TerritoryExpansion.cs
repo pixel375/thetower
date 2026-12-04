@@ -1,7 +1,7 @@
 namespace Tower.Core;
 
-// M05.01 isolated prototype foundation. No live settlement currency, placement,
-// save schema or trusted collectible issuance is connected to this reducer yet.
+// M05.01 territory ownership foundation. Live local gem debit and durable
+// checkpoints are connected; terrain access, UI and trusted issuance are not yet.
 public enum TerritoryBiome { Grassland, Woodland, RockyUplands }
 public enum TerritoryPurchaseStatus
 {
@@ -11,6 +11,7 @@ public enum TerritoryPurchaseStatus
 public sealed record TerritoryPreview(string Id, SettlementTile Plot, TerritoryBiome Biome,
     SettlementDeposit Deposit, long GemCost, int RequiredLevel, int RequiredVictory);
 public sealed record TerritoryReveal(string OpportunityId, int RichnessPercent);
+public sealed record TerritoryCheckpoint(string Version,ulong Seed,SettlementTile[] OwnedPlots);
 public sealed record TerritoryPurchase(TerritoryPurchaseStatus Status, TerritoryLedger Ledger, long GemsRemaining);
 
 // Immutable bounded ownership model over existing preview plots. The current
@@ -53,6 +54,34 @@ public sealed class TerritoryLedger
     }
 
     public bool Owns(SettlementTile plot)=>owned.Contains(plot);
+
+    public TerritoryCheckpoint Capture()=>new(Version,seed,OwnedPlots.ToArray());
+
+    public static TerritoryLedger Restore(TerritoryCheckpoint checkpoint,int playerLevel,int highestVictory)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        if(checkpoint.Version!=Version || checkpoint.OwnedPlots==null ||
+            checkpoint.OwnedPlots.Length is <1 or >9 || playerLevel<1 || highestVictory<0)
+            throw new FormatException("Invalid territory checkpoint.");
+        var ledger=Create(checkpoint.Seed);
+        var remaining=new HashSet<SettlementTile>(checkpoint.OwnedPlots);
+        if(remaining.Count!=checkpoint.OwnedPlots.Length || !remaining.Remove(Home))
+            throw new FormatException("Invalid territory ownership.");
+        foreach(var plot in remaining)
+        {
+            var target=ledger.plots.FirstOrDefault(p=>p.Plot==plot);
+            if(target==null || playerLevel<target.RequiredLevel || highestVictory<target.RequiredVictory)
+                throw new FormatException("Ineligible saved territory.");
+        }
+        // Validate a connected cardinal path from home, independent of purchase order.
+        while(remaining.Count>0)
+        {
+            var adjacent=remaining.Where(p=>ledger.owned.Any(o=>Math.Abs(o.X-p.X)+Math.Abs(o.Z-p.Z)==1)).ToArray();
+            if(adjacent.Length==0)throw new FormatException("Disconnected saved territory.");
+            foreach(var plot in adjacent){ledger.owned.Add(plot);remaining.Remove(plot);}
+        }
+        return ledger;
+    }
 
     public TerritoryPurchaseStatus Check(SettlementTile plot,int playerLevel,int highestVictory,long gems,
         bool managementLocked=false)
