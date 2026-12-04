@@ -278,3 +278,7 @@ Run 47206539609 on 295299cc passed both platforms, 11,110 assertions. Activate b
 
 ## M04.03 — mixed generation and civilization models
 Run 47209333090 on 213c8185 passed SteamOS and Windows (11,129 assertions, schema13, live half-power and offline parity, crash recovery). Earlier run canceled by correction. Add solar and oil generation, P4.01 verified civilization catalog staging and basic/solar/oil model/icon mapping, schema14 migration retaining coal state, mixed power save/offline tests and native paid generation smoke. Provisional rates/recipes/footprints. Asset catalog 47065844257 technically validated candidate; full physical review still needed. Native CI pending. Next actual power monitoring and offline stall QC.
+
+
+## M04.03 — mixed generation corrective QC
+Run 47237704377 on b0158675 failed on both platforms in core fixture: paid solar alongside oil expected Allowed, actual InsufficientMaterials. Replenish via existing unpowered chain before purchases; assert combined affordability and unchanged blackout order/whole/fractional work, retain all exact debit and persistence checks. Add native smoke refill after factory construction. No production rule or save changes. Corrected native CI pending; do not proceed to monitoring until green.

@@ -2019,6 +2019,9 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(factoryId);
             if(plantOk)GD.Print("TOWER_P1_MANUFACTURING_PLANT_OK");
+            // Let the unpowered construction supply chain replenish after
+            // the factory build; every generator is still constructed at cost.
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
             plantView.SelectBuildType("basic-generator");plantView.InspectTile(new(8,4));
             plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
             long basicId=plantSession.BuildingAt(new(8,4))?.Id??0;

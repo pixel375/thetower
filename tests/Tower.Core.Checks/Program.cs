@@ -2705,6 +2705,21 @@ try
     // Use the original pre-completion snapshot for a separate oil + solar test.
     var oilPower=powerStore.Load()!.Session;
     Equal(true,oilPower.TryDemolish(generator),"remove coal generator");
+    // Replenish through normal unpowered extraction/processing while the
+    // gear order is in blackout. Both plants must be affordable from the
+    // earned opening stock, without running the oil plant early.
+    string orderBeforeRefill=oilPower.Buildings.Single(x=>x.Id==factory).RecipeId;
+    var progressBeforeRefill=oilPower.Buildings.Single(x=>x.Id==factory).ElapsedSeconds;
+    var fractionBeforeRefill=oilPower.PowerCarry.Work.Single().Remainder;
+    oilPower.AdvanceOffline(120);
+    Equal(orderBeforeRefill,oilPower.Buildings.Single(x=>x.Id==factory).RecipeId,"refill preserves powered order");
+    Equal(progressBeforeRefill,oilPower.Buildings.Single(x=>x.Id==factory).ElapsedSeconds,"blackout refill preserves whole work");
+    Equal(fractionBeforeRefill,oilPower.PowerCarry.Work.Single().Remainder,"blackout refill preserves fractional work");
+    var combinedPlantCosts=SettlementSession.Definition("oil-power-plant").Costs
+        .Concat(SettlementSession.Definition("solar-panel-station").Costs)
+        .GroupBy(x=>x.ResourceId,StringComparer.Ordinal)
+        .Select(g=>new MaterialAmount(g.Key,g.Sum(x=>x.Quantity))).ToArray();
+    Equal(true,combinedPlantCosts.All(x=>oilPower.Inventory.Get(x.ResourceId).Quantity>=x.Quantity),"earned stock funds both power plants");
     Equal((int)BuildResult.Allowed,(int)oilPower.TryBuild("oil-power-plant",new(10,4)),"paid oil power plant");
     long oilGenerator=oilPower.BuildingAt(new(10,4))!.Id;
     Equal(40L,oilPower.PowerPreview().FuelRequested,"oil supplies full load");
