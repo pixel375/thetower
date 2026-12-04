@@ -33,8 +33,12 @@ class Unit(Tower):
             self.ground(k)
         self.empty("selection_anchor",(0,0,0),self.root)
         if k in FLYING:
+            # Normalize the articulated assembly, not just the resting hull.
+            # Wide wings dip farther than the short swept wings during Move.
+            # Keep the root/selection anchor fixed at zero and preserve motion.
+            ground_offset=.10 if k=="winged-scout" else .13
             for child in self.root.children:
-                if child.name!="selection_anchor":child.location.z-=.16
+                if child.name!="selection_anchor":child.location.z-=ground_offset
             # Animation baselines are captured below after this normalization.
         if k!="starter-commander":
             self.root.scale=(SIZES[k],)*3
