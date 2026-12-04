@@ -2348,6 +2348,63 @@ try
     var forgedRich=new SettlementSaveStore(HistoricalSave(Path.Combine(territorySaveDir,"richness.json"),
         Path.Combine(territorySaveDir,"forged15.json"),15,retainFutureFlags:true));
     Throws<InvalidDataException>(()=>forgedRich.Load(),"richness legacy future carry rejected");
+    // Consolidated earned expansion + richness + event + persistence witness.
+    // Use an independent campaign copy, not the already capped rich extractor.
+    var combined=territoryStore.Load()!.Session;
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)combined.TryPurchaseTerritory(eastPlot,true),"M05 QC ordinary expansion");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)combined.TryPurchaseTerritory(specialPlot,true),"M05 QC special expansion");
+    long toEvent=SettlementEvents.IntervalSeconds-combined.EventElapsedSeconds%SettlementEvents.IntervalSeconds;
+    combined.AdvanceOffline(toEvent);
+    Equal(true,combined.EventWindow.Active,"M05 QC event starts on owned expansion");
+    Equal((int)BuildResult.Allowed,(int)combined.TryBuild("iron-mine",richTile),"M05 QC paid rich extractor during event");
+    long combinedId=combined.BuildingAt(richTile)!.Id;
+    long combinedOpening=combined.Inventory.Get("iron").Quantity;
+    for(int i=0;i<10;i++)combined.AdvanceOneSecond();
+    Equal(combinedOpening+3,combined.Inventory.Get("iron").Quantity,"M05 QC twelve work seconds at 126 percent");
+    Equal(78,combined.BuildingAt(richTile)!.RichnessCarry,"M05 QC event and richness fraction");
+    var combinedPath=Path.Combine(territorySaveDir,"combined-event.json");
+    var combinedStore=new SettlementSaveStore(combinedPath);
+    Equal(1L,combinedStore.Save(combined,DateTimeOffset.UnixEpoch,0),"M05 QC combined checkpoint");
+    var combinedOffline=combinedStore.Load()!.Session;
+    Equal(combined.Fingerprint(),combinedOffline.Fingerprint(),"M05 QC exact checkpoint all reducers");
+    // Relocation within one deposit preserves the fraction, without charging
+    // or generating materials; permit clearing if required using normal rules.
+    var alternate=new[]{new SettlementTile(richDeposit.Tile.X+1,richDeposit.Tile.Z),
+        new SettlementTile(richDeposit.Tile.X-1,richDeposit.Tile.Z),
+        new SettlementTile(richDeposit.Tile.X,richDeposit.Tile.Z+1),
+        new SettlementTile(richDeposit.Tile.X,richDeposit.Tile.Z-1)}
+        .First(p=>p!=richTile && combined.Region.TerrainAt(p) is SettlementTerrain.Grass or SettlementTerrain.Vegetation);
+    if(combined.Region.TerrainAt(alternate)==SettlementTerrain.Vegetation)
+    {
+        Equal(true,combined.TryClear(alternate),"M05 QC alternate tile clear");
+        Equal(true,combinedOffline.TryClear(alternate),"M05 QC restored alternate tile clear");
+    }
+    var move=new Dictionary<long,SettlementTile>{{combinedId,alternate}};
+    Equal(true,combined.TryRelocate(move),"M05 QC same deposit move");
+    Equal(true,combinedOffline.TryRelocate(move),"M05 QC restored same deposit move");
+    Equal(78,combined.BuildingAt(alternate)!.RichnessCarry,"M05 QC same deposit carry preserved");
+    for(int i=0;i<10;i++)combined.AdvanceOneSecond();
+    combinedOffline.AdvanceOffline(10);
+    Equal(combinedOpening+7,combined.Inventory.Get("iron").Quantity,"M05 QC combined twenty second yield");
+    Equal(56,combined.BuildingAt(alternate)!.RichnessCarry,"M05 QC combined exact remainder");
+    Equal(combined.Fingerprint(),combinedOffline.Fingerprint(),"M05 QC resumed event parity");
+    var homeMove=new Dictionary<long,SettlementTile>{{combinedId,new(13,12)}};
+    Equal(true,combined.TryRelocate(homeMove),"M05 QC relocate to central deposit");
+    Equal(true,combinedOffline.TryRelocate(homeMove),"M05 QC restored relocate to central deposit");
+    Equal(0,combined.BuildingAt(new(13,12))!.RichnessCarry,"M05 QC different deposit clears carry");
+    Equal(100,combined.DepositRichnessPercent(combined.BuildingAt(new(13,12))!.DepositId),"M05 QC starting rate unchanged");
+    for(int i=0;i<120;i++)combined.AdvanceOneSecond();
+    var combinedReport=combinedOffline.AdvanceOffline(120);
+    Equal(120L,combinedReport.SimulatedSeconds+combinedReport.SkippedIdleSeconds,"M05 QC exact elapsed accounting");
+    Equal(false,combined.EventWindow.Active,"M05 QC bonus naturally expires");
+    Equal(combined.Fingerprint(),combinedOffline.Fingerprint(),"M05 QC relocation cap expiration parity");
+    Equal(4L,combined.Gems,"M05 QC no event gem grant");
+    Equal(buyerXp,combined.Experience,"M05 QC no passive XP");
+    Equal(buyerKeys,combined.Keys,"M05 QC no event keys");
+    Equal(buyerGold,combined.Inventory.Get("gold").Quantity,"M05 QC no event gold");
+    Equal(2L,combinedStore.Save(combinedOffline,DateTimeOffset.UnixEpoch.AddSeconds(130),1),"M05 QC final save");
+    Equal(combined.Fingerprint(),combinedStore.Load()!.Session.Fingerprint(),"M05 QC final combined restore");
+    Console.WriteLine("TOWER_M05_TERRITORY_EVENT_QC_OK");
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
     Equal(buyerKeys,buyer.Keys,"territory no restricted key grant");
     Equal(buyerGold,buyer.Inventory.Get("gold").Quantity,"territory no unearned gold");
