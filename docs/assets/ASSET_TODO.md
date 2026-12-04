@@ -472,3 +472,7 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P7.13 consolidated visual checkpoint
 - [x] Main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed native run 47254582422 passed SteamOS and Windows. 23 foundation audits, 18 recessed; tower-research/quarry/iron-mine/coal-mine/stone-processing-plant unchanged. All previous P7 implementation checks passed. Main `docs/P7_CONSOLIDATED_VISUAL_REVIEW.md` records evidence and owner playtest checklist. P7 technical work complete.
 - [ ] Physical owner review at latest launcher build: settlement overview/ground contact/HQ era, four construction categories, expedition fit/path/towers/reticle/muzzle. No art approval or physical performance claim. Oil power plant and final source geometry/animated clearance remain open. P8/P9 deferred pending review and owner direction.
+
+## P7.14 second physical screenshot review
+- [x] Owner provided three updated screenshots. HQ T2, construction spacing, icons, idle power labels, expedition path and Save & exit show improvements. Overbright lighting and fragmented grid visible; expedition board still vertically compressed. No performance/controller or final visual acceptance inferred.
+- [x] Main e2b7d66ce467257d5eb03d2efc0495ceac8dfbc3 lowers sun .95→.78 and ambient .55→.22, shadow opacity .72→.80, neutralizes light colors; grid .014→.022 and raised slightly, camera 18/28→23/28. Native and physical review pending. No gameplay or source asset changes. P8/P9 remain deferred.

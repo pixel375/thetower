@@ -21,3 +21,5 @@ P7.10 run 47250374996 passed. P7.11 main 62560e72273f2f9bcb4ca734c1ebb89ddfa00dd
 P7.11 native run 47253957846 passed. P7.12 main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed: bounded settlement foundation recess and thinner non-shadow-casting grid. Native validation and physical review pending; not a source geometry redesign.
 
 P7.12 native run 47254582422 passed both platforms: 23 foundation models audited, 18 recessed, five unchanged. P7.13 technical review complete; actual visual acceptance pending current-build screenshots. Main consolidated checklist in docs/P7_CONSOLIDATED_VISUAL_REVIEW.md; no further blind scaling or broad redesign before review.
+
+Second owner physical screenshot review (2026-12-03): T2 HQ, fixed Build overlap, improved icons, path artifacts no longer obvious, Save & exit accessible, idle power readable. Visible overexposure and thin fragmented grid; expedition map still vertically compressed. Main e2b7d66ce467257d5eb03d2efc0495ceac8dfbc3 applies provisional lighting/grid/camera corrections; native and renewed visual validation pending. Exact executable revision not proven by screenshots. See main docs/P7_CONSOLIDATED_VISUAL_REVIEW.md.
