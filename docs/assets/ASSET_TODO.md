@@ -558,7 +558,7 @@ Run 47397805029 passed, published generation 63ae048ba7b65465b674e90f322359eeaa3
 
 - [x] P9.01 shared HUD style trial, native validation; see P9_UI_REDESIGN.md.
 - [x] P9.02 settlement HUD hierarchy and dock.
-- [ ] P9.03 complete inventory redesign.
+- [x] P9.03 complete inventory redesign.
 - [ ] P9.04 construction and contextual management.
 - [ ] P9.05 expedition HUD and results.
 - [ ] P9.06 responsive, input and localization checks.
@@ -572,4 +572,9 @@ Run 47406197933 passed shared theme contract, required 33 P0 / 36 expansion pack
 ## P9.02 verified completion
 Run 47408435762 passed shared theme, settlement dock, original category/icon and gameplay regression checks, 33 P0 / 36 expansion package checks, native executable smoke. No actual screenshot/layout/controller approval.
 
-- [ ] P9.03 validate grouped material tiles, exact original icons, detail/capacity and pins; P9.04 context/construction next.
+- [x] P9.03 validate grouped material tiles, exact original icons, detail/capacity and pins; P9.04 context/construction next.
+
+## P9.03 verified completion
+Run 47410634191 passed: exact 15 original resource icons, 15 tiles/4 groups, selected detail, capacity/overcapacity/uncapped checks, synchronized pins, close and dock, full required packages and native export smoke. No physical layout/controller approval.
+
+- [ ] P9.04 validate construction category tabs, facility cards/costs, fixed confirmation footer and bounded contextual inspector; P9.05 expedition HUD next.

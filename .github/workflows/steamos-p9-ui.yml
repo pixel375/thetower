@@ -1,4 +1,4 @@
-name: SteamOS P9 inventory redesign trial
+name: SteamOS P9 construction and inspector trial
 on:
   push:
     branches: [assets/development]
@@ -22,10 +22,10 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 8c9c5571583cf6ee4004c809873bb8712f06e4d6
+          ref: 4269d4a1cbc335049c13fa18db8759a32f057d75
           path: ui-main
           persist-credentials: false
-      - name: Validate inventory tiles, icons and detail in native game
+      - name: Validate construction, inspector and cumulative HUD in native game
         shell: bash
         run: |
           set -euo pipefail
@@ -42,8 +42,9 @@ jobs:
           grep -F 'P9_HUD_THEME_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P9_SETTLEMENT_DOCK_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P9_INVENTORY_TILES_OK count=15 groups=4' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'P9_CONSTRUCTION_INSPECTOR_OK categories=4' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P0_GAME_PACKAGE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK' "$RUNNER_TEMP/p9-ui.log"
-          echo P9_INVENTORY_OK
+          echo P9_CONSTRUCTION_OK
