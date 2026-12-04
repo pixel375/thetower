@@ -1,4 +1,4 @@
-name: SteamOS P9 UI foundation trial
+name: SteamOS P9 settlement HUD trial
 on:
   push:
     branches: [assets/development]
@@ -22,10 +22,10 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 093691080223219dc5d9552853aa60c5da18d565
+          ref: a20bd591f98ac9f7c7a579b7d5cf6ab8a7768660
           path: ui-main
           persist-credentials: false
-      - name: Validate shared HUD style in native game
+      - name: Validate shared style and settlement dock in native game
         shell: bash
         run: |
           set -euo pipefail
@@ -39,8 +39,9 @@ jobs:
           export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required TOWER_HANDOFF_ROOT="$TOWER_BUILD_CACHE/p0-handoff"
           bash ui-main/scripts/dev.sh playtest-smoke 2>&1 | tee "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P9_HUD_THEME_OK' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'P9_SETTLEMENT_DOCK_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'P0_GAME_PACKAGE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/p9-ui.log"
           grep -F 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK' "$RUNNER_TEMP/p9-ui.log"
-          echo P9_UI_FOUNDATION_OK
+          echo P9_SETTLEMENT_HUD_OK

@@ -556,10 +556,15 @@ Run 47395822746 passed both variants with P8_GENERATOR_STATE_OK, P8_ENV_TRIAL_OK
 ## P8.07c.3 verified completion
 Run 47397805029 passed, published generation 63ae048ba7b65465b674e90f322359eeaa33db5b5b6383a432127a6b0edb520b. A 194 files /174147604 bytes; B 194 files /174149364 bytes; combined 348296968 bytes. Both original and copied native smoke passes and launcher --verify-only passed. Consolidated review run 47397805151 passed. Technical P8 handoff complete; final visual approval, physical performance/controller review, starter A/B selection and default integration on latest main remain open. User can launch A/B via documented command; review saves isolated. P9 proceeds independently. No main changes.
 
-- [ ] P9.01 shared HUD style trial, native validation; see P9_UI_REDESIGN.md.
+- [x] P9.01 shared HUD style trial, native validation; see P9_UI_REDESIGN.md.
 - [ ] P9.02 settlement HUD hierarchy and dock.
 - [ ] P9.03 complete inventory redesign.
 - [ ] P9.04 construction and contextual management.
 - [ ] P9.05 expedition HUD and results.
 - [ ] P9.06 responsive, input and localization checks.
 - [ ] P9.07 combined review and reversible handoff; P8 A/B owner decision still open.
+
+## P9.01 verified completion
+Run 47406197933 passed shared theme contract, required 33 P0 / 36 expansion packages, startup and native export smoke. No actual graphical or controller approval.
+
+- [ ] P9.02 native validation of top resource strip, bottom dock and collapsed expedition entry; preserve all current controls. Detailed inventory redesign next.
