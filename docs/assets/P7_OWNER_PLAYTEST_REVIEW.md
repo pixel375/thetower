@@ -19,3 +19,5 @@ P7.09 main 27602aa, corrected in 1c90e32 (native run 47249846527 passed); P7.10 
 P7.10 run 47250374996 passed. P7.11 main 62560e72273f2f9bcb4ca734c1ebb89ddfa00ddf: ambient fill, reduced direct light and shadow opacity trial for both worlds. Native check pending; actual shadow edges and visual clarity remain physical review items.
 
 P7.11 native run 47253957846 passed. P7.12 main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed: bounded settlement foundation recess and thinner non-shadow-casting grid. Native validation and physical review pending; not a source geometry redesign.
+
+P7.12 native run 47254582422 passed both platforms: 23 foundation models audited, 18 recessed, five unchanged. P7.13 technical review complete; actual visual acceptance pending current-build screenshots. Main consolidated checklist in docs/P7_CONSOLIDATED_VISUAL_REVIEW.md; no further blind scaling or broad redesign before review.
