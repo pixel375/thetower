@@ -483,10 +483,15 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P8 — Artistic refinement (owner authorized continuation 2026-12-04)
 - [x] Owner: keep lighting. Freeze P7.14 gameplay lighting (.78 sun/.22 ambient/.80 shadow opacity); do not adjust it in subsequent art passes unless owner requests.
-- [ ] P8.01 starter tower A/B redesigned candidates: separate catalog, Blender and native animated clearance, stationary base, five previews, exact hash; verify workflow. See P8_STARTER_REDESIGN.md. No live asset replacement before comparison.
+- [x] P8.01 starter tower A/B redesigned candidates: separate catalog, Blender and native animated clearance, stationary base, five previews, exact hash; verify workflow. See P8_STARTER_REDESIGN.md. No live asset replacement before comparison.
 - [ ] P8.02 other current tower silhouettes and attachments, using selected direction; P8.03 expedition terrain/portal/environment; P8.04 HQ/management foundations; P8.05 industrial/extraction coherence; P8.06 enemies/commanders and consolidated prototype handoff. Sequence provisional; preserve original model and stable IDs, no upgrade variants, no gameplay changes. P9 game UI/inventory separately planned.
 
 ## P8.01 native completion
 Run 47273129571 passed. Immutable generation 9d34f686b99ad286034dbd871d1837d81f9337e681e5c2dd84770d37e6a569ce; both 0.930 x 0.930 x 1.315, all-yaw radius .469774, imported recoil .045528, fixed transform checks passed, five previews per candidate and cache hit verified. A 5452 triangles / 37 meshes, SHA f4e6830fc028ba709fcf1849322519d402d62a472bb2908ec7db5d1099999035; B 5508 /39, SHA 30ad963dc11357c5d6afd1e44abc28686983273f47e9b6698e51b2e07e2f2727. Both over advisory triangle target; optimization/physical graphical review pending. Neither visually selected. P8.02 continues candidate family work without changing live asset or requiring immediate selection.
 
-- [ ] P8.02 generate/validate heavy-ballista, slowing-tower and anti-air-tower in separate immutable candidate catalog; main/lighting untouched; review all candidates before handoff. See P8_TOWER_FAMILY.md.
+- [x] P8.02 generate/validate heavy-ballista, slowing-tower and anti-air-tower in separate immutable candidate catalog; main/lighting untouched; review all candidates before handoff. See P8_TOWER_FAMILY.md.
+
+## Native completion
+Run 47273697953 passed, immutable generation 36936a8d1809e4ce4f137849f04a6858c8712db08881375e361d20714c8de3fb. Ballista height 1.213599, 3864 triangles, 26 mesh objects, radius .450025, SHA 9f2992706424207637976e7acb0d05fb4c28c6027a0932e94a6956a770cb0857; slowing height 1.286315, 3500 triangles, 17 meshes, radius .373626, SHA 4f4989b29ac149036a5d021ae8b9859ccdd8de8de0aea62e77ec9903266cdd80; anti-air height 1.414812, 3372 triangles, 17 meshes, radius .415351, SHA 83609f4c4fdf14293ec0b8c037fb2040a664b07222c355ca902f3b919817cd84. All footprint .93 x .93, native import/animated clearance/stationary transforms and cache reuse passed. Technical only; visual selection, mesh optimization, physical performance and integration pending.
+
+- [ ] P8.03 native static environment generation/import: entrance, obstacle rock and outside-playable border; verify aperture, bounds, no overlays. See P8_ENVIRONMENT.md. No new live art or gameplay changes.

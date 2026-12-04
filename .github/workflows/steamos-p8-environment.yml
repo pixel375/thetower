@@ -1,0 +1,32 @@
+name: SteamOS P8 expedition environment candidates
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p8_environment/**'
+      - '.github/workflows/steamos-p8-environment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p8-environment
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and validate isolated Blender candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          root="$TOWER_BUILD_CACHE/p8-environment-catalog"
+          python3 asset_pipeline/p8_environment/publish.py --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-environment.log"
+          grep -F 'P8_ENV_CATALOG_READY count=3' "$RUNNER_TEMP/p8-environment.log"
+          python3 asset_pipeline/p8_environment/publish.py --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-environment-reuse.log"
+          grep -F P8_ENV_CACHE_HIT "$RUNNER_TEMP/p8-environment-reuse.log"
