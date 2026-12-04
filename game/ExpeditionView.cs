@@ -52,6 +52,7 @@ public partial class ExpeditionView : Control
     public void ActivateSaveExitControl()=>saveExitControl?.EmitSignal(Button.SignalName.Pressed);
     private Node3D terrain = null!;
     private Camera3D camera = null!;
+    private DirectionalLight3D daylight = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
     private Label rewardSummary=null!, generalNotice=null!;
     public bool GeneralWaveInfoVisible=>composition.Visible;
@@ -144,7 +145,7 @@ public partial class ExpeditionView : Control
     private Vector3 focus = new(12, 0, 8);
     public int RenderedEnemies => enemies.Count;
     public int RenderedSegments { get; private set; }
-    public bool IsReady => camera != null && RenderedSegments == Run.Plan.Route.Points.Count - 1;
+    public bool IsReady => camera != null && WorldLighting.IsConfigured(camera,daylight) && RenderedSegments == Run.Plan.Route.Points.Count - 1;
     public string HealthText => health.Text;
     public string WaveText => wave.Text;
     public string CompositionText => composition.Text;
@@ -198,10 +199,8 @@ public partial class ExpeditionView : Control
         MouseFilter = MouseFilterEnum.Ignore;
         terrain = new Node3D();
         AddChild(terrain);
-        terrain.AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-55, -25, 0), LightEnergy = 1.25f, ShadowEnabled = true
-        });
+        daylight=WorldLighting.CreateSun(-25f);
+        terrain.AddChild(daylight);
         // Temporarily omit overlapping decorative ground/path GLBs.
         Box(terrain, new(12,-.18f,8), new(27,.3f,19), new Color("#78965a"));
         var points = Run.Plan.Route.Points;
@@ -231,7 +230,8 @@ public partial class ExpeditionView : Control
                 Box(terrain,ToWorld(obstacle.Center)+new Vector3(0,height*.5f,0),new(width,height,width),new Color("#778078"));
             RenderedObstacles++;
         }
-        camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal };
+        camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
+            Environment=WorldLighting.CreateEnvironment() };
         terrain.AddChild(camera);
         FitMap();
         camera.MakeCurrent();

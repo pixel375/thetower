@@ -198,6 +198,7 @@ public partial class SettlementView : Node3D
         return true;
     }
     private Camera3D camera = null!;
+    private DirectionalLight3D daylight = null!;
     private MeshInstance3D highlight = null!;
     private Node3D outline = null!;
     private readonly List<MeshInstance3D> outlineEdges = new();
@@ -220,12 +221,12 @@ public partial class SettlementView : Node3D
     private Vector3 focus = new(8, 0, 8);
     public event Action<SettlementTile, PlacementResult>? TileSelected;
     public int RenderedDeposits { get; private set; }
-    public bool IsReady => camera != null && highlight != null && RenderedDeposits == region.PreviewDeposits.Count && RenderedManagementBuildings == 3;
+    public bool IsReady => camera != null && WorldLighting.IsConfigured(camera,daylight) && highlight != null && RenderedDeposits == region.PreviewDeposits.Count && RenderedManagementBuildings == 3;
 
     public override void _Ready()
     {
-        var light = new DirectionalLight3D { RotationDegrees = new Vector3(-55, -35, 0), LightEnergy = 1.2f, ShadowEnabled = true };
-        AddChild(light);
+        daylight=WorldLighting.CreateSun(-35f);
+        AddChild(daylight);
         for (int z = -1; z <= 1; z++)
             for (int x = -1; x <= 1; x++)
                 Box(new Vector3(x * 16 + 8, -.18f, z * 16 + 8), new Vector3(15.94f, .3f, 15.94f),
@@ -277,7 +278,8 @@ public partial class SettlementView : Node3D
             var size = edge.X == 0 ? new Vector3(.96f,.035f,.035f) : new Vector3(.035f,.035f,.96f);
             outlineEdges.Add(Box(edge, size, new Color("#82e5a0"), outline));
         }
-        camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 24f };
+        camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 24f,
+            Environment=WorldLighting.CreateEnvironment() };
         AddChild(camera);
         ResetCamera();
         camera.Current = true;
