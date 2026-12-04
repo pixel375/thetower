@@ -206,15 +206,15 @@ public partial class ExpeditionView : Control
         Box(terrain, new(12,-.18f,8), new(27,.3f,19), new Color("#78965a"));
         var points = Run.Plan.Route.Points;
         DrawContinuousRoute();
-        var start=ToWorld(points[0]);
-        var gate=new Node3D {Position=start};
+        var portalOrigin=ToWorld(points[0]);
+        var gate=new Node3D {Position=portalOrigin};
         terrain.AddChild(gate);
-        var forward=ToWorld(points[1])-start;
+        var forward=ToWorld(points[1])-portalOrigin;
         gate.Rotation=new Vector3(0,Mathf.Atan2(forward.X,forward.Z),0);
-        for(int side=-1;side<=1;side+=2)
+        for(int postSide=-1;postSide<=1;postSide+=2)
         {
-            Box(gate,new Vector3(side*.76f,.78f,0),new Vector3(.24f,1.56f,.30f),new Color("#80664b"));
-            Box(gate,new Vector3(side*.76f,.14f,0),new Vector3(.38f,.28f,.44f),new Color("#68706a"));
+            Box(gate,new Vector3(postSide*.76f,.78f,0),new Vector3(.24f,1.56f,.30f),new Color("#80664b"));
+            Box(gate,new Vector3(postSide*.76f,.14f,0),new Vector3(.38f,.28f,.44f),new Color("#68706a"));
         }
         Box(gate,new Vector3(0,1.62f,0),new Vector3(1.84f,.24f,.38f),new Color("#a68156"));
         var end = ToWorld(points[^1]);

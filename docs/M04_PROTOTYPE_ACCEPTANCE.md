@@ -294,3 +294,7 @@ Run 47241234356 on 2241a567 passed Windows/SteamOS (11,166 assertions, P4 genera
 
 ## M04.03 — offline electricity optimization
 Run 47246275276 on bb0f899e verified both platforms (11,183 core assertions, TOWER_POWER_MONITOR_OK, 36 model/icon package and crash recovery). Add stable blackout fast-forward and exact admitted shortage duration in welcome-back report; test full-state online/offline parity, 24-hour blackout with zero simulated ticks, refinery recovery and paid-fuel continuation. Native verification pending. Owner supplied six physical playtest screenshots Dec 3; see docs/PLAYTEST_VISUAL_REFERENCE_2026-12-03.md for observed UI/art issues and proposed later design acceptance checks. No design rewrite or source image publication. Next consolidated electricity QC; UI issues tracked for separate targeted design pass.
+
+
+## M04.03 — offline electricity verified; concurrent visual compile correction
+Run 47248690179 on beed2892 passed both native platforms, 11,205 core assertions, native monitor and crash recovery. Stable blackout skip, exact shortage duration and physical playtest notes verified/recorded. Concurrent visual run 47249074072 on 27602aab failed both game compilations despite core passing 11,205 checks; correct spawn portal local names without reverting visual changes. Native verification pending. Consolidated electricity QC remains next, no further features until main green.
