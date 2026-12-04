@@ -82,6 +82,7 @@ public sealed partial class SettlementSession
                 b.RichnessCarry is <0 or >99)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
+            if(!IndustrialResearch.ValidMaterialOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved material research.");
             if(!IndustrialResearch.ValidPowerOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved efficiency research.");
             if(!def.IsManufacturing && b.RecipeId!="")throw new FormatException("Non-manufacturing recipe selection.");
             if(!def.IsExtraction && b.RichnessCarry!=0)throw new FormatException("Non-extractor richness carry.");

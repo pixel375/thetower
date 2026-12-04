@@ -12,6 +12,8 @@ public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile T
 {
     public string RecipeId { get; init; } = "";
     public int PowerEfficiencyNodes { get; init; }
+    public int MaterialEfficiencyNodes { get; init; }
+    public long MaterialEpochBatches { get; init; }
     // Hundredths of one material earned by an admitted extraction cycle.
     public int RichnessCarry {get;init;}
 }
@@ -21,7 +23,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v22";
+    public const string RulesVersion = "settlement-industry-v23";
     public long EventElapsedSeconds {get;private set;}
     public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
@@ -367,7 +369,7 @@ public sealed partial class SettlementSession
             var demands=due.Select(id=>
             {
                 var b=buildings.First(x=>x.Id==id);
-                return new ManufacturingBatchDemand(id,SettlementManufacturing.ActiveRecipe(b),b.Mode,b.OrderUnits);
+                return IndustrialResearch.BatchDemand(b);
             }).ToArray();
             var types=buildings.Select(b=>b.TypeId).ToHashSet(StringComparer.Ordinal);
             bool wood=types.Contains("lumber"),stone=types.Contains("quarry");
@@ -386,6 +388,7 @@ public sealed partial class SettlementSession
                 updates.Add((index,b with
                 {
                     LifetimeOutput=checked(b.LifetimeOutput+recipe.Output.Quantity),
+                    MaterialEpochBatches=plan.CompletedMaterialEpochs.TryGetValue(id,out var epoch)?epoch.CompletedBatches:b.MaterialEpochBatches,
                     OrderUnits=b.Mode==ProductionMode.Quantity?b.OrderUnits-1:b.OrderUnits,
                     ElapsedSeconds=complete?0:b.ElapsedSeconds-recipe.Work
                 }));
@@ -420,7 +423,8 @@ public sealed partial class SettlementSession
                 int index=buildings.FindIndex(x=>x.Id==result.FacilityId);
                 var b=buildings[index];
                 updates.Add((index,b with {ElapsedSeconds=result.Progress,OrderUnits=result.OrderUnits,
-                    LifetimeOutput=checked(b.LifetimeOutput+(result.Completed?1:0))}));
+                    LifetimeOutput=checked(b.LifetimeOutput+(result.Completed?1:0)),
+                    MaterialEpochBatches=powered.Tick.CompletedMaterialEpochs.TryGetValue(b.Id,out var epoch)?epoch.CompletedBatches:b.MaterialEpochBatches}));
             }
             long nextCredited=checked(credited+powered.Tick.Operations.Count(x=>x.Completed));
             foreach(var update in updates)buildings[update.Index]=update.Building;
@@ -464,7 +468,7 @@ public sealed partial class SettlementSession
             .Select(b=>(Building:b,Recipe:SettlementManufacturing.ActiveRecipe(b)))
             .Where(x=>x.Recipe.RequiredPower>0)
             .Select(x=>new PoweredOperation(new IndustrialPowerCandidate(
-                new ManufacturingBatchDemand(x.Building.Id,x.Recipe,x.Building.Mode,x.Building.OrderUnits),
+                IndustrialResearch.BatchDemand(x.Building),
                 x.Recipe.RequiredPower),SettlementManufacturing.WorkPerSecond(x.Building.PurchasedNodes),
                 x.Building.ElapsedSeconds)).ToArray();
         var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator && GeneratorFuel(b.TypeId)!=null)
@@ -657,7 +661,7 @@ public sealed partial class SettlementSession
             w.Int64(building.DepositId.Length == 0 ? 0 : 1);
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
             w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry);
-            w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
+            w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64(building.MaterialEfficiencyNodes); w.Int64(building.MaterialEpochBatches); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
             w.Int64(building.RecipeId.Length==0?0:1);
             if(building.RecipeId.Length!=0)w.Id(building.RecipeId);
         }
@@ -713,6 +717,8 @@ public sealed partial class SettlementSession
             invested.AddRange(SettlementProgression.NodeCost(tier));
         for(int tier=1;tier<=building.PowerEfficiencyNodes;tier++)
             invested.AddRange(IndustrialResearch.PowerNodeCost(tier));
+        for(int tier=1;tier<=building.MaterialEfficiencyNodes;tier++)
+            invested.AddRange(IndustrialResearch.MaterialNodeCost(tier));
         return invested.GroupBy(c => c.ResourceId, StringComparer.Ordinal)
             .Select(group => new MaterialAmount(group.Key, group.Sum(c => c.Quantity) / 2))
             .Where(c => c.Quantity > 0).OrderBy(c => c.ResourceId, StringComparer.Ordinal).ToArray();
@@ -769,7 +775,8 @@ public sealed partial class SettlementSession
         if(recipe==null || recipe.MinimumHeadquartersLevel>HeadquartersLevel)return false;
         string canonical=recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id?"":recipe.Id;
         if(b.RecipeId==canonical && b.Mode==mode && b.OrderUnits==units)return true;
-        buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0};
+        buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0,
+            MaterialEpochBatches=b.RecipeId==canonical?b.MaterialEpochBatches:0};
         powerCarry=PowerCarryState.WithoutFacility(powerCarry,id);
         manufacturingCredits.Remove(id);
         return true;
@@ -783,9 +790,10 @@ public sealed partial class SettlementSession
         var recipe=SettlementManufacturing.ActiveRecipe(building);
         var goal = SettlementManufacturing.CheckGoal(building.Mode, building.OrderUnits, Inventory.Get(recipe.Output.ResourceId).Quantity);
         if (goal != ManufacturingStatus.Ready) return goal;
-        var status = SettlementManufacturing.CheckMaterials(Inventory,recipe);
-        if (status != ManufacturingStatus.Ready) return status;
-        var next = Inventory.TryBatch(recipe.Inputs, recipe.Outputs)!;
+        var costs=IndustrialResearch.BatchDemand(building).CompletionInputs();
+        if(costs.Any(i=>Inventory.Get(i.ResourceId).Quantity<i.Quantity))return ManufacturingStatus.MissingInputs;
+        var next=Inventory.TryBatch(costs,recipe.Outputs);
+        if(next==null)return ManufacturingStatus.OutputFull;
         return PreservesStartingAccess(next, buildings.Select(b => b.TypeId))
             ? ManufacturingStatus.Ready : ManufacturingStatus.StartingAccess;
     }
@@ -840,6 +848,35 @@ public sealed partial class SettlementSession
         var next=Inventory.TryBatch(IndustrialResearch.PowerNodeCost(b.PowerEfficiencyNodes+1),[])!;
         // Already earned work is preserved; only future power demand changes.
         buildings[index]=b with {PowerEfficiencyNodes=b.PowerEfficiencyNodes+1};
+        Inventory=next;
+        return UpgradeResult.Allowed;
+    }
+
+    public UpgradeResult CheckMaterialResearch(long id)
+    {
+        if(ManagementLocked)return UpgradeResult.ExpeditionInProgress;
+        var b=buildings.FirstOrDefault(x=>x.Id==id);
+        if(b==null)return UpgradeResult.UnknownBuilding;
+        if(!Definition(b.TypeId).IsManufacturing)return UpgradeResult.RecipeUnavailable;
+        var gate=SettlementProgression.CheckNode(b.MaterialEfficiencyNodes,HeadquartersLevel);
+        if(gate!=UpgradeResult.Allowed)return gate;
+        var next=Inventory.TryBatch(IndustrialResearch.MaterialNodeCost(b.MaterialEfficiencyNodes+1),[]);
+        if(next==null)return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(x=>x.TypeId))
+            ?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+
+    public UpgradeResult TryResearchMaterial(long id)
+    {
+        var gate=CheckMaterialResearch(id);
+        if(gate!=UpgradeResult.Allowed)return gate;
+        int index=buildings.FindIndex(b=>b.Id==id);
+        var b=buildings[index];
+        var next=Inventory.TryBatch(IndustrialResearch.MaterialNodeCost(b.MaterialEfficiencyNodes+1),[])!;
+        // A new rate starts a fresh prepaid epoch; never refund old rounding.
+        // Keep existing work but discard stale material-allocation entitlement.
+        buildings[index]=b with {MaterialEfficiencyNodes=b.MaterialEfficiencyNodes+1,MaterialEpochBatches=0};
+        manufacturingCredits.Remove(id);
         Inventory=next;
         return UpgradeResult.Allowed;
     }

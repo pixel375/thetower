@@ -236,7 +236,7 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
         }
         float starHeight=buildingArt.TryGetValue(building.Id,out var fitted)?fitted.FittedHeight+.25f:1.65f;
-        buildingStars.Add(building.Id,TierStars.Create(root,starHeight,System.Math.Max(building.PurchasedNodes,building.PowerEfficiencyNodes)));
+        buildingStars.Add(building.Id,TierStars.Create(root,starHeight,System.Math.Max(building.MaterialEfficiencyNodes,System.Math.Max(building.PurchasedNodes,building.PowerEfficiencyNodes))));
     }
     public UpgradeResult UpgradeSelected()
     {
@@ -245,7 +245,7 @@ public partial class SettlementView : Node3D
         if (result == UpgradeResult.Allowed)
         {
             var updated=Session.BuildingAt(b.Tile)!;
-            TierStars.Update(buildingStars[b.Id],System.Math.Max(updated.PurchasedNodes,updated.PowerEfficiencyNodes));
+            TierStars.Update(buildingStars[b.Id],System.Math.Max(updated.MaterialEfficiencyNodes,System.Math.Max(updated.PurchasedNodes,updated.PowerEfficiencyNodes)));
             InventoryChanged?.Invoke();
             InspectTile(b.Tile);
         }
@@ -259,7 +259,7 @@ public partial class SettlementView : Node3D
         if(result==UpgradeResult.Allowed)
         {
             var updated=Session.BuildingAt(b.Tile)!;
-            TierStars.Update(buildingStars[b.Id],System.Math.Max(updated.PurchasedNodes,updated.PowerEfficiencyNodes));
+            TierStars.Update(buildingStars[b.Id],System.Math.Max(updated.MaterialEfficiencyNodes,System.Math.Max(updated.PurchasedNodes,updated.PowerEfficiencyNodes)));
             InventoryChanged?.Invoke();InspectTile(b.Tile);
         }
         return result;

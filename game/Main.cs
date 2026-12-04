@@ -734,7 +734,7 @@ public partial class Main : Control
                         _ => Tr("settlement.mode_continuous")
                     };
                     var active=SettlementManufacturing.ActiveRecipe(facility);
-                    stats.Text = string.Format(Tr("settlement.generic_recipe"),MaterialCost(active.Inputs),
+                    stats.Text = string.Format(Tr("settlement.generic_recipe"),MaterialCost(IndustrialResearch.NextMaterialCosts(facility)),
                         MaterialCost(active.Outputs)) + "\n" + order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
                         "\n" + statusText;

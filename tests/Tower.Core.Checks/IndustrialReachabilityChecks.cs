@@ -200,6 +200,7 @@ internal static class IndustrialReachabilityChecks
                 copy["Schema"]=schema;
                 var state=copy["State"]!.AsObject();
                 if(schema==17)state["Rules"]="settlement-industry-v21";
+                if(schema==18)state["Rules"]="settlement-industry-v22";
                 var row=state["Buildings"]!.AsArray().Single(b=>b!["Id"]!.GetValue<long>()==factory)!;
                 if(nodes==0)row.AsObject().Remove("PowerEfficiencyNodes");
                 else row["PowerEfficiencyNodes"]=nodes;
@@ -218,6 +219,7 @@ internal static class IndustrialReachabilityChecks
             }
             CheckAlteredSave("legacy17-zero",17,0,true);
             CheckAlteredSave("legacy17-future-research",17,1,false);
+            CheckAlteredSave("legacy18-zero-material",18,0,true);
             CheckAlteredSave("invalid18-negative",18,-1,false);
             CheckAlteredSave("invalid18-hq-tier",18,2,false);
             CheckAlteredSave("invalid18-overflow-tier",18,3,false);
@@ -242,6 +244,57 @@ internal static class IndustrialReachabilityChecks
         Require(!IndustrialResearch.ValidPowerOwnership(researched with {TypeId="workshop"},1),
             "invalid saved facility rejected");
         Console.WriteLine("TOWER_M05_POWER_RESEARCH_OK");
+        // Actual paid material research, unpowered and powered reducers.
+        Until(()=>settlement.CheckMaterialResearch(workshop)==UpgradeResult.Allowed,"afford workshop material research");
+        var beforeMaterial=settlement.Inventory;
+        Require(settlement.TryResearchMaterial(workshop)==UpgradeResult.Allowed,"buy workshop material research");
+        foreach(var cost in IndustrialResearch.MaterialNodeCost(1))
+            Require(settlement.Inventory.Get(cost.ResourceId).Quantity==beforeMaterial.Get(cost.ResourceId).Quantity-cost.Quantity,
+                "material research debit "+cost.ResourceId);
+        Require(settlement.CheckMaterialResearch(workshop)==UpgradeResult.HeadquartersTier,"material second tier gated");
+        Require(settlement.TrySetProductionMode(workshop,ProductionMode.Quantity,5),"five plank order");
+        Until(()=>settlement.Buildings.Single(b=>b.Id==workshop).MaterialEpochBatches==4,"four paid planks");
+        Require(IndustrialResearch.NextMaterialCosts(settlement.Buildings.Single(b=>b.Id==workshop)).Single().Quantity==1,
+            "fifth plank has reduced material debit");
+        Until(()=>settlement.CheckManufacturing(workshop)==ManufacturingStatus.OrderComplete,"five planks complete");
+        Require(settlement.Buildings.Single(b=>b.Id==workshop).MaterialEpochBatches==5,"unpowered epoch advances");
+        Require(settlement.TrySetProductionMode(workshop,ProductionMode.Paused,0) &&
+            settlement.Buildings.Single(b=>b.Id==workshop).MaterialEpochBatches==5,"pause retains paid credit");
+        for(int i=0;i<9;i++)
+        {
+            Order(smelter,"smelt-iron");
+            Order(factory,"make-iron-plate");
+        }
+        Until(()=>settlement.CheckMaterialResearch(factory)==UpgradeResult.Allowed,"afford factory material research");
+        Require(settlement.TryResearchMaterial(factory)==UpgradeResult.Allowed,"buy factory material research");
+        Require(settlement.Inventory.Get("iron-plate").Quantity==9,"nine available plates");
+        Require(settlement.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,10),"ten gear order");
+        Until(()=>settlement.Buildings.Single(b=>b.Id==factory).MaterialEpochBatches==9,"nine powered material completions");
+        var prepaidFactory=settlement.Buildings.Single(b=>b.Id==factory);
+        Require(prepaidFactory.MaterialEfficiencyNodes==1 && IndustrialResearch.DisplayLevel(prepaidFactory)==4 &&
+            settlement.Inventory.Get("iron-plate").Quantity==0 &&
+            IndustrialResearch.NextMaterialCosts(prepaidFactory).Count==0,"tenth gear prepaid with no stock");
+        Require(!IndustrialResearch.ValidMaterialOwnership(prepaidFactory with {MaterialEpochBatches=prepaidFactory.LifetimeOutput+1},1),
+            "impossible epoch exceeds lifetime");
+        string materialDir=Path.Combine(Path.GetTempPath(),"tower-material-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SettlementSaveStore(Path.Combine(materialDir,"settlement.json"));
+            var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+            Require(store.Save(settlement,anchor,0)==1,"save prepaid gear");
+            var restored=store.Load()!.Session;
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"restore prepaid epoch");
+            for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
+            restored.AdvanceOffline(30);
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"material online/offline parity");
+            Require(restored.Inventory.Get("gears").Quantity==13 &&
+                restored.Buildings.Single(b=>b.Id==factory).MaterialEpochBatches==10 &&
+                restored.CheckManufacturing(factory)==ManufacturingStatus.OrderComplete,"ten gears consume nine plates");
+            Require(restored.TrySetManufacturingOrder(factory,"make-iron-plate",ProductionMode.Paused,0) &&
+                restored.Buildings.Single(b=>b.Id==factory).MaterialEpochBatches==0,"switch recipe discards old epoch");
+        }
+        finally{if(Directory.Exists(materialDir))Directory.Delete(materialDir,true);}
+        Console.WriteLine("TOWER_M05_LIVE_MATERIAL_RESEARCH_OK");
         return checks;
     }
 }
