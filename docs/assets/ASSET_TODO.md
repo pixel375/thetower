@@ -460,3 +460,7 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 
 ## P9 — Complete game UI and inventory redesign (owner request)
 - [ ] Later dedicated phase after visual stabilization and coordinated P8 art direction. Replace software-dashboard styling with cohesive game HUD, menus, contextual panels, game iconography and inventory/resource presentation. Preserve gameplay functionality, resource accounting, always-visible expedition HUD information and controller access. Plan design alternatives and confirm with owner before full implementation. Desktop/Steam Deck usability and localization checks. Detailed theme and inventory interaction choices remain open. Main TODO.md records same phase; no redesign implementation yet.
+
+## P7.11 shared world lighting
+- [x] P7.10 construction UI run 47250374996 passed. Main 62560e72273f2f9bcb4ca734c1ebb89ddfa00ddf adds shared daylight settings: lower direct energy .95, ambient fill .55, shadow opacity .72, existing sun angles. Per-camera ambient environment; native world entry smoke checks actual settings. No renderer, gameplay, model source or placement changes.
+- [ ] Verify native build and physical contrast/shadow appearance. Next foundation proportions and remaining visual corrections (P7.12), then consolidated owner visual review. P8/P9 deferred; no full style redesign.
