@@ -22,14 +22,14 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 'b0158675d646e4c0e746fdd8060a873562c6d69a'
+          ref: 'e353c473ed4966ee4957ce702caf2472f2a7a407'
           path: _fit_main
           persist-credentials: false
       - name: Apply exact-context fitting trial to disposable main checkout
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C _fit_main rev-parse HEAD)" = 'b0158675d646e4c0e746fdd8060a873562c6d69a'
+          test "$(git -C _fit_main rev-parse HEAD)" = 'e353c473ed4966ee4957ce702caf2472f2a7a407'
           python3 asset_pipeline/fitting/indicator_trial.py --main-dir _fit_main --apply
           git -C _fit_main diff --check
           test "$(git -C _fit_main diff --name-only | wc -l)" -eq 3
@@ -65,7 +65,7 @@ jobs:
           assert set(x[0] for x in rows)==expected, "Missing or unexpected direct structure audits"
           assert all(ok=="True" and float(a)>=float(b)-.001 and float(a)<=float(b)*1.30+.002 and 0<=float(x)<=1.001 and 0<=float(z)<=1.001 for _,b,a,x,z,_,ok in rows)
           live=set(re.findall(r'STRUCTURE_FIT_OK ([a-z-]+) before=',log))
-          assert expected-{"raw-warehouse","crafted-warehouse","basic-generator","oil-power-plant","solar-panel-station"}<=live<=expected, "Live smoke fixture coverage regression"
+          assert expected-{"raw-warehouse","crafted-warehouse"}<=live<=expected, "Live smoke fixture coverage regression"
           assert any(float(a)>float(b)*1.10 for _,b,a,*_ in rows),"No meaningful height improvement"
           print("STRUCTURE_BODY_AUDIT_OK",len(expected),"live",len(live),"source_review",sorted(set(n for n,_,_,_,_,flag,_ in rows if flag=="True")))
           PY
