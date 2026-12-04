@@ -4093,6 +4093,7 @@ Equal(10,contentionCounts[11],"copper receives equal rounds");
 Equal(10,contentionCounts[12],"iron receives equal rounds");
 checks += IndustrialReachabilityChecks.Run();
 checks += IndustrialEfficiencyChecks.Run();
+checks += IndustrialMaterialAccountingChecks.Run();
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
 }

@@ -24,8 +24,8 @@ public static class IndustrialEfficiency
 
     /// <summary>Read-only projection of an authored recipe under hypothetical
     /// facility-local research. Does not change output, work or HQ gate, and
-    /// does not add new recipe graph edges. Never pass this to live production
-    /// until purchased research ownership and persistence are integrated.</summary>
+    /// does not add new recipe graph edges. Power research uses the purchased
+    /// instance rate in live production; material rates remain hypothetical.</summary>
     public static ManufacturingRecipe Project(string buildingId,string recipeId,IndustrialEfficiencyRates rates)
     {
         if(string.IsNullOrEmpty(recipeId))throw new ArgumentException("Explicit authored recipe required.",nameof(recipeId));
