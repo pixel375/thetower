@@ -501,4 +501,9 @@ Run 47273697953 passed, immutable generation 36936a8d1809e4ce4f137849f04a6858c87
 ## Native completion
 Corrected run 47276837016 passed. Immutable generation c007441952091f564e74580d924b20dd14f8c11ab22f36ea31a800f0e2345979. Entrance 2.434389 high, 2448 triangles, SHA 4fa65f90d7e46d597a36642fa24a7c1721d9b608aa10d001fbf499a86d52d6c4; rock 2.12 high, 204 triangles, SHA fca24004602d47bab6dfeb2540e2f45fc51d3a91f1189ccd0cffaf9a81b4745e; border .46 high, 716 triangles, SHA 3c2d6d4f29321ae1f8b99d661ae74e5fe2f09620c8f2bc9462e5df869cc86c06. All three imports, original envelopes, portal aperture and cache reuse passed. No live substitution yet.
 
-- [ ] P8.04 generate and validate six landmark candidates: four HQ eras, research and commander centers. Thin footings, unique shapes, real Idle, fixed structure, existing 2x2 fit. No live art changes. See P8_LANDMARKS.md.
+- [x] P8.04 generate and validate six landmark candidates: four HQ eras, research and commander centers. Thin footings, unique shapes, real Idle, fixed structure, existing 2x2 fit. No live art changes. See P8_LANDMARKS.md.
+
+## Native completion
+Run 47278978077 passed, generation 2c8068c81c754c7ada3b9614c21d2d585df7df5f21b42f9dbba457e2e95d602f. HQ T1 2.65/1884 triangles/15 meshes SHA 84888771438cd605c63079d71aaf6b534c02fca8a635c3363de6cf2388bbf090; T2 2.475/2188/14 SHA 9088ede1dece184a5c899e16dd871610fd5e142d5d28399a84f143057861eed0; T3 2.64/1856/12 SHA 57cab47f17798784885d5d2eb3e6dc0111ea30c547b12da5d27e84c43b6a6527; T4 2.605/2364/13 SHA 79cadabec04bd5fbce1b99e5d49a6f4f15d64ae42f4efd8d317e2a6f152678d8; research 1.79/1816/11 SHA 82700e72394717d5a1807ea99d979e56186a93c7f89168ee89508201f6192949; commanders 2.54/1612/11 SHA fa49a5c3c4596834f063aad2b0f148e252189c711b59ed1eaeec2e784203643a. Native six imports, animated clearance, Idle motion/seam, stationary structure, preview hashes and cache reuse passed. No visual or integration approval inferred.
+
+- [ ] P8.05a extraction + early processing: eight one-tile models; verify all 24 state clips, stationary structure, ground contact, bounds and cache. P8.05b storage, advanced processing and power next. See P8_INDUSTRY.md.
