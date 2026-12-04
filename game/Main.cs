@@ -759,7 +759,7 @@ public partial class Main : Control
                 upgrade.Text = Tr("settlement.upgrade");
                 var result = session.CheckUpgrade(facility.Id);
                 upgrade.Disabled = result != UpgradeResult.Allowed;
-                string level = string.Format(Tr("settlement.building_level"), SettlementProgression.DisplayLevel(facility.PurchasedNodes));
+                string level = string.Format(Tr("settlement.building_level"), IndustrialResearch.DisplayLevel(facility));
                 if(showUpgradeDetails)
                 {
                     var effect=SettlementProgression.InspectEffect(facility);

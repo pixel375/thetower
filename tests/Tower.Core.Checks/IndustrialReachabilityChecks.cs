@@ -160,6 +160,57 @@ internal static class IndustrialReachabilityChecks
         }
         Require(settlement.InstalledPowerCapacity==160,"paid generator capacity doubled");
         Console.WriteLine("TOWER_M05_INDUSTRIAL_UPGRADE_EFFECTS_OK facilities="+settlement.Buildings.Count);
+        // First dedicated research branch: distinct from purchased speed nodes.
+        Require(settlement.CheckPowerResearch(workshop)==UpgradeResult.RecipeUnavailable,
+            "unpowered-only facility has no electricity branch");
+        Order(smelter,"smelt-iron");
+        Order(factory,"make-iron-plate");
+        Until(()=>settlement.CheckPowerResearch(factory)==UpgradeResult.Allowed,"afford power research");
+        Require(settlement.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),"research power witness order");
+        Require(settlement.PowerPreview().Demand==40,"speed nodes do not lower demand");
+        var beforeResearch=settlement.Inventory;
+        Require(settlement.TryResearchPower(factory)==UpgradeResult.Allowed,"purchase individual power research");
+        foreach(var cost in IndustrialResearch.PowerNodeCost(1))
+            Require(settlement.Inventory.Get(cost.ResourceId).Quantity==beforeResearch.Get(cost.ResourceId).Quantity-cost.Quantity,
+                "research cost "+cost.ResourceId);
+        var researched=settlement.Buildings.Single(b=>b.Id==factory);
+        Require(researched.PurchasedNodes==1 && researched.PowerEfficiencyNodes==1 &&
+            IndustrialResearch.DisplayLevel(researched)==3,"independent branches and combined level");
+        Require(settlement.PowerPreview().Demand==36,"paid ten percent power saving");
+        string lockedResearch=settlement.Fingerprint();
+        Require(settlement.TryResearchPower(factory)==UpgradeResult.HeadquartersTier &&
+            settlement.Fingerprint()==lockedResearch,"second research HQ gate");
+        Require(settlement.TryRelocate(new Dictionary<long,SettlementTile>{{factory,new(11,4)}}),
+            "relocate researched facility");
+        Require(settlement.BuildingAt(new(11,4))!.PowerEfficiencyNodes==1,"research follows instance");
+        string dir=Path.Combine(Path.GetTempPath(),"tower-research-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SettlementSaveStore(Path.Combine(dir,"settlement.json"));
+            var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+            Require(store.Save(settlement,anchor,0)==1,"save research");
+            var restored=store.Load()!.Session;
+            Require(restored.Fingerprint()==settlement.Fingerprint() &&
+                restored.PowerPreview().Demand==36,"restored research and power");
+            for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
+            restored.AdvanceOffline(30);
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"research online/offline parity");
+            Require(restored.Inventory.Get("gears").Quantity==3,"researched production completed");
+            Require(restored.DemolitionRefund(factory).Single(x=>x.ResourceId=="wood").Quantity==5,
+                "refund includes paid research once");
+            Require(restored.TryDemolish(factory),"demolish researched facility");
+            restored.AdvanceOffline(120);
+            Require(restored.TryBuild("manufacturing-plant",new(11,4))==BuildResult.Allowed,
+                "replace demolished facility");
+            Require(restored.BuildingAt(new(11,4))!.PowerEfficiencyNodes==0,"new facility inherits no research");
+        }
+        finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+        Require(IndustrialResearch.PowerSavings(2)==2000,"second coefficient authored");
+        Require(!IndustrialResearch.ValidPowerOwnership(researched with {PowerEfficiencyNodes=2},1),
+            "invalid saved tier rejected");
+        Require(!IndustrialResearch.ValidPowerOwnership(researched with {TypeId="workshop"},1),
+            "invalid saved facility rejected");
+        Console.WriteLine("TOWER_M05_POWER_RESEARCH_OK");
         return checks;
     }
 }

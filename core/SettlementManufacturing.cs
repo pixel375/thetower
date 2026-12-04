@@ -67,8 +67,14 @@ public static class SettlementManufacturing
     // therefore retain their original recipe without synthetic orders.
     public static ManufacturingRecipe? FindRecipe(string buildingId,string recipeId)=>
         recipeId==""?FindRecipe(buildingId):Recipes.FirstOrDefault(r=>r.BuildingId==buildingId && r.Id==recipeId);
-    public static ManufacturingRecipe ActiveRecipe(ExtractionBuilding building)=>
-        FindRecipe(building.TypeId,building.RecipeId) ?? throw new ArgumentException("Unknown active manufacturing recipe.");
+    public static ManufacturingRecipe ActiveRecipe(ExtractionBuilding building)
+    {
+        var recipe=FindRecipe(building.TypeId,building.RecipeId)
+            ??throw new ArgumentException("Unknown active manufacturing recipe.");
+        return building.PowerEfficiencyNodes==0 || recipe.RequiredPower==0?recipe:
+            IndustrialEfficiency.Project(recipe.BuildingId,recipe.Id,
+                new IndustrialEfficiencyRates(0,IndustrialResearch.PowerSavings(building.PowerEfficiencyNodes)));
+    }
 
     // A temporary numeric UI/validation bound, not a final economic limit.
     public const long MaximumRequestedUnits = 1_000_000;

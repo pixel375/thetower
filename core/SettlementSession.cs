@@ -11,6 +11,7 @@ public sealed record ExtractionDefinition(string Id, string ResourceId, int Inte
 public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile Tile, string DepositId, int ElapsedSeconds, long LifetimeOutput = 0, int PurchasedNodes = 0, ProductionMode Mode = ProductionMode.Continuous, long OrderUnits = 0)
 {
     public string RecipeId { get; init; } = "";
+    public int PowerEfficiencyNodes { get; init; }
     // Hundredths of one material earned by an admitted extraction cycle.
     public int RichnessCarry {get;init;}
 }
@@ -20,7 +21,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v21";
+    public const string RulesVersion = "settlement-industry-v22";
     public long EventElapsedSeconds {get;private set;}
     public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
@@ -656,7 +657,7 @@ public sealed partial class SettlementSession
             w.Int64(building.DepositId.Length == 0 ? 0 : 1);
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
             w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry);
-            w.Int64(building.PurchasedNodes); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
+            w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
             w.Int64(building.RecipeId.Length==0?0:1);
             if(building.RecipeId.Length!=0)w.Id(building.RecipeId);
         }
@@ -710,6 +711,8 @@ public sealed partial class SettlementSession
         var invested = Definition(building.TypeId).Costs.ToList();
         for (int tier = 1; tier <= building.PurchasedNodes; tier++)
             invested.AddRange(SettlementProgression.NodeCost(tier));
+        for(int tier=1;tier<=building.PowerEfficiencyNodes;tier++)
+            invested.AddRange(IndustrialResearch.PowerNodeCost(tier));
         return invested.GroupBy(c => c.ResourceId, StringComparer.Ordinal)
             .Select(group => new MaterialAmount(group.Key, group.Sum(c => c.Quantity) / 2))
             .Where(c => c.Quantity > 0).OrderBy(c => c.ResourceId, StringComparer.Ordinal).ToArray();
@@ -811,6 +814,33 @@ public sealed partial class SettlementSession
             next = next.AddWarehouseCapacity(category, 4);
         buildings[index] = b with { PurchasedNodes = b.PurchasedNodes + 1 };
         Inventory = next;
+        return UpgradeResult.Allowed;
+    }
+
+    public UpgradeResult CheckPowerResearch(long id)
+    {
+        if(ManagementLocked)return UpgradeResult.ExpeditionInProgress;
+        var b=buildings.FirstOrDefault(x=>x.Id==id);
+        if(b==null)return UpgradeResult.UnknownBuilding;
+        if(!IndustrialResearch.SupportsPower(b.TypeId))return UpgradeResult.RecipeUnavailable;
+        var gate=SettlementProgression.CheckNode(b.PowerEfficiencyNodes,HeadquartersLevel);
+        if(gate!=UpgradeResult.Allowed)return gate;
+        var next=Inventory.TryBatch(IndustrialResearch.PowerNodeCost(b.PowerEfficiencyNodes+1),[]);
+        if(next==null)return UpgradeResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(x=>x.TypeId))
+            ?UpgradeResult.Allowed:UpgradeResult.StartingAccess;
+    }
+
+    public UpgradeResult TryResearchPower(long id)
+    {
+        var gate=CheckPowerResearch(id);
+        if(gate!=UpgradeResult.Allowed)return gate;
+        int index=buildings.FindIndex(b=>b.Id==id);
+        var b=buildings[index];
+        var next=Inventory.TryBatch(IndustrialResearch.PowerNodeCost(b.PowerEfficiencyNodes+1),[])!;
+        // Already earned work is preserved; only future power demand changes.
+        buildings[index]=b with {PowerEfficiencyNodes=b.PowerEfficiencyNodes+1};
+        Inventory=next;
         return UpgradeResult.Allowed;
     }
 
