@@ -407,9 +407,19 @@ public sealed partial class SettlementSession
             poweredCursor=powered.Tick.NextCursor;
             credited=nextCredited;
         }
+        var dispatch=powered?.Tick.Admission.Fuel;
+        LastPowerTick=new PowerTickReport(dispatch?.Delivery ?? SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0),
+            InstalledPowerCapacity,dispatch?.Generators ?? Array.Empty<FuelGeneratorDispatch>(),
+            dispatch?.Debits ?? Array.Empty<MaterialAmount>());
         return credited;
     }
 
+    // Presentation-only telemetry: never part of the saved economy or fingerprint.
+    // Last actual tick and current projection are distinct; load starts unknown.
+    public sealed record PowerTickReport(PowerBalance Delivery,long InstalledCapacity,
+        IReadOnlyList<FuelGeneratorDispatch> Generators,IReadOnlyList<MaterialAmount> FuelDebits);
+    public PowerTickReport? LastPowerTick {get;private set;}
+    public long InstalledPowerCapacity=>buildings.Where(b=>Definition(b.TypeId).IsGenerator).Sum(GeneratorCapacity);
     private long poweredCursor;
     public static long GeneratorCapacity(ExtractionBuilding b)=>(b.TypeId==ExtractionDefinition.OilGeneratorId?40L:20L)*(1+b.PurchasedNodes);
     public const long GeneratorYield=120;
@@ -463,6 +473,9 @@ public sealed partial class SettlementSession
             if(IndustryStalled())
             {
                 SkipStalledIndustry(remaining);
+                // Current stall predicate proves no active manufacturing or
+                // extraction output; skipped seconds deliver no electricity.
+                LastPowerTick=null;
                 skipped=remaining;
                 break;
             }

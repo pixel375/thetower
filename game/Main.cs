@@ -224,6 +224,10 @@ public partial class Main : Control
         stockRows.AddThemeConstantOverride("separation", 8);
         stockScroll.AddChild(stockRows);
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
+        var gridStatus=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        stockRows.AddChild(gridStatus);
+        var gridActual=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        stockRows.AddChild(gridActual);
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
         foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "copper-wire", "iron-plate", "gears", "oil", "refined-fuel", "gold" })
@@ -608,6 +612,10 @@ public partial class Main : Control
                         string.Format(Tr("settlement.generator_stats"),SettlementSession.GeneratorCapacity(facility),pinNames[fuel],
                             SettlementSession.GeneratorFuelYield(facility.TypeId),
                             session.PowerCarry.Fuel.FirstOrDefault(x=>x.FacilityId==facility.Id)?.Credit??0);
+                    if(fuel!=null && session.LastPowerTick?.Generators.FirstOrDefault(x=>x.FacilityId==facility.Id) is FuelGeneratorDispatch sample)
+                        stats.Text+="\n"+string.Format(Tr("settlement.generator_last"),sample.Generated,sample.FuelDebited);
+                    else if(fuel==null)
+                        stats.Text+="\n"+GridText(session);
                 }
                 else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
@@ -684,8 +692,29 @@ public partial class Main : Control
             if (pendingDemolition is long id && !world.DemolishSelected(id)) stats.Text = Tr("settlement.reserve_start");
             pendingDemolition = null;
         };
+        string GridText(SettlementSession source)
+        {
+            var grid=source.PowerPreview();
+            return string.Format(Tr("settlement.grid_summary"),source.InstalledPowerCapacity,
+                grid.Served,grid.Demand,grid.Efficiency/10000);
+        }
+        string GridActualText(SettlementSession source)
+        {
+            var tick=source.LastPowerTick;
+            if(tick==null)return Tr("settlement.grid_no_sample");
+            string fuel=tick.FuelDebits.Count==0?Tr("settlement.grid_no_fuel").ToString():MaterialCost(tick.FuelDebits);
+            return string.Format(Tr("settlement.grid_actual"),tick.Delivery.RenewableUsed,
+                tick.Delivery.FuelRequested,fuel);
+        }
         void RefreshStock()
         {
+            gridStatus.Visible=gridActual.Visible=session.InstalledPowerCapacity>0 || session.PowerPreview().Demand>0;
+            if(gridStatus.Visible)
+            {
+                gridStatus.Text=GridText(session);
+                gridActual.Text=GridActualText(session);
+                gridStatus.Modulate=session.PowerPreview().Shortage?new Color("#ffca82"):Colors.White;
+            }
             foreach (var pair in stockLabels)
             {
                 var stock = session.Inventory.Get(pair.Key);
@@ -2040,6 +2069,11 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
                 plantOk &= plantView.HasBuildingModel(basicId) && plantView.HasBuildingModel(solarId) && plantView.HasBuildingModel(oilPowerId);
             if(plantOk)GD.Print("TOWER_P4_GENERATION_OK");
+            plantOk &= plantSession.InstalledPowerCapacity==80 &&
+                plantSession.LastPowerTick is { } finalPower && finalPower.Delivery.Served==40 &&
+                finalPower.Delivery.RenewableUsed==20 &&
+                GridText(plantSession).Contains("80") && GridActualText(plantSession).Contains("20");
+            if(plantOk)GD.Print("TOWER_POWER_MONITOR_OK");
             RemoveChild(plantView);plantView.QueueFree();
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");

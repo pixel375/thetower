@@ -296,3 +296,8 @@ settlement.benefit_generation,+{0} generation capacity
 settlement.build_oil_power,Oil Power Plant
 settlement.build_solar,Solar Panel Station
 settlement.renewable_stats,Renewable capacity: {0} · No fuel required
+settlement.grid_summary,Grid preview · Installed {0} · Supply {1}/{2} · {3}%
+settlement.grid_actual,Last second · Renewable {0} · Fuel power {1} · Fuel used: {2}
+settlement.grid_no_sample,No recent simulated power sample
+settlement.grid_no_fuel,None
+settlement.generator_last,Last second · Output {0} · Fuel units used {1}

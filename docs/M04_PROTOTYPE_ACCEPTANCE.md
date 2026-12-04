@@ -286,3 +286,7 @@ Run 47237704377 on b0158675 failed on both platforms in core fixture: paid solar
 
 ## M04.03 — mixed generation tick boundary follow-up
 No workflow/check registered for e353c473 at inspection; previous failure 47237704377 remains latest completed. Retain fixture replenishment correction and fix live refined-fuel same-second handoff by protecting newly produced fuel until next second. Add explicit zero-stock save boundary fixture with exact no-work/no-debit then recovery assertions. Current save schema and provisional balance unchanged. Native verification pending; monitoring deferred until green.
+
+
+## M04.03 — electricity monitoring
+Run 47241234356 on 2241a567 passed Windows/SteamOS (11,166 assertions, P4 generation, 36 models/icons, 76 clips, recovery/export). Add compact grid summary in inventory and per-generator inspection, separate actual last tick from current projection, verify idle no fuel, refinery boundary telemetry, immutable preview and load reset. No save schema or balancing changes. Native CI pending. Next offline stall optimization/QC.

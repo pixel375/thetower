@@ -1068,3 +1068,5 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - Mixed generation 47237704377 failed both platforms because regression fixture lacked construction stock for solar after oil. Corrected earned-stock preparation, retained paid costs and added blackout progress/affordability assertions; native smoke refill added. Corrective workflow pending; monitoring remains gated.
 
 - e353c473 corrective commit had no workflow registered at inspection. Fix live refinery-to-oil generation same-second fuel handoff, test explicit empty-tank boundary and subsequent recovery; retain stock-preparation fix. New native verification required before monitoring.
+
+- Refined fuel timing run 47241234356 passed both platforms (11,166 assertions, verified P4 model integration). Electricity monitoring and actual-vs-projected telemetry added, native CI pending. Next offline stall optimization and consolidated power QC. No save/balance changes.
