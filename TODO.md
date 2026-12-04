@@ -1075,7 +1075,7 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 
 - Offline optimization 47248690179 passed both platforms (11,205 assertions). Concurrent P7 visual run 47249074072 failed game compilation due to spawn portal local naming collisions; corrected in ExpeditionView without reverting visuals or altering gameplay. Native verification pending. Next consolidated electricity QC.
 
-- [x] P7.09 corrected native workflow 47249846527 passed; owner visual verification still open. P7.10 scoped build-catalog fix: bounded focus-following scroll, fixed 24px icons, ellipsis with full tooltips, all four category smoke checks; native validation pending. No gameplay changes.
+- [x] P7.09 corrected native workflow 47249846527 passed; owner visual verification still open. P7.10 scoped build-catalog fix: bounded focus-following scroll, fixed 24px icons, ellipsis with full tooltips, all four category smoke checks; native run 47250374996 passed. No gameplay changes.
 
 ## P9 — Complete game UI and inventory redesign (owner request, 2026-12-03)
 - [ ] Dedicated later design/implementation pass, after prototype visual stabilization and coordinated P8 art direction. Do not start a full redesign during P7 functional fixes.
@@ -1084,3 +1084,8 @@ Owner confirmed SteamOS launch on 55894f6b (native run 47037855127 passed). Repo
 - [ ] Design and review alternatives with owner before committing to theme/layout; validate desktop and Steam Deck 1280x800, mouse/keyboard/controller navigation, focus, readable localization, no overflow or obscured battlefield. Major art/UI direction and precise inventory interaction remain open decisions.
 
 - Visual corrective run 47249846527 passed both platforms (11,205 assertions). Consolidated electricity QC adds live per-tick/cumulative conservation, order/relocation lifecycle and 120s split offline restart parity. Native CI pending. Next M04.03 acceptance review and recorded interaction-blocking UI issues; do not mark M05 accepted or final balance.
+
+## P7.13 — Visual stabilization checkpoint
+- [x] Lighting 47253957846 and foundation 47254582422 passed both platforms; 23 structures audited, 18 recessed. P7.01–P7.12 technical checks complete. Consolidated evidence and owner checklist: `docs/P7_CONSOLIDATED_VISUAL_REVIEW.md`.
+- [ ] Owner physical playtest of latest build: settlement ground contact/lighting/grid/HQ, construction menu, expedition camera/path/reticle/muzzle. Capture current screenshots; report actual visual or interaction issues. No final visual approval or M04 acceptance inferred.
+- [ ] Keep P8 art direction and P9 full UI/inventory redesign deferred until review and owner direction. Continue unrelated gameplay development independently.

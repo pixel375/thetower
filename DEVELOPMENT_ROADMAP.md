@@ -822,3 +822,6 @@ Owner visual progression revision (2026-12-03): prioritize one base model per bu
 
 
 M04.03 electricity scope checkpoint (2026-12-03): native offline optimization and visual compile correction verified (47249846527, 11,205 assertions). Consolidated paid mixed generation conservation, management lifecycle and durable split-offline tests pending native verification. Starter electricity is provisional, not the full M05.03 acceptance: final balancing, cross-class allocation, further generators, sustained active performance and owner physical review remain open. Next review M04.03 acceptance and recorded interaction-blocking UI issues before claiming M04 complete or entering formal M05.
+
+
+P7 visual stabilization checkpoint: main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed passed native workflow 47254582422 on both platforms; 23 foundation audits, 18 recessed. P7.13 technical review documented in docs/P7_CONSOLIDATED_VISUAL_REVIEW.md. Physical visual acceptance remains open. P8 major artistic redesign and P9 game-like UI/inventory redesign are deferred, separate owner-directed phases; no change to M04/M05 gameplay acceptance or balance.

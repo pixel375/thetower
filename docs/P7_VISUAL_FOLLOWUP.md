@@ -16,3 +16,6 @@ Construction UI workflow 47250374996 passed. Shared WorldLighting uses warm dire
 
 ## P7.12 foundation and grid refinement
 Lighting run 47253957846 passed. Settlement-only optional visual foundation recess identifies a broad shallow mesh at the lowest plane (at least 70% of each horizontal model dimension; 4–30% of overall height). Lower fitted model by at most .09 units, including the .03 ground-plane gap, hiding at most 30% of candidate plinth thickness; no changes to mesh scale, animation hierarchy, tile placement or tower/expedition bases. If no qualifying plinth exists, leave unchanged. Fitted visible top and tier stars account for recess. Native package audit expands to all 23 mapped structures including three staged HQ variants; verifies recess limits, requires at least one eligible model, logs which models qualify. Grid lines thinner and no longer cast shadows. This is a non-destructive presentation trial, not source remodeling; visual intersections and proportions require physical verification. P8/P9 deferred.
+
+## P7.13 technical consolidation
+Native run 47254582422 passed both platforms; 23 structure audits, 18 recessed, five unchanged. See docs/P7_CONSOLIDATED_VISUAL_REVIEW.md for validated evidence and physical review checklist. P7 technical implementation complete; visual approval remains open. P8/P9 deferred.
