@@ -347,7 +347,7 @@ Dependencies: M04.01–02. Acceptance: One playable region and expedition, small
 - [ ] Relevant regression tests, Help/UX/data validation, commit and verified readback; record remaining issues.
 - Evidence: pending.
 
-- [ ] M04 consolidated QC and acceptance: S-01/S-03: mining→unlock→fight→bank→reinvest; saves, offline production, commander and two-way progression; native builds and hands-on owner gate.
+- [x] M04 consolidated prototype QC and acceptance: S-01/S-03; owner explicitly approved foundation 2026-12-04. Remaining physical playtest, final balance and redesign tasks remain open.
 
 ### M05 — Industrial expansion
 
@@ -1130,3 +1130,7 @@ Native run [47272101159](https://github.com/pixel375/thetower/actions/runs/47272
 Each scenario had identical online/offline and cross-platform final fingerprints. Mixed generation: 11 demand seconds, zero shortage; stable blackout: 3600 demand/shortage seconds. Timings are individual observational samples; thread allocations are cumulative allocations, not retained RAM. Results support existing stall fast-forward, not a late-game FPS or sustained-active scalability claim. No timing threshold or further speculative optimization justified by these samples.
 
 **Automated M04.03 prototype scope verified; awaiting explicit owner approval.** Latest owner screenshots in P7.15 show improved lighting, grid, HQ era, construction controls and accessible expedition exit; they do not establish exact binary, controller interaction, physical save/resume, frame-time or gameplay acceptance. See docs/P7_CONSOLIDATED_VISUAL_REVIEW.md. Owner should use the existing launcher to update, check mining/building/research, powered production, tower placement and wave banking, save/quit/reopen and return, and report blockers or explicitly approve provisional M04 gameplay for M05. No demand for final art/UI approval. P8/P9 remain deferred. Final balance, physical suspend/power loss, cloud/multi-civilization and large active industry benchmarks remain tracked future work. Avoid repeated speculative prototype changes while the owner gate remains open; repair concrete defects, or proceed to M05.01 only on explicit approval.
+
+
+## M04 approval and M05.01 entry (2026-12-04)
+Owner explicitly approved the M04 prototype foundation and authorized M05 industrial expansion, retaining all outstanding improvements and redesign plans in TODO. M04 scoped milestone accepted on verified native baseline 5bb1e04a / run 47272101159 (11,862 assertions on each platform). No final art/UI, physical suspend/power-loss, cloud, balance or large-settlement performance approval inferred. M05.01 starts with isolated deterministic territory ledger reusing all eight existing neighboring preview deposits, cardinal adjacency, provisional gem/level and special victory gates, management lock, offline warning acknowledgement, immutable debit/ownership, stable hidden richness and one opportunity identity per plot. No live settlement purchase, currency spend, save/schema change, extraction multiplier, rare reward issuance or new UI yet. Next after green: durable ownership/seed migration and live settlement/placement integration, then purchase UI and beneficial event foundation. P8/P9 and every other open TODO retained.

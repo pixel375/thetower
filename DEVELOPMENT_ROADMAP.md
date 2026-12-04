@@ -1,6 +1,6 @@
 # The Tower — Development roadmap
 
-Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural specialization verified; permanent crafting open; M03 scoped combat verified; M04.01–02 scoped verification complete; M04.03 prototype acceptance IN PROGRESS, owner playtest pending. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
+Status: DEVELOPMENT AUTHORIZED — M01 COMPLETE (foundation scope); M02.01 scoped foundation complete; M02.02 scoped foundation complete; M02.03 scoped foundation complete; M02.04 scoped foundation complete; M02.05 scoped native acceptance; M02.06 native HUD verified; M02 scoped foundation ACCEPTED; M03.01 scoped battlefield foundation verified; M03.02 structural specialization verified; permanent crafting open; M03 scoped combat verified; M04.01–02 scoped verification complete; M04.03 prototype foundation ACCEPTED by owner; M05.01 industrial expansion IN PROGRESS. Baseline: [GAME_PLAN.md](GAME_PLAN.md), 204 decision IDs; see [BLUEPRINT_REVIEW.md](BLUEPRINT_REVIEW.md) for reconciliation and open gates, [TODO.md](TODO.md) for the task ledger. Last planning review: 2026-12-01.
 The approved S-02 sequence is retained; these pass subdivisions and acceptance checks are a proposed execution breakdown, not new gameplay rules. M01 foundation acceptance verified at pass 16; M02 scoped QC verified at 3e662d28; M03.01 started. No dates, staffing estimates, paid subscriptions, new hosting, public release or implementation authorization implied.
 
 ## Rules of execution
@@ -203,7 +203,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M04.03 — First playable prototype acceptance
 
-- Status: AWAITING OWNER ACCEPTANCE — scoped automated prototype acceptance verified through 5bb1e04a (47272101159; 11,862 assertions each, industrial observational benchmarks passed); owner physical playtest and explicit approval outstanding. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
+- Status: ACCEPTED (prototype foundation) — explicit owner approval 2026-12-04 after verified 5bb1e04a / 47272101159; physical and later release-quality checks remain tracked. See docs/M04_PROTOTYPE_ACCEPTANCE.md.
 - Dependencies: M04.01–02
 - Primary decision IDs: S-01, S-03, O-05, O-06
 - Deliverable and acceptance evidence: One playable region and expedition, small distinct tower/enemy roster (provisional), core Help without tutorial, readable pan/zoom/controls; native builds, diagnostic export, balance tests, owner playtest and explicit approval before expanded gameplay.
@@ -215,7 +215,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M05.01 — Land expansion, biomes and settlement events
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — isolated territory ledger and eligibility foundation; native verification pending.
 - Dependencies: M04
 - Primary decision IDs: D-03, D-04, D-11, D-12
 - Deliverable and acceptance evidence: Adjacent gem/player-level gates, special victory gates, stable seeded plots, hidden richness, beneficial events only; stable opportunity ID and offline warning seam, no actual collectible issuance; guaranteed early resources.
@@ -856,3 +856,7 @@ Native run [47272101159](https://github.com/pixel375/thetower/actions/runs/47272
 Each scenario had identical online/offline and cross-platform final fingerprints. Mixed generation: 11 demand seconds, zero shortage; stable blackout: 3600 demand/shortage seconds. Timings are individual observational samples; thread allocations are cumulative allocations, not retained RAM. Results support existing stall fast-forward, not a late-game FPS or sustained-active scalability claim. No timing threshold or further speculative optimization justified by these samples.
 
 **Automated M04.03 prototype scope verified; awaiting explicit owner approval.** Latest owner screenshots in P7.15 show improved lighting, grid, HQ era, construction controls and accessible expedition exit; they do not establish exact binary, controller interaction, physical save/resume, frame-time or gameplay acceptance. See docs/P7_CONSOLIDATED_VISUAL_REVIEW.md. Owner should use the existing launcher to update, check mining/building/research, powered production, tower placement and wave banking, save/quit/reopen and return, and report blockers or explicitly approve provisional M04 gameplay for M05. No demand for final art/UI approval. P8/P9 remain deferred. Final balance, physical suspend/power loss, cloud/multi-civilization and large active industry benchmarks remain tracked future work. Avoid repeated speculative prototype changes while the owner gate remains open; repair concrete defects, or proceed to M05.01 only on explicit approval.
+
+
+## M04 approval and M05.01 entry (2026-12-04)
+Owner explicitly approved the M04 prototype foundation and authorized M05 industrial expansion, retaining all outstanding improvements and redesign plans in TODO. M04 scoped milestone accepted on verified native baseline 5bb1e04a / run 47272101159 (11,862 assertions on each platform). No final art/UI, physical suspend/power-loss, cloud, balance or large-settlement performance approval inferred. M05.01 starts with isolated deterministic territory ledger reusing all eight existing neighboring preview deposits, cardinal adjacency, provisional gem/level and special victory gates, management lock, offline warning acknowledgement, immutable debit/ownership, stable hidden richness and one opportunity identity per plot. No live settlement purchase, currency spend, save/schema change, extraction multiplier, rare reward issuance or new UI yet. Next after green: durable ownership/seed migration and live settlement/placement integration, then purchase UI and beneficial event foundation. P8/P9 and every other open TODO retained.

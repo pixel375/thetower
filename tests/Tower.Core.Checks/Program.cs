@@ -552,6 +552,51 @@ Equal(false, previewRegion.TryClearVegetation(new(1,5)), "repeat clearing reject
 Equal(false, beforeClear == previewRegion.Fingerprint(), "clearing affects fingerprint");
 Equal((int)SettlementTerrain.Vegetation, (int)new StartingRegion().TerrainAt(new(1,5)), "other region unchanged");
 
+// M05.01 bounded immutable expansion foundation. No live currency is granted.
+var territory=TerritoryLedger.Create(123);
+Equal(8,territory.Plots.Count,"territory all existing preview plots");
+Equal(8,territory.Plots.Select(p=>p.Id).Distinct().Count(),"territory stable unique plot identities");
+Equal(1,territory.OwnedPlots.Count,"territory home only initially");
+Equal(true,territory.Owns(TerritoryLedger.Home),"territory home protected");
+Equal(true,territory.Plots.SequenceEqual(TerritoryLedger.Create(123).Plots),"territory public previews reproducible");
+foreach(var plot in territory.Plots)
+{
+    Equal(true,previewRegion.PreviewDeposits.Contains(plot.Deposit),"territory reuses existing deposits");
+    Equal(true,territory.Reveal(plot.Plot)==null,"territory hidden richness before purchase");
+}
+var eastPlot=new SettlementTile(1,0);
+var specialPlot=new SettlementTile(1,1);
+Equal((int)TerritoryPurchaseStatus.UnknownPlot,(int)territory.Check(new(int.MaxValue,int.MinValue),9,9,100),"territory invalid coordinates rejected");
+Equal((int)TerritoryPurchaseStatus.AlreadyOwned,(int)territory.Check(TerritoryLedger.Home,9,9,100),"territory cannot repurchase home");
+Equal((int)TerritoryPurchaseStatus.NotAdjacent,(int)territory.Check(specialPlot,9,9,100),"territory no diagonal jumps");
+Equal((int)TerritoryPurchaseStatus.PlayerLevel,(int)territory.Check(eastPlot,1,0,10),"territory level gate");
+Equal((int)TerritoryPurchaseStatus.InsufficientGems,(int)territory.Check(eastPlot,2,0,0),"territory gem gate");
+Equal((int)TerritoryPurchaseStatus.ManagementLocked,(int)territory.Check(eastPlot,2,0,10,true),"territory expedition management gate");
+var offlineWarning=territory.Purchase(eastPlot,2,0,10,false);
+Equal((int)TerritoryPurchaseStatus.OfflineWarningRequired,(int)offlineWarning.Status,"territory offline warning");
+Equal(10L,offlineWarning.GemsRemaining,"territory warning no spend");
+Equal(true,ReferenceEquals(territory,offlineWarning.Ledger),"territory warning no mutation");
+var eastPurchase=territory.Purchase(eastPlot,2,0,10,false,true);
+Equal((int)TerritoryPurchaseStatus.Allowed,(int)eastPurchase.Status,"territory acknowledged ordinary offline purchase");
+Equal(9L,eastPurchase.GemsRemaining,"territory exact gem debit");
+Equal(false,territory.Owns(eastPlot),"territory original ledger immutable");
+Equal(true,eastPurchase.Ledger.Owns(eastPlot),"territory new ownership");
+var revealedEast=eastPurchase.Ledger.Reveal(eastPlot)??throw new InvalidOperationException("territory reveal missing");
+Equal(true,revealedEast.RichnessPercent>=100 && revealedEast.RichnessPercent<=150,"territory provisional richness bound");
+var eastRepeat=TerritoryLedger.Create(123).Purchase(eastPlot,2,0,10,true);
+Equal(revealedEast,eastRepeat.Ledger.Reveal(eastPlot)!,"territory stable reveal across online offline acquisition");
+var duplicatePlot=eastPurchase.Ledger.Purchase(eastPlot,2,0,9,true);
+Equal((int)TerritoryPurchaseStatus.AlreadyOwned,(int)duplicatePlot.Status,"territory duplicate purchase rejected");
+Equal(9L,duplicatePlot.GemsRemaining,"territory duplicate no debit");
+Equal((int)TerritoryPurchaseStatus.ExpeditionVictory,(int)eastPurchase.Ledger.Check(specialPlot,3,0,9),"territory special visible victory gate");
+var specialPurchase=eastPurchase.Ledger.Purchase(specialPlot,3,1,9,true);
+Equal((int)TerritoryPurchaseStatus.Allowed,(int)specialPurchase.Status,"territory special purchase after victory");
+Equal(7L,specialPurchase.GemsRemaining,"territory special exact debit");
+Equal(3,specialPurchase.Ledger.OwnedPlots.Count,"territory contiguous ownership");
+Equal(false,revealedEast.OpportunityId==specialPurchase.Ledger.Reveal(specialPlot)!.OpportunityId,"territory distinct discovery opportunities");
+Equal(revealedEast,specialPurchase.Ledger.Reveal(eastPlot)!,"territory later expansion no reroll");
+Throws<ArgumentOutOfRangeException>(()=>territory.Check(eastPlot,2,0,-1),"territory negative gems rejected");
+
 // Preplaced management buildings and provisional starting inventory.
 var initialSettlement = new StartingRegion();
 foreach (var origin in new[] { StartingRegion.HeadquartersOrigin, StartingRegion.TowerResearchOrigin, StartingRegion.CommandersOrigin })
