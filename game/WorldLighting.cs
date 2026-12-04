@@ -7,14 +7,14 @@ namespace Tower.Game;
 /// WorldEnvironment nodes during transitions. No renderer change.</summary>
 internal static class WorldLighting
 {
-    private const float SunEnergy=.95f;
-    private const float AmbientEnergy=.55f;
-    private const float ShadowStrength=.72f;
+    private const float SunEnergy=.78f;
+    private const float AmbientEnergy=.22f;
+    private const float ShadowStrength=.80f;
     public static DirectionalLight3D CreateSun(float yaw)=>new()
     {
         RotationDegrees=new Vector3(-55,yaw,0),
         LightEnergy=SunEnergy,
-        LightColor=new Color("#fff5e7"),
+        LightColor=new Color("#fffaf3"),
         ShadowEnabled=true,
         ShadowOpacity=ShadowStrength
     };
@@ -22,7 +22,7 @@ internal static class WorldLighting
     {
         BackgroundMode=Godot.Environment.BGMode.ClearColor,
         AmbientLightSource=Godot.Environment.AmbientSource.Color,
-        AmbientLightColor=new Color("#e6efff"),
+        AmbientLightColor=new Color("#f2f5ff"),
         AmbientLightEnergy=AmbientEnergy,
         AmbientLightSkyContribution=0f
     };

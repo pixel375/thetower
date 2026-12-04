@@ -920,7 +920,7 @@ public partial class ExpeditionView : Control
     }
     private void PositionCamera()
     {
-        camera.Position=focus+new Vector3(0,18,28);
+        camera.Position=focus+new Vector3(0,23,28);
         camera.LookAt(focus,Vector3.Up);
         UpdateCameraFraming();
     }
