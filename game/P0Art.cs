@@ -87,6 +87,7 @@ internal static class P0Art
             button.AddThemeConstantOverride("icon_max_width",32);
         }
     }
+    private static readonly HashSet<string> environmentFitLogged=new(),settlementFitLogged=new();
     private static IEnumerable<Node> Walk(Node root)
     {
         yield return root;
@@ -109,7 +110,93 @@ internal static class P0Art
         foreach(Node child in node.GetChildren()) found|=Bounds(child,transform,ref lo,ref hi);
         return found;
     }
-    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false)
+    // Rest-pose horizontal envelope: fixed mesh corners plus the full
+    // yaw circle of the weapon attachment. Horizontal scale remains uniform.
+    private static Transform3D ModelTransform(Node node,Node3D model)
+    {
+        var local=node is Node3D spatial?spatial.Transform:Transform3D.Identity;
+        return node==model?local:ModelTransform(node.GetParent(),model)*local;
+    }
+    private static (Vector3 Scale,float Sweep) TowerFit(Node3D model,Vector3 lo,Vector3 hi,float width,float height)
+    {
+        var size=hi-lo;var center=(lo+hi)*.5f;
+        var aim=Walk(model).OfType<Node3D>().FirstOrDefault(n=>n!=model && n.Name.ToString()=="aim_pivot");
+        float sweep=Math.Max(size.X,size.Z);
+        if(aim!=null)
+        {
+            var origin=ModelTransform(aim,model).Origin;
+            float radius=0;
+            foreach(var mesh in Walk(model).OfType<MeshInstance3D>())
+            {
+                if(mesh.Mesh==null || !aim.IsAncestorOf(mesh))continue;
+                var transform=ModelTransform(mesh,model);var box=mesh.GetAabb();
+                for(int i=0;i<8;i++)
+                {
+                    var p=transform*(box.Position+new Vector3((i&1)!=0?box.Size.X:0,(i&2)!=0?box.Size.Y:0,(i&4)!=0?box.Size.Z:0));
+                    radius=Math.Max(radius,new Vector2(p.X-origin.X,p.Z-origin.Z).Length());
+                }
+            }
+            sweep=Math.Max(sweep,2*(radius+Math.Max(Math.Abs(origin.X-center.X),Math.Abs(origin.Z-center.Z))));
+        }
+        float f=Math.Min(width/sweep,height/size.Y);
+        // Provisional height emphasis; yaw is unaffected by equal X/Z scale.
+        float vertical=Math.Min(f*1.2f,height/size.Y);
+        return (new Vector3(f,vertical,f),sweep*f);
+    }
+    // Presentation dimensions only; simulation geometry remains authoritative.
+    internal static float EnemyVisualSize(string id,bool boss=false,bool mini=false)=>id switch
+    {
+        "scout"=>.72f,"guard"=>1.00f,"winged-scout"=>.74f,"swift-flier"=>.68f,
+        "mini-guardian"=>1.28f,"final-guardian"=>1.55f,
+        _=>mini?1.28f:boss?1.55f:.72f
+    };
+    private static Vector3 EnemyFitDimensions(Vector3 size,float nominal,bool flying)
+    {
+        float width=flying?nominal*2.4f:nominal;
+        float f=Math.Min(width/Math.Max(size.X,size.Z),nominal/size.Y);
+        return size*f;
+    }
+    // Presentation trial: keep horizontal fit; selectively emphasize
+    // low building profiles. Do not alter gameplay or authored hierarchy.
+    private static float SettlementHeight(string id,float fitted,float cap)
+    {
+        float target=id switch
+        {
+            "lumber" or "quarry" or "copper-mine" or "iron-mine" or "coal-mine"=>1.10f,
+            "raw-warehouse" or "crafted-warehouse" or "workshop"=>1.15f,
+            "stone-processing-plant" or "smelter" or "oil-refinery" or "manufacturing-plant"=>1.30f,
+            "oil-pump"=>1.20f,"liquid-storage-tank"=>1.05f,
+            "basic-generator" or "oil-power-plant"=>1.30f,"solar-panel-station"=>.80f,
+            "tower-research" or "commanders"=>2.20f,
+            _=>fitted
+        };
+        return Math.Min(cap,Math.Min(fitted*1.30f,Math.Max(fitted,target)));
+    }
+    // Conservative upper-structure proxy, not exact visible surface area:
+    // ignore mesh AABBs wholly in the bottom 18% of the model.
+    private static Vector2 UpperBodyExtent(Node3D model,Vector3 lo,Vector3 hi)
+    {
+        float cutoff=lo.Y+(hi.Y-lo.Y)*.18f;
+        var low=new Vector2(float.PositiveInfinity,float.PositiveInfinity);
+        var high=new Vector2(float.NegativeInfinity,float.NegativeInfinity);
+        foreach(var mesh in Walk(model).OfType<MeshInstance3D>())
+        {
+            if(mesh.Mesh==null)continue;
+            var t=ModelTransform(mesh,model);var a=mesh.GetAabb();
+            var mlo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+            var mhi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+            for(int i=0;i<8;i++)
+            {
+                var p=t*(a.Position+new Vector3((i&1)!=0?a.Size.X:0,(i&2)!=0?a.Size.Y:0,(i&4)!=0?a.Size.Z:0));
+                mlo=mlo.Min(p);mhi=mhi.Max(p);
+            }
+            if(mhi.Y<=cutoff)continue;
+            low=low.Min(new Vector2(mlo.X,mlo.Z));
+            high=high.Max(new Vector2(mhi.X,mhi.Z));
+        }
+        return low.IsFinite() && high.IsFinite()?high-low:Vector2.Zero;
+    }
+    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false,bool emphasizeHeight=false)
     {
         string key=group+"/"+id;
         Node3D? model=null;Node3D? pivot=null;
@@ -125,7 +212,21 @@ internal static class P0Art
             if(size.X<=.0001f || size.Y<=.0001f || size.Z<=.0001f) throw new FormatException("Empty bounds");
             Vector3 scale;
             if(depth>0) scale=new Vector3(width/size.X,height/size.Y,depth/size.Z);
-            else {float f=Math.Min(width/Math.Max(size.X,size.Z),height/size.Y);scale=new Vector3(f,f,f);}
+            else if(group=="tower") scale=TowerFit(model,lo,hi,width,height).Scale;
+            else {float f=Math.Min(width/Math.Max(size.X,size.Z),height/size.Y);scale=new Vector3(f,emphasizeHeight?Math.Min(f*1.15f,height/size.Y):f,f);}
+            if(group=="settlement" && depth<=0)
+            {
+                float before=size.Y*scale.Y;
+                float after=SettlementHeight(id,before,height);
+                scale.Y=after/size.Y;
+                if(settlementFitLogged.Add(id+":"+width))
+                {
+                    var body=UpperBodyExtent(model,lo,hi);
+                    float bodyX=body.X/size.X,bodyZ=body.Y/size.Z;
+                    bool review=Math.Min(bodyX,bodyZ)<.70f;
+                    GD.Print($"STRUCTURE_FIT_OK {id} before={before:F3} after={after:F3} body_x={bodyX:F3} body_z={bodyZ:F3} source_review={review}");
+                }
+            }
             // Authored settlement façades point along Blender +Y, imported
             // as Godot -Z. The fixed settlement/expedition cameras see +Z.
             // Rotate only the fitted art pivot; grid roots remain unchanged.
@@ -142,7 +243,25 @@ internal static class P0Art
             var aim=group=="tower"?Walk(model).OfType<Node3D>()
                 .FirstOrDefault(n=>n!=model && n.Name.ToString()=="aim_pivot"):null;
             if(group=="tower" && aim==null) GD.PushWarning("P0_ART missing aim_pivot "+key+"; tower remains stationary");
-            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy");
+            var muzzle=aim==null?null:Walk(aim).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="muzzle_01");
+            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy",size.Y*scale.Y,muzzle);
+            if(group=="settlement")
+            {
+                var fitted=size*scale;
+                if(!fitted.IsFinite() || fitted.X>width+.0001f || fitted.Z>width+.0001f || fitted.Y>height+.0001f)
+                    throw new FormatException("Structure fit exceeds dimensions "+id);
+                GD.Print($"SETTLEMENT_FIT {id} width={fitted.X:F3} depth={fitted.Z:F3} height={fitted.Y:F3}");
+            }
+            if(group=="tower") GD.Print($"TOWER_FIT {id} width={size.X*scale.X:F3} depth={size.Z*scale.Z:F3} height={size.Y*scale.Y:F3}");
+            if(group=="enemy") GD.Print($"ENEMY_FIT {id} width={size.X*scale.X:F3} depth={size.Z*scale.Z:F3} height={size.Y*scale.Y:F3}");
+            if(group=="environment")
+            {
+                var fitted=size*scale;
+                if(!fitted.IsFinite() || fitted.X>width+.0001f || fitted.Y>height+.0001f || fitted.Z>(depth>0?depth:width)+.0001f)
+                    throw new FormatException("Environment fit exceeds dimensions "+id);
+                if(environmentFitLogged.Add(id))
+                    GD.Print($"ENVIRONMENT_FIT_OK {id} width={fitted.X:F3} depth={fitted.Z:F3} height={fitted.Y:F3}");
+            }
             visual.State("Idle");
             if(!expansion){attached.Add(key);AttachedCount++;}
             return visual;
@@ -153,6 +272,40 @@ internal static class P0Art
             if(pivot!=null) pivot.QueueFree();else if(model!=null) model.Free();
             if(!expansion)Miss(key);return null;
         }
+    }
+    private static bool VerifyStructureFitRoster()
+    {
+        string[] p0={"hq","tower-research","commanders","lumber","quarry","copper-mine","iron-mine","raw-warehouse","crafted-warehouse","workshop"};
+        string[] expansion={"coal-mine","oil-pump","liquid-storage-tank","stone-processing-plant","smelter","oil-refinery","manufacturing-plant","basic-generator","oil-power-plant","solar-panel-station"};
+        foreach(var id in p0.Concat(expansion))
+        {
+            bool proposed=expansion.Contains(id);
+            var scene=proposed?ExpansionArt.Scene("settlement",id):Scene("settlement",id);
+            if(scene==null)return false;
+            var node=scene.Instantiate<Node3D>();
+            try
+            {
+                var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+                var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+                if(!Bounds(node,Transform3D.Identity,ref lo,ref hi))return false;
+                var size=hi-lo;
+                if(!size.IsFinite() || Math.Min(size.X,Math.Min(size.Y,size.Z))<=.0001f)return false;
+                bool landmark=id is "hq" or "tower-research" or "commanders";
+                float width=landmark?1.98f:.98f,cap=landmark?2.8f:1.75f;
+                float scale=Math.Min(width/Math.Max(size.X,size.Z),cap/size.Y);
+                float before=size.Y*scale,after=SettlementHeight(id,before,cap);
+                var body=UpperBodyExtent(node,lo,hi);
+                float bodyX=body.X/size.X,bodyZ=body.Y/size.Z;
+                bool review=Math.Min(bodyX,bodyZ)<.70f;
+                bool ok=body.IsFinite() && bodyX>=0 && bodyZ>=0 && bodyX<=1.0001f && bodyZ<=1.0001f &&
+                    after>=before-.0001f && after<=Math.Min(cap,before*1.30f)+.0001f &&
+                    size.X*scale<=width+.0001f && size.Z*scale<=width+.0001f;
+                GD.Print($"STRUCTURE_FIT_VERIFY {id} before={before:F3} after={after:F3} body_x={bodyX:F3} body_z={bodyZ:F3} source_review={review} ok={ok}");
+                if(!ok)return false;
+            }
+            finally{node.Free();}
+        }
+        return true;
     }
     public static bool VerifyPackage()
     {
@@ -168,8 +321,42 @@ internal static class P0Art
             bool ok=Walk(node).OfType<MeshInstance3D>().Any();
             foreach(var clip in pair.Value.GetProperty("clips").EnumerateArray())
             {clips++;ok &= players.Any(p=>p.HasAnimation(clip.GetString()!));}
-            node.Free();if(!ok){GD.PushError("P0_ART clip or mesh missing "+pair.Key);return false;}
+            if(parts[0]=="tower")
+            {
+                var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+                var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+                if(!Bounds(node,Transform3D.Identity,ref lo,ref hi))ok=false;
+                else
+                {
+                    var fit=TowerFit(node,lo,hi,1.1f,1.9f);
+                    var size=hi-lo;
+                    ok &= fit.Sweep<=1.1001f && size.Y*fit.Scale.Y<=1.9001f && fit.Scale.X>0 && fit.Scale.Y>0 && fit.Scale.X==fit.Scale.Z;
+                    var socketAim=Walk(node).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="aim_pivot");
+                    var socket=socketAim==null?null:Walk(socketAim).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="muzzle_01");
+                    bool socketOk=socket!=null && socketAim!=null && socketAim.IsAncestorOf(socket) && ModelTransform(socket,node).Origin.IsFinite();
+                    ok &= socketOk;
+                    GD.Print($"MUZZLE_SOCKET_VERIFY {parts[1]} ok={socketOk}");
+                    GD.Print($"TOWER_FIT_VERIFY {parts[1]} sweep={fit.Sweep:F3} height={size.Y*fit.Scale.Y:F3} ok={ok}");
+                }
+            }
+            if(parts[0]=="enemy")
+            {
+                var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+                var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+                if(!Bounds(node,Transform3D.Identity,ref lo,ref hi))ok=false;
+                else
+                {
+                    float nominal=EnemyVisualSize(parts[1]);
+                    bool flying=parts[1] is "winged-scout" or "swift-flier";
+                    var dimensions=EnemyFitDimensions(hi-lo,nominal,flying);
+                    ok &= dimensions.IsFinite() && dimensions.X>0 && dimensions.Y>0 && dimensions.Z>0 &&
+                        Math.Max(dimensions.X,dimensions.Z)<=nominal*(flying?2.4f:1f)+.0001f && dimensions.Y<=nominal+.0001f;
+                    GD.Print($"ENEMY_FIT_VERIFY {parts[1]} width={dimensions.X:F3} depth={dimensions.Z:F3} height={dimensions.Y:F3} ok={ok}");
+                }
+            }
+            node.Free();if(!ok){GD.PushError("P0_ART clip, mesh or fit invalid "+pair.Key);return false;}
         }
+        if(!VerifyStructureFitRoster()) { GD.PushError("Structure fit roster invalid");return false; }
         foreach(var effect in manifest.GetProperty("effects").EnumerateArray())
             if(Effect(effect.GetProperty("id").GetString()!) is not Texture2D tex || tex.GetWidth()!=64 || tex.GetHeight()!=64) return false;
         GD.Print($"P0_GAME_PACKAGE_OK generation={Generation} models=33 icons=33 effects=8 clips={clips}");
@@ -188,13 +375,16 @@ internal static class P0Art
 internal sealed class P0Visual
 {
     public Node3D Pivot {get;}
+    public float FittedHeight {get;}
     private readonly AnimationPlayer[] players;
     private readonly Node3D? aim;
+    private readonly Node3D? muzzle;
+    public Vector3? MuzzleWorldPosition=>muzzle!=null && GodotObject.IsInstanceValid(muzzle) && muzzle.IsInsideTree() && muzzle.GlobalPosition.IsFinite()?muzzle.GlobalPosition:null;
     private readonly Vector3 restRotation;
     private string state="Idle";
-    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false)
+    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false,float fittedHeight=0,Node3D? muzzleNode=null)
     {
-        Pivot=pivot;this.players=players;aim=rotateWhole?pivot:aimNode;
+        Pivot=pivot;FittedHeight=fittedHeight;this.players=players;aim=rotateWhole?pivot:aimNode;muzzle=muzzleNode;
         restRotation=aim?.Rotation??Vector3.Zero;
         foreach(var player in players) player.AnimationFinished+=_=>Play(player,state);
     }

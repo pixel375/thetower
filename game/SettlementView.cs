@@ -133,7 +133,7 @@ public partial class SettlementView : Node3D
             "copper-mine" => new Color("#c27b43"), "raw-warehouse" => new Color("#8b7558"),
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
-        if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.94f,1.4f,
+        if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.98f,1.75f,
             expansion:SettlementSession.Definition(building.TypeId).IsGenerator || building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant") is P0Visual art)
             buildingArt[building.Id]=art;
         else
@@ -142,7 +142,8 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
         }
-        buildingStars.Add(building.Id,TierStars.Create(root,1.65f,building.PurchasedNodes));
+        float starHeight=buildingArt.TryGetValue(building.Id,out var fitted)?fitted.FittedHeight+.25f:1.65f;
+        buildingStars.Add(building.Id,TierStars.Create(root,starHeight,building.PurchasedNodes));
     }
     public UpgradeResult UpgradeSelected()
     {
@@ -239,29 +240,29 @@ public partial class SettlementView : Node3D
                 {
                     case SettlementTerrain.Vegetation: vegetation.Add(new(x, z), Tree(pos)); break;
                     case SettlementTerrain.Rock:
-                        if(P0Art.Attach(this,"environment","rock",pos,.84f,.65f)==null)
-                            Box(pos + new Vector3(0, .32f, 0), new Vector3(.84f, .65f, .84f), new Color("#66716e")); break;
+                        if(P0Art.Attach(this,"environment","rock",pos,.94f,.85f,emphasizeHeight:true)==null)
+                            Box(pos + new Vector3(0, .425f, 0), new Vector3(.94f, .85f, .94f), new Color("#66716e")); break;
                 }
             }
         foreach (var deposit in region.PreviewDeposits)
         {
             var p = new Vector3(deposit.Tile.X + .5f, 0, deposit.Tile.Z + .5f);
             Box(p + new Vector3(0, .045f, 0), new Vector3(.94f, .08f, .94f), new Color("#304f3d"));
-            if(P0Art.Attach(this,"environment",deposit.ResourceId,p,.88f,1.15f,
-                expansion:deposit.ResourceId is "coal" or "oil")==null)
+            if(P0Art.Attach(this,"environment",deposit.ResourceId,p+new Vector3(0,.085f,0),.96f,1.45f,
+                expansion:deposit.ResourceId is "coal" or "oil",emphasizeHeight:true)==null)
             {
-            if (deposit.ResourceId == "wood") Tree(p);
+            if (deposit.ResourceId == "wood") Tree(p+new Vector3(0,.085f,0));
             else
             {
                 var color = deposit.ResourceId switch { "copper" => new Color("#c27b43"), "iron" => new Color("#858fa0"), "coal"=>new Color("#343a42"), "oil"=>new Color("#242b28"), _ => new Color("#a5a69c") };
-                Box(p + new Vector3(-.12f, .26f, 0), new Vector3(.55f, .48f, .65f), color);
-                Box(p + new Vector3(.23f, .15f, .2f), new Vector3(.32f, .27f, .35f), color);
+                Box(p + new Vector3(-.12f, .39f, 0), new Vector3(.65f, .60f, .75f), color);
+                Box(p + new Vector3(.23f, .265f, .2f), new Vector3(.38f, .36f, .42f), color);
             }
             }
             RenderedDeposits++;
         }
         // HQ covers the same 2x2 cells reserved in the pure world model.
-        if(P0Art.Attach(this,"settlement","hq",new Vector3(8,0,8),1.96f,2.2f)==null)
+        if(P0Art.Attach(this,"settlement","hq",new Vector3(8,0,8),1.98f,2.8f)==null)
         {
         Box(new Vector3(8, .18f, 8), new Vector3(1.96f, .36f, 1.96f), new Color("#37495c"));
         Box(new Vector3(8, .95f, 8), new Vector3(1.5f, 1.2f, 1.5f), new Color("#c3b49a"));
@@ -292,7 +293,7 @@ public partial class SettlementView : Node3D
     private void DrawCenter(SettlementTile origin, Color color, bool research)
     {
         var p = new Vector3(origin.X + 1, 0, origin.Z + 1);
-        if(P0Art.Attach(this,"settlement",research?"tower-research":"commanders",p,1.96f,2.2f)==null)
+        if(P0Art.Attach(this,"settlement",research?"tower-research":"commanders",p,1.98f,2.8f)==null)
         {
         Box(p + new Vector3(0, .15f, 0), new Vector3(1.96f, .3f, 1.96f), new Color("#384955"));
         Box(p + new Vector3(0, .7f, 0), new Vector3(1.65f, .9f, 1.55f), new Color("#b3b9ae"));
@@ -479,7 +480,7 @@ public partial class SettlementView : Node3D
     {
         var tree = new Node3D { Position = position };
         AddChild(tree);
-        if(P0Art.Attach(tree,"environment","vegetation",Vector3.Zero,.86f,1.35f)!=null) return tree;
+        if(P0Art.Attach(tree,"environment","vegetation",Vector3.Zero,.94f,1.65f,emphasizeHeight:true)!=null) return tree;
         var trunk = new MeshInstance3D
         {
             Mesh = treeTrunkMesh,

@@ -220,7 +220,7 @@ public partial class ExpeditionView : Control
         }
         Box(terrain, ToWorld(points[0])+new Vector3(0,.4f,0),new(1.3f,.8f,1.6f),new Color("#795b48"));
         var end = ToWorld(points[^1]);
-        if(P0Art.Attach(terrain,"settlement","hq",end,2.3f,2.1f)==null)
+        if(P0Art.Attach(terrain,"settlement","hq",end,2.3f,2.8f)==null)
         {
         Box(terrain,end+new Vector3(0,.25f,0),new(2.3f,.5f,2.3f),new Color("#344a59"));
         Box(terrain,end+new Vector3(0,1,0),new(1.8f,1.5f,1.8f),new Color("#aab6b7"));
@@ -229,7 +229,7 @@ public partial class ExpeditionView : Control
         foreach(var obstacle in Run.Plan.Obstacles)
         {
             float height=obstacle.Height/1000f, width=obstacle.HalfWidth*2/1000f;
-            if(P0Art.Attach(terrain,"environment","rock",ToWorld(obstacle.Center),width,height)==null)
+            if(P0Art.Attach(terrain,"environment","rock",ToWorld(obstacle.Center),width,height,width)==null)
                 Box(terrain,ToWorld(obstacle.Center)+new Vector3(0,height*.5f,0),new(width,height,width),new Color("#778078"));
             RenderedObstacles++;
         }
@@ -519,7 +519,7 @@ public partial class ExpeditionView : Control
             var root = new Node3D { Position = ToWorld(tower.Position) };
             terrain.AddChild(root);
             towerNodes.Add(tower.Id, root);
-            if(P0Art.Attach(root,"tower",tower.TypeId,Vector3.Zero,1.1f,1.5f) is P0Visual art)
+            if(P0Art.Attach(root,"tower",tower.TypeId,Vector3.Zero,1.1f,1.9f) is P0Visual art)
             {
                 towerArt[tower.Id]=art;art.Speed(Run.Speed);
             }
@@ -556,7 +556,8 @@ public partial class ExpeditionView : Control
             }
             towerArt[tower.Id]=new P0Visual(root,Array.Empty<AnimationPlayer>(),aim);
             }
-        towerStars.Add(tower.Id,TierStars.Create(root,1.8f,TierStars.TowerTier(tower.Tiers)));
+        float starHeight=towerArt[tower.Id].FittedHeight>0?towerArt[tower.Id].FittedHeight+.30f:1.8f;
+        towerStars.Add(tower.Id,TierStars.Create(root,starHeight,TierStars.TowerTier(tower.Tiers)));
     }
 
     public void InspectTower(BattlefieldPoint point)
@@ -910,7 +911,18 @@ public partial class ExpeditionView : Control
             if(delta.LengthSquared()<.0001f) continue;
             var tower=Run.Towers.FirstOrDefault(t=>t.Position==shot.Origin);
             var style=P0Art.Shot(tower?.TypeId??"starter-projectile");
-            if(tower!=null && towerArt.TryGetValue(tower.Id,out var art)) art.Attack(delta);
+            if(tower!=null && towerArt.TryGetValue(tower.Id,out var art))
+            {
+                // Simulation shot coordinates remain untouched. Aim from the
+                // original gameplay origin, then use the authored visual socket.
+                art.Attack(delta);
+                if(art.MuzzleWorldPosition is Vector3 muzzle)
+                {
+                    // Tracers are children of terrain, so use its local space.
+                    var origin=terrain.ToLocal(muzzle);
+                    if((b-origin).LengthSquared()>=.0001f){a=origin;delta=b-a;}
+                }
+            }
             var tracer=shotTracers[index];
             tracer.MaterialOverride=VisualMaterial(style.Color,true);
             tracer.Position=(a+b)*.5f;
@@ -1102,7 +1114,7 @@ public partial class ExpeditionView : Control
             {
                 var root=new Node3D();
                 terrain.AddChild(root);
-                float size=def.IsBoss?1.15f:enemy.TypeId=="guard"?.82f:.55f;
+                float size=P0Art.EnemyVisualSize(enemy.TypeId,def.IsBoss,def.MiniBoss);
                 var color=def.IsBoss?new Color("#9d5161"):enemy.TypeId=="guard"?new Color("#b67b48"):new Color("#c76350");
                 var model=P0Art.Attach(root,"enemy",enemy.TypeId,new Vector3(0,.06f,0),def.Movement==EnemyMovement.Ground?size:size*2.4f,size);
                 if(model!=null)
@@ -1115,13 +1127,14 @@ public partial class ExpeditionView : Control
                 if(def.Movement!=EnemyMovement.Ground)
                     Box(root,new(0,size*.5f,0),new(size*2.7f,.12f,size*.7f),def.Movement==EnemyMovement.Flying?new Color("#6f9fa8"):new Color("#b28ad0"));
                 }
-                Box(root,new(0,size+.2f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
-                var bar=Box(root,new(0,size+.25f,0),new(1.1f,.05f,.14f),new Color("#94d080"));
+                float artTop=model!=null?model.FittedHeight+.06f:size+.06f;
+                Box(root,new(0,artTop+.14f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
+                var bar=Box(root,new(0,artTop+.19f,0),new(1.1f,.05f,.14f),new Color("#94d080"));
                 MeshInstance3D? shieldBar = null;
                 if(def.Shield>0)
                 {
-                    Box(root,new(0,size+.35f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
-                    shieldBar=Box(root,new(0,size+.4f,0),new(1.1f,.05f,.14f),new Color("#79b9df"));
+                    Box(root,new(0,artTop+.29f,0),new(1.15f,.07f,.18f),new Color("#30382f"));
+                    shieldBar=Box(root,new(0,artTop+.34f,0),new(1.1f,.05f,.14f),new Color("#79b9df"));
                 }
                 if(def.Armor>0 && model==null)
                     Box(root,new(0,size*.5f+.06f,0),new(size+.12f,.2f,size+.12f),new Color("#7b858b"));
@@ -1154,9 +1167,10 @@ public partial class ExpeditionView : Control
         {
             if(!active) return;
             string symbol=kind==StatusKind.Burn?"burn":kind==StatusKind.Poison?"poison":"slow";
+            float top=enemies[id].HealthBar.Position.Y+.40f;
             marker=P0Art.Effect(symbol) is Texture2D texture
-                ?FeedbackSprite(root,texture,new Vector3(offset,1.8f,0),.0045f)
-                :Box(root,new(offset,1.8f,0),new(.18f,.18f,.18f),color,true);
+                ?FeedbackSprite(root,texture,new Vector3(offset,top,0),.0045f)
+                :Box(root,new(offset,top,0),new(.18f,.18f,.18f),color,true);
             effectMarkers.Add(key,marker);
         }
         marker.Visible=active;
