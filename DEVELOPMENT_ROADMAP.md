@@ -215,7 +215,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M05.01 — Land expansion, biomes and settlement events
 
-- Status: IN PROGRESS — isolated territory ledger and eligibility foundation; native verification pending.
+- Status: VERIFIED — scoped territory/event prototype; run 47385264661. Broader world generation, trusted discovery, final balancing and physical visual review remain open.
 - Dependencies: M04
 - Primary decision IDs: D-03, D-04, D-11, D-12
 - Deliverable and acceptance evidence: Adjacent gem/player-level gates, special victory gates, stable seeded plots, hidden richness, beneficial events only; stable opportunity ID and offline warning seam, no actual collectible issuance; guaranteed early resources.
@@ -223,7 +223,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M05.02 — Expanded manufacturing chains and facility upgrades
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — compiled dependency tree and catalog audit; native verification pending.
 - Dependencies: M04; M05.01
 - Primary decision IDs: G-10, G-11
 - Deliverable and acceptance evidence: Raw→refined→components with HQ-only availability and purchased node effects, dependency inspection; no unreachable ingredients or duplicate displayed-level bonus.
@@ -908,3 +908,7 @@ Run 47383693921 on c0fa8c40 passed both platforms, 38,429 SteamOS core assertion
 
 ## M05.01 pass 14 — QC fixture correction and core abort containment
 Run 47384776667 failed at the same assertion on Windows (exit 1) and SteamOS (exit 134/SIGABRT), before the native Godot phase: combined twenty-second iron yield expected seven, actual six. Starting iron capacity is six; ordinary extraction correctly capped output. Fix independent earned campaign fixture by purchasing a raw warehouse with normal materials before the event, assert capacity 18 and adequate headroom, retain exact 7 units plus 56 hundredths and subsequent full-storage assertion. No production rule or balancing change. Linux core checks now inherit zero soft/hard core limits and disabled .NET minidump generation, just like native QA, with a logged core limit. Preserve failing exit codes and all assertions; no retries, no deletion of host dump files, no test suppression. Runner completed cleanup and uploaded logs; owner's separately reported host service crash is unverified by CI logs. Earlier native finalizer crash not conclusively resolved. Native validation pending. Hold M05.02 until green. All outstanding TODOs retained.
+
+
+## M05.02 pass 1 — scoped M05.01 closure and industrial dependency audit
+Run 47385264661 on 0f661f57 passed both native platforms, 38,460 SteamOS core assertions, TOWER_M05_TERRITORY_EVENT_QC_OK, core dump limit 0, forced-termination recovery and clean runner cleanup. Scoped M05.01 prototype acceptance: territory, placement, purchase warning, stable richness, blended existing biomes, beneficial events, durable offline parity and native HUD. No broader world generation, physical visual/controller approval, final costs or trusted discovery issuance inferred. Enter M05.02 under existing owner approval. Current 17 facilities, six extraction types, eight recipes, 14 non-expedition materials and existing two purchased nodes are provisional. Add read-only compiled dependency tree for all ordinary materials: explicit producer, per-batch quantities, work, power, HQ minimum, raw leaves, cycle detection, unknown/zero/nonindustrial source rejection. One producer per material is current catalog assumption, not permanent design. Tests validate full catalog and gear/fuel chains and construction ingredient sources; no new recipe, economy, save or UI changes. This is a recipe graph audit, not proof of construction/power/storage reachability; next validate whole-chain buildability then expose contextual dependency inspection and purchased node effects. G-10 efficiency research and final G-11 unlock progression remain open. Native validation pending, retain runner diagnostics and all outstanding TODOs.

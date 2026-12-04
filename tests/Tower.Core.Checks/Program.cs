@@ -937,6 +937,36 @@ Equal(6,authoredRecipe.Work,"unchanged work requirement");
 Equal("plank",authoredRecipe.Output.ResourceId,"unchanged target material");
 Equal(1L,authoredRecipe.Output.Quantity,"one output unit per completed batch");
 Equal(8,SettlementManufacturing.Recipes.Count,"eight compiled recipes enabled");
+var dependencyCatalog=IndustrialDependencies.InspectCatalog();
+Equal(14,dependencyCatalog.Count,"industrial dependency all non-expedition materials");
+Equal(14,dependencyCatalog.Select(d=>d.MaterialId).Distinct().Count(),"industrial dependency unique materials");
+var gearDependency=IndustrialDependencies.Inspect("gears");
+Equal("manufacturing-plant",gearDependency.FacilityId,"industrial gears producer");
+Equal("make-gears",gearDependency.RecipeId!,"industrial gears recipe");
+Equal(40L,gearDependency.RequiredPower,"industrial gears power visible");
+Equal(12,gearDependency.Work,"industrial gears authored work");
+var plateDependency=gearDependency.Inputs.Single();
+Equal("iron-plate",plateDependency.MaterialId,"industrial gears input");
+Equal(1L,plateDependency.Quantity,"industrial gear input quantity");
+var ingotDependency=plateDependency.Inputs.Single();
+Equal("iron-ingot",ingotDependency.MaterialId,"industrial plates input");
+Equal("smelter",ingotDependency.FacilityId,"industrial ingot producer");
+Equal(2,ingotDependency.Inputs.Count,"industrial smelter multiple inputs");
+Equal(2L,ingotDependency.Inputs.Single(i=>i.MaterialId=="iron").Quantity,"industrial iron quantity");
+Equal(1L,ingotDependency.Inputs.Single(i=>i.MaterialId=="coal").Quantity,"industrial coal quantity");
+Equal("iron-mine",ingotDependency.Inputs.Single(i=>i.MaterialId=="iron").FacilityId,"industrial iron source");
+Equal("coal-mine",ingotDependency.Inputs.Single(i=>i.MaterialId=="coal").FacilityId,"industrial coal source");
+Equal(0,ingotDependency.Inputs.Sum(i=>i.Inputs.Count),"industrial extraction terminal");
+var fuelDependency=IndustrialDependencies.Inspect("refined-fuel");
+Equal("oil-pump",fuelDependency.Inputs.Single().FacilityId,"industrial fuel source");
+Equal(2L,fuelDependency.Inputs.Single().Quantity,"industrial fuel raw input");
+Throws<ArgumentException>(()=>IndustrialDependencies.Inspect("gold"),"industrial no gold source");
+Throws<ArgumentException>(()=>IndustrialDependencies.Inspect("missing"),"industrial unknown material");
+Throws<ArgumentOutOfRangeException>(()=>IndustrialDependencies.Inspect("wood",0),"industrial positive quantities");
+foreach(var def in SettlementSession.Definitions)
+    foreach(var cost in def.Costs)
+        Equal(true,dependencyCatalog.Any(d=>d.MaterialId==cost.ResourceId),"industrial construction material source "+def.Id);
+
 Equal(true,SettlementManufacturing.FindRecipe("lumber-mill")==null,"proposal art does not activate manufacturing");
 Equal(2,SettlementManufacturing.EligibleRecipes("smelter",1).Count,"two eligible smelter recipes");
 Equal(true,SettlementManufacturing.FindRecipe("workshop","smelt-iron")==null,"recipe cannot cross facility types");
