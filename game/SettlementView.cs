@@ -138,7 +138,7 @@ public partial class SettlementView : Node3D
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
         if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.98f,1.75f,
-            expansion:SettlementSession.Definition(building.TypeId).IsGenerator || building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant") is P0Visual art)
+            expansion:SettlementSession.Definition(building.TypeId).IsGenerator || building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant",recessFoundation:true) is P0Visual art)
             buildingArt[building.Id]=art;
         else
         {
@@ -234,8 +234,8 @@ public partial class SettlementView : Node3D
         var line = new Color("#688653");
         for (int i = 0; i <= StartingRegion.PlotSize; i++)
         {
-            Box(new Vector3(i, .005f, 8), new Vector3(.025f, .025f, 16), line);
-            Box(new Vector3(8, .005f, i), new Vector3(16, .025f, .025f), line);
+            Box(new Vector3(i, -.012f, 8), new Vector3(.014f, .012f, 16), line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            Box(new Vector3(8, -.011f, i), new Vector3(16, .012f, .014f), line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         }
         for (int z = -StartingRegion.PlotSize; z < 2 * StartingRegion.PlotSize; z++)
             for (int x = -StartingRegion.PlotSize; x < 2 * StartingRegion.PlotSize; x++)
@@ -300,8 +300,8 @@ public partial class SettlementView : Node3D
         var root=new Node3D {Position=new Vector3(8,0,8)};
         AddChild(root);
         headquartersArtRoot=root;headquartersArtTier=tier;
-        P0Visual? art=tier==1?null:P0Art.Attach(root,"settlement",$"hq-t{tier}",Vector3.Zero,1.98f,2.8f,expansion:true);
-        art??=P0Art.Attach(root,"settlement","hq",Vector3.Zero,1.98f,2.8f);
+        P0Visual? art=tier==1?null:P0Art.Attach(root,"settlement",$"hq-t{tier}",Vector3.Zero,1.98f,2.8f,expansion:true,recessFoundation:true);
+        art??=P0Art.Attach(root,"settlement","hq",Vector3.Zero,1.98f,2.8f,recessFoundation:true);
         if(art==null)
         {
             Box(new Vector3(0,.18f,0),new Vector3(1.96f,.36f,1.96f),new Color("#37495c"),root);
@@ -313,7 +313,7 @@ public partial class SettlementView : Node3D
     private void DrawCenter(SettlementTile origin, Color color, bool research)
     {
         var p = new Vector3(origin.X + 1, 0, origin.Z + 1);
-        if(P0Art.Attach(this,"settlement",research?"tower-research":"commanders",p,1.98f,2.8f)==null)
+        if(P0Art.Attach(this,"settlement",research?"tower-research":"commanders",p,1.98f,2.8f,recessFoundation:true)==null)
         {
         Box(p + new Vector3(0, .15f, 0), new Vector3(1.96f, .3f, 1.96f), new Color("#384955"));
         Box(p + new Vector3(0, .7f, 0), new Vector3(1.65f, .9f, 1.55f), new Color("#b3b9ae"));

@@ -103,7 +103,7 @@ internal static class P0Art
             button.AddThemeConstantOverride("icon_max_width",32);
         }
     }
-    private static readonly HashSet<string> environmentFitLogged=new(),settlementFitLogged=new();
+    private static readonly HashSet<string> environmentFitLogged=new(),settlementFitLogged=new(),foundationFitLogged=new();
     private static IEnumerable<Node> Walk(Node root)
     {
         yield return root;
@@ -212,7 +212,39 @@ internal static class P0Art
         }
         return low.IsFinite() && high.IsFinite()?high-low:Vector2.Zero;
     }
-    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false,bool emphasizeHeight=false)
+    // Visual-only foundation recess for the settlement. Only consider a
+    // broad, shallow mesh touching the original lowest plane; never infer
+    // a base from a narrow support or from the complete building bounds.
+    private static float FoundationThickness(Node3D model,Vector3 lo,Vector3 hi)
+    {
+        var size=hi-lo;
+        float thickness=0f;
+        foreach(var mesh in Walk(model).OfType<MeshInstance3D>())
+        {
+            if(mesh.Mesh==null)continue;
+            var transform=ModelTransform(mesh,model);
+            var box=mesh.GetAabb();
+            var low=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+            var high=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+            for(int i=0;i<8;i++)
+            {
+                var point=transform*(box.Position+new Vector3((i&1)!=0?box.Size.X:0,(i&2)!=0?box.Size.Y:0,(i&4)!=0?box.Size.Z:0));
+                low=low.Min(point);high=high.Max(point);
+            }
+            var extent=high-low;
+            if(low.Y<=lo.Y+size.Y*.02f && extent.Y>=size.Y*.04f && extent.Y<=size.Y*.30f &&
+                extent.X>=size.X*.70f && extent.Z>=size.Z*.70f)
+                thickness=Math.Max(thickness,extent.Y);
+        }
+        return thickness;
+    }
+    private static float FoundationRecess(float fittedThickness)
+    {
+        // Ground top is -.03 in the current settlement. At most .06 is
+        // hidden below it, and at least 70% of a qualifying plinth remains.
+        return fittedThickness>0?Math.Min(.09f,.03f+fittedThickness*.30f):0f;
+    }
+    public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false,bool emphasizeHeight=false,bool recessFoundation=false)
     {
         string key=group+"/"+id;
         Node3D? model=null;Node3D? pivot=null;
@@ -252,7 +284,15 @@ internal static class P0Art
                 BuildingFacingChecks++;
                 if((-pivot.Transform.Basis.Z).Dot(Vector3.Back)<.999f) BuildingFacingFailures++;
             }
-            var fit=new Node3D {Scale=scale,Position=new Vector3(-(lo.X+hi.X)*.5f*scale.X,-lo.Y*scale.Y,-(lo.Z+hi.Z)*.5f*scale.Z)};
+            float recess=0f;
+            if(group=="settlement" && recessFoundation)
+            {
+                float thickness=FoundationThickness(model,lo,hi)*scale.Y;
+                recess=FoundationRecess(thickness);
+                if(foundationFitLogged.Add(id))
+                    GD.Print($"FOUNDATION_FIT {id} thickness={thickness:F3} recess={recess:F3}");
+            }
+            var fit=new Node3D {Scale=scale,Position=new Vector3(-(lo.X+hi.X)*.5f*scale.X,-lo.Y*scale.Y-recess,-(lo.Z+hi.Z)*.5f*scale.Z)};
             pivot.AddChild(fit);fit.AddChild(model);parent.AddChild(pivot);
             // Only the weapon attachment may turn. Never fall back to yawing
             // the imported tower root when an authored aim socket is missing.
@@ -260,7 +300,7 @@ internal static class P0Art
                 .FirstOrDefault(n=>n!=model && n.Name.ToString()=="aim_pivot"):null;
             if(group=="tower" && aim==null) GD.PushWarning("P0_ART missing aim_pivot "+key+"; tower remains stationary");
             var muzzle=aim==null?null:Walk(aim).OfType<Node3D>().FirstOrDefault(n=>n.Name.ToString()=="muzzle_01");
-            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy",size.Y*scale.Y,muzzle);
+            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy",size.Y*scale.Y-recess,muzzle);
             if(group=="settlement")
             {
                 var fitted=size*scale;
@@ -292,7 +332,8 @@ internal static class P0Art
     private static bool VerifyStructureFitRoster()
     {
         string[] p0={"hq","tower-research","commanders","lumber","quarry","copper-mine","iron-mine","raw-warehouse","crafted-warehouse","workshop"};
-        string[] expansion={"coal-mine","oil-pump","liquid-storage-tank","stone-processing-plant","smelter","oil-refinery","manufacturing-plant","basic-generator","oil-power-plant","solar-panel-station"};
+        string[] expansion={"coal-mine","oil-pump","liquid-storage-tank","stone-processing-plant","smelter","oil-refinery","manufacturing-plant","basic-generator","oil-power-plant","solar-panel-station","hq-t2","hq-t3","hq-t4"};
+        int recessed=0;
         foreach(var id in p0.Concat(expansion))
         {
             bool proposed=expansion.Contains(id);
@@ -306,7 +347,7 @@ internal static class P0Art
                 if(!Bounds(node,Transform3D.Identity,ref lo,ref hi))return false;
                 var size=hi-lo;
                 if(!size.IsFinite() || Math.Min(size.X,Math.Min(size.Y,size.Z))<=.0001f)return false;
-                bool landmark=id is "hq" or "tower-research" or "commanders";
+                bool landmark=id is "hq" or "tower-research" or "commanders" or "hq-t2" or "hq-t3" or "hq-t4";
                 float width=landmark?1.98f:.98f,cap=landmark?2.8f:1.75f;
                 float scale=Math.Min(width/Math.Max(size.X,size.Z),cap/size.Y);
                 float before=size.Y*scale,after=SettlementHeight(id,before,cap);
@@ -316,12 +357,20 @@ internal static class P0Art
                 bool ok=body.IsFinite() && bodyX>=0 && bodyZ>=0 && bodyX<=1.0001f && bodyZ<=1.0001f &&
                     after>=before-.0001f && after<=Math.Min(cap,before*1.30f)+.0001f &&
                     size.X*scale<=width+.0001f && size.Z*scale<=width+.0001f;
+                float thickness=FoundationThickness(node,lo,hi)*after/size.Y;
+                float recess=FoundationRecess(thickness);
+                ok &= float.IsFinite(recess) && recess>=0 && recess<=.0901f &&
+                    Math.Max(0,recess-.03f)<=thickness*.30f+.0001f &&
+                    after-recess>0;
+                if(recess>0)recessed++;
+                GD.Print($"FOUNDATION_VERIFY {id} thickness={thickness:F3} recess={recess:F3} ok={ok}");
                 GD.Print($"STRUCTURE_FIT_VERIFY {id} before={before:F3} after={after:F3} body_x={bodyX:F3} body_z={bodyZ:F3} source_review={review} ok={ok}");
                 if(!ok)return false;
             }
             finally{node.Free();}
         }
-        return true;
+        GD.Print($"FOUNDATION_AUDIT models=23 recessed={recessed}");
+        return recessed>0;
     }
     public static bool VerifyPackage()
     {
