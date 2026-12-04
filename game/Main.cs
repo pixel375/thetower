@@ -866,7 +866,7 @@ public partial class Main : Control
         PopulateCategory(0);
         world.InventoryChanged += RefreshStock;
         build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
-        world.TileSelected += (_, result) =>
+        void OnTileSelected(SettlementTile _,PlacementResult result)
         {
             center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
                 world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || TerritoryContext();
@@ -903,7 +903,8 @@ public partial class Main : Control
                 Tower.Core.PlacementResult.NeedsClearing => Tr("settlement.vegetation"),
                 _ => Tr("settlement.outside")
             };
-        };
+        }
+        world.TileSelected += OnTileSelected;
         var reset = new Button { Text = Tr("settlement.reset_camera") };
         reset.Pressed += world.ResetCamera;
         column.AddChild(reset);
@@ -2237,6 +2238,90 @@ public partial class Main : Control
                 productionChoice.Selected==(int)ProductionMode.Paused;
             if(!recipeUiOk){GD.PushError("Manufacturing recipe draft/apply/reselection smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_MANUFACTURING_RECIPE_UI_OK");
+            // Final isolated native purchase witness. Earn the same real T1
+            // victory as the deterministic campaign checks, without grants.
+            // Replace the disposable smoke world only after all earlier tests.
+            {
+                var landBuyer=new SettlementSession();
+                bool landOk=landBuyer.TryBuild("lumber",new(4,3))==BuildResult.Allowed &&
+                    landBuyer.TryBuild("quarry",new(13,3))==BuildResult.Allowed;
+                var seedBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory seed expedition refused.");
+                for(int i=0;i<2;i++)
+                {
+                    landOk &= seedBattle.StartWave();
+                    seedBattle.AdvanceHost(System.TimeSpan.FromSeconds(30));
+                    landOk &= landBuyer.SyncExpeditionRewards();
+                }
+                seedBattle.Withdraw();landOk &= landBuyer.FinishExpedition();
+                for(int branch=0;branch<2;branch++)
+                {
+                    landBuyer.AdvanceOffline(30);
+                    landOk &= landBuyer.TryResearchStarter(branch)==UpgradeResult.Allowed;
+                }
+                landBuyer.AdvanceOffline(30);
+                landOk &= landBuyer.TryUpgradeHeadquarters()==UpgradeResult.Allowed;
+                foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+                    HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+                    HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+                {
+                    landBuyer.AdvanceOffline(30);
+                    landOk &= landBuyer.TryUpgradeCombat(attribute)==UpgradeResult.Allowed;
+                }
+                var landBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory earning expedition refused.");
+                var positions=new BattlefieldPoint[]{new(2000,4500),new(4000,1500),new(6000,4500),new(6500,8500),
+                    new(9500,8500),new(9500,10500),new(12000,10500),new(14500,13500),
+                    new(16500,10500),new(19500,9500),new(19500,5500),new(22000,5500),
+                    new(22000,8500),new(10000,13500),new(4500,1500),new(2000,1500),new(6000,1500),new(6500,6500)};
+                int nextPosition=0;
+                for(int waveIndex=0;waveIndex<11 && !landBattle.IsTerminal;waveIndex++)
+                {
+                    while(landBattle.Coins>=BattleTowerCatalog.Starter.Cost && nextPosition<positions.Length)
+                        landBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,positions[nextPosition++]);
+                    foreach(var tower in landBattle.Towers.ToArray())
+                        for(int branch=0;branch<2;branch++)
+                            if(landBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                                landBattle.TryUpgradeTower(tower.Id,branch);
+                    landOk &= landBattle.StartWave();
+                    landBattle.AdvanceHost(System.TimeSpan.FromSeconds(100));
+                    landBuyer.SyncExpeditionRewards();
+                }
+                landOk &= landBattle.Phase==ExpeditionPhase.Completed && landBuyer.Gems==3 && landBuyer.HighestStarterVictory==1;
+                landOk &= landBuyer.FinishExpedition();
+                if(!landOk){GD.PushError("Territory earned-victory fixture failed.");GetTree().Quit(1);return;}
+                RemoveChild(world);world.QueueFree();
+                session=landBuyer;
+                world=new SettlementView {Session=session};
+                AddChild(world);
+                world.TileSelected+=OnTileSelected;
+                world.InventoryChanged+=RefreshStock;
+                world.InventoryChanged+=RefreshProgress;
+                world.GamepadMenuFocus=buildToggle;
+                RefreshStock();RefreshProgress();
+                world.InspectTile(new(16,5));
+                var beforePurchase=session.Fingerprint();
+                landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1;
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                landOk &= territoryDialog.Visible && territoryDialog.DialogText.Contains("No keys or collectible rewards") && pendingTerritory==new SettlementTile(1,0);
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);territoryDialog.Hide();
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                landOk &= pendingTerritory==null && session.Fingerprint()==beforePurchase;
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                world.InspectTile(new(-1,5));
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
+                landOk &= session.Fingerprint()==beforePurchase && pendingTerritory==null;
+                world.InspectTile(new(16,5));
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
+                landOk &= session.Gems==2 && session.Territories.Owns(new(1,0)) && world.RenderedOwnedPlots==2 &&
+                    session.Region.OwnsTile(new(16,5)) && territoryInfo.Text.Contains("Richness") && !territoryBuy.Visible &&
+                    currencyLabel.Text==string.Format(Tr("settlement.earned_currencies"),session.Experience,session.Keys,session.Gems);
+                string afterPurchase=session.Fingerprint();
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                world.RefreshTerritoryArt();world.RefreshTerritoryArt();
+                landOk &= session.Fingerprint()==afterPurchase && world.RenderedOwnedPlots==2;
+                if(!landOk){GD.PushError("Territory successful purchase/cancel/stale selection/visual refresh smoke failed.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_TERRITORY_PURCHASE_OK earned=3 spent=1 remaining=2 owned=2");
+            }
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
                 (!P0Art.VerifyPackage() || P0Art.AttachedCount==0 || P0Art.FallbackCount!=0 ||
