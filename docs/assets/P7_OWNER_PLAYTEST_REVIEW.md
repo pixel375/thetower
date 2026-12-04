@@ -12,3 +12,6 @@ Basis: six owner-provided screenshots in asset development conversation; no asse
 | Medium | Industrial buildings still visually small relative to landmark structures. | Check visual hierarchy after camera/grid/lighting changes; targeted source model revision if needed. Oil power plant previously flagged body depth .680. |
 
 No screenshot file copied into repository. This is a visual review and handoff, not a claim of fixes or art approval. P8 remains deferred.
+
+
+P7.09 main 27602aa, corrected in 1c90e32 (native run 47249846527 passed); P7.10 main e0043423ff5388f48164e4a2687c7cf54ce13434 implements bounded construction scrolling and fixed-size build icons. Owner additionally requests full game-like UI and inventory redesign; deferred to dedicated P9 (main TODO.md and asset TODO). Physical visual acceptance not yet established.
