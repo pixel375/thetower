@@ -24,11 +24,11 @@ public sealed partial class SettlementSession
         SyncExpeditionRewards();
         var original=new StartingRegion();
         var cleared=new List<SettlementTile>();
-        for(int z=0;z<StartingRegion.PlotSize;z++)
-            for(int x=0;x<StartingRegion.PlotSize;x++)
+        for(int z=-StartingRegion.PlotSize;z<2*StartingRegion.PlotSize;z++)
+            for(int x=-StartingRegion.PlotSize;x<2*StartingRegion.PlotSize;x++)
             {
                 var tile=new SettlementTile(x,z);
-                if(original.TerrainAt(tile)==SettlementTerrain.Vegetation && Region.TerrainAt(tile)==SettlementTerrain.Grass)
+                if(Region.OwnsTile(tile) && original.TerrainAt(tile)==SettlementTerrain.Vegetation && Region.TerrainAt(tile)==SettlementTerrain.Grass)
                     cleared.Add(tile);
             }
         return new(RulesVersion,StartingRegion.Version,Inventory.Version,Experience,Keys,Gems,HeadquartersLevel,
@@ -54,11 +54,16 @@ public sealed partial class SettlementSession
             !state.StarterUnlocks.IsValidUnlock || state.StarterUnlocks.A>1 || state.StarterUnlocks.B>1 || state.StarterUnlocks.C>1 ||
             !state.CombatTiers.IsEligible(state.HeadquartersLevel) ||
             state.Buildings==null || state.ClearedTiles==null || state.Quantities==null ||
-            state.Buildings.Length>StartingRegion.PlotSize*StartingRegion.PlotSize)
+            state.Buildings.Length>9*StartingRegion.PlotSize*StartingRegion.PlotSize)
             throw new FormatException("Invalid settlement progression.");
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>())
             if(state.CombatTiers.At(attribute)>2) throw new FormatException("Unavailable HQ combat tier.");
         _=HeadquartersCombatSnapshot.Capture(state.HeadquartersLevel,state.CombatTiers);
+        if(state.Territory==null)throw new FormatException("Missing territory checkpoint.");
+        s.Territories=TerritoryLedger.Restore(state.Territory,(int)Math.Min(int.MaxValue,1+state.Experience/10),state.HighestStarterVictory);
+        s.Region.SetTerritories(s.Territories);
+        if(state.Buildings.Length>s.Territories.OwnedPlots.Count*StartingRegion.PlotSize*StartingRegion.PlotSize)
+            throw new FormatException("Saved building count exceeds owned land.");
         foreach(var tile in state.ClearedTiles)
             if(!s.Region.TryClearVegetation(tile)) throw new FormatException("Invalid or duplicate cleared tile.");
         var ids=new HashSet<long>();
@@ -102,7 +107,7 @@ public sealed partial class SettlementSession
             }
             s.buildings.Add(b);
         }
-        if(s.buildings.Count(b=>Definition(b.TypeId).IsExtraction)>StartingExtractionLimit ||
+        if(s.buildings.Count(b=>Definition(b.TypeId).IsExtraction)>s.ExtractionLimit ||
             s.buildings.Where(b=>!Definition(b.TypeId).IsExtraction).GroupBy(b=>b.TypeId)
                 .Any(g=>g.Count()>state.HeadquartersLevel))
             throw new FormatException("Saved building limit exceeded.");
@@ -110,8 +115,7 @@ public sealed partial class SettlementSession
         if(!PreservesStartingAccess(s.Inventory,s.buildings.Select(b=>b.TypeId)))
             throw new FormatException("Saved settlement cannot restore starting access.");
         s.Experience=state.Experience;s.Keys=state.Keys;s.Gems=state.Gems;
-        if(state.Territory==null)throw new FormatException("Missing territory checkpoint.");
-        s.Territories=TerritoryLedger.Restore(state.Territory,s.PlayerLevel,state.HighestStarterVictory);
+
         s.HeadquartersLevel=state.HeadquartersLevel;s.CombatTiers=state.CombatTiers;
         s.StarterUnlocks=state.StarterUnlocks;s.HighestStarterVictory=state.HighestStarterVictory;
         s.BallistaUnlocked=state.BallistaUnlocked;s.SlowingUnlocked=state.SlowingUnlocked;s.AntiAirUnlocked=state.AntiAirUnlocked;

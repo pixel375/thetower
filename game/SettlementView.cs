@@ -207,7 +207,7 @@ public partial class SettlementView : Node3D
     private int previewWidth = 1;
     private bool rotated;
     public bool CanClearSelected => selected is SettlementTile tile && (previewWidth == 1 || buildType != null) &&
-        StartingRegion.Owned(tile) && region.TerrainAt(tile) == SettlementTerrain.Vegetation;
+        region.OwnsTile(tile) && region.TerrainAt(tile) == SettlementTerrain.Vegetation;
     public string? SelectedManagement => selected is SettlementTile tile ? region.ManagementBuildingAt(tile) : null;
     public int RenderedManagementBuildings { get; private set; }
     public string? SelectedResource => selected is SettlementTile tile
@@ -229,14 +229,19 @@ public partial class SettlementView : Node3D
         AddChild(daylight);
         for (int z = -1; z <= 1; z++)
             for (int x = -1; x <= 1; x++)
-                Box(new Vector3(x * 16 + 8, -.18f, z * 16 + 8), new Vector3(15.94f, .3f, 15.94f),
-                    x == 0 && z == 0 ? new Color("#6e9758") : new Color("#465b48"));
-        var line = new Color("#617b4f");
-        for (int i = 0; i <= StartingRegion.PlotSize; i++)
-        {
-            Box(new Vector3(i, .002f, 8), new Vector3(.022f, .008f, 16), line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-            Box(new Vector3(8, .003f, i), new Vector3(16, .008f, .022f), line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-        }
+            {
+                bool owned=Session.Territories.Owns(new(x,z));
+                int ox=x*StartingRegion.PlotSize,oz=z*StartingRegion.PlotSize;
+                Box(new Vector3(ox+8, -.18f, oz+8), new Vector3(15.94f, .3f, 15.94f),
+                    owned ? new Color("#6e9758") : new Color("#465b48"));
+                if(!owned)continue;
+                var line = new Color("#617b4f");
+                for(int i=0;i<=StartingRegion.PlotSize;i++)
+                {
+                    Box(new Vector3(ox+i,.002f,oz+8),new Vector3(.022f,.008f,16),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                    Box(new Vector3(ox+8,.003f,oz+i),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                }
+            }
         for (int z = -StartingRegion.PlotSize; z < 2 * StartingRegion.PlotSize; z++)
             for (int x = -StartingRegion.PlotSize; x < 2 * StartingRegion.PlotSize; x++)
             {

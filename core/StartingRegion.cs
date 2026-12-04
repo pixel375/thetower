@@ -13,6 +13,10 @@ public sealed class StartingRegion
     public const string Version = "settlement-region-v4";
     public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
     private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
+    private TerritoryLedger? territories;
+    internal void SetTerritories(TerritoryLedger ledger)=>territories=ledger;
+    public bool OwnsTile(SettlementTile tile)=>InPreview(tile) && (territories?.Owns(PlotOf(tile))??Owned(tile));
+    public IEnumerable<SettlementDeposit> OwnedDeposits=>PreviewDeposits.Where(d=>OwnsTile(d.Tile));
     public static readonly SettlementTile TowerResearchOrigin = new(4, 7);
     public static readonly SettlementTile CommandersOrigin = new(10, 7);
     public string? ManagementBuildingAt(SettlementTile tile)
@@ -77,7 +81,7 @@ public sealed class StartingRegion
 
     public bool TryClearVegetation(SettlementTile tile)
     {
-        if (!Owned(tile) || TerrainAt(tile) != SettlementTerrain.Vegetation) return false;
+        if (!OwnsTile(tile) || TerrainAt(tile) != SettlementTerrain.Vegetation) return false;
         return terrain.Remove(tile);
     }
 
@@ -107,8 +111,10 @@ public sealed class StartingRegion
         long endX = (long)origin.X + width - 1, endZ = (long)origin.Z + depth - 1;
         if (!InPreview(origin) || endX >= 2 * PlotSize || endZ >= 2 * PlotSize)
             return PlacementResult.OutsidePreview;
-        if (!Owned(origin) || endX >= PlotSize || endZ >= PlotSize)
-            return PlacementResult.Unowned;
+        // Check every crossed plot, including corners; never bridge an unowned plot.
+        for(int pz=FloorPlot(origin.Z);pz<=FloorPlot((int)endZ);pz++)
+            for(int px=FloorPlot(origin.X);px<=FloorPlot((int)endX);px++)
+                if(!OwnsTile(new(px*PlotSize,pz*PlotSize)))return PlacementResult.Unowned;
         bool clearing = false;
         for (int z = origin.Z; z <= endZ; z++)
             for (int x = origin.X; x <= endX; x++)

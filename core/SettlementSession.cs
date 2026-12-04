@@ -22,6 +22,8 @@ public sealed partial class SettlementSession
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
     public PowerCarryCheckpoint PowerCarry=>new(powerCarry.Work.ToArray(),powerCarry.Fuel.ToArray());
     public const int StartingExtractionLimit = 6;
+    // Initial six protected resource deposits plus one per acquired preview plot.
+    public int ExtractionLimit=>StartingExtractionLimit+Territories.OwnedPlots.Count-1;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
     public TerritoryLedger Territories { get; private set; } = TerritoryLedger.Create();
@@ -33,7 +35,7 @@ public sealed partial class SettlementSession
         var purchase=Territories.Purchase(plot,PlayerLevel,HighestStarterVictory,Gems,
             online:false,offlineWarningAcknowledged:offlineWarningAcknowledged,managementLocked:ManagementLocked);
         if(purchase.Status!=TerritoryPurchaseStatus.Allowed)return purchase.Status;
-        Territories=purchase.Ledger;Gems=purchase.GemsRemaining;
+        Territories=purchase.Ledger;Region.SetTerritories(Territories);Gems=purchase.GemsRemaining;
         return purchase.Status;
     }
     public SettlementInventory Inventory { get; private set; } = SettlementInventory.CreateNew();
@@ -273,7 +275,7 @@ public sealed partial class SettlementSession
 
     private SettlementDeposit? EligibleDeposit(ExtractionDefinition def, SettlementTile tile)
     {
-        foreach (var deposit in Region.Deposits)
+        foreach (var deposit in Region.OwnedDeposits)
             if (deposit.ResourceId == def.ResourceId &&
                 Math.Abs((long)deposit.Tile.X - tile.X) + Math.Abs((long)deposit.Tile.Z - tile.Z) == 1)
                 return deposit;
@@ -299,7 +301,7 @@ public sealed partial class SettlementSession
             var deposit = EligibleDeposit(def, tile);
             if (deposit is null) return BuildResult.NoEligibleDeposit;
             if (buildings.Count(b => b.DepositId == deposit.Value.Id) >= StartingDepositLimit) return BuildResult.DepositLimit;
-            if (buildings.Count(b => Definition(b.TypeId).IsExtraction) >= StartingExtractionLimit)
+            if (buildings.Count(b => Definition(b.TypeId).IsExtraction) >= ExtractionLimit)
                 return BuildResult.PlayerLimit;
         }
         var next = Inventory.TryBatch(def.Costs, []);

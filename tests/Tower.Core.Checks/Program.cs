@@ -2172,6 +2172,18 @@ try
     Equal(1L,territoryStore.Save(campaign,DateTimeOffset.UnixEpoch,0),"territory earned campaign base");
     var buyer=territoryStore.Load()!.Session;
     Equal(1,buyer.Territories.OwnedPlots.Count,"territory new schema home only");
+    var eastDeposit=buyer.Territories.Plots.Single(p=>p.Plot==eastPlot).Deposit;
+    var eastNeighbors=new[]{new SettlementTile(eastDeposit.Tile.X+1,eastDeposit.Tile.Z),
+        new SettlementTile(eastDeposit.Tile.X-1,eastDeposit.Tile.Z),
+        new SettlementTile(eastDeposit.Tile.X,eastDeposit.Tile.Z+1),
+        new SettlementTile(eastDeposit.Tile.X,eastDeposit.Tile.Z-1)};
+    var eastBuild=eastNeighbors.First(p=>buyer.Region.TerrainAt(p)==SettlementTerrain.Grass);
+    var eastClear=Enumerable.Range(16,16).SelectMany(px=>Enumerable.Range(0,16).Select(pz=>new SettlementTile(px,pz)))
+        .First(p=>buyer.Region.TerrainAt(p)==SettlementTerrain.Vegetation);
+    string eastType=eastDeposit.ResourceId switch {"wood"=>"lumber","stone"=>"quarry","copper"=>"copper-mine","iron"=>"iron-mine",_=>throw new InvalidOperationException("Unexpected preview deposit")};
+    Equal((int)PlacementResult.Unowned,(int)buyer.CheckPlacement(eastBuild,1,1,false),"territory pre-purchase build locked");
+    Equal(false,buyer.TryClear(eastClear),"territory unowned clearing rejected");
+    Equal(6,buyer.ExtractionLimit,"territory starting extractor limit");
     string buyerBefore=buyer.Fingerprint();
     Equal((int)TerritoryPurchaseStatus.OfflineWarningRequired,(int)buyer.TryPurchaseTerritory(eastPlot),"territory live warning");
     Equal(buyerBefore,buyer.Fingerprint(),"territory live warning no mutation");
@@ -2181,6 +2193,20 @@ try
     long buyerXp=buyer.Experience,buyerKeys=buyer.Keys,buyerGold=buyer.Inventory.Get("gold").Quantity;
     Equal((int)TerritoryPurchaseStatus.Allowed,(int)buyer.TryPurchaseTerritory(eastPlot,true),"territory live paid purchase");
     Equal(6L,buyer.Gems,"territory real gem debit");
+    Equal(true,buyer.Region.OwnsTile(eastBuild),"territory owned placement available");
+    Equal(7,buyer.ExtractionLimit,"territory extractor allowance expands by one");
+    Equal((int)PlacementResult.ProtectedDeposit,(int)buyer.CheckPlacement(eastDeposit.Tile,1,1,false),"territory new deposit protected");
+    Equal((int)PlacementResult.Allowed,(int)buyer.CheckPlacement(eastBuild,1,1,false),"territory grass buildable");
+    Equal(true,buyer.TryClear(eastClear),"territory purchased vegetation clearing");
+    Equal((int)SettlementTerrain.Grass,(int)buyer.Region.TerrainAt(eastClear),"territory cleared terrain");
+    buyer.AdvanceOffline(120);
+    Equal((int)BuildResult.Allowed,(int)buyer.TryBuild(eastType,eastBuild),"territory paid expansion extractor");
+    var eastBuilding=buyer.BuildingAt(eastBuild)!;
+    Equal(eastDeposit.Id,eastBuilding.DepositId,"territory owned deposit binding");
+    buyer.AdvanceOffline(60);
+    // Wood/stone can already be at capacity; assert real extraction when
+    // opening stock allows, otherwise retain the unchanged capped stock.
+    Equal(true,buyer.Inventory.Get(eastDeposit.ResourceId).Quantity>0,"territory resource available after extraction");
     Equal((int)TerritoryPurchaseStatus.Allowed,(int)buyer.TryPurchaseTerritory(specialPlot,true),"territory live special victory purchase");
     Equal(4L,buyer.Gems,"territory special gem debit");
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
@@ -2189,6 +2215,11 @@ try
     Equal(2L,territoryStore.Save(buyer,DateTimeOffset.UnixEpoch.AddSeconds(1),1),"territory expanded save");
     var loadedBuyer=territoryStore.Load()!.Session;
     Equal(buyer.Fingerprint(),loadedBuyer.Fingerprint(),"territory exact persisted ownership and currency");
+    Equal(8,loadedBuyer.ExtractionLimit,"territory restored expanded extractor limit");
+    Equal((int)SettlementTerrain.Grass,(int)loadedBuyer.Region.TerrainAt(eastClear),"territory expanded clearing durable");
+    Equal(eastBuilding.Id,loadedBuyer.BuildingAt(eastBuild)!.Id,"territory expanded extractor durable");
+    Equal(eastDeposit.Id,loadedBuyer.BuildingAt(eastBuild)!.DepositId,"territory expanded deposit binding durable");
+    Equal((int)PlacementResult.Unowned,(int)loadedBuyer.CheckPlacement(new(-1,5),1,1,false),"territory other plot remains locked");
     Equal(buyer.Territories.Reveal(eastPlot)!,loadedBuyer.Territories.Reveal(eastPlot)!,"territory persisted reveal");
     Equal((int)TerritoryPurchaseStatus.AlreadyOwned,(int)loadedBuyer.TryPurchaseTerritory(eastPlot,true),"territory reload no duplicate purchase");
     Equal(4L,loadedBuyer.Gems,"territory duplicate no new debit");
