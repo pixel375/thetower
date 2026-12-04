@@ -1,0 +1,44 @@
+name: SteamOS P8 runtime trial packages
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p8_review/trial.py'
+      - '.github/workflows/steamos-p8-trial.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p8-trial
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c0fa8c40eff343a415835431a177e14a9ea198c0
+          path: trial-main
+          persist-credentials: false
+      - name: Stage exact legacy baseline and prepare both trial variants
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          TOWER_P0_MODE=required TOWER_HANDOFF_ROOT="$TOWER_BUILD_CACHE/p0-handoff" python3 trial-main/scripts/stage-p0-assets.py
+          TOWER_EXPANSION_MODE=required python3 trial-main/scripts/stage-expansion-assets.py
+          python3 asset_pipeline/p8_review/trial.py --cache "$TOWER_BUILD_CACHE" --baseline "$PWD/trial-main/game" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-trial.log"
+          grep -F 'P8_TRIAL_READY variants=2 p0=33 expansion=36 replacements=35 static=3' "$RUNNER_TEMP/p8-trial.log"
+          python3 asset_pipeline/p8_review/trial.py --cache "$TOWER_BUILD_CACHE" --baseline "$PWD/trial-main/game" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p8-trial-reuse.log"
+          grep -F P8_TRIAL_CACHE_HIT "$RUNNER_TEMP/p8-trial-reuse.log"
+          trial="$TOWER_BUILD_CACHE/p8-runtime-trial"
+          gen="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["generation"])' "$trial/current.json")"
+          for choice in A B; do
+            TOWER_P0_MODE=required TOWER_HANDOFF_ROOT="$trial/generations/$gen/p0-$choice" python3 trial-main/scripts/stage-p0-assets.py
+          done
+          echo P8_TRIAL_LEGACY_STAGER_OK
