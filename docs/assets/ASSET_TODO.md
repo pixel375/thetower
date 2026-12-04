@@ -546,4 +546,9 @@ Runs 47384989613 (review) and 47384989789 (trial packages) passed. Refreshed boa
 ## P8.07c.1 verified completion
 Run 47391494961 passed both native export variants against 978da70fb59f316972b236b6d68cb0e94b262174. Both full 33 P0 / 36 expansion package verifications, smoke and native startup markers; zero missing fallbacks. B 939 attachments, 22 unique, 54 building facing checks zero failures, foundation audit 23 with 22 recessed, 47 P0 and 75 expansion clips. Both variant marker present. No graphical FPS or physical visual acceptance. Main unchanged.
 
-- [ ] P8.07c.2 validate isolated presentation patch (actual generator dispatch, authored gateway and margin borders) on A/B native exports. No main or default changes. c.3 reversible handoff and owner visual review next.
+- [x] P8.07c.2 validate isolated presentation patch (actual generator dispatch, authored gateway and margin borders) on A/B native exports. No main or default changes. c.3 reversible handoff and owner visual review next.
+
+## P8.07c.2 verified completion
+Run 47395822746 passed both variants with P8_GENERATOR_STATE_OK, P8_ENV_TRIAL_OK gate=1 borders=8, no environment failure, full P0/expansion verifications and native startup markers. Consolidated review run 47395822614 also passed. No core/lighting/default changes or physical review inferred.
+
+- [ ] P8.07c.3 publish both complete native review builds, smoke exact copies, verify launcher, preserve isolated review saves. Owner visual review and starter A/B decision after publication; no automatic default switch. P9 UI preparation can proceed separately.
