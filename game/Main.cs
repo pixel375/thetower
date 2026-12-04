@@ -375,6 +375,11 @@ public partial class Main : Control
         productionChoice.ItemSelected += index => productionUnits.Visible = index == 1 || index == 2;
         var upgradeOverview = new Button { Text = Tr("settlement.upgrades"), Visible = false };
         column.AddChild(upgradeOverview);
+        var upgradeBranch=new OptionButton {Visible=false};
+        upgradeBranch.AddItem(Tr("settlement.upgrade_speed"));
+        upgradeBranch.AddItem(Tr("settlement.upgrade_power"));
+        upgradeBranch.Select(0);
+        column.AddChild(upgradeBranch);
         var upgradeDetails = new Label { Visible = false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(upgradeDetails);
         long? upgradeInstance = null;
@@ -696,11 +701,13 @@ public partial class Main : Control
             {
                 upgradeInstance = selectedUpgradeId;
                 showUpgradeDetails = false;
+                upgradeBranch.Select(0);
             }
             upgradeOverview.Visible = selectedUpgradeId != null;
             upgradeOverview.Text = showUpgradeDetails ? Tr("settlement.hide_upgrades") : Tr("settlement.upgrades");
             upgradeDetails.Visible = selectedUpgradeId != null && showUpgradeDetails;
             upgrade.Visible = upgradeDetails.Visible;
+            upgradeBranch.Visible=upgradeDetails.Visible && facility!=null && IndustrialResearch.SupportsPower(facility.TypeId);
             upgrade.Disabled = true;
             if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
             else if (facility != null)
@@ -757,11 +764,33 @@ public partial class Main : Control
                     extractionStock.Quantity>=extractionStock.Capacity!.Value)
                     stats.Text+="\n"+Tr("settlement.extraction_full");
                 upgrade.Text = Tr("settlement.upgrade");
-                var result = session.CheckUpgrade(facility.Id);
+                bool powerBranch=upgradeBranch.Visible && upgradeBranch.Selected==1;
+                var result = powerBranch?session.CheckPowerResearch(facility.Id):session.CheckUpgrade(facility.Id);
                 upgrade.Disabled = result != UpgradeResult.Allowed;
                 string level = string.Format(Tr("settlement.building_level"), IndustrialResearch.DisplayLevel(facility));
                 if(showUpgradeDetails)
                 {
+                    if(powerBranch)
+                    {
+                        int nodes=facility.PowerEfficiencyNodes;
+                        int current=IndustrialResearch.PowerSavings(nodes)/100;
+                        upgradeDetails.Text=level+"\n"+string.Format(Tr("settlement.power_research_current"),current);
+                        if(nodes<2)
+                        {
+                            var cost=IndustrialResearch.PowerNodeCost(nodes+1);
+                            upgradeDetails.Text+="\n"+string.Format(Tr("settlement.power_research_next"),IndustrialResearch.PowerSavings(nodes+1)/100)
+                                +"\n"+string.Format(Tr("settlement.node_cost"),nodes+1,cost[0].Quantity,cost[1].Quantity)
+                                +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(cost));
+                        }
+                        else upgradeDetails.Text+="\n"+Tr("settlement.upgrade_complete");
+                        if(result==UpgradeResult.ExpeditionInProgress)
+                            upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
+                        else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
+                            upgradeDetails.Text+="\n"+UpgradeStatus(result);
+                        upgradeDetails.Text+="\n"+Tr("settlement.power_research_scope");
+                    }
+                    else
+                    {
                     var effect=SettlementProgression.InspectEffect(facility);
                     upgradeDetails.Text=level+"\n"+IndustrialEffectText(effect);
                     if(effect.Next==null)
@@ -777,6 +806,7 @@ public partial class Main : Control
                     else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
                         upgradeDetails.Text+="\n"+UpgradeStatus(result);
                     upgradeDetails.Text+="\n"+Tr("settlement.upgrade_nominal");
+                    }
                 }
             }
 
@@ -802,12 +832,14 @@ public partial class Main : Control
             showUpgradeDetails = !showUpgradeDetails;
             RefreshManagement();
         };
+        upgradeBranch.ItemSelected+=_=>RefreshManagement();
         upgrade.Pressed += () =>
         {
             if(!center.Visible || !upgrade.Visible || upgrade.Disabled || !showUpgradeDetails ||
                 session.ManagementLocked || world.MovingBuildingId!=null ||
                 world.SelectedBuilding is not ExtractionBuilding selected || selected.Id!=upgradeInstance)return;
-            world.UpgradeSelected();
+            if(upgradeBranch.Visible && upgradeBranch.Selected==1)world.ResearchPowerSelected();
+            else world.UpgradeSelected();
             RefreshStock();
         };
         move.Pressed += () =>
@@ -2329,7 +2361,8 @@ public partial class Main : Control
                 finalPower.Delivery.RenewableUsed==20 &&
                 GridText(plantSession)=="Power idle · Capacity 80" && GridActualText(plantSession).Contains("20");
             if(plantOk)GD.Print("TOWER_POWER_MONITOR_OK");
-            RemoveChild(plantView);plantView.QueueFree();
+            // Reuse this validated fixture for the later contextual research UI smoke.
+            plantView.Visible=false;plantView.SetWorldInteraction(false);
             if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_P1_STONE_PLANT_OK");
             var sampleCosts=new MaterialAmount[]{new("wood",2),new("processed-stone",3),new("copper",1)};
@@ -2395,6 +2428,38 @@ public partial class Main : Control
             if(!recipeUiOk){GD.PushError("Manufacturing recipe draft/apply/reselection smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_MANUFACTURING_RECIPE_UI_OK");
             GD.Print("TOWER_INDUSTRIAL_DEPENDENCY_UI_OK");
+            // Reuse the fully earned industrial fixture instead of creating
+            // another native model tree. Actual controls and payment reducer.
+            RemoveChild(world);world.QueueFree();
+            session=plantSession;world=plantView;world.Visible=true;
+            world.TileSelected+=OnTileSelected;world.InventoryChanged+=RefreshStock;
+            world.InventoryChanged+=RefreshProgress;world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
+            world.GamepadMenuFocus=buildToggle;world.SetWorldInteraction(true);
+            for(int sec=0;sec<120 && session.CheckPowerResearch(factoryId)!=UpgradeResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.SelectBuildType(null);world.InspectTile(new(7,5));
+            bool powerUiOk=center.Visible && upgradeOverview.Visible && !upgradeBranch.Visible;
+            upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            powerUiOk &= upgradeBranch.Visible && upgradeBranch.Selected==0;
+            upgradeBranch.Select(1);upgradeBranch.EmitSignal("item_selected",1L);
+            powerUiOk &= upgradeDetails.Text.Contains("Power savings: 0%") &&
+                upgradeDetails.Text.Contains("Next: 10%") && !upgrade.Disabled;
+            string beforePowerUi=session.Fingerprint();
+            center.Visible=false;upgrade.EmitSignal(Button.SignalName.Pressed);
+            powerUiOk &= session.Fingerprint()==beforePowerUi;
+            center.Visible=true;upgrade.EmitSignal(Button.SignalName.Pressed);
+            var paidFactory=session.BuildingAt(new(7,5));
+            powerUiOk &= paidFactory?.PowerEfficiencyNodes==1 && paidFactory.PurchasedNodes==0 &&
+                upgradeDetails.Text.Contains("Power savings: 10%") &&
+                upgradeDetails.Text.Contains("Next: 20%") && upgrade.Disabled &&
+                world.BuildingStarCount(factoryId)==1 && stats.Text.Contains("Recipe power: 36");
+            string lockedPowerUi=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            powerUiOk &= session.Fingerprint()==lockedPowerUi;
+            world.InspectTile(new(6,4));
+            powerUiOk &= !upgradeBranch.Visible && upgradeBranch.Selected==0 && !upgrade.Visible;
+            if(!powerUiOk){GD.PushError("Facility electricity research UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_POWER_RESEARCH_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

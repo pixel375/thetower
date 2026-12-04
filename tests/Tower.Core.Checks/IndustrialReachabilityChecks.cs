@@ -190,6 +190,37 @@ internal static class IndustrialReachabilityChecks
             var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
             Require(store.Save(settlement,anchor,0)==1,"save research");
             var restored=store.Load()!.Session;
+            // A checksummed payload is not an entitlement: validate the
+            // schema and authored research ownership even with a valid digest.
+            var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"settlement.json")))!.AsObject();
+            var originalPayload=Convert.FromBase64String(envelope["Payload"]!.GetValue<string>());
+            void CheckAlteredSave(string name,int schema,int nodes,bool accepted)
+            {
+                var copy=System.Text.Json.Nodes.JsonNode.Parse(originalPayload)!.AsObject();
+                copy["Schema"]=schema;
+                var state=copy["State"]!.AsObject();
+                if(schema==17)state["Rules"]="settlement-industry-v21";
+                var row=state["Buildings"]!.AsArray().Single(b=>b!["Id"]!.GetValue<long>()==factory)!;
+                if(nodes==0)row.AsObject().Remove("PowerEfficiencyNodes");
+                else row["PowerEfficiencyNodes"]=nodes;
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
+                var modified=envelope.DeepClone().AsObject();
+                modified["Payload"]=Convert.ToBase64String(bytes);
+                modified["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                string path=Path.Combine(dir,name+".json");
+                File.WriteAllText(path,modified.ToJsonString());
+                SettlementSession? loaded=null;
+                try{loaded=new SettlementSaveStore(path).Load()?.Session;}
+                catch(InvalidDataException) when(!accepted){}
+                Require((loaded!=null)==accepted,"save validation "+name);
+                if(accepted)Require(loaded!.Buildings.Single(b=>b.Id==factory).PowerEfficiencyNodes==0 &&
+                    loaded.PowerPreview().Demand==40,"legacy save has no research");
+            }
+            CheckAlteredSave("legacy17-zero",17,0,true);
+            CheckAlteredSave("legacy17-future-research",17,1,false);
+            CheckAlteredSave("invalid18-negative",18,-1,false);
+            CheckAlteredSave("invalid18-hq-tier",18,2,false);
+            CheckAlteredSave("invalid18-overflow-tier",18,3,false);
             Require(restored.Fingerprint()==settlement.Fingerprint() &&
                 restored.PowerPreview().Demand==36,"restored research and power");
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();

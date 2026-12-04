@@ -332,3 +332,8 @@ settlement.upgrade_effect_current,{0}: {1}
 settlement.upgrade_owned,Owned / required: {0}
 settlement.upgrade_expedition_locked,Unavailable during an expedition
 settlement.upgrade_nominal,"Actual output depends on resources, storage, richness and available power."
+settlement.upgrade_speed,Processing speed
+settlement.upgrade_power,Electricity efficiency
+settlement.power_research_current,Power savings: {0}%
+settlement.power_research_next,Next: {0}%
+settlement.power_research_scope,Applies only to powered recipes in this facility.
