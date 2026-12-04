@@ -282,3 +282,7 @@ Run 47209333090 on 213c8185 passed SteamOS and Windows (11,129 assertions, schem
 
 ## M04.03 — mixed generation corrective QC
 Run 47237704377 on b0158675 failed on both platforms in core fixture: paid solar alongside oil expected Allowed, actual InsufficientMaterials. Replenish via existing unpowered chain before purchases; assert combined affordability and unchanged blackout order/whole/fractional work, retain all exact debit and persistence checks. Add native smoke refill after factory construction. No production rule or save changes. Corrected native CI pending; do not proceed to monitoring until green.
+
+
+## M04.03 — mixed generation tick boundary follow-up
+No workflow/check registered for e353c473 at inspection; previous failure 47237704377 remains latest completed. Retain fixture replenishment correction and fix live refined-fuel same-second handoff by protecting newly produced fuel until next second. Add explicit zero-stock save boundary fixture with exact no-work/no-debit then recovery assertions. Current save schema and provisional balance unchanged. Native verification pending; monitoring deferred until green.

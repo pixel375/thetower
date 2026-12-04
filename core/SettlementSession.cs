@@ -326,6 +326,7 @@ public sealed partial class SettlementSession
         // All extraction credits are available before manufacturing work in this second.
         // Collect equal-sized eligible whole-batch demands before committing any of them.
         long openingPlates=Inventory.Get("iron-plate").Quantity;
+        long openingFuel=Inventory.Get("refined-fuel").Quantity;
         var due = new List<long>();
         for (int i = 0; i < buildings.Count; i++)
         {
@@ -385,10 +386,10 @@ public sealed partial class SettlementSession
             credited=nextCredited;
         }
         // Preserve the existing unpowered chain and its fairness ledger.
-        // Its actual debits settle first. Newly produced plates cannot feed
-        // the powered phase until the next second. Coal is extracted, never
-        // manufactured, so dispatch cannot burn hypothetical recipe output.
-        var powered=ProjectPowered(Inventory,openingPlates);
+        // Its actual debits settle first. Newly produced plates and refined
+        // fuel cannot feed the powered phase until the next second. Coal
+        // extraction before manufacturing is intentionally available.
+        var powered=ProjectPowered(Inventory,openingPlates,openingFuel);
         if(powered!=null)
         {
             var updates=new List<(int Index,ExtractionBuilding Building)>();
@@ -424,7 +425,7 @@ public sealed partial class SettlementSession
         ExtractionDefinition.OilGeneratorId=>240,
         _=>0
     };
-    private PowerCarryTick? ProjectPowered(SettlementInventory stock,long openingPlates)
+    private PowerCarryTick? ProjectPowered(SettlementInventory stock,long openingPlates,long openingFuel)
     {
         var operations=buildings.Where(b=>Definition(b.TypeId).IsManufacturing)
             .Select(b=>(Building:b,Recipe:SettlementManufacturing.ActiveRecipe(b)))
@@ -437,11 +438,15 @@ public sealed partial class SettlementSession
             .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b.TypeId))).ToArray();
         long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity);
         if(operations.Length==0 && generators.Length==0 && renewable==0)return null;
-        var reserves=new Dictionary<string,long>{{"iron-plate",Math.Max(0,stock.Get("iron-plate").Quantity-openingPlates)}};
+        var reserves=new Dictionary<string,long>{
+            {"iron-plate",Math.Max(0,stock.Get("iron-plate").Quantity-openingPlates)},
+            {"refined-fuel",Math.Max(0,stock.Get("refined-fuel").Quantity-openingFuel)}};
+
         return PowerCarryState.Advance(stock,operations,renewable,generators,powerCarry,poweredCursor,inputReserves:reserves);
     }
     // Read-only next-tick estimate, not accumulated generation or a debit.
-    public PowerBalance PowerPreview()=>ProjectPowered(Inventory,Inventory.Get("iron-plate").Quantity)?.Tick.Admission.Fuel.Delivery
+    public PowerBalance PowerPreview()=>ProjectPowered(Inventory,Inventory.Get("iron-plate").Quantity,
+        Inventory.Get("refined-fuel").Quantity)?.Tick.Admission.Fuel.Delivery
         ?? SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0);
 
     // Offline industrial time uses exactly the same reducer as online time.

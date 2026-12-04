@@ -2722,6 +2722,39 @@ try
     Equal(true,combinedPlantCosts.All(x=>oilPower.Inventory.Get(x.ResourceId).Quantity>=x.Quantity),"earned stock funds both power plants");
     Equal((int)BuildResult.Allowed,(int)oilPower.TryBuild("oil-power-plant",new(10,4)),"paid oil power plant");
     long oilGenerator=oilPower.BuildingAt(new(10,4))!.Id;
+    // A deliberately constructed local-save boundary fixture, derived from
+    // the paid buildings and earned stock. Remove existing refined fuel and
+    // put the refinery one work unit before completion; no resource grants.
+    // This isolates the exact empty-tank handoff without a long drain loop.
+    string boundaryPath=Path.Combine(fuelDir,"fuel-boundary.json");
+    var boundaryStore=new SettlementSaveStore(boundaryPath);
+    Equal(1L,boundaryStore.Save(oilPower,offlineAnchor,0),"fuel boundary base save");
+    var boundaryEnvelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(boundaryPath))!.AsObject();
+    var boundaryPayload=System.Text.Json.Nodes.JsonNode.Parse(Convert.FromBase64String(
+        boundaryEnvelope["Payload"]!.GetValue<string>()))!.AsObject();
+    var boundaryState=boundaryPayload["State"]!.AsObject();
+    boundaryState["Quantities"]!["refined-fuel"]=0;
+    var boundaryRefinery=boundaryState["Buildings"]!.AsArray().Single(x=>x!["Id"]!.GetValue<long>()==refinery)!.AsObject();
+    boundaryRefinery["Mode"]=(int)ProductionMode.Quantity;
+    boundaryRefinery["OrderUnits"]=1;
+    boundaryRefinery["ElapsedSeconds"]=SettlementManufacturing.FuelRecipe.Work-1;
+    byte[] boundaryBytes=System.Text.Encoding.UTF8.GetBytes(boundaryPayload.ToJsonString());
+    boundaryEnvelope["Payload"]=Convert.ToBase64String(boundaryBytes);
+    boundaryEnvelope["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(boundaryBytes));
+    File.WriteAllText(boundaryPath,boundaryEnvelope.ToJsonString());
+    var boundary=boundaryStore.Load()!.Session;
+    Equal(0L,boundary.PowerPreview().Served,"empty refined fuel tank cannot supply power");
+    int boundaryWork=boundary.Buildings.Single(x=>x.Id==factory).ElapsedSeconds;
+    int boundaryFraction=boundary.PowerCarry.Work.Single().Remainder;
+    boundary.AdvanceOneSecond();
+    Equal(1L,boundary.Inventory.Get("refined-fuel").Quantity,"new refinery output retained until next second");
+    Equal(boundaryWork,boundary.Buildings.Single(x=>x.Id==factory).ElapsedSeconds,"no same-tick powered work");
+    Equal(boundaryFraction,boundary.PowerCarry.Work.Single().Remainder,"no same-tick fractional work");
+    Equal(0,boundary.PowerCarry.Fuel.Length,"no same-tick fuel debit");
+    boundary.AdvanceOneSecond();
+    Equal(0L,boundary.Inventory.Get("refined-fuel").Quantity,"next-second fuel debit");
+    Equal(boundaryWork+1,boundary.Buildings.Single(x=>x.Id==factory).ElapsedSeconds,"next-second power recovery");
+    Equal(200L,boundary.PowerCarry.Fuel.Single().Credit,"next-second paid fuel carry");
     Equal(40L,oilPower.PowerPreview().FuelRequested,"oil supplies full load");
     long beforeFuel=oilPower.Inventory.Get("refined-fuel").Quantity;
     oilPower.AdvanceOneSecond();
