@@ -20,7 +20,9 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v20";
+    public const string RulesVersion = "settlement-industry-v21";
+    public long EventElapsedSeconds {get;private set;}
+    public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
     public PowerCarryCheckpoint PowerCarry=>new(powerCarry.Work.ToArray(),powerCarry.Fuel.ToArray());
     public const int StartingExtractionLimit = 6;
@@ -333,12 +335,15 @@ public sealed partial class SettlementSession
     // not other resources; blocked batches do not accumulate an unlimited backlog.
     public long AdvanceOneSecond()
     {
+        var eventAdvance=SettlementEvents.Advance(EventElapsedSeconds,1);
         long credited = AdvanceExtractionSecond();
         if(starterMiningAssigned && ++starterMiningSeconds==StarterCommander.MiningExtraWorkInterval)
         {
             starterMiningSeconds=0;
             credited=checked(credited+AdvanceExtractionSecond());
         }
+        if(eventAdvance.BonusExtractionWork!=0)
+            credited=checked(credited+AdvanceExtractionSecond());
         // All extraction credits are available before manufacturing work in this second.
         // Collect equal-sized eligible whole-batch demands before committing any of them.
         long openingPlates=Inventory.Get("iron-plate").Quantity;
@@ -427,6 +432,7 @@ public sealed partial class SettlementSession
         LastPowerTick=new PowerTickReport(dispatch?.Delivery ?? SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0),
             InstalledPowerCapacity,dispatch?.Generators ?? Array.Empty<FuelGeneratorDispatch>(),
             dispatch?.Debits ?? Array.Empty<MaterialAmount>());
+        EventElapsedSeconds=eventAdvance.ElapsedSeconds;
         return credited;
     }
 
@@ -482,6 +488,7 @@ public sealed partial class SettlementSession
     public OfflineProductionReport AdvanceOffline(long seconds)
     {
         if(seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        _=checked(EventElapsedSeconds+seconds); // reject overflow before mutating any industry
         var before=Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal);
         long remaining=seconds, simulated=0, skipped=0, shortageSeconds=0;
         while(remaining>0)
@@ -548,6 +555,7 @@ public sealed partial class SettlementSession
 
     private void SkipStalledIndustry(long seconds)
     {
+        var eventAdvance=SettlementEvents.Advance(EventElapsedSeconds,seconds);
         // Calculate the extra work without adding unbounded seconds together.
         long extra=0;
         if(starterMiningAssigned)
@@ -563,9 +571,10 @@ public sealed partial class SettlementSession
             var def=Definition(b.TypeId);
             if(!def.IsExtraction) continue;
             int interval=def.IntervalSeconds;
-            int phase=(int)((b.ElapsedSeconds+seconds%interval+extra%interval)%interval);
+            int phase=(int)((b.ElapsedSeconds+seconds%interval+extra%interval+eventAdvance.BonusExtractionWork%interval)%interval);
             buildings[i]=b with {ElapsedSeconds=phase};
         }
+        EventElapsedSeconds=eventAdvance.ElapsedSeconds;
     }
 
     public int DepositRichnessPercent(string depositId)
@@ -612,9 +621,12 @@ public sealed partial class SettlementSession
     }
 
     // Reproducibility witness only: no signature, durable save or reward proof.
-    public string Fingerprint() => CanonicalState.Digest(w =>
+    public string Fingerprint()=>Fingerprint(true);
+    // Diagnostic comparison for pre-event save migration only. Default witness includes clock.
+    public string Fingerprint(bool includeEventClock) => CanonicalState.Digest(w =>
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
+        if(includeEventClock){w.Id(SettlementEvents.Version);w.Int64(EventElapsedSeconds);}
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
         w.Int64(poweredCursor);
         w.Count(powerCarry.Work.Length);

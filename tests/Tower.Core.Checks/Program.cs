@@ -647,6 +647,55 @@ Throws<OverflowException>(()=>SettlementEvents.Advance(long.MaxValue,1),"event c
 Throws<ArgumentOutOfRangeException>(()=>SettlementEvents.Inspect(-1),"event negative clock rejected");
 Throws<ArgumentOutOfRangeException>(()=>SettlementEvents.Advance(0,-1),"event negative elapsed rejected");
 
+// Real event work, storage caps, migration, restart and offline phase parity.
+var eventLive=new SettlementSession();
+var eventIdle=eventLive.AdvanceOffline(3600);
+Equal(3600L,eventIdle.SkippedIdleSeconds,"event empty settlement skips safely");
+Equal(3600L,eventLive.EventElapsedSeconds,"event idle time still advances");
+Equal(true,eventLive.EventWindow.Active,"event live window active");
+Equal((int)BuildResult.Allowed,(int)eventLive.TryBuild("lumber",new(4,3)),"event paid lumber");
+for(int i=0;i<4;i++)eventLive.AdvanceOneSecond();
+Equal(4L,eventLive.Inventory.Get("wood").Quantity,"event base first four seconds");
+Equal(true,eventLive.EventWindow.BonusWorkNextSecond,"event next tick bonus ready");
+string eventDir=Path.Combine(Path.GetTempPath(),"tower-event-"+Guid.NewGuid().ToString("N"));
+try
+{
+    string eventPath=Path.Combine(eventDir,"civilization.json");
+    var eventStore=new SettlementSaveStore(eventPath);
+    Equal(1L,eventStore.Save(eventLive,DateTimeOffset.UnixEpoch,0),"event partial window durable save");
+    var eventOffline=eventStore.Load()!.Session;
+    Equal(eventLive.Fingerprint(),eventOffline.Fingerprint(),"event partial window exact restore");
+    for(int i=0;i<6;i++)eventLive.AdvanceOneSecond();
+    eventOffline.AdvanceOffline(6);
+    Equal(8L,eventLive.Inventory.Get("wood").Quantity,"event ten seconds yield six wood after build");
+    Equal(6L,eventLive.BuildingAt(new(4,3))!.LifetimeOutput,"event actual extra extraction output");
+    Equal(eventLive.Fingerprint(),eventOffline.Fingerprint(),"event active online offline parity");
+    for(int i=0;i<120;i++)eventLive.AdvanceOneSecond();
+    var cappedEvent=eventOffline.AdvanceOffline(120);
+    Equal(true,cappedEvent.SkippedIdleSeconds>0,"event cap allows idle skipping across expiry");
+    Equal(12L,eventLive.Inventory.Get("wood").Quantity,"event storage cap retained");
+    Equal(false,eventLive.EventWindow.Active,"event expiration no penalty");
+    Equal(eventLive.Fingerprint(),eventOffline.Fingerprint(),"event full storage expiry phase parity");
+    Equal(true,eventLive.TryAssignStarterMining(true),"event commander may coexist");
+    Equal(true,eventOffline.TryAssignStarterMining(true),"event offline commander may coexist");
+    for(int i=0;i<3600;i++)eventLive.AdvanceOneSecond();
+    eventOffline.AdvanceOffline(3600);
+    Equal(eventLive.Fingerprint(),eventOffline.Fingerprint(),"event commander and bonus skip phase parity");
+    Equal(0L,eventLive.Experience+eventLive.Keys+eventLive.Gems,"event no restricted or passive XP");
+    var eventMigrated=new SettlementSaveStore(HistoricalSave(eventPath,Path.Combine(eventDir,"legacy16.json"),16)).Load()!.Session;
+    Equal(0L,eventMigrated.EventElapsedSeconds,"event schema16 starts fresh clock");
+    Equal(4L,eventMigrated.Inventory.Get("wood").Quantity,"event schema16 preserves stock");
+    var eventForged=new SettlementSaveStore(HistoricalSave(eventPath,Path.Combine(eventDir,"forged16.json"),16,retainFutureFlags:true));
+    Throws<InvalidDataException>(()=>eventForged.Load(),"event historical schema rejects future clock");
+}
+finally{if(Directory.Exists(eventDir))Directory.Delete(eventDir,true);}
+var eventHugeSession=new SettlementSession();
+eventHugeSession.AdvanceOffline(long.MaxValue);
+Equal(long.MaxValue,eventHugeSession.EventElapsedSeconds,"event huge idle skip safe");
+Throws<OverflowException>(()=>eventHugeSession.AdvanceOneSecond(),"event live clock overflow rejected");
+Throws<OverflowException>(()=>eventHugeSession.AdvanceOffline(1),"event offline clock overflow rejected");
+Equal(long.MaxValue,eventHugeSession.EventElapsedSeconds,"event overflow no clock mutation");
+
 // Preplaced management buildings and provisional starting inventory.
 var initialSettlement = new StartingRegion();
 foreach (var origin in new[] { StartingRegion.HeadquartersOrigin, StartingRegion.TowerResearchOrigin, StartingRegion.CommandersOrigin })
@@ -2321,7 +2370,8 @@ try
     var basePath=Path.Combine(territorySaveDir,"legacy-base.json");
     new SettlementSaveStore(basePath).Save(campaign,DateTimeOffset.UnixEpoch,0);
     var migrated=new SettlementSaveStore(HistoricalSave(basePath,Path.Combine(territorySaveDir,"legacy14.json"),14)).Load()!.Session;
-    Equal(campaign.Fingerprint(),migrated.Fingerprint(),"territory schema14 migration exact home-only state");
+    Equal(campaign.Fingerprint(false),migrated.Fingerprint(false),"territory schema14 migration exact home-only state");
+    Equal(0L,migrated.EventElapsedSeconds,"territory schema14 migration exact home-only state: new event clock starts at zero");
     var forged=new SettlementSaveStore(HistoricalSave(Path.Combine(territorySaveDir,"civilization.json"),Path.Combine(territorySaveDir,"forged14.json"),14,retainFutureFlags:true));
     Throws<InvalidDataException>(()=>forged.Load(),"territory legacy schema cannot claim expansion");
 }
@@ -2558,6 +2608,11 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<17)
+    {
+        state["Rules"]="settlement-industry-v20";
+        if(!retainFutureFlags)state.Remove("EventElapsedSeconds");
+    }
     if(schema<16)
     {
         state["Rules"]="settlement-industry-v19";
@@ -2663,7 +2718,8 @@ try
     Equal(1L,coalStore.Save(coalLive,offlineAnchor,0),"pre-coal construction snapshot");
     var oldCoalStore=new SettlementSaveStore(HistoricalSave(coalPath,Path.Combine(coalDir,"v7.json"),7));
     var migratedCoal=oldCoalStore.Load()!.Session;
-    Equal(coalLive.Fingerprint(),migratedCoal.Fingerprint(),"v7 migration preserves existing settlement");
+    Equal(coalLive.Fingerprint(false),migratedCoal.Fingerprint(false),"v7 migration preserves existing settlement");
+    Equal(0L,migratedCoal.EventElapsedSeconds,"v7 migration preserves existing settlement: new event clock starts at zero");
     Equal("raw-warehouse",migratedCoal.BuildingAt(new(15,1))!.TypeId,"no displacement of saved neighbor");
     Equal(0L,migratedCoal.Inventory.Get("coal").Quantity,"migration no coal grant");
     Equal(18L,migratedCoal.Inventory.Get("coal").Capacity!.Value,"existing raw warehouse contributes coal capacity");
@@ -2695,7 +2751,8 @@ try
     Equal(1L,oilStore.Save(oilLive,offlineAnchor,0),"pre-oil snapshot");
     var migratedOilStore=new SettlementSaveStore(HistoricalSave(oilPath,Path.Combine(oilDir,"v8.json"),8));
     var migratedOil=migratedOilStore.Load()!.Session;
-    Equal(oilLive.Fingerprint(),migratedOil.Fingerprint(),"v8 migration preserves state");
+    Equal(oilLive.Fingerprint(false),migratedOil.Fingerprint(false),"v8 migration preserves state");
+    Equal(0L,migratedOil.EventElapsedSeconds,"v8 migration preserves state: new event clock starts at zero");
     Equal((int)BuildResult.Allowed,(int)migratedOil.TryBuild("oil-pump",new(15,1)),"paid oil pump");
     migratedOil.AdvanceOffline(60);
     Equal(0L,migratedOil.Inventory.Get("oil").Quantity,"no extraction without tank");
@@ -2769,7 +2826,8 @@ try
     string oldStockPath=Path.Combine(smeltDir,"old-stock.json");
     new SettlementSaveStore(oldStockPath).Save(oldStock,offlineAnchor,0);
     var migratedStock=new SettlementSaveStore(HistoricalSave(oldStockPath,Path.Combine(smeltDir,"v9.json"),9)).Load()!.Session;
-    Equal(oldStock.Fingerprint(),migratedStock.Fingerprint(),"v9 migration retains old production and empty ingots");
+    Equal(oldStock.Fingerprint(false),migratedStock.Fingerprint(false),"v9 migration retains old production and empty ingots");
+    Equal(0L,migratedStock.EventElapsedSeconds,"v9 migration retains old production and empty ingots: new event clock starts at zero");
 }
 finally{if(Directory.Exists(smeltDir))Directory.Delete(smeltDir,true);}
 
@@ -2790,7 +2848,8 @@ try
     var fuelStore=new SettlementSaveStore(fuelPath);
     Equal(1L,fuelStore.Save(fuelLive,offlineAnchor,0),"pre-refinery save");
     var migratedFuel=new SettlementSaveStore(HistoricalSave(fuelPath,Path.Combine(fuelDir,"v10.json"),10)).Load()!.Session;
-    Equal(fuelLive.Fingerprint(),migratedFuel.Fingerprint(),"v10 preserves ingots, selected recipe and oil");
+    Equal(fuelLive.Fingerprint(false),migratedFuel.Fingerprint(false),"v10 preserves ingots, selected recipe and oil");
+    Equal(0L,migratedFuel.EventElapsedSeconds,"v10 preserves ingots, selected recipe and oil: new event clock starts at zero");
     Equal((int)BuildResult.Allowed,(int)migratedFuel.TryBuild("oil-refinery",new(7,5)),"paid refinery construction");
     long refinery=migratedFuel.BuildingAt(new(7,5))!.Id;
     Equal(true,migratedFuel.TrySetProductionMode(refinery,ProductionMode.Quantity,2),"finite fuel order");
@@ -2825,7 +2884,8 @@ try
     var componentStore=new SettlementSaveStore(componentPath);
     Equal(1L,componentStore.Save(reloadedFuel,offlineAnchor,0),"pre-factory save");
     var componentLive=new SettlementSaveStore(HistoricalSave(componentPath,Path.Combine(fuelDir,"v11.json"),11)).Load()!.Session;
-    Equal(reloadedFuel.Fingerprint(),componentLive.Fingerprint(),"v11 migration preserves refinery, fuel and selected smelter");
+    Equal(reloadedFuel.Fingerprint(false),componentLive.Fingerprint(false),"v11 migration preserves refinery, fuel and selected smelter");
+    Equal(0L,componentLive.EventElapsedSeconds,"v11 migration preserves refinery, fuel and selected smelter: new event clock starts at zero");
     Equal((int)BuildResult.Allowed,(int)componentLive.TryBuild("manufacturing-plant",new(7,4)),"paid factory");
     long factory=componentLive.BuildingAt(new(7,4))!.Id;
     long copperBefore=componentLive.Inventory.Get("copper-ingot").Quantity;
@@ -2880,7 +2940,8 @@ try
     Equal(2L,mixedStore.Save(mixedOffline,offlineAnchor.AddSeconds(600),1),"mixed settled checkpoint");
     Equal(mixedOffline.Fingerprint(),mixedStore.Load()!.Session.Fingerprint(),"mixed chain durable recovery");
     var migratedPower=new SettlementSaveStore(HistoricalSave(mixedPath,Path.Combine(fuelDir,"v12.json"),12)).Load()!.Session;
-    Equal(mixedOffline.Fingerprint(),migratedPower.Fingerprint(),"schema12 migration preserves old industry");
+    Equal(mixedOffline.Fingerprint(false),migratedPower.Fingerprint(false),"schema12 migration preserves old industry");
+    Equal(0L,migratedPower.EventElapsedSeconds,"schema12 migration preserves old industry: new event clock starts at zero");
     Equal(true,migratedPower.TrySetProductionMode(smeltId,ProductionMode.Paused,0),"isolate generator coal");
     Equal(true,migratedPower.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),"powered gear order");
     migratedPower.AdvanceOneSecond();
@@ -2909,7 +2970,8 @@ try
     var forgedPower=new SettlementSaveStore(HistoricalSave(powerPath,Path.Combine(fuelDir,"invalid-v12.json"),12));
     Throws<InvalidDataException>(()=>forgedPower.Load(),"old schema cannot claim generator");
     var legacyCoal=new SettlementSaveStore(HistoricalSave(powerPath,Path.Combine(fuelDir,"v13.json"),13)).Load()!.Session;
-    Equal(powerStore.Load()!.Session.Fingerprint(),legacyCoal.Fingerprint(),"schema13 preserves coal and fractional work");
+    Equal(powerStore.Load()!.Session.Fingerprint(false),legacyCoal.Fingerprint(false),"schema13 preserves coal and fractional work");
+    Equal(0L,legacyCoal.EventElapsedSeconds,"schema13 preserves coal and fractional work: new event clock starts at zero");
     Equal((int)BuildResult.Allowed,(int)legacyCoal.TryBuild("solar-panel-station",new(9,4)),"paid solar station");
     Equal(20L,legacyCoal.PowerPreview().RenewableUsed,"solar serves demand first");
     Equal(20L,legacyCoal.PowerPreview().FuelRequested,"coal serves residual load");
@@ -3393,10 +3455,12 @@ try
     cleanStore.Save(clean,offlineAnchor,0);
     var v2Store=new SettlementSaveStore(HistoricalSave(cleanPath,Path.Combine(migrationDir,"v2.json"),2));
     var v2=v2Store.Load()!;
-    Equal(clean.Fingerprint(),v2.Session.Fingerprint(),"schema 2 missing flags preserve settlement");
+    Equal(clean.Fingerprint(false),v2.Session.Fingerprint(false),"schema 2 missing flags preserve settlement");
+    Equal(0L,v2.Session.EventElapsedSeconds,"schema 2 missing flags preserve settlement: new event clock starts at zero");
     Equal(false,v2.Session.BallistaUnlocked||v2.Session.SlowingUnlocked||v2.Session.AntiAirUnlocked,"schema 2 grants no new tower");
     Equal(2L,v2Store.Save(v2.Session,offlineAnchor,1),"schema 2 resaves as current");
-    Equal(clean.Fingerprint(),v2Store.Load()!.Session.Fingerprint(),"schema 2 migrated state exact");
+    Equal(clean.Fingerprint(false),v2Store.Load()!.Session.Fingerprint(false),"schema 2 migrated state exact");
+    Equal(0L,v2Store.Load()!.Session.EventElapsedSeconds,"schema 2 migrated state exact: new event clock starts at zero");
 
     var legacySeed=campaign.BeginStarterExpedition(2)!;
     Equal((int)TowerPlacementResult.Allowed,(int)legacySeed.TryPlaceTower(starterTower,new(2000,4500)),"legacy fixture ground tower");

@@ -14,6 +14,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public PowerCarryCheckpoint PowerCarry { get; init; } = PowerCarryState.Empty();
     public long PoweredCursor {get;init;}
     public TerritoryCheckpoint? Territory {get;init;}
+    public long? EventElapsedSeconds {get;init;}
 }
 
 public sealed partial class SettlementSession
@@ -37,7 +38,7 @@ public sealed partial class SettlementSession
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
             OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
-                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture()};
+                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -59,6 +60,9 @@ public sealed partial class SettlementSession
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>())
             if(state.CombatTiers.At(attribute)>2) throw new FormatException("Unavailable HQ combat tier.");
         _=HeadquartersCombatSnapshot.Capture(state.HeadquartersLevel,state.CombatTiers);
+        if(state.EventElapsedSeconds is not long eventElapsed || eventElapsed<0)
+            throw new FormatException("Invalid settlement event clock.");
+        s.EventElapsedSeconds=eventElapsed;
         if(state.Territory==null)throw new FormatException("Missing territory checkpoint.");
         s.Territories=TerritoryLedger.Restore(state.Territory,(int)Math.Min(int.MaxValue,1+state.Experience/10),state.HighestStarterVictory);
         s.Region.SetTerritories(s.Territories);
