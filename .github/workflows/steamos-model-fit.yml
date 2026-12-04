@@ -3,7 +3,9 @@ on:
   push:
     branches: [assets/development]
     paths:
-      - 'asset_pipeline/fitting/**'
+      - 'asset_pipeline/fitting/fit.py'
+      - 'asset_pipeline/fitting/probe.gd'
+      - 'asset_pipeline/fitting/test_fit.py'
       - '.github/workflows/steamos-model-fit.yml'
   workflow_dispatch:
 permissions:

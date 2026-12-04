@@ -11,7 +11,7 @@ MATERIALS={
  "copper-ingot":"resource.copper-ingots.icon","iron-ingot":"resource.iron-ingots.icon",
  "oil":"resource.crude-oil.icon","gold":"resource.gold.icon",
  "processed-stone":"resource.processed-stone.icon","refined-fuel":"resource.refined-fuel.icon",
- "copper-wire":"resource.copper-wire.icon","iron-plate":"resource.iron-plates.icon",
+ "copper-wire":"resource.copper-wire.icon","iron-plate":"resource.iron-plates.icon","gears":"resource.gears.icon",
 }
 # Unknown future materials keep their existing fallback; no inferred aliases.
 UNMAPPED={}
@@ -21,9 +21,24 @@ def literal(path,name):
     require(len(matches)==1,"Missing main constant "+name)
     return ast.literal_eval(matches[0])
 def expansion_live(view,field):
-    match=re.search(r"expansion:\s*"+re.escape(field)+r'\s+is\s+("[a-z-]+"(?:\s+or\s+"[a-z-]+")*)',view)
+    prefix=r"expansion:\s*"
+    if field=="building.TypeId":
+        prefix+=r"(?:SettlementSession\.Definition\(building\.TypeId\)\.IsGenerator\s*\|\|\s*)?"
+    match=re.search(prefix+re.escape(field)+r'\s+is\s+("[a-z-]+"(?:\s+or\s+"[a-z-]+")*)',view)
     require(match is not None,"Cannot inspect active expansion "+field)
     return set(re.findall(r'"([a-z-]+)"',match.group(1)))
+def generator_ids(view,core):
+    require(re.search(r'expansion:\s*SettlementSession\.Definition\(building\.TypeId\)\.IsGenerator\s*\|\|',view) is not None,"Generator activation contract changed")
+    m=re.search(r'public bool IsGenerator\s*=>\s*Id is\s+(\w+(?:\s+or\s+\w+)*)\s*;',core)
+    require(m is not None,"Generator predicate missing")
+    names=m.group(1).split(" or ")
+    ids=set()
+    for name in names:
+        hits=re.findall(r'\b'+re.escape(name)+r'\s*=\s*"([a-z-]+)"',core)
+        require(len(hits)==1,"Generator constant missing or ambiguous "+name)
+        ids.add(hits[0])
+    require(ids=={"basic-generator","oil-power-plant","solar-panel-station"},"Generator roster drift")
+    return ids
 def run(root,main_dir,main_sha):
     pointer=read(root,root/"runtime-asset-package"/"current.json")
     require(pointer["schema"]==1 and pointer["automatic_activation"] is False and re.fullmatch("[0-9a-f]{64}",pointer["generation"]),"Package pointer")
@@ -46,16 +61,16 @@ def run(root,main_dir,main_sha):
             require(assets[model]["source"]["catalog"]==cat and assets[model]["source"]["legacy_id"]==prefix+name,"Expansion source mismatch")
             expansion[group+"/"+name]={"model":model,"icon":icon,"model_file":assets[model]["file"],"icon_file":assets[icon]["file"],
                 "active_in_reviewed_main":False,"automatic_activation":False}
-    require(len(expansion)==27,"Expansion roster drift")
+    require(len(expansion)==36,"Expansion roster drift")
     view=(main_dir/"game/SettlementView.cs").read_text()
-    buildings=expansion_live(view,"building.TypeId")
+    buildings=expansion_live(view,"building.TypeId")|generator_ids(view,(main_dir/"core/SettlementSession.cs").read_text())
     deposits=expansion_live(view,"deposit.ResourceId")
     active={"settlement/"+n for n in buildings}|{"environment/"+n for n in deposits}
     require(active<=set(expansion),"Live expansion asset missing")
     for k in active:expansion[k]["active_in_reviewed_main"]=True
     for k,row in expansion.items():
         group,name=k.split("/")
-        want=set() if group=="environment" else {"Idle","Attack"} if group=="tower" else {"Idle"} if name in ("mission-board","liquid-storage-tank") else {"Idle","Work","Blocked"}
+        want=set() if group=="environment" else {"Idle","Attack"} if group=="tower" else {"Idle"} if name in ("mission-board","liquid-storage-tank","hq-t2","hq-t3","hq-t4") else {"Idle","Work","Blocked"}
         require(set(assets[row["model"]]["model_metrics"]["animations"])==want,"Expansion clip mismatch "+k)
     # Preserve main material IDs, and report unmapped identities instead of guessing.
     materials=json.loads((main_dir/"content/settlement-start.json").read_text())["materials"]

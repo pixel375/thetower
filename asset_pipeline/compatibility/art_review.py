@@ -64,7 +64,7 @@ def build(root,main_sha):
         a=assets[row["icon"]];p=checked(folder,folder/a["file"])
         require(digest(folder,p)==a["sha256"],"Material icon integrity "+name)
         materials.append({"name":name,"id":row["icon"],"sha256":a["sha256"],"icon":image_data(p,p.suffix)})
-    require(len(rows)==42 and len(materials)==14,"Review roster drift")
+    require(len(rows)==45 and len(materials)==15,"Review roster drift")
     missing=[r["id"] for r in rows if "normal" not in r["previews"]]
     # Missing full previews are visible review gaps, not manufactured evidence.
     chunks=['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Tower — Playtest art review</title>',
@@ -101,7 +101,7 @@ def build(root,main_sha):
       "materials":[{k:v for k,v in row.items() if k!="icon"} for row in materials],"missing_normal_previews":missing}
     atomic_pointer(out/"current.json",report)
     print("PLAYTEST_ART_REVIEW_GAPS",json.dumps(missing))
-    print("PLAYTEST_ART_REVIEW_OK models=42 materials=14 board="+str(board))
+    print("PLAYTEST_ART_REVIEW_OK models=45 materials=15 board="+str(board))
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--main-sha",required=True);a=p.parse_args()
     require(re.fullmatch("[0-9a-f]{40}",a.main_sha),"Invalid main revision");build(a.root.resolve(),a.main_sha)

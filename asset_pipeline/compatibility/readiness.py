@@ -29,7 +29,7 @@ def run(root,main,revision):
     require(review["subset_generation"]==sm["generation"],"Stale board evidence")
     chosen,bindings=select(manifest,compat)
     require(chosen==sm["assets"] and bindings==sm["bindings"] and sm["material_icons"]==compat["material_icons"],"Subset selection mismatch")
-    require(len(chosen)==98 and len(bindings)==43 and len(review["models"])==42 and len(review["materials"])==14,"Review coverage")
+    require(len(chosen)==105 and len(bindings)==46 and len(review["models"])==45 and len(review["materials"])==15,"Review coverage")
     require(not review["missing_normal_previews"] and review["visual_approval"] is False,"Unexpected visual status")
     board=root/"playtest-art-review"/review["board"]
     require(review["board"]==sm["generation"]+".html" and digest(root,board)==review["board_sha256"],"Review board integrity")
@@ -42,7 +42,7 @@ def run(root,main,revision):
     report={"schema":1,"reviewed_main":main,"review_revision":revision,"full_generation":manifest["generation"],"subset_generation":sm["generation"],
       "technical_prototype_package_ready":True,"release_ready":False,"automatic_activation":False,"live_game_integration_verified":False,
       "visual_approval":False,"audio_approval":False,"graphics_performance_verified":False,"distribution_approval":False,
-      "counts":{"registry":len(manifest["assets"]),"subset":len(chosen),"models":42,"materials":14,"bindings":43},
+      "counts":{"registry":len(manifest["assets"]),"subset":len(chosen),"models":45,"materials":15,"bindings":46},
       "payload_bytes":{"full":manifest["total_payload_bytes"],"subset":sm["total_payload_bytes"]},
       "review_board":str(board.relative_to(root)),"review_board_sha256":review["board_sha256"],
       "open_gates":[
@@ -54,7 +54,7 @@ def run(root,main,revision):
       "notes":"Technical candidate packages only. Existing legacy game staging remains unchanged. Main revision is pinned evidence, not certification of later commits."}
     out=root/"asset-readiness";require(out.resolve()==out,"Unsafe readiness folder");out.mkdir(exist_ok=True)
     atomic_pointer(out/"current.json",report)
-    print("ASSET_READINESS_OK registry=420 subset=98 models=42 materials=14 bindings=43 release_ready=false")
+    print("ASSET_READINESS_OK registry=420 subset=105 models=45 materials=15 bindings=46 release_ready=false")
     print("ASSET_REVIEW_BOARD",board)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--main-sha",required=True);p.add_argument("--revision",required=True);a=p.parse_args()

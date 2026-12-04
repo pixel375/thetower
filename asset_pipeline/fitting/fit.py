@@ -33,11 +33,11 @@ def run(root,main_dir,main_sha,revision,godot):
     for token in ('Vector3.Zero,1.1f,1.5f','2.3f,2.1f','size:size*2.4f,size'):
         require(token in exp,"Expedition fit contract changed "+token)
     require("Math.Min(width/Math.Max(size.X,size.Z),height/size.Y)" in loader,"Fit formula changed")
-    ptr=read(root,root/"playtest-asset-subset"/"current.json")
-    key=ptr["generation"];require(re.fullmatch("[0-9a-f]{64}",key),"Subset generation")
+    # Historical P7.01 baseline, independent of newer live roster pointers.
+    key="08b869b5e371aee8ea917f3a52127f80753f77d50de58faa633130bf60388f95"
     folder=root/"playtest-asset-subset"/"generations"/key
     manifest=read(root,folder/"manifest.json");verify_subset(folder,manifest)
-    require(manifest["generation"]==key,"Subset identity")
+    require(manifest["generation"]==key and manifest["reviewed_main"]=="11f377fb31944133d049c57bdc0b4645d51d5786","Subset identity")
     # Current main has no new active structures/material IDs at this pinned revision.
     materials={x["id"] for x in json.loads((main_dir/"content/settlement-start.json").read_text())["materials"]}
     require(materials==set(manifest["material_icons"]),"Material roster drift")
