@@ -42,3 +42,6 @@ python3 "$TOWER_BUILD_CACHE/p8-playable/launch.py" A
 # or B, not simultaneously if comparing performance
 ```
 A=open timber lookout; B=compact masonry watchtower. Ask owner to check settlement composition, colors/textures, fitting, stars, expedition map/entrance, enemy scale/readability, independent aim, animations, Deck responsiveness, and choose provisional A/B. P9 design preparation can proceed independently; default replacement requires explicit review and main compatibility recheck. Native handoff validation pending.
+
+## P8.07c.3 verified completion
+Run 47397805029 passed, published generation 63ae048ba7b65465b674e90f322359eeaa33db5b5b6383a432127a6b0edb520b. A 194 files /174147604 bytes; B 194 files /174149364 bytes; combined 348296968 bytes. Both original and copied native smoke passes and launcher --verify-only passed. Consolidated review run 47397805151 passed. Technical P8 handoff complete; final visual approval, physical performance/controller review, starter A/B selection and default integration on latest main remain open. User can launch A/B via documented command; review saves isolated. P9 proceeds independently. No main changes.

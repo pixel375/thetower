@@ -1,0 +1,46 @@
+name: SteamOS P9 UI foundation trial
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p9_ui/**'
+      - '.github/workflows/steamos-p9-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p9-ui
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 093691080223219dc5d9552853aa60c5da18d565
+          path: ui-main
+          persist-credentials: false
+      - name: Validate shared HUD style in native game
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/p9_ui/apply.py --checkout "$PWD/ui-main"
+          work="$(mktemp -d "$RUNNER_TEMP/p9-ui.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required TOWER_HANDOFF_ROOT="$TOWER_BUILD_CACHE/p0-handoff"
+          bash ui-main/scripts/dev.sh playtest-smoke 2>&1 | tee "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'P9_HUD_THEME_OK' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'P0_GAME_PACKAGE_OK' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'TOWER_BOOTSTRAP_SMOKE_OK' "$RUNNER_TEMP/p9-ui.log"
+          grep -F 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK' "$RUNNER_TEMP/p9-ui.log"
+          echo P9_UI_FOUNDATION_OK
