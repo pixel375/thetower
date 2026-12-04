@@ -344,6 +344,20 @@ public partial class Main : Control
         column.AddChild(recipeChoice);
         var recipePreview=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(recipePreview);
+        var dependencyButton=new Button { Text=Tr("settlement.dependency_open"),Visible=false };
+        column.AddChild(dependencyButton);
+        // A separate bounded dialog avoids growing the already busy right
+        // management panel. Snapshot only: no live tree rebuild every tick.
+        var dependencyDialog=new AcceptDialog { Title=Tr("settlement.dependency_open"),
+            Exclusive=true };
+        AddChild(dependencyDialog);
+        var dependencyScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize=new Vector2(490,245) };
+        dependencyDialog.AddChild(dependencyScroll);
+        var dependencyLabel=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };
+        dependencyScroll.AddChild(dependencyLabel);
+        long? dependencyInstance=null;
         System.Collections.Generic.IReadOnlyList<ManufacturingRecipe> recipeOptions=System.Array.Empty<ManufacturingRecipe>();
         var productionControls = new HBoxContainer { Visible = false };
         column.AddChild(productionControls);
@@ -548,6 +562,41 @@ public partial class Main : Control
                 territoryBuy.Visible=true;territoryBuy.Disabled=gate!=TerritoryPurchaseStatus.Allowed;
             }
         }
+        // Quantity describes each immediate recipe batch, not the total
+        // demand for a whole order. Installed facilities may be busy or blocked.
+        string DependencyText(ManufacturingRecipe recipe)
+        {
+            var root=IndustrialDependencies.Inspect(recipe.Output.ResourceId,recipe.Output.Quantity);
+            var lines=new System.Collections.Generic.List<string>{
+                Tr("settlement.dependency_explanation")};
+            void Append(IndustrialDependency node,int depth)
+            {
+                var stock=session.Inventory.Get(node.MaterialId);
+                int installed=session.Buildings.Count(b=>b.TypeId==node.FacilityId);
+                string indent=depth==0?"":new string('—',depth)+" ";
+                lines.Add(indent+string.Format(Tr("settlement.dependency_material"),
+                    pinNames[node.MaterialId],node.Quantity,stock.Quantity,stock.Capacity));
+                lines.Add(indent+string.Format(Tr("settlement.dependency_facility"),
+                    BuildingName(node.FacilityId),installed,node.MinimumHeadquartersLevel,node.Work));
+                if(node.RequiredPower>0)
+                    lines.Add(indent+string.Format(Tr("settlement.dependency_power"),node.RequiredPower));
+                foreach(var input in node.Inputs)Append(input,depth+1);
+            }
+            Append(root,0);
+            return string.Join("\n",lines);
+        }
+        bool OpenDependencies()
+        {
+            if(!center.Visible || !dependencyButton.Visible || session.ManagementLocked ||
+                world.MovingBuildingId!=null || world.SelectedBuilding is not ExtractionBuilding facility ||
+                editingWorkshop!=facility.Id || recipeChoice.Selected<0 || recipeChoice.Selected>=recipeOptions.Count)
+                return false;
+            dependencyLabel.Text=DependencyText(recipeOptions[recipeChoice.Selected]);
+            dependencyInstance=facility.Id;
+            dependencyScroll.ScrollVertical=0;
+            dependencyDialog.PopupCentered(new Vector2I(540,340));
+            return true;
+        }
         void RefreshManagement(PowerBalance? preview=null)
         {
             var facility = world.SelectedBuilding;
@@ -561,6 +610,12 @@ public partial class Main : Control
             RefreshTerritory();
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
             productionControls.Visible = workshopSelected;
+            dependencyButton.Visible=workshopSelected;
+            if(dependencyInstance!=null && (!workshopSelected || dependencyInstance!=facility?.Id || !center.Visible))
+            {
+                dependencyDialog.Hide();
+                dependencyInstance=null;
+            }
             // Do not overwrite the player's draft every time the live inventory refreshes.
             if (!workshopSelected)
             {
@@ -719,6 +774,7 @@ public partial class Main : Control
             if (applied) RefreshManagement();
             return applied;
         }
+        dependencyButton.Pressed+=()=>OpenDependencies();
         recipeChoice.ItemSelected += _=>RefreshManagement();
         applyProduction.Pressed += () => ApplyProduction();
         upgradeOverview.Pressed += () =>
@@ -2263,12 +2319,26 @@ public partial class Main : Control
                 recipeChoice.ItemCount==2 && recipeChoice.Selected==0 && !recipePreview.Visible;
             if(!recipeUiOk){GD.PushError("Smelter management UI setup failed.");GetTree().Quit(1);return;}
             string beforeDraft=session.Fingerprint();
+            recipeUiOk &= dependencyButton.Visible && OpenDependencies() &&
+                dependencyLabel.Text.Contains("Copper ingot 1") &&
+                dependencyLabel.Text.Contains("Copper 2") && dependencyLabel.Text.Contains("Coal 1") &&
+                session.Fingerprint()==beforeDraft;
+            dependencyDialog.Hide();
             recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
             recipeUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Iron 2") &&
                 recipePreview.Text.Contains("Iron ingot 1") &&
                 session.Fingerprint()==beforeDraft && stats.Text.Contains("Copper 2");
             RefreshManagement();
             recipeUiOk &= recipeChoice.Selected==1 && recipePreview.Visible;
+            recipeUiOk &= OpenDependencies() && dependencyLabel.Text.Contains("Iron ingot 1") &&
+                dependencyLabel.Text.Contains("Iron 2") && !dependencyLabel.Text.Contains("Copper 2") &&
+                session.Fingerprint()==beforeDraft;
+            dependencyDialog.Hide();
+            string gearTree=DependencyText(SettlementManufacturing.GearRecipe);
+            recipeUiOk &= gearTree.Contains("Gears 1") && gearTree.Contains("Iron plate 1") &&
+                gearTree.Contains("Iron ingot 1") && gearTree.Contains("Iron 2") &&
+                gearTree.Contains("Coal 1") && gearTree.Contains("Power demand: 40");
+
             productionChoice.Select((int)ProductionMode.Paused);
             center.Visible=false;
             applyProduction.EmitSignal(Button.SignalName.Pressed);
@@ -2280,7 +2350,8 @@ public partial class Main : Control
                 selectedSmelter?.Mode==ProductionMode.Paused && !recipePreview.Visible &&
                 stats.Text.Contains("Iron 2");
             world.SelectBuildType(null);world.ClearInspection();RefreshManagement();
-            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && !ApplyProduction();
+            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && !ApplyProduction() &&
+                !dependencyButton.Visible && !OpenDependencies();
             world.InspectTile(new(6,5));
             recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && recipeChoice.ItemCount==1;
             world.InspectTile(new(6,4));
@@ -2288,6 +2359,7 @@ public partial class Main : Control
                 productionChoice.Selected==(int)ProductionMode.Paused;
             if(!recipeUiOk){GD.PushError("Manufacturing recipe draft/apply/reselection smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_MANUFACTURING_RECIPE_UI_OK");
+            GD.Print("TOWER_INDUSTRIAL_DEPENDENCY_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

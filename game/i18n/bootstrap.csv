@@ -322,3 +322,8 @@ settlement.biome_woodland,Woodland
 settlement.biome_rocky,Rocky uplands
 settlement.biome_grassland,Grassland
 settlement.event_active,"Extraction +{0}% · {1}"
+settlement.dependency_open,Production chain
+settlement.dependency_explanation,"Per-batch inputs, not total order costs. Stock and installed facilities at opening; construction, storage and fuel are separate requirements."
+settlement.dependency_material,{0} {1} · Stock {2}/{3}
+settlement.dependency_facility,{0} · Built {1} · HQ {2} · Work/interval {3}
+settlement.dependency_power,Power demand: {0}
