@@ -321,3 +321,4 @@ settlement.territory_confirm,"Purchase for {0} gems? Trusted online discovery is
 settlement.biome_woodland,Woodland
 settlement.biome_rocky,Rocky uplands
 settlement.biome_grassland,Grassland
+settlement.event_active,"Extraction +{0}% · {1}"

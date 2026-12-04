@@ -2,7 +2,7 @@ namespace Tower.Core;
 
 /// <summary>Provisional beneficial-only industrial event schedule. Pure elapsed
 /// industrial time; no wall-clock dependency, destructive outcomes, manual claim,
-/// or collectible issuance. Live settlement integration is a separate pass.</summary>
+/// or collectible issuance. Integrated with the live and offline industry reducer.</summary>
 public readonly record struct SettlementEventWindow(long EventOrdinal,bool Active,int SecondsUntilChange,bool BonusWorkNextSecond);
 public readonly record struct SettlementEventAdvance(long ElapsedSeconds,long BonusExtractionWork);
 public static class SettlementEvents
@@ -25,7 +25,7 @@ public static class SettlementEvents
             active && (phase+1)%BonusWorkInterval==0);
     }
 
-    // Counts productive opportunities, not guaranteed materials. The future
+    // Counts productive opportunities, not guaranteed materials. The live
     // extraction reducer must still enforce ownership and stock capacity.
     // Arithmetic is bounded even at long.MaxValue: at most 24 ticks/hour.
     private static long BonusBefore(long elapsedSeconds)

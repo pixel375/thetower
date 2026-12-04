@@ -970,6 +970,25 @@ public partial class Main : Control
         hudRows.AddChild(levelLabel);
         var currencyLabel=new Label();
         hudRows.AddChild(currencyLabel);
+        // Passive status only: no claim, intrusive popup, or countdown when
+        // no event is active. Refresh independently of credited inventory.
+        var eventIndicator=new Label {Visible=false,Modulate=new Color("#b1e5a2"),
+            MouseFilter=MouseFilterEnum.Ignore,AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        hudRows.AddChild(eventIndicator);
+        void RefreshSettlementEvent()
+        {
+            var window=session.EventWindow;
+            eventIndicator.Visible=window.Active;
+            if(!window.Active)
+            {
+                if(eventIndicator.Text.Length!=0)eventIndicator.Text="";
+                return;
+            }
+            string remaining=System.TimeSpan.FromSeconds(window.SecondsUntilChange).ToString(@"m\:ss");
+            eventIndicator.Text=string.Format(Tr("settlement.event_active"),100/SettlementEvents.BonusWorkInterval,remaining);
+        }
+        world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
+        RefreshSettlementEvent();
         void RefreshProgress()
         {
             levelLabel.Text=string.Format(Tr("settlement.player_level"),session.PlayerLevel);
@@ -1188,6 +1207,7 @@ public partial class Main : Control
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = true;
             RefreshStock();
             RefreshProgress();
+            RefreshSettlementEvent();
             RefreshExpeditionAccess();
             Persist();
         }
@@ -1386,6 +1406,7 @@ public partial class Main : Control
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
             stockRows.GetParent()==stockScroll && stockScroll.GetParent()==stockPanel && stockScroll.FollowFocus &&
             stockPanel.OffsetBottom-stockPanel.OffsetTop>=100 &&
+            !eventIndicator.Visible && eventIndicator.Text.Length==0 &&
             tracked.GetChildCount() == 15 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
             catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
@@ -2315,8 +2336,9 @@ public partial class Main : Control
                 world.TileSelected+=OnTileSelected;
                 world.InventoryChanged+=RefreshStock;
                 world.InventoryChanged+=RefreshProgress;
+                world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
                 world.GamepadMenuFocus=buildToggle;
-                RefreshStock();RefreshProgress();
+                RefreshStock();RefreshProgress();RefreshSettlementEvent();
                 world.InspectTile(new(16,5));
                 var beforePurchase=session.Fingerprint();
                 landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1 &&
@@ -2343,6 +2365,30 @@ public partial class Main : Control
                     world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==10;
                 if(!landOk){GD.PushError("Territory successful purchase/cancel/stale selection/visual refresh smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_TERRITORY_PURCHASE_OK earned=3 spent=1 remaining=2 owned=2");
+                // Advance the disposable session to the next event, including
+                // full storage where InventoryChanged need not fire.
+                long toNext=SettlementEvents.IntervalSeconds-session.EventElapsedSeconds%SettlementEvents.IntervalSeconds;
+                session.AdvanceOffline(toNext-1);
+                RefreshSettlementEvent();
+                bool eventOk=!eventIndicator.Visible && eventIndicator.Text.Length==0;
+                world.AdvanceIndustrialSecond();
+                eventOk &= eventIndicator.Visible && eventIndicator.Text.Contains("+20%") &&
+                    eventIndicator.Text.EndsWith("2:00",System.StringComparison.Ordinal);
+                var eventWitness=session.Fingerprint();
+                RefreshSettlementEvent();RefreshSettlementEvent();
+                eventOk &= session.Fingerprint()==eventWitness;
+                world.AdvanceIndustrialSecond();
+                eventOk &= eventIndicator.Visible && eventIndicator.Text.EndsWith("1:59",System.StringComparison.Ordinal);
+                hud.Visible=false;
+                eventOk &= !eventIndicator.IsVisibleInTree();
+                hud.Visible=true;
+                session.AdvanceOffline(118);
+                RefreshSettlementEvent();
+                eventOk &= eventIndicator.Visible && eventIndicator.Text.EndsWith("0:01",System.StringComparison.Ordinal);
+                world.AdvanceIndustrialSecond();
+                eventOk &= !eventIndicator.Visible && eventIndicator.Text.Length==0;
+                if(!eventOk){GD.PushError("Settlement event status smoke failed.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_SETTLEMENT_EVENT_UI_OK");
             }
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
