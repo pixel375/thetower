@@ -17,3 +17,5 @@ No screenshot file copied into repository. This is a visual review and handoff, 
 P7.09 main 27602aa, corrected in 1c90e32 (native run 47249846527 passed); P7.10 main e0043423ff5388f48164e4a2687c7cf54ce13434 implements bounded construction scrolling and fixed-size build icons. Owner additionally requests full game-like UI and inventory redesign; deferred to dedicated P9 (main TODO.md and asset TODO). Physical visual acceptance not yet established.
 
 P7.10 run 47250374996 passed. P7.11 main 62560e72273f2f9bcb4ca734c1ebb89ddfa00ddf: ambient fill, reduced direct light and shadow opacity trial for both worlds. Native check pending; actual shadow edges and visual clarity remain physical review items.
+
+P7.11 native run 47253957846 passed. P7.12 main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed: bounded settlement foundation recess and thinner non-shadow-casting grid. Native validation and physical review pending; not a source geometry redesign.

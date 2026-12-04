@@ -464,3 +464,7 @@ First native run 47036537270 failed on Blender Object.parent_recursive (not pres
 ## P7.11 shared world lighting
 - [x] P7.10 construction UI run 47250374996 passed. Main 62560e72273f2f9bcb4ca734c1ebb89ddfa00ddf adds shared daylight settings: lower direct energy .95, ambient fill .55, shadow opacity .72, existing sun angles. Per-camera ambient environment; native world entry smoke checks actual settings. No renderer, gameplay, model source or placement changes.
 - [ ] Verify native build and physical contrast/shadow appearance. Next foundation proportions and remaining visual corrections (P7.12), then consolidated owner visual review. P8/P9 deferred; no full style redesign.
+
+## P7.12 foundations and grid
+- [x] Lighting run 47253957846 passed. Main 3ad51168c1f2dd22e3c5e4b49616aef0823f20ed adds settlement-only opt-in bounded recess for broad low plinth meshes, at most .09 units including .03 ground gap; hides at most 30% of plinth, adjusts visible height/stars, no tower or expedition changes. Native direct audit expanded to 23 settlement models (HQ T2–T4 included), requires eligible candidate and safe bounds. Grid lines .014 width and no shadow casting. Original models preserved.
+- [ ] Verify native build and actual eligible roster; check ground intersections and remaining foundation bulk on real gameplay screenshots. P7.13 consolidated review then defer major art and UI until owner direction. No visual approval inferred.
