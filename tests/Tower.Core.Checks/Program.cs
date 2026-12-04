@@ -613,6 +613,40 @@ Equal(false,revealedEast.OpportunityId==specialPurchase.Ledger.Reveal(specialPlo
 Equal(revealedEast,specialPurchase.Ledger.Reveal(eastPlot)!,"territory later expansion no reroll");
 Throws<ArgumentOutOfRangeException>(()=>territory.Check(eastPlot,2,0,-1),"territory negative gems rejected");
 
+// D-11 beneficial-only schedule. Pure deterministic clock before live integration.
+Equal(new SettlementEventWindow(0,false,3600,false),SettlementEvents.Inspect(0),"event fresh civilization quiet");
+Equal(new SettlementEventWindow(0,false,1,false),SettlementEvents.Inspect(3599),"event pre-boundary quiet");
+Equal(new SettlementEventWindow(1,true,120,false),SettlementEvents.Inspect(3600),"event first window begins");
+Equal(new SettlementEventWindow(1,true,116,true),SettlementEvents.Inspect(3604),"event first bonus work tick");
+Equal(new SettlementEventWindow(1,true,1,true),SettlementEvents.Inspect(3719),"event last bonus work tick");
+Equal(new SettlementEventWindow(0,false,3480,false),SettlementEvents.Inspect(3720),"event ends without penalty");
+Equal(new SettlementEventWindow(2,true,120,false),SettlementEvents.Inspect(7200),"event second stable ordinal");
+Equal(new SettlementEventAdvance(3600,0),SettlementEvents.Advance(0,3600),"event no early bonus");
+Equal(new SettlementEventAdvance(3720,24),SettlementEvents.Advance(3600,120),"event bounded bonus opportunities");
+Equal(new SettlementEventAdvance(7200,24),SettlementEvents.Advance(0,7200),"event no backlog between windows");
+Equal(new SettlementEventAdvance(3604,0),SettlementEvents.Advance(3604,0),"event zero duration");
+long eventWitness=0;
+for(int second=0;second<10800;second++)
+{
+    bool bonus=SettlementEvents.Inspect(second).BonusWorkNextSecond;
+    var one=SettlementEvents.Advance(second,1);
+    Equal((long)second+1,one.ElapsedSeconds,"event clock exact");
+    Equal(bonus?1L:0L,one.BonusExtractionWork,"event single tick projection parity");
+    eventWitness+=one.BonusExtractionWork;
+}
+Equal(eventWitness,SettlementEvents.Advance(0,10800).BonusExtractionWork,"event batch matches live clock");
+var eventFirst=SettlementEvents.Advance(3500,171);
+var eventSecond=SettlementEvents.Advance(eventFirst.ElapsedSeconds,4000);
+var eventWhole=SettlementEvents.Advance(3500,4171);
+Equal(eventWhole.ElapsedSeconds,eventSecond.ElapsedSeconds,"event split elapsed parity");
+Equal(eventWhole.BonusExtractionWork,eventFirst.BonusExtractionWork+eventSecond.BonusExtractionWork,"event split bonus parity");
+var hugeEvent=SettlementEvents.Advance(0,long.MaxValue);
+Equal(long.MaxValue,hugeEvent.ElapsedSeconds,"event large catchup bounded");
+Equal(true,hugeEvent.BonusExtractionWork>=0 && hugeEvent.BonusExtractionWork<long.MaxValue/5,"event large catchup nonnegative");
+Throws<OverflowException>(()=>SettlementEvents.Advance(long.MaxValue,1),"event clock overflow rejected");
+Throws<ArgumentOutOfRangeException>(()=>SettlementEvents.Inspect(-1),"event negative clock rejected");
+Throws<ArgumentOutOfRangeException>(()=>SettlementEvents.Advance(0,-1),"event negative elapsed rejected");
+
 // Preplaced management buildings and provisional starting inventory.
 var initialSettlement = new StartingRegion();
 foreach (var origin in new[] { StartingRegion.HeadquartersOrigin, StartingRegion.TowerResearchOrigin, StartingRegion.CommandersOrigin })
