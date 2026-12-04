@@ -1,5 +1,21 @@
 using Tower.Core;
 
+// Ordinary managed assertion failures must fail CI without aborting the
+// process and invoking the SteamOS desktop crash collector. Native faults
+// are not caught or suppressed by this boundary.
+try
+{
+    RunChecks(args);
+}
+catch (Exception error)
+{
+    Console.Error.WriteLine("TOWER_CORE_CHECKS_FAILED");
+    Console.Error.WriteLine(error);
+    Environment.ExitCode = 1;
+}
+
+static void RunChecks(string[] args)
+{
 int checks = 0;
 void Equal<T>(T expected, T actual, string label) where T : IEquatable<T>
 {
@@ -4069,5 +4085,7 @@ for(int round=0;round<20;round++)
 }
 Equal(10,contentionCounts[11],"copper receives equal rounds");
 Equal(10,contentionCounts[12],"iron receives equal rounds");
+checks += IndustrialReachabilityChecks.Run();
 Console.WriteLine($"TOWER_CORE_CHECKS_OK ({checks} assertions)");
 if (args.Contains("--benchmark", StringComparer.Ordinal)) FoundationBenchmark.Run();
+}
