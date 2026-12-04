@@ -59,10 +59,14 @@ jobs:
           if grep -F 'Structure fit exceeds dimensions' "$RUNNER_TEMP/tower-structure-fit.log"; then exit 1; fi
           python3 - "$RUNNER_TEMP/tower-structure-fit.log" <<'PY'
           import re,sys
-          rows=re.findall(r'STRUCTURE_FIT_OK ([a-z-]+) before=([0-9.]+) after=([0-9.]+) body_x=([0-9.]+) body_z=([0-9.]+) source_review=(True|False)',open(sys.argv[1]).read())
-          assert len(set(x[0] for x in rows))>=16, "Missing live structures"
-          assert all(float(a)>=float(b)-.001 and float(a)<=float(b)*1.30+.002 and 0<=float(x)<=1.001 and 0<=float(z)<=1.001 for _,b,a,x,z,_ in rows)
+          log=open(sys.argv[1]).read()
+          expected=set("hq tower-research commanders lumber quarry copper-mine iron-mine raw-warehouse crafted-warehouse workshop coal-mine oil-pump liquid-storage-tank stone-processing-plant smelter oil-refinery manufacturing-plant".split())
+          rows=re.findall(r'STRUCTURE_FIT_VERIFY ([a-z-]+) before=([0-9.]+) after=([0-9.]+) body_x=([0-9.]+) body_z=([0-9.]+) source_review=(True|False) ok=(True|False)',log)
+          assert set(x[0] for x in rows)==expected, "Missing or unexpected direct structure audits"
+          assert all(ok=="True" and float(a)>=float(b)-.001 and float(a)<=float(b)*1.30+.002 and 0<=float(x)<=1.001 and 0<=float(z)<=1.001 for _,b,a,x,z,_,ok in rows)
+          live=set(re.findall(r'STRUCTURE_FIT_OK ([a-z-]+) before=',log))
+          assert expected-{"raw-warehouse","crafted-warehouse"}<=live<=expected, "Live smoke fixture coverage regression"
           assert any(float(a)>float(b)*1.10 for _,b,a,*_ in rows),"No meaningful height improvement"
-          print("STRUCTURE_BODY_AUDIT_OK",len(rows),"source_review",sorted(set(n for n,_,_,_,_,flag in rows if flag=="True")))
+          print("STRUCTURE_BODY_AUDIT_OK",len(expected),"live",len(live),"source_review",sorted(set(n for n,_,_,_,_,flag,_ in rows if flag=="True")))
           PY
           echo STRUCTURE_FIT_TRIAL_OK
