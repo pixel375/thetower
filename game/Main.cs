@@ -198,6 +198,14 @@ public partial class Main : Control
         column.AddChild(resource);
         var management = new Label { Text = Tr("settlement.management_hint") };
         column.AddChild(management);
+        var territoryInfo=new Label {Visible=false,AutowrapMode=TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize=new Vector2(290,0)};
+        column.AddChild(territoryInfo);
+        var territoryBuy=new Button {Text=Tr("settlement.territory_buy"),Visible=false,Disabled=true};
+        column.AddChild(territoryBuy);
+        var territoryDialog=new ConfirmationDialog {Title=Tr("settlement.territory_buy")};
+        AddChild(territoryDialog);
+        SettlementTile? pendingTerritory=null;
         var shortcuts = new HBoxContainer();
         column.AddChild(shortcuts);
         var hq = new Button { Text = Tr("settlement.hq") };
@@ -490,6 +498,41 @@ public partial class Main : Control
                 _ => Tr("settlement.build_hint")
             };
         }
+        string TerritoryStatus(TerritoryPurchaseStatus status)=>status switch
+        {
+            TerritoryPurchaseStatus.Allowed=>Tr("settlement.territory_ready"),
+            TerritoryPurchaseStatus.NotAdjacent=>Tr("settlement.territory_adjacent"),
+            TerritoryPurchaseStatus.PlayerLevel=>Tr("settlement.player_level_locked"),
+            TerritoryPurchaseStatus.ExpeditionVictory=>Tr("settlement.territory_victory_locked"),
+            TerritoryPurchaseStatus.InsufficientGems=>Tr("settlement.territory_gems_locked"),
+            TerritoryPurchaseStatus.ManagementLocked=>Tr("settlement.territory_locked"),
+            _=>Tr("settlement.territory_unavailable")
+        };
+        bool TerritoryContext()=>world.SelectedTerritory is TerritoryPreview plot &&
+            world.MovingBuildingId==null && world.SelectedBuilding==null &&
+            (!session.Territories.Owns(plot.Plot) || world.SelectedBuildType==null);
+        void RefreshTerritory()
+        {
+            territoryInfo.Visible=TerritoryContext();
+            territoryBuy.Visible=false;territoryBuy.Disabled=true;
+            if(!territoryInfo.Visible || world.SelectedTerritory is not TerritoryPreview plot)return;
+            string biome=plot.Biome switch
+            {
+                TerritoryBiome.Woodland=>Tr("settlement.biome_woodland"),
+                TerritoryBiome.RockyUplands=>Tr("settlement.biome_rocky"),
+                _=>Tr("settlement.biome_grassland")
+            };
+            string summary=string.Format(Tr("settlement.territory_summary"),plot.Plot.X,plot.Plot.Z,biome,pinNames[plot.Deposit.ResourceId]);
+            if(session.Territories.Reveal(plot.Plot) is TerritoryReveal reveal)
+                territoryInfo.Text=summary+"\n"+string.Format(Tr("settlement.territory_owned"),reveal.RichnessPercent);
+            else
+            {
+                var gate=session.Territories.Check(plot.Plot,session.PlayerLevel,session.HighestStarterVictory,session.Gems,session.ManagementLocked);
+                territoryInfo.Text=summary+"\n"+string.Format(Tr("settlement.territory_cost"),plot.GemCost,session.Gems,plot.RequiredLevel)
+                    +(plot.RequiredVictory>0?"\n"+string.Format(Tr("settlement.territory_victory"),plot.RequiredVictory):"")+"\n"+TerritoryStatus(gate);
+                territoryBuy.Visible=true;territoryBuy.Disabled=gate!=TerritoryPurchaseStatus.Allowed;
+            }
+        }
         void RefreshManagement(PowerBalance? preview=null)
         {
             var facility = world.SelectedBuilding;
@@ -500,6 +543,7 @@ public partial class Main : Control
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
             upgradeDetails.Text = "";
+            RefreshTerritory();
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
             productionControls.Visible = workshopSelected;
             // Do not overwrite the player's draft every time the live inventory refreshes.
@@ -696,6 +740,24 @@ public partial class Main : Control
             if (pendingDemolition is long id && !world.DemolishSelected(id)) stats.Text = Tr("settlement.reserve_start");
             pendingDemolition = null;
         };
+        territoryBuy.Pressed+=()=>
+        {
+            if(!center.Visible || !territoryBuy.Visible || territoryBuy.Disabled || !world.WorldInteractionEnabled ||
+                !TerritoryContext() || world.SelectedTerritory is not TerritoryPreview plot ||
+                session.Territories.Check(plot.Plot,session.PlayerLevel,session.HighestStarterVictory,session.Gems,session.ManagementLocked)!=TerritoryPurchaseStatus.Allowed)return;
+            pendingTerritory=plot.Plot;
+            territoryDialog.DialogText=string.Format(Tr("settlement.territory_confirm"),plot.GemCost);
+            territoryDialog.PopupCentered(new Vector2I(460,200));
+        };
+        territoryDialog.Canceled+=()=>pendingTerritory=null;
+        territoryDialog.Confirmed+=()=>
+        {
+            var expected=pendingTerritory;pendingTerritory=null;
+            if(expected is not SettlementTile plot || !center.Visible || !TerritoryContext())return;
+            var result=world.PurchaseSelectedTerritory(plot,true);
+            if(result==TerritoryPurchaseStatus.Allowed)Persist();
+            else RefreshTerritory();
+        };
         string RecipePowerText(long required,PowerBalance grid) => grid.Demand==0
             ? string.Format(Tr("settlement.power_status_idle"),required)
             : string.Format(Tr("settlement.power_status"),required,grid.Served,grid.Demand,grid.Efficiency/10000);
@@ -807,7 +869,7 @@ public partial class Main : Control
         world.TileSelected += (_, result) =>
         {
             center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
-                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null;
+                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || TerritoryContext();
             clear.Disabled = !world.CanClearSelected;
             clear.Visible = world.CanClearSelected;
             manageRow.Visible = world.SelectedBuilding != null || world.MovingBuildingId != null;
@@ -819,7 +881,7 @@ public partial class Main : Control
                 "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
-                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : Tr("settlement.management_hint")
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
             };
             resource.Text = world.SelectedResource switch
             {
@@ -1311,6 +1373,21 @@ public partial class Main : Control
         if (smoke)
         {
             var random = new Tower.Core.DeterministicRandom(0);
+            string beforeTerritory=session.Fingerprint();
+            world.InspectTile(new(16,5));
+            bool territoryUiOk=center.Visible && territoryInfo.Visible && territoryBuy.Visible && territoryBuy.Disabled &&
+                territoryInfo.Text.Contains("Gems 1") && !territoryInfo.Text.Contains("Richness") &&
+                world.RenderedOwnedPlots==1 && world.SelectedTerritory?.Plot==new SettlementTile(1,0);
+            territoryBuy.EmitSignal(Button.SignalName.Pressed);
+            territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+            territoryUiOk &= !territoryDialog.Visible && session.Fingerprint()==beforeTerritory &&
+                world.PurchaseSelectedTerritory(new(-1,0),true)==TerritoryPurchaseStatus.UnknownPlot;
+            world.InspectTile(new(16,16));
+            territoryUiOk &= territoryInfo.Text.Contains("L1T1") && territoryInfo.Text.Contains("adjacent");
+            world.ClearInspection();center.Visible=false;RefreshManagement();
+            territoryUiOk &= !territoryInfo.Visible && !territoryBuy.Visible && world.RenderedOwnedPlots==1;
+            if(!territoryUiOk){GD.PushError("Territory inspection and purchase guard smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_TERRITORY_UI_GUARDS_OK");
             world.ResetCamera();
             if(!world.HandleWorldGamepad(JoyButton.Y) || !world.WorldCursorActive ||
                 !world.HandleWorldGamepad(JoyButton.A) || world.SelectedTile!=new SettlementTile(8,8) ||

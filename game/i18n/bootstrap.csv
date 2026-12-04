@@ -304,3 +304,19 @@ settlement.grid_no_sample,No recent simulated power sample
 settlement.grid_no_fuel,None
 settlement.generator_last,Last second · Output {0} · Fuel units used {1}
 settlement.offline_power_shortage,Power shortage duration: {0}
+settlement.territory_title,Territory
+settlement.territory_buy,Purchase land
+settlement.territory_summary,"Plot {0} / {1} · {2} · Deposit: {3}"
+settlement.territory_cost,Gems {0} (owned {1}) · Level {2}
+settlement.territory_victory,Requires L1T{0} victory
+settlement.territory_owned,Owned · Richness {0}% (production bonus pending)
+settlement.territory_ready,Available to purchase
+settlement.territory_adjacent,Acquire an adjacent plot first.
+settlement.territory_victory_locked,Required expedition victory not completed.
+settlement.territory_gems_locked,Not enough gems.
+settlement.territory_locked,Settlement management locked.
+settlement.territory_unavailable,Territory unavailable.
+settlement.territory_confirm,"Purchase for {0} gems? Trusted online discovery is not available. No keys or collectible rewards will be granted now. Your unused discovery opportunity is retained."
+settlement.biome_woodland,Woodland
+settlement.biome_rocky,Rocky uplands
+settlement.biome_grassland,Grassland

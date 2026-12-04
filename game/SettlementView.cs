@@ -12,6 +12,43 @@ public partial class SettlementView : Node3D
     public SettlementSession Session { get; set; } = new();
     private StartingRegion region => Session.Region;
     public SettlementTile? SelectedTile => selected;
+    public TerritoryPreview? SelectedTerritory=>selected is SettlementTile tile && StartingRegion.InPreview(tile)
+        ? Session.Territories.Plots.FirstOrDefault(p=>p.Plot==StartingRegion.PlotOf(tile)) : null;
+    private readonly Dictionary<SettlementTile,MeshInstance3D> plotGround=new();
+    private readonly HashSet<SettlementTile> griddedPlots=new();
+    public int RenderedOwnedPlots=>griddedPlots.Count;
+
+    public void RefreshTerritoryArt()
+    {
+        foreach(var pair in plotGround)
+        {
+            bool owned=Session.Territories.Owns(pair.Key);
+            pair.Value.MaterialOverride=Material(owned?new Color("#6e9758"):new Color("#465b48"));
+            if(!owned || !griddedPlots.Add(pair.Key))continue;
+            int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
+            var line=new Color("#617b4f");
+            for(int i=0;i<=StartingRegion.PlotSize;i++)
+            {
+                Box(new Vector3(ox+i,.002f,oz+8),new Vector3(.022f,.008f,16),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                Box(new Vector3(ox+8,.003f,oz+i),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+    }
+
+    public TerritoryPurchaseStatus PurchaseSelectedTerritory(SettlementTile expectedPlot,bool warningAcknowledged)
+    {
+        if(!WorldInteractionEnabled || Session.ManagementLocked || MovingBuildingId!=null)
+            return TerritoryPurchaseStatus.ManagementLocked;
+        if(SelectedTerritory?.Plot!=expectedPlot)return TerritoryPurchaseStatus.UnknownPlot;
+        var result=Session.TryPurchaseTerritory(expectedPlot,warningAcknowledged);
+        if(result==TerritoryPurchaseStatus.Allowed)
+        {
+            RefreshTerritoryArt();
+            InventoryChanged?.Invoke();
+            if(selected is SettlementTile tile)InspectTile(tile);
+        }
+        return result;
+    }
     public ExtractionBuilding? SelectedBuilding => selected is SettlementTile tile ? Session.BuildingAt(tile) : null;
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
@@ -227,21 +264,13 @@ public partial class SettlementView : Node3D
     {
         daylight=WorldLighting.CreateSun(-35f);
         AddChild(daylight);
-        for (int z = -1; z <= 1; z++)
-            for (int x = -1; x <= 1; x++)
+        for(int z=-1;z<=1;z++)
+            for(int x=-1;x<=1;x++)
             {
-                bool owned=Session.Territories.Owns(new(x,z));
                 int ox=x*StartingRegion.PlotSize,oz=z*StartingRegion.PlotSize;
-                Box(new Vector3(ox+8, -.18f, oz+8), new Vector3(15.94f, .3f, 15.94f),
-                    owned ? new Color("#6e9758") : new Color("#465b48"));
-                if(!owned)continue;
-                var line = new Color("#617b4f");
-                for(int i=0;i<=StartingRegion.PlotSize;i++)
-                {
-                    Box(new Vector3(ox+i,.002f,oz+8),new Vector3(.022f,.008f,16),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-                    Box(new Vector3(ox+8,.003f,oz+i),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-                }
+                plotGround.Add(new(x,z),Box(new Vector3(ox+8,-.18f,oz+8),new Vector3(15.94f,.3f,15.94f),new Color("#465b48")));
             }
+        RefreshTerritoryArt();
         for (int z = -StartingRegion.PlotSize; z < 2 * StartingRegion.PlotSize; z++)
             for (int x = -StartingRegion.PlotSize; x < 2 * StartingRegion.PlotSize; x++)
             {
