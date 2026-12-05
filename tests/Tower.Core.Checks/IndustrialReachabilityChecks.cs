@@ -58,6 +58,11 @@ internal static class IndustrialReachabilityChecks
                 "credit exactly one batch "+recipeId);
         }
 
+        var initialMonitor=settlement.InspectIndustry();
+        Require(initialMonitor.ObservedSeconds==0 && initialMonitor.Facilities.Count==0 &&
+            initialMonitor.Resources.All(x=>x.ActualProductionPerMinute==null && x.ActualConsumptionPerMinute==null &&
+                x.SecondsToFull==null && x.SecondsToEmpty==null),"unobserved rates unknown");
+        Require(initialMonitor.Resources.All(x=>x.MaterialId!="gold"),"expedition resources excluded from industrial rates");
         Require(settlement.HeadquartersLevel==1 && settlement.PlayerLevel==1,"fresh HQ1");
         Require(settlement.Buildings.Count==0,"no prebuilt facilities");
         Require(settlement.Inventory.Get("oil").Capacity==0 && settlement.Inventory.Get("refined-fuel").Capacity==0,
@@ -93,8 +98,19 @@ internal static class IndustrialReachabilityChecks
         for(int i=0;i<20;i++)settlement.AdvanceOneSecond();
         Require(settlement.Inventory.Get("gears").Quantity==0 &&
             settlement.Buildings.Single(x=>x.Id==factory).ElapsedSeconds==0,"blackout cannot progress gear work");
+        string beforeInspect=settlement.Fingerprint();
+        var blackoutMonitor=settlement.InspectIndustry();
+        Require(blackoutMonitor.CurrentPower.Demand==40 && blackoutMonitor.CurrentPower.Served==0 &&
+            blackoutMonitor.Facilities.Single(x=>x.FacilityId==factory).Condition==IndustrialFacilityCondition.PowerShortage,
+            "blackout classified independently from inputs");
+        Require(settlement.Fingerprint()==beforeInspect,"monitor never advances economy");
         Build("basic-generator",new(8,4));
         Require(settlement.PowerPreview().Efficiency==500000,"coal generator supplies half demand");
+        var halfMonitor=settlement.InspectIndustry();
+        Require(halfMonitor.CurrentPower.Efficiency==500000 &&
+            halfMonitor.Facilities.Single(x=>x.TypeId=="basic-generator").ProjectedGeneration==20 &&
+            halfMonitor.Facilities.Single(x=>x.FacilityId==factory).RequestedPower==40,
+            "projected generation and requested demand distinguished");
         Until(()=>settlement.CheckManufacturing(factory)==ManufacturingStatus.OrderComplete,"coal-powered gear");
         Require(settlement.Inventory.Get("gears").Quantity==1 &&
             settlement.Inventory.Get("iron-plate").Quantity==0,"first gear paid its plate");
@@ -518,8 +534,29 @@ internal static class IndustrialReachabilityChecks
             Require(restored.LastIndustrialFlow==null,"skipped tail has no current flow sample");
             Require(restored.RecentIndustrialFlow().ObservedSeconds==60 && restored.RecentIndustrialFlow().Materials.Count==0,
                 "long idle skip expires all activity without retaining stale rates");
+            string idleFingerprint=restored.Fingerprint();
+            var idleMonitor=restored.InspectIndustry();
+            Require(idleMonitor.ObservedSeconds==60 && idleMonitor.Resources.All(x=>
+                x.ActualProductionPerMinute==0 && x.ActualConsumptionPerMinute==0 &&
+                x.SecondsToFull==null && x.SecondsToEmpty==null),"observed idle zero is not unknown");
+            Require(idleMonitor.Facilities.Any(x=>x.Condition==IndustrialFacilityCondition.StorageFull) &&
+                idleMonitor.Facilities.Single(x=>x.FacilityId==factory).Condition==IndustrialFacilityCondition.OrderComplete,
+                "full storage and completed order distinguished");
+            Require(restored.Fingerprint()==idleFingerprint,"idle inspection read only");
+            Require(restored.TrySetProductionMode(workshop,ProductionMode.Paused,0),"monitor pause witness");
+            Require(restored.InspectIndustry().Facilities.Single(x=>x.FacilityId==workshop).Condition==
+                IndustrialFacilityCondition.Paused,"pause classified");
+            Require(restored.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),"monitor missing input witness");
+            var missingMonitor=restored.InspectIndustry();
+            var factoryMonitor=missingMonitor.Facilities.Single(x=>x.FacilityId==factory);
+            Require(factoryMonitor.Condition==IndustrialFacilityCondition.MissingInputs &&
+                factoryMonitor.MissingMaterialIds.SequenceEqual(new[]{"iron-plate"}),"missing exact current ingredient");
+            var plateMonitor=missingMonitor.Resources.Single(x=>x.MaterialId=="iron-plate");
+            Require(plateMonitor.NominalRecipeConsumptionPerMinute==9m &&
+                plateMonitor.ActualConsumptionPerMinute==0,"nominal researched consumption distinct from actual");
         }
         finally{if(Directory.Exists(flowDir))Directory.Delete(flowDir,true);}
+        Console.WriteLine("TOWER_M05_INDUSTRIAL_MONITOR_OK");
         Console.WriteLine("TOWER_M05_INDUSTRIAL_FLOW_OK");
         return checks;
     }
