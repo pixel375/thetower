@@ -2960,6 +2960,87 @@ public partial class Main : Control
                 world.SelectBuildType(null);
                 if(!unlockUiOk){GD.PushError("Staged catalog unlock UI smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_STAGED_CATALOG_UI_OK");
+
+                // Reuse the earned-victory staged settlement instead of
+                // creating another native scene or granting XP/materials.
+                void RequireStagedUi(bool ok,string message)
+                {
+                    if(!ok)throw new System.InvalidOperationException("Staged recipe UI: "+message);
+                }
+                void BuildStaged(string type,SettlementTile tile)
+                {
+                    for(int sec=0;sec<240 && session.CheckBuild(type,tile)!=BuildResult.Allowed;sec++)
+                        world.AdvanceIndustrialSecond();
+                    world.SelectBuildType(type);world.InspectTile(tile);
+                    RequireStagedUi(world.BuildSelected()==BuildResult.Allowed,"construct "+type);
+                    world.SelectBuildType(null);
+                }
+                try
+                {
+                    BuildStaged("raw-warehouse",new(5,4));
+                    BuildStaged("crafted-warehouse",new(5,3));
+                    BuildStaged("stone-processing-plant",new(6,6));
+                    for(int sec=0;sec<240 && session.CheckHeadquartersUpgrade()!=UpgradeResult.Allowed;sec++)
+                        world.AdvanceIndustrialSecond();
+                    hq.EmitSignal(Button.SignalName.Pressed);hqTabs.CurrentTab=0;RefreshManagement();
+                    RequireStagedUi(!hqMiningBuy.Disabled,"earned HQ3 available");
+                    hqMiningBuy.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.HeadquartersLevel==3,"paid HQ3");
+                    BuildStaged("copper-mine",new(4,12));
+                    BuildStaged("iron-mine",new(13,12));
+                    BuildStaged("coal-mine",new(1,14));
+                    BuildStaged("smelter",new(6,4));
+                    BuildStaged("manufacturing-plant",new(7,4));
+                    BuildStaged("basic-generator",new(8,4));
+                    world.InspectTile(new(7,4));
+                    long stagedFactory=session.BuildingAt(new(7,4))!.Id;
+                    string beforeLockedRecipe=session.Fingerprint();
+                    RequireStagedUi(center.Visible && recipeChoice.Visible && recipeChoice.ItemCount==2 &&
+                        lockedRecipes.Visible && lockedRecipes.Text.Contains("Gears (HQ 4)") &&
+                        !recipeOptions.Any(r=>r.Id=="make-gears"),"HQ3 upcoming gear only");
+                    RequireStagedUi(DependencyText(SettlementManufacturing.GearRecipe).Contains("HQ 4") &&
+                        !session.TrySetManufacturingOrder(stagedFactory,"make-gears",ProductionMode.Quantity,1) &&
+                        session.Fingerprint()==beforeLockedRecipe,"locked recipe and dependency threshold");
+                    recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
+                    RequireStagedUi(recipePreview.Visible && session.Fingerprint()==beforeLockedRecipe,"eligible draft is read-only");
+                    productionChoice.Select((int)ProductionMode.Paused);
+                    applyProduction.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.Buildings.Single(b=>b.Id==stagedFactory).RecipeId=="make-iron-plate","HQ3 eligible recipe applied");
+                    for(int sec=0;sec<240 && session.CheckHeadquartersUpgrade()!=UpgradeResult.Allowed;sec++)
+                        world.AdvanceIndustrialSecond();
+                    hq.EmitSignal(Button.SignalName.Pressed);hqTabs.CurrentTab=0;RefreshManagement();
+                    RequireStagedUi(!hqMiningBuy.Disabled,"earned HQ4 available");
+                    hqMiningBuy.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.HeadquartersLevel==4,"paid HQ4");
+                    world.InspectTile(new(7,4));
+                    RequireStagedUi(recipeChoice.ItemCount==3 && !lockedRecipes.Visible &&
+                        recipeChoice.Selected==1 && recipeOptions[2].Id=="make-gears","gear automatically available with saved active recipe");
+                    // Produce the actual prerequisites before choosing gear.
+                    long stagedSmelter=session.BuildingAt(new(6,4))!.Id;
+                    RequireStagedUi(session.TrySetManufacturingOrder(stagedSmelter,"smelt-iron",ProductionMode.Quantity,1),"order iron");
+                    for(int sec=0;sec<240 && session.CheckManufacturing(stagedSmelter)!=ManufacturingStatus.OrderComplete;sec++)
+                        world.AdvanceIndustrialSecond();
+                    RequireStagedUi(session.CheckManufacturing(stagedSmelter)==ManufacturingStatus.OrderComplete,"smelt iron");
+                    RequireStagedUi(session.TrySetManufacturingOrder(stagedFactory,"make-iron-plate",ProductionMode.Quantity,1),"order plate");
+                    for(int sec=0;sec<240 && session.CheckManufacturing(stagedFactory)!=ManufacturingStatus.OrderComplete;sec++)
+                        world.AdvanceIndustrialSecond();
+                    RequireStagedUi(session.CheckManufacturing(stagedFactory)==ManufacturingStatus.OrderComplete,"make plate");
+                    recipeChoice.Select(2);recipeChoice.EmitSignal("item_selected",2L);
+                    string beforeGearDraft=session.Fingerprint();
+                    RequireStagedUi(recipePreview.Visible && OpenDependencies() &&
+                        dependencyLabel.Text.Contains("HQ 4") && dependencyLabel.Text.Contains("Iron plate 1") &&
+                        session.Fingerprint()==beforeGearDraft,"HQ4 gear dependency and draft");
+                    dependencyDialog.Hide();
+                    productionChoice.Select((int)ProductionMode.Quantity);productionUnits.Value=1;
+                    applyProduction.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.Buildings.Single(b=>b.Id==stagedFactory).RecipeId=="make-gears","apply unlocked gear");
+                    for(int sec=0;sec<240 && session.CheckManufacturing(stagedFactory)!=ManufacturingStatus.OrderComplete;sec++)
+                        world.AdvanceIndustrialSecond();
+                    RequireStagedUi(session.Inventory.Get("gears").Quantity==1 &&
+                        session.CheckManufacturing(stagedFactory)==ManufacturingStatus.OrderComplete,"actual powered gear output");
+                    GD.Print("TOWER_STAGED_RECIPE_UI_OK");
+                }
+                catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
             }
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
