@@ -386,7 +386,12 @@ public partial class Main : Control
         {
             if(!center.Visible || !removeRoad.Visible || !world.SelectedRoad || world.SelectedBuildType!=null ||
                 world.MovingBuildingId!=null || session.ManagementLocked)return;
-            pendingRoad=world.SelectedTile;
+            if(world.SelectedTile is not SettlementTile tile ||
+                session.PreviewRoadRemoval(tile) is not RoadRemovalImpact impact)return;
+            pendingRoad=tile;
+            roadDialog.DialogText=Tr("settlement.road_remove_confirm")+"\n"+
+                string.Format(Tr("settlement.road_remove_impact"),
+                    impact.DisconnectedRoads,impact.ExtractorsLosingBonus,impact.ManufacturersLosingBonus);
             roadDialog.PopupCentered();
         };
         roadDialog.Confirmed+=()=>
@@ -2783,7 +2788,9 @@ public partial class Main : Control
             world.SelectBuildType(null);world.InspectTile(roadTile);
             roadOk &= center.Visible && removeRoad.Visible && stats.Text.Contains("Connected");
             removeRoad.EmitSignal(Button.SignalName.Pressed);
-            roadOk &= roadDialog.Visible;
+            roadOk &= roadDialog.Visible && roadDialog.DialogText.Contains("Road tiles disconnected:") &&
+                roadDialog.DialogText.Contains("Manufacturers losing bonus:") &&
+                session.HasRoad(roadTile);
             roadDialog.EmitSignal("confirmed");roadDialog.Hide();
             roadOk &= !session.HasRoad(roadTile) && world.RenderedRoads==0 &&
                 !removeRoad.Visible && session.Inventory.Get("wood").Quantity==beforeRoad.Get("wood").Quantity-1;

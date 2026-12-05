@@ -143,6 +143,12 @@ internal static class IndustrialReachabilityChecks
                 "road blocks building and relocation");
             Require(builder.InspectTransport().HeadquartersConnectedRoads.Count==2 &&
                 builder.InspectTransport().Facilities.Single(x=>x.FacilityId==workshop).Connected,"installed roads connect");
+            var rootImpact=builder.PreviewRoadRemoval(first);
+            var tipImpact=builder.PreviewRoadRemoval(second);
+            Require(rootImpact==new RoadRemovalImpact(1,0,2),"root removal disconnects remaining road and two manufacturers");
+            Require(tipImpact==new RoadRemovalImpact(0,0,1),"tip removal leaves alternate facility connection intact");
+            Require(builder.PreviewRoadRemoval(new(0,0))==null && builder.Fingerprint()==paid,
+                "missing road preview unavailable and all previews nonmutating");
             Require(store.Save(builder,anchor,1)==2,"persist roads");
             var loaded=store.Load()!.Session;
             Require(loaded.Fingerprint()==paid && loaded.Roads.SequenceEqual(builder.Roads),"road roundtrip");
@@ -153,7 +159,8 @@ internal static class IndustrialReachabilityChecks
                 "removal disconnects without refund");
             Require(loaded.CheckPlacement(first,1,1,false)==PlacementResult.Allowed,"removal frees tile");
             var locked=loaded.BeginStarterExpedition();
-            Require(locked!=null && loaded.TryBuildRoad(first)==BuildResult.ExpeditionInProgress &&
+            Require(locked!=null && loaded.PreviewRoadRemoval(second)==null &&
+                loaded.TryBuildRoad(first)==BuildResult.ExpeditionInProgress &&
                 !loaded.TryRemoveRoad(second),"expedition locks road management");
             // Corrupt checksummed snapshots, without touching the actual save.
             var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
@@ -257,6 +264,9 @@ internal static class IndustrialReachabilityChecks
             int carry=q.TransportCarry;
             restored.AdvanceOffline(3600);
             Require(restored.BuildingAt(q.Tile)!.TransportCarry==carry,"idle full storage cannot accumulate transport work");
+            string beforeImpact=restored.Fingerprint();
+            Require(restored.PreviewRoadRemoval(new(9,7))==new RoadRemovalImpact(10,1,0) &&
+                restored.Fingerprint()==beforeImpact,"branched extraction removal impact and no mutation");
             Require(restored.TryRemoveRoad(new(9,7)) && restored.ExtractionTransportBonus(q)==0,
                 "disconnection invalidates cached road benefit");
             Require(restored.ExtractionTransportBonus(l)==0,"unconnected baseline unchanged");

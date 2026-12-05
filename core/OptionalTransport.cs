@@ -2,6 +2,7 @@ namespace Tower.Core;
 
 public sealed record TransportPlacementIssue(SettlementTile Tile,PlacementResult Status);
 public sealed record TransportFacilityConnection(long FacilityId,bool Connected);
+public sealed record RoadRemovalImpact(int DisconnectedRoads,int ExtractorsLosingBonus,int ManufacturersLosingBonus);
 
 /// <summary>Read-only preview of a proposed or installed road layout.</summary>
 public sealed record TransportLayoutPreview(IReadOnlyList<SettlementTile> Roads,
@@ -129,4 +130,28 @@ public sealed partial class SettlementSession
         return true;
     }
     public TransportLayoutPreview InspectTransport()=>OptionalTransport.Inspect(this,Roads);
+
+    // On-demand preview only, never modify the installed roads, topology
+    // cache, inventory or production state. Count remaining roads which lose
+    // HQ access (not the removed cell itself) and unique affected facilities.
+    public RoadRemovalImpact? PreviewRoadRemoval(SettlementTile tile)
+    {
+        if(ManagementLocked || !roads.Contains(tile))return null;
+        var before=OptionalTransport.ConnectedRoads(Region,roads);
+        var remaining=roads.ToHashSet();
+        remaining.Remove(tile);
+        var after=OptionalTransport.ConnectedRoads(Region,remaining);
+        int disconnected=before.Count(t=>t!=tile && !after.Contains(t));
+        int extraction=0,manufacturing=0;
+        foreach(var b in buildings)
+        {
+            var def=Definition(b.TypeId);
+            if(!def.IsExtraction && !def.IsManufacturing)continue;
+            if(!OptionalTransport.Neighbors(b.Tile).Any(before.Contains) ||
+                OptionalTransport.Neighbors(b.Tile).Any(after.Contains))continue;
+            if(def.IsExtraction)extraction++;
+            else manufacturing++;
+        }
+        return new(disconnected,extraction,manufacturing);
+    }
 }

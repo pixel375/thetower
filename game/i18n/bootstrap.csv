@@ -389,3 +389,4 @@ settlement.road_connected,Connected to headquarters. Adjacent industrial facilit
 settlement.road_disconnected,Not connected to headquarters. Production remains available.
 settlement.extraction_road_bonus,Road bonus: +{0}% of base extraction yield
 settlement.manufacturing_road_bonus,Road bonus: +{0}% manufacturing work
+settlement.road_remove_impact,Road tiles disconnected: {0} | Extractors losing bonus: {1} | Manufacturers losing bonus: {2}
