@@ -1,0 +1,78 @@
+name: SteamOS P10 consolidated playable publication
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p10_review/**'
+      - '.github/workflows/steamos-p10-playable.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p10-playable
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd
+          path: ui-main
+          persist-credentials: false
+      - name: Build, verify and publish both consolidated P10 variants
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          work="$(mktemp -d "$RUNNER_TEMP/p10-playable.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          trial="$work/trial"
+          mkdir -p "$work/payload"
+          python3 asset_pipeline/p10_integrated/prepare.py --cache "$TOWER_BUILD_CACHE" --checkout "$PWD/ui-main" --stage "$trial" --revision "$GITHUB_SHA" | tee "$work/prep.log"
+          grep -F 'P10_INTEGRATED_PREPARED models=38 replacements_per_variant=37' "$work/prep.log"
+          for choice in A B; do
+            export XDG_DATA_HOME="$work/$choice/data" XDG_CONFIG_HOME="$work/$choice/config" XDG_CACHE_HOME="$work/$choice/cache"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required TOWER_P8_ISOLATED_TRIAL=1
+            export TOWER_HANDOFF_ROOT="$trial/p0-$choice"
+            generation="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["p0_variants"][sys.argv[2]])' "$trial/trial.json" "$choice")"
+            log="$work/$choice/smoke.log"
+            bash ui-main/scripts/dev.sh playtest-smoke 2>&1 | tee "$log"
+            for marker in \
+              "P0_GAME_PACKAGE_OK generation=$generation models=33 icons=33 effects=8" \
+              'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' \
+              'P8_GENERATOR_STATE_OK' 'P8_ENV_TRIAL_OK gate=1 borders=8' \
+              'P10_TERRAIN_ROUTE_OK' 'P10_TERRAIN_SYNTHETIC_OK cases=4' \
+              'P9_HUD_THEME_OK' 'P9_SETTLEMENT_DOCK_OK' \
+              'P9_INVENTORY_TILES_OK count=15 groups=4' \
+              'P9_CONSTRUCTION_INSPECTOR_OK categories=4' \
+              'P10_HUD_CONSTRUCTION_OK' 'P9_EXPEDITION_DOCK_OK' 'P9_EXPEDITION_RESULTS_GROUP_OK' \
+              'TOWER_BOOTSTRAP_SMOKE_OK' 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK'; do
+              grep -F "$marker" "$log"
+            done
+            if grep -F 'P8_ENV_TRIAL_FAILED' "$log"; then exit 1; fi
+            binary="$PWD/ui-main/dist/linux/TheTower.x86_64"
+            for resolution in 1280x800 1280x720 1680x1050; do
+              layout="$work/$choice/layout-$resolution.log"
+              timeout 45s "$binary" --headless --quit-after 300 -- "--p9-layout-qa=$resolution" 2>&1 | tee "$layout"
+              grep -F "P9_LAYOUT_QA_OK $resolution" "$layout"
+              grep -F "P9_LAYOUT_STRESS_OK $resolution" "$layout"
+              grep -F "P10_HUD_COMPACT_OK" "$layout"
+              if grep -F 'P8_ENV_TRIAL_FAILED' "$layout"; then exit 1; fi
+            done
+            python3 asset_pipeline/p10_review/playable.py capture --source "$PWD/ui-main/dist/linux" --dest "$work/payload/$choice"
+            echo "P10_INTEGRATED_VARIANT_OK $choice generation=$generation"
+          done
+          echo P10_INTEGRATED_BOTH_OK
+          python3 asset_pipeline/p10_review/playable.py publish --cache "$TOWER_BUILD_CACHE" --stage "$work/payload" --trial "$trial" --revision "$GITHUB_SHA" | tee "$work/publish.log"
+          grep -F 'P10_PLAYABLE_READY variants=2' "$work/publish.log"
+          for choice in A B; do
+            python3 "$TOWER_BUILD_CACHE/p10-playable/launch.py" "$choice" --verify-only
+          done
