@@ -161,7 +161,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.31")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.32")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -2701,7 +2701,7 @@ func _smoke() -> void:
 			return
 		print("STUDIO_P8_BATCH_OK count=38 starter_compare=2")
 	if "--studio-p10-smoke" in OS.get_cmdline_user_args():
-		if p10_start<=0 or p10_rows.size()!=15 or p8_start<=0:
+		if p10_start<=0 or p10_rows.size()!=38 or p8_start<=0:
 			push_error("P10/P8 batch unavailable")
 			get_tree().quit(1)
 			return
@@ -2752,6 +2752,35 @@ func _smoke() -> void:
 			push_error("P10 navigation forward wrap failed")
 			get_tree().quit(1)
 			return
-		print("STUDIO_P10_BATCH_OK count=15 prior_compare=15 starter_compare=2")
+		# All civic, industry and power entries must be present exactly once.
+		var settlement_count := 0
+		var ids := {}
+		for row in p10_rows:
+			if ids.has(row["id"]):
+				push_error("Duplicate P10 asset id")
+				get_tree().quit(1)
+				return
+			ids[row["id"]]=true
+			if str(row["title"]).begins_with("P10 / Settlement / "):
+				settlement_count += 1
+		if settlement_count!=23 or ids.size()!=38 or not ids.has("hq-t4") or not ids.has("solar-panel-station"):
+			push_error("P10 settlement roster mismatch")
+			get_tree().quit(1)
+			return
+		for index in [7,30]:
+			source.select(p10_start+index)
+			_rebuild()
+			_step_p8(1)
+			if source.selected!=p10_start+index+1 or not active_p10 or view_a.stats.meshes<1:
+				push_error("P10 family boundary navigation failed")
+				get_tree().quit(1)
+				return
+			_step_p8(-1)
+			if source.selected!=p10_start+index:
+				push_error("P10 family boundary reverse navigation failed")
+				get_tree().quit(1)
+				return
+		print("STUDIO_P10_SETTLEMENT_OK count=23")
+		print("STUDIO_P10_BATCH_OK count=38 prior_compare=38 starter_compare=2")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)
