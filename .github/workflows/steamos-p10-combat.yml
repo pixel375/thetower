@@ -3,7 +3,10 @@ on:
   push:
     branches: [assets/development]
     paths:
-      - 'asset_pipeline/p10_*/**'
+      - 'asset_pipeline/p10_starter/**'
+      - 'asset_pipeline/p10_tower_family/**'
+      - 'asset_pipeline/p10_environment/**'
+      - 'asset_pipeline/p10_units/**'
       - 'asset_pipeline/style/p10_materials.py'
       - '.github/workflows/steamos-p10-combat.yml'
   workflow_dispatch:

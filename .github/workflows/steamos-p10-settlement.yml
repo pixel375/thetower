@@ -1,0 +1,43 @@
+name: SteamOS P10 settlement and industrial refinement batch
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p10_landmark/**'
+      - 'asset_pipeline/p10_industry/**'
+      - 'asset_pipeline/p10_power/**'
+      - 'asset_pipeline/style/p10_materials.py'
+      - '.github/workflows/steamos-p10-settlement.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p10-settlement
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build 23 settlement candidates and verify native contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          build() {
+            local dir="$1" catalog="$2" marker="$3" reuse="$4"
+            local root="$TOWER_BUILD_CACHE/$catalog"
+            python3 "asset_pipeline/$dir/publish.py" --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/$catalog.log"
+            grep -F "$marker" "$RUNNER_TEMP/$catalog.log"
+            python3 "asset_pipeline/$dir/publish.py" --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/$catalog-reuse.log"
+            grep -F "$reuse" "$RUNNER_TEMP/$catalog-reuse.log"
+          }
+          build p10_landmark p10-landmark-catalog 'P8_LANDMARK_CATALOG_READY count=6' P8_LANDMARK_CACHE_HIT
+          build p10_industry p10-industry-catalog 'P8_INDUSTRY_CATALOG_READY count=8' P8_INDUSTRY_CACHE_HIT
+          build p10_power p10-power-catalog 'P8_POWER_CATALOG_READY count=9' P8_POWER_CACHE_HIT
+          echo P10_SETTLEMENT_BATCH_OK count=23
