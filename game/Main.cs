@@ -1176,10 +1176,77 @@ public partial class Main : Control
         Resized += PositionInventory;
         hud.Resized += PositionInventory;
         PositionInventory();
-        var statistics = new AcceptDialog { Title = Tr("settlement.statistics") };
+        // Reuse the existing Statistics entry rather than crowd the HUD.
+        // Bounded snapshot tabs; no scene-tree rebuild on industrial ticks.
+        var statistics = new AcceptDialog { Title = Tr("settlement.statistics"), Exclusive=true };
         AddChild(statistics);
-        statsButton.Pressed += () =>
+        var monitorRoot=new VBoxContainer {CustomMinimumSize=new Vector2(580,340)};
+        statistics.AddChild(monitorRoot);
+        var monitorRefresh=new Button {Text=Tr("settlement.monitor_refresh")};
+        monitorRoot.AddChild(monitorRefresh);
+        var monitorTabs=new TabContainer {SizeFlagsVertical=SizeFlags.ExpandFill};
+        monitorRoot.AddChild(monitorTabs);
+        Label MonitorTab(string name)
         {
+            var scroll=new ScrollContainer {HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};
+            monitorTabs.AddChild(scroll);
+            monitorTabs.SetTabTitle(monitorTabs.GetTabCount()-1,name);
+            var label=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,
+                SizeFlagsHorizontal=SizeFlags.ExpandFill};
+            scroll.AddChild(label);
+            return label;
+        }
+        var monitorOverview=MonitorTab(Tr("settlement.monitor_overview"));
+        var monitorResources=MonitorTab(Tr("settlement.monitor_resources"));
+        var monitorFacilities=MonitorTab(Tr("settlement.monitor_facilities"));
+        var monitorLifetime=MonitorTab(Tr("settlement.monitor_lifetime"));
+        string Rate(decimal? value)=>value?.ToString("0.##")??Tr("settlement.monitor_unknown").ToString();
+        string MonitorCondition(IndustrialFacilityCondition condition)=>condition switch
+        {
+            IndustrialFacilityCondition.MissingInputs=>Tr("settlement.manufacturing_inputs"),
+            IndustrialFacilityCondition.StorageFull=>Tr("settlement.manufacturing_full"),
+            IndustrialFacilityCondition.StartingReserve=>Tr("settlement.reserve_start"),
+            IndustrialFacilityCondition.Paused=>Tr("settlement.mode_paused"),
+            IndustrialFacilityCondition.OrderComplete=>Tr("settlement.order_complete"),
+            IndustrialFacilityCondition.TargetReached=>Tr("settlement.target_reached"),
+            IndustrialFacilityCondition.SharedMaterialConstraint=>Tr("settlement.monitor_shared"),
+            IndustrialFacilityCondition.PowerShortage=>Tr("settlement.monitor_shortage"),
+            IndustrialFacilityCondition.GeneratorIdle=>Tr("settlement.monitor_idle"),
+            IndustrialFacilityCondition.Generating=>Tr("settlement.monitor_generating"),
+            IndustrialFacilityCondition.FuelUnavailable=>Tr("settlement.monitor_fuel_unavailable"),
+            IndustrialFacilityCondition.StorageProvider=>Tr("settlement.category_storage"),
+            _=>Tr("settlement.monitor_ready")
+        };
+        bool RefreshIndustryMonitor()
+        {
+            if(session.ManagementLocked || !statistics.Visible)return false;
+            var snapshot=session.InspectIndustry();
+            var constrained=snapshot.Facilities.Where(x=>x.Condition is
+                IndustrialFacilityCondition.MissingInputs or IndustrialFacilityCondition.StorageFull or
+                IndustrialFacilityCondition.StartingReserve or IndustrialFacilityCondition.SharedMaterialConstraint or
+                IndustrialFacilityCondition.PowerShortage or IndustrialFacilityCondition.FuelUnavailable).ToArray();
+            monitorOverview.Text=string.Format(Tr("settlement.monitor_observed"),snapshot.ObservedSeconds)
+                +"\n"+GridText(session,snapshot.CurrentPower)+"\n"+GridActualText(session)
+                +"\n\n"+string.Format(Tr("settlement.monitor_summary"),snapshot.Facilities.Count,constrained.Length)
+                +"\n"+string.Join("\n",constrained.GroupBy(x=>x.Condition)
+                    .Select(g=>MonitorCondition(g.Key)+": "+g.Count()))
+                +"\n\n"+Tr("settlement.monitor_explanation");
+            monitorResources.Text=string.Join("\n\n",snapshot.Resources.Select(row=>
+                pinNames[row.MaterialId]+" · "+row.Stock+"/"+row.Capacity
+                +"\n"+string.Format(Tr("settlement.monitor_actual"),Rate(row.ActualProductionPerMinute),
+                    Rate(row.ActualConsumptionPerMinute),Rate(row.ActualNetPerMinute))
+                +"\n"+string.Format(Tr("settlement.monitor_nominal"),Rate(row.NominalProductionPerMinute),
+                    Rate(row.NominalRecipeConsumptionPerMinute))
+                +(row.SecondsToFull is decimal full?"\n"+string.Format(Tr("settlement.monitor_full_estimate"),Rate(full/60m)):
+                    row.SecondsToEmpty is decimal empty?"\n"+string.Format(Tr("settlement.monitor_empty_estimate"),Rate(empty/60m)):"")));
+            monitorFacilities.Text=snapshot.Facilities.Count==0?Tr("settlement.monitor_no_facilities").ToString():
+                string.Join("\n\n",snapshot.Facilities.Select(row=>
+                    BuildingName(row.TypeId)+" #"+row.FacilityId
+                    +(row.RecipeId==null?"":" · "+pinNames[SettlementManufacturing.FindRecipe(row.TypeId,row.RecipeId)!.Output.ResourceId])
+                    +"\n"+MonitorCondition(row.Condition)
+                    +(row.MissingMaterialIds.Count==0?"":" · "+string.Join(", ",row.MissingMaterialIds.Select(id=>pinNames[id])))
+                    +(row.RequestedPower>0?"\n"+string.Format(Tr("settlement.dependency_power"),row.RequestedPower):"")
+                    +(row.ProjectedGeneration is long generation?"\n"+string.Format(Tr("settlement.monitor_generation"),generation):"")));
             var lines = new System.Collections.Generic.List<string>();
             foreach (var def in SettlementSession.Definitions)
             {
@@ -1189,9 +1256,18 @@ public partial class Main : Control
                     if (instance.TypeId == def.Id) total += instance.LifetimeOutput;
                 lines.Add(BuildingName(def.Id) + ": " + total.ToString(System.Globalization.CultureInfo.CurrentCulture));
             }
-            statistics.DialogText = Tr("settlement.statistics_explanation") + "\n\n" + string.Join("\n", lines);
-            statistics.PopupCentered();
-        };
+            monitorLifetime.Text=Tr("settlement.statistics_explanation")+"\n\n"+string.Join("\n",lines);
+            return true;
+        }
+        bool OpenIndustryMonitor()
+        {
+            if(session.ManagementLocked || !statsButton.IsVisibleInTree() || world.MovingBuildingId!=null)return false;
+            monitorTabs.CurrentTab=0;
+            statistics.PopupCentered(new Vector2I(640,440));
+            return RefreshIndustryMonitor();
+        }
+        statsButton.Pressed += ()=>OpenIndustryMonitor();
+        monitorRefresh.Pressed += ()=>RefreshIndustryMonitor();
 
         var topRight = Corner(LayoutPreset.TopRight, -396, 16, -16, 16);
         var topButtons = new HBoxContainer();
@@ -1387,6 +1463,7 @@ public partial class Main : Control
             CloseConstruction();
             world.ClearInspection();
             RefreshManagement();
+            statistics.Hide();
             center.Visible = stockPanel.Visible = menuPanel.Visible = false;
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
@@ -1402,6 +1479,19 @@ public partial class Main : Control
             AddChild(expedition);
         }
         expeditionButton.Pressed += OpenExpedition;
+        string OfflineSummaryText(OfflineProductionReport report)
+        {
+            string text=string.Format(Tr("settlement.offline_elapsed"),System.TimeSpan.FromSeconds(report.ElapsedSeconds).ToString(@"d\.hh\:mm\:ss"));
+            foreach(var flow in report.GrossMaterialFlow)
+                text+="\n"+string.Format(Tr("settlement.offline_gross"),pinNames[flow.MaterialId],
+                    flow.Produced,flow.Consumed,flow.Net.ToString("+#;-#;0"));
+            if(report.FullMaterials.Count>0)
+                text+="\n"+Tr("settlement.offline_full")+": "+string.Join(", ",report.FullMaterials.Select(id=>pinNames[id]));
+            if(report.PowerShortageSeconds>0)
+                text+="\n"+string.Format(Tr("settlement.offline_power_shortage"),
+                    System.TimeSpan.FromSeconds(report.PowerShortageSeconds).ToString(@"d\.hh\:mm\:ss"));
+            return text;
+        }
         if(!smoke)
         {
             if(session.OwnedExpedition is { } restoredRun)
@@ -1419,18 +1509,13 @@ public partial class Main : Control
                 var summary=new AcceptDialog {Title=Tr("settlement.welcome_back")};
                 AddChild(summary);
                 string report=recovered?Tr("settlement.recovered_backup")+"\n":"";
-                if(offlineReport!=null)
-                {
-                    report+=string.Format(Tr("settlement.offline_elapsed"),System.TimeSpan.FromSeconds(offlineReport.ElapsedSeconds).ToString(@"d\.hh\:mm\:ss"));
-                    foreach(var change in offlineReport.MaterialChanges)
-                        report+="\n"+change.MaterialId+": "+change.NetChange.ToString("+#;-#;0");
-                    if(offlineReport.FullMaterials.Count>0) report+="\n"+Tr("settlement.offline_full")+": "+string.Join(", ",offlineReport.FullMaterials);
-                    if(offlineReport.PowerShortageSeconds>0)
-                        report+="\n"+string.Format(Tr("settlement.offline_power_shortage"),
-                            System.TimeSpan.FromSeconds(offlineReport.PowerShortageSeconds).ToString(@"d\.hh\:mm\:ss"));
-                }
-                summary.DialogText=report;
-                summary.PopupCentered(new Vector2I(440,220));
+                if(offlineReport!=null)report+=OfflineSummaryText(offlineReport);
+                var reportScroll=new ScrollContainer {HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+                    CustomMinimumSize=new Vector2(520,240),FollowFocus=true};
+                summary.AddChild(reportScroll);
+                reportScroll.AddChild(new Label {Text=report,AutowrapMode=TextServer.AutowrapMode.WordSmart,
+                    SizeFlagsHorizontal=SizeFlags.ExpandFill});
+                summary.PopupCentered(new Vector2I(580,340));
             }
         }
         // Separate-process native QA uses a unique disposable file, never the
@@ -2571,6 +2656,24 @@ public partial class Main : Control
             fuelUiOk &= !upgradeBranch.Visible && upgradeBranch.Selected==0 && upgradeBranch.IsItemDisabled(3);
             if(!fuelUiOk){GD.PushError("Generator fuel research UI smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_FUEL_RESEARCH_UI_OK");
+            string beforeIndustryUi=session.Fingerprint();
+            bool industryUiOk=OpenIndustryMonitor() && statistics.Visible && monitorTabs.GetTabCount()==4 &&
+                monitorOverview.Text.Contains("Observed:") && monitorResources.Text.Contains("Wood") &&
+                monitorResources.Text.Contains("Actual/min") && monitorFacilities.Text.Contains("Basic Generator") && monitorFacilities.Text.Contains("Projected generation:") &&
+                monitorLifetime.Text.Length>0;
+            monitorTabs.CurrentTab=1;
+            monitorRefresh.EmitSignal(Button.SignalName.Pressed);
+            industryUiOk &= monitorTabs.CurrentTab==1 && session.Fingerprint()==beforeIndustryUi;
+            statistics.Hide();
+            industryUiOk &= !RefreshIndustryMonitor() && session.Fingerprint()==beforeIndustryUi;
+            var reportFixture=new OfflineProductionReport(60,60,0,Array.Empty<OfflineMaterialChange>(),
+                Array.Empty<OfflineWorkshopStatus>(),Array.Empty<string>())
+                {GrossMaterialFlow=new[]{new IndustrialMaterialFlow("coal",3,3)},PowerShortageSeconds=4};
+            string formattedReport=OfflineSummaryText(reportFixture);
+            industryUiOk &= formattedReport.Contains("Coal: +3 / -3 / net 0") &&
+                formattedReport.Contains("Power shortage duration:");
+            if(!industryUiOk){GD.PushError("Industry monitoring and offline report UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_INDUSTRIAL_MONITOR_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

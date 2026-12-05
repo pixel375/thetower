@@ -349,3 +349,25 @@ settlement.upgrade_fuel,Fuel efficiency
 settlement.fuel_research_current,Fuel yield: {0} output per unit
 settlement.fuel_research_next,Next yield: {0} output per unit
 settlement.fuel_research_scope,Increases output from future fuel purchases. Previously paid fuel is unchanged.
+settlement.monitor_refresh,Refresh snapshot
+settlement.monitor_overview,Overview
+settlement.monitor_resources,Resources
+settlement.monitor_facilities,Facilities
+settlement.monitor_lifetime,Lifetime
+settlement.monitor_unknown,—
+settlement.monitor_shared,Competing for shared materials
+settlement.monitor_shortage,Power shortage
+settlement.monitor_idle,Idle generation
+settlement.monitor_generating,Generating
+settlement.monitor_fuel_unavailable,Fuel unavailable
+settlement.monitor_ready,Ready
+settlement.monitor_observed,Observed: {0} seconds (up to 60)
+settlement.monitor_summary,Facilities: {0} · Constrained: {1}
+settlement.monitor_explanation,"Snapshot; refresh to update. Nominal rates exclude constraints and generator fuel demand. Actual rates include fuel. Estimates assume unchanged net flow."
+settlement.monitor_actual,Actual/min: +{0} / -{1} / net {2}
+settlement.monitor_nominal,Nominal/min: supply {0} / recipe demand {1}
+settlement.monitor_full_estimate,Estimated full in {0} min
+settlement.monitor_empty_estimate,Estimated empty in {0} min
+settlement.monitor_no_facilities,No industrial facilities built
+settlement.monitor_generation,Projected generation: {0}
+settlement.offline_gross,{0}: +{1} / -{2} / net {3}
