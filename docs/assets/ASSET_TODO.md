@@ -602,3 +602,6 @@ Pinned green gameplay main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd. Preflight 7
 
 - [ ] P9.07a combined P8/P9 native smoke and layout stress for A/B.
 - [ ] P9.07b separate immutable combined playable handoff, after green P9.07a; owner review before default activation.
+
+## P9.07a corrective pass
+Run 47455063527 failed during Python imports before staging/compilation: material_icons prepends compatibility/ to sys.path, shadowing p8_review/review.py. Standalone P9 run 47455063414 passed. Load and validate the P8 review module first, then load material icons; add an explicit import-only check before checkout preparation. Preserve exact same combined main pin and all package/layout/asset checks. No native combined validation yet; publish remains gated.

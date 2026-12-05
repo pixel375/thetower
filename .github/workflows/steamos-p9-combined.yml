@@ -31,6 +31,8 @@ jobs:
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           ulimit -c 0 || true
+          python3 asset_pipeline/p9_ui/combined.py --help >/dev/null
+          echo P9_COMBINED_IMPORTS_OK
           python3 asset_pipeline/p9_ui/combined.py --cache "$TOWER_BUILD_CACHE" --checkout "$PWD/ui-main"
           trial="$TOWER_BUILD_CACHE/p8-runtime-trial/generations/74011f2e8f4b0a8085761c75d3dece1e6ae91a9b3fcf8ee0b2673efc749a31ff"
           work="$(mktemp -d "$RUNNER_TEMP/p9-combined.XXXXXXXX")"

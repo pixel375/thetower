@@ -10,10 +10,17 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"p8_review"))
+# Load the P8 review family before material_icons adds the compatibility
+# directory (which has its own unrelated review.py) to sys.path.
 import apply as ui
-import material_icons as icons
 import game_smoke as art
 import presentation as world
+import review as p8_review
+if Path(p8_review.__file__).resolve()!=HERE.parent/"p8_review"/"review.py":
+    raise ImportError("Unexpected P8 review module: "+str(p8_review.__file__))
+import material_icons as icons
+if Path(icons.__file__).resolve()!=HERE/"material_icons.py":
+    raise ImportError("Unexpected material icon module: "+str(icons.__file__))
 
 MAIN="123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd"
 

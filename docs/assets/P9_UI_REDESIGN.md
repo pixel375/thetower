@@ -62,3 +62,6 @@ Run 47451935747 passed native full smoke and P9_LAYOUT_QA_OK / P9_LAYOUT_STRESS_
 
 ## P9.07a — Combined native compatibility
 Pinned green gameplay main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd. Preflight 70 cumulative P9 and five P8 source anchors (plus staging hook), exact immutable P8 trial, two environment models and 15 material icons. Run both starter alternatives against same main, full required packages, P8 generator/environment markers, P9 UI markers and three deferred layout/stress resolutions per variant. Keep standalone P8/P9 workflows, existing review cache, lighting, gameplay branch and player saves unchanged. P9.07b publishes separate combined review builds only after both variants pass; no default activation or starter selection. Physical visual/controller/performance review remains open.
+
+## P9.07a corrective pass
+Run 47455063527 failed during Python imports before staging/compilation: material_icons prepends compatibility/ to sys.path, shadowing p8_review/review.py. Standalone P9 run 47455063414 passed. Load and validate the P8 review module first, then load material icons; add an explicit import-only check before checkout preparation. Preserve exact same combined main pin and all package/layout/asset checks. No native combined validation yet; publish remains gated.
