@@ -677,3 +677,6 @@ Isolated review on the known-good P9 combined gameplay pin 123e742ffb2639b1d4ac8
 - [ ] P10.04a validate terrain/path surfaces with native smoke and geometry audit.
 - [ ] P10.04b expedition HUD density/readability.
 - [ ] P10.04c consolidated P10 models + terrain/HUD review.
+
+## P10.04a corrective pass
+Run 47489777453 compiled without errors but failed the first actual expedition route audit, followed by incomplete-view errors. Original audit did not log individual predicates, so the exact failure is unconfirmed. A likely cause is float-derived Rect2 ends differing from adjacent starts by tiny ULPs, producing sliver or degenerate cells (the original box renderer skipped widths/depths <=.0001). Canonicalize rectangle boundaries to integer mm with strict .00002m round-trip check, compute coarse union occupancy and area using integer bounds, use double precision area and centroid accumulation, reject degenerate triangles, and print specific diagnostic fields on failure. Add synthetic fourth case matching real five-segment starter route, independently expected area 53.1225m². No widened limits, route/placement changes or lighting modifications. Retest both variants and all layouts; HUD pass blocked until green.

@@ -11,6 +11,22 @@ internal static class ExpeditionTerrain
 {
     internal readonly record struct RouteAudit(float Area,int TopTriangles,int SideTriangles,bool Valid);
     private readonly record struct Edge(Vector2 A,Vector2 B,Vector3 Normal);
+    // Gameplay waypoints are integer millimetres. Canonicalize both ends
+    // independently: Rect2.End may differ from an adjacent start by a few
+    // float ULPs, creating sliver cells or coincident boundary vertices.
+    private readonly record struct BoundsMm(int X0,int X1,int Z0,int Z1);
+    private static int Mm(float v)
+    {
+        int n=Mathf.RoundToInt(v*1000f);
+        if(Math.Abs(v-n/1000.0)>.00002)throw new ArgumentException("Non-mm route boundary");
+        return n;
+    }
+    private static BoundsMm Canonical(Rect2 r)
+    {
+        var b=new BoundsMm(Mm(r.Position.X),Mm(r.End.X),Mm(r.Position.Y),Mm(r.End.Y));
+        if(b.X0>=b.X1||b.Z0>=b.Z1)throw new ArgumentException("Empty route rectangle");
+        return b;
+    }
     private const float GroundY=-.03f, RouteY=.06f;
     private static readonly Color Grass=new("#78965a"), Moss=new("#69844f"), Dry=new("#899d62");
     private static readonly Color PathCenter=new("#baa47e"), PathEdge=new("#a18d68"), PathSide=new("#8c7959");
@@ -79,7 +95,10 @@ internal static class ExpeditionTerrain
         foreach(var e in sides)Side(tool,e,GroundY,-.33f,new Color("#596b43"));
         return Finish(tool,"P10Ground");
     }
-    private static bool Inside(Rect2[] rects,float x,float z)=>rects.Any(r=>r.HasPoint(new Vector2(x,z)));
+    private static bool Inside(BoundsMm[] rects,double x,double z)
+        =>rects.Any(r=>x>=r.X0/1000.0&&x<r.X1/1000.0&&z>=r.Z0/1000.0&&z<r.Z1/1000.0);
+    private static bool InsideCoarse(BoundsMm[] rects,int x0,int x1,int z0,int z1)
+        =>rects.Any(r=>x0>=r.X0&&x1<=r.X1&&z0>=r.Z0&&z1<=r.Z1);
     private static float Distance(Vector2 p,Edge edge)
     {
         var d=edge.B-edge.A;
@@ -88,21 +107,24 @@ internal static class ExpeditionTerrain
     }
     internal static MeshInstance3D Route(IEnumerable<Rect2> source,out RouteAudit audit)
     {
-        var rects=source.ToArray();
+        var rects=source.Select(Canonical).ToArray();
         if(rects.Length==0)throw new ArgumentException("Empty route");
         // Preserve the exact rectangle union, independently compute its area
         // and exposed edges on a coarse arrangement before tessellating.
-        var bx=rects.SelectMany(r=>new[]{r.Position.X,r.End.X}).Distinct().OrderBy(x=>x).ToArray();
-        var bz=rects.SelectMany(r=>new[]{r.Position.Y,r.End.Y}).Distinct().OrderBy(z=>z).ToArray();
+        var ix=rects.SelectMany(r=>new[]{r.X0,r.X1}).Distinct().OrderBy(x=>x).ToArray();
+        var iz=rects.SelectMany(r=>new[]{r.Z0,r.Z1}).Distinct().OrderBy(z=>z).ToArray();
+        var bx=ix.Select(x=>x/1000f).ToArray();
+        var bz=iz.Select(z=>z/1000f).ToArray();
         int nx=bx.Length-1,nz=bz.Length-1;
         var filled=new bool[nx,nz];
         var edges=new List<Edge>();
-        float expected=0;
+        long expectedMm2=0;
         for(int i=0;i<nx;i++)for(int j=0;j<nz;j++)
         {
-            filled[i,j]=Inside(rects,(bx[i]+bx[i+1])*.5f,(bz[j]+bz[j+1])*.5f);
-            if(filled[i,j])expected+=(bx[i+1]-bx[i])*(bz[j+1]-bz[j]);
+            filled[i,j]=InsideCoarse(rects,ix[i],ix[i+1],iz[j],iz[j+1]);
+            if(filled[i,j])expectedMm2+=(long)(ix[i+1]-ix[i])*(iz[j+1]-iz[j]);
         }
+        double expected=expectedMm2/1000000.0;
         for(int i=0;i<nx;i++)for(int j=0;j<nz;j++)if(filled[i,j])
         {
             float x=bx[i],X=bx[i+1],z=bz[j],Z=bz[j+1];
@@ -124,13 +146,13 @@ internal static class ExpeditionTerrain
         }
         var xs=Axis(bx,.30f);var zs=Axis(bz,.30f);
         using var tool=new SurfaceTool();tool.Begin(Mesh.PrimitiveType.Triangles);
-        int top=0,side=0;float area=0;
+        int top=0,side=0;double area=0;
         for(int i=1;i<xs.Length;i++)for(int j=1;j<zs.Length;j++)
         {
             float x=xs[i-1],X=xs[i],z=zs[j-1],Z=zs[j];
-            if(!Inside(rects,(x+X)*.5f,(z+Z)*.5f))continue;
+            if(!Inside(rects,((double)x+X)*.5,((double)z+Z)*.5))continue;
             Top(tool,x,X,z,Z,RouteY,Paint);
-            top+=2;area+=(X-x)*(Z-z);
+            top+=2;area+=((double)X-x)*((double)Z-z);
         }
         foreach(var edge in edges){Side(tool,edge,RouteY,GroundY,PathSide);side+=2;}
         var model=Finish(tool,"P10ContinuousRoute");
@@ -144,17 +166,20 @@ internal static class ExpeditionTerrain
             vertices.All(v=>v.IsFinite()&&v.Y>=GroundY-.0001f&&v.Y<=RouteY+.0001f);
         // Independently integrate top triangles from committed mesh, verify
         // no off-route centroid, and verify original top elevation.
-        float importedArea=0;int importedTop=0;
+        double importedArea=0;int importedTop=0,offRoute=0,degenerate=0;
         for(int i=0;i<indices.Length;i+=3)
         {
             var a=vertices[indices[i]];var b=vertices[indices[i+1]];var c=vertices[indices[i+2]];
             if(Math.Abs(a.Y-RouteY)>.0001f||Math.Abs(b.Y-RouteY)>.0001f||Math.Abs(c.Y-RouteY)>.0001f)continue;
-            var center=(a+b+c)/3f;
-            valid &= Inside(rects,center.X,center.Z);
-            importedArea+=Math.Abs((b-a).Cross(c-a).Y)*.5f;importedTop++;
+            double cx=((double)a.X+b.X+c.X)/3,cz=((double)a.Z+b.Z+c.Z)/3;
+            if(!Inside(rects,cx,cz))offRoute++;
+            double triangleArea=Math.Abs(((double)b.X-a.X)*((double)c.Z-a.Z)-((double)b.Z-a.Z)*((double)c.X-a.X))*.5;
+            if(triangleArea<=0)degenerate++;
+            importedArea+=triangleArea;importedTop++;
         }
-        valid &= importedTop==top && Math.Abs(importedArea-expected)<.01f;
-        audit=new RouteAudit(area,top,side,valid);
+        valid &= importedTop==top && Math.Abs(importedArea-expected)<.01 && offRoute==0 && degenerate==0;
+        if(!valid)GD.PushError($"P10_TERRAIN_AUDIT_DETAIL expected={expected:F8} emitted={area:F8} imported={importedArea:F8} top={top}/{importedTop} side={side} indices={indices.Length} vertices={vertices.Length} colors={colors.Length} off_route={offRoute} degenerate={degenerate} axes={bx.Length}x{bz.Length}");
+        audit=new RouteAudit((float)area,top,side,valid);
         return model;
     }
     internal static bool VerifySynthetic()
@@ -163,7 +188,12 @@ internal static class ExpeditionTerrain
         var cases=new[]{
             (new[]{new Rect2(0,0,4,1)},4f),
             (new[]{new Rect2(0,0,4,1),new Rect2(3,0,1,4)},7f),
-            (new[]{new Rect2(0,0,4,1),new Rect2(0,0,4,1),new Rect2(2,0,4,1)},6f)};
+            (new[]{new Rect2(0,0,4,1),new Rect2(0,0,4,1),new Rect2(2,0,4,1)},6f),
+            // Actual starter route dimensions; shared edges are derived
+            // from independently rounded float rectangle ends.
+            (new[]{new Rect2(-.675f,2.325f,9.35f,1.35f),new Rect2(7.325f,2.325f,1.35f,10.35f),
+                   new Rect2(7.325f,11.325f,11.35f,1.35f),new Rect2(17.325f,6.325f,1.35f,6.35f),
+                   new Rect2(17.325f,6.325f,7.35f,1.35f)},53.1225f)};
         foreach(var (rects,expected) in cases)
         {
             var node=Route(rects,out var audit);

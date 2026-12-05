@@ -38,7 +38,7 @@ def main():
             {
                 GD.PushError("P10 terrain synthetic union audit failed");GetTree().Quit(1);return;
             }
-            GD.Print("P10_TERRAIN_SYNTHETIC_OK cases=3");
+            GD.Print("P10_TERRAIN_SYNTHETIC_OK cases=4");
 '''+anchor)
     target=checkout/"game"/"ExpeditionTerrain.cs"
     require(not target.exists() and not target.is_symlink(),"Unexpected terrain helper")
