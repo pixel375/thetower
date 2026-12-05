@@ -81,6 +81,7 @@ internal static class IndustrialReachabilityChecks
         incomplete.Remove("lumber");
         Require(IndustrialUnlockSchedule.Audit(incomplete,IndustrialUnlockSchedule.Recipes).Count>0,"audit rejects incomplete schedule");
         Console.WriteLine("TOWER_M05_UNLOCK_SCHEDULE_OK");
+        checks+=StagedIndustrialChecks.Run();
 
         var initialMonitor=settlement.InspectIndustry();
         Require(initialMonitor.ObservedSeconds==0 && initialMonitor.Facilities.Count==0 &&
