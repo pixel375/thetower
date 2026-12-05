@@ -74,7 +74,10 @@ public partial class Main : Control
             TranslationServer.SetLocale("en");
 
         MouseFilter = MouseFilterEnum.Ignore;
-        var session = new SettlementSession();
+        // Ordinary new saves (including disposable persistence QA) use
+        // staged progression. The extensive prototype smoke fixture retains
+        // its original unrestricted catalog; loaded saves retain their policy.
+        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke);
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
@@ -402,6 +405,8 @@ public partial class Main : Control
         };
         var recipeChoice=new OptionButton {Visible=false};
         column.AddChild(recipeChoice);
+        var lockedRecipes=new Label {Visible=false,AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        column.AddChild(lockedRecipes);
         var recipePreview=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(recipePreview);
         var dependencyButton=new Button { Text=Tr("settlement.dependency_open"),Visible=false };
@@ -432,6 +437,7 @@ public partial class Main : Control
         var applyProduction = new Button { Text = Tr("settlement.mode_apply") };
         productionControls.AddChild(applyProduction);
         long? editingWorkshop = null;
+        int editingWorkshopHq=0;
         productionChoice.ItemSelected += index => productionUnits.Visible = index == 1 || index == 2;
         var upgradeOverview = new Button { Text = Tr("settlement.upgrades"), Visible = false };
         column.AddChild(upgradeOverview);
@@ -569,7 +575,16 @@ public partial class Main : Control
             {
                 var costs=pair.Key==SettlementView.RoadBuildType?SettlementSession.RoadCost:SettlementSession.Definition(pair.Key).Costs;
                 bool affordable = session.Inventory.TryBatch(costs, []) != null;
-                pair.Value.Modulate = affordable ? Colors.White : new Color("#a1a7ad");
+                bool road=pair.Key==SettlementView.RoadBuildType;
+                int required=road?1:session.MinimumBuildingHeadquartersLevel(pair.Key);
+                bool locked=session.HeadquartersLevel<required;
+                string name=road?Tr("settlement.road").ToString():BuildingName(pair.Key);
+                string label=locked?string.Format(Tr("settlement.build_locked_card"),name,required):name;
+                if(pair.Value.Text!=label)pair.Value.Text=label;
+                string tooltip=name+"\n"+string.Format(Tr("settlement.build_cost"),MaterialCost(costs))+
+                    (locked?"\n"+string.Format(Tr("settlement.build_unlock"),required):"");
+                if(pair.Value.TooltipText!=tooltip)pair.Value.TooltipText=tooltip;
+                pair.Value.Modulate = affordable && !locked ? Colors.White : new Color("#a1a7ad");
                 pair.Value.SetPressedNoSignal(world.SelectedBuildType == pair.Key);
             }
             if (world.SelectedBuildType is string type)
@@ -578,7 +593,10 @@ public partial class Main : Control
                 cost.Text = string.Format(Tr("settlement.owned_cost"), OwnedMaterialCost(costs));
             }
             else cost.Text = "";
-            var result = world.SelectedBuildResult;
+            bool selectedLocked=world.SelectedBuildType is string selectedType &&
+                selectedType!=SettlementView.RoadBuildType &&
+                session.HeadquartersLevel<session.MinimumBuildingHeadquartersLevel(selectedType);
+            var result = selectedLocked?BuildResult.HeadquartersUnlock:world.SelectedBuildResult;
             build.Disabled = result != BuildResult.Allowed;
             buildStatus.Text = result switch
             {
@@ -589,6 +607,8 @@ public partial class Main : Control
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
                 BuildResult.PlayerLimit => Tr("settlement.build_player_limit"),
                 BuildResult.HeadquartersLimit => Tr("settlement.build_hq_limit"),
+                BuildResult.HeadquartersUnlock => string.Format(Tr("settlement.build_unlock"),
+                    session.MinimumBuildingHeadquartersLevel(world.SelectedBuildType!)),
                 BuildResult.StartingAccess => Tr("settlement.reserve_start"),
                 BuildResult.InsufficientMaterials => Tr("settlement.build_unaffordable"),
                 _ => Tr("settlement.build_hint")
@@ -643,8 +663,12 @@ public partial class Main : Control
                 string indent=depth==0?"":new string('—',depth)+" ";
                 lines.Add(indent+string.Format(Tr("settlement.dependency_material"),
                     pinNames[node.MaterialId],node.Quantity,stock.Quantity,stock.Capacity));
+                int minimum=session.MinimumBuildingHeadquartersLevel(node.FacilityId);
+                if(node.RecipeId is string recipeId)
+                    minimum=System.Math.Max(minimum,session.MinimumRecipeHeadquartersLevel(
+                        SettlementManufacturing.Recipes.Single(r=>r.Id==recipeId)));
                 lines.Add(indent+string.Format(Tr("settlement.dependency_facility"),
-                    BuildingName(node.FacilityId),installed,node.MinimumHeadquartersLevel,node.Work));
+                    BuildingName(node.FacilityId),installed,minimum,node.Work));
                 if(node.RequiredPower>0)
                     lines.Add(indent+string.Format(Tr("settlement.dependency_power"),node.RequiredPower));
                 foreach(var input in node.Inputs)Append(input,depth+1);
@@ -706,12 +730,20 @@ public partial class Main : Control
             if (!workshopSelected)
             {
                 editingWorkshop=null;recipeChoice.Visible=false;
+                lockedRecipes.Visible=false;lockedRecipes.Text="";
                 recipeOptions=System.Array.Empty<ManufacturingRecipe>();
             }
-            else if (facility != null && editingWorkshop != facility.Id)
+            else if (facility != null && (editingWorkshop != facility.Id || editingWorkshopHq!=session.HeadquartersLevel))
             {
                 editingWorkshop = facility.Id;
-                recipeOptions=SettlementManufacturing.EligibleRecipes(facility.TypeId,session.HeadquartersLevel);
+                editingWorkshopHq=session.HeadquartersLevel;
+                recipeOptions=session.EligibleManufacturingRecipes(facility.TypeId);
+                var upcoming=SettlementManufacturing.Recipes.Where(r=>r.BuildingId==facility.TypeId &&
+                    session.MinimumRecipeHeadquartersLevel(r)>session.HeadquartersLevel)
+                    .Select(r=>string.Format(Tr("settlement.recipe_unlock_item"),
+                        pinNames[r.Output.ResourceId],session.MinimumRecipeHeadquartersLevel(r))).ToArray();
+                lockedRecipes.Visible=upcoming.Length>0;
+                lockedRecipes.Text=upcoming.Length>0?Tr("settlement.recipe_unlock_header")+" "+string.Join(" · ",upcoming):"";
                 recipeChoice.Clear();
                 var activeRecipe=SettlementManufacturing.ActiveRecipe(facility);
                 for(int index=0;index<recipeOptions.Count;index++)
@@ -1627,7 +1659,18 @@ public partial class Main : Control
             {
                 if(qaMode is "seed" or "crash-seed")
                 {
-                    Require(!session.ManagementLocked && session.Experience==0,"fresh settlement");
+                    Require(!session.ManagementLocked && session.Experience==0 && session.StagedIndustrialUnlocks,"fresh staged settlement");
+                    categoryChoice.Select(0);PopulateCategory(0);
+                    Require(catalogButtons["copper-mine"].Text.Contains("HQ 2") &&
+                        catalogButtons["copper-mine"].TooltipText.Contains("HQ 2"),"locked catalog indicator");
+                    catalogButtons["copper-mine"].EmitSignal(Button.SignalName.Pressed);
+                    Require(build.Disabled && buildStatus.Text.Contains("HQ 2"),"locked without tile selection");
+                    world.InspectTile(new(4,12));
+                    string lockedFingerprint=session.Fingerprint();
+                    build.EmitSignal(Button.SignalName.Pressed);
+                    Require(build.Disabled && !session.Buildings.Any(b=>b.TypeId=="copper-mine") &&
+                        session.Fingerprint()==lockedFingerprint,"locked build cannot spend");
+                    world.SelectBuildType(null);
                     world.SelectBuildType("lumber");world.InspectTile(new(4,3));
                     Require(world.BuildSelected()==BuildResult.Allowed,"build lumber");
                     world.SelectBuildType("quarry");world.InspectTile(new(13,3));
@@ -1685,7 +1728,7 @@ public partial class Main : Control
                 }
                 if(qaMode=="crash-resume")
                 {
-                    Require(!recovered && offlineReport?.ElapsedSeconds==28800,"crash offline elapsed");
+                    Require(!recovered && offlineReport?.ElapsedSeconds==28800 && session.StagedIndustrialUnlocks,"crash offline elapsed and policy");
                     Require(expedition!=null && session.ManagementLocked,"crash restored owned expedition");
                     var crashRun=expedition!;
                     Require(crashRun.Run.CompletedEncounters==1 && crashRun.Run.EncounterTick==0 && crashRun.Run.Speed==0 && crashRun.Run.Auto,"crash recovered last wave boundary not unsaved ticks");
@@ -1701,7 +1744,7 @@ public partial class Main : Control
                 }
                 if(qaMode=="resume")
                 {
-                    Require(!recovered && offlineReport?.ElapsedSeconds==28800,"exact offline catch-up");
+                    Require(!recovered && offlineReport?.ElapsedSeconds==28800 && session.StagedIndustrialUnlocks,"exact offline catch-up and policy");
                     Require(session.Inventory.Get("wood").Quantity==12 && session.Inventory.Get("stone").Quantity==12,"offline stock caps");
                     Require(world.RenderedExtractionBuildings==2 && !world.WorldInteractionEnabled,"restored settlement visuals and lock");
                     Require(expedition!=null,"restored battlefield");
@@ -1718,7 +1761,7 @@ public partial class Main : Control
                     Require(!session.ManagementLocked && expedition==null && world.WorldInteractionEnabled,"return restores settlement");
                     SafeExit();return;
                 }
-                Require(recovered && !session.ManagementLocked,"corrupt primary restored valid backup");
+                Require(recovered && !session.ManagementLocked && session.StagedIndustrialUnlocks,"corrupt primary restored valid staged backup");
                 Require(!autoPreference,"manual preference survives another restart independently of backup");
                 Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"backup preserves banked progress");
                 Require(world.RenderedExtractionBuildings==2,"backup restored buildings");
@@ -2801,7 +2844,7 @@ public partial class Main : Control
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
             {
-                var landBuyer=new SettlementSession();
+                var landBuyer=new SettlementSession(stagedIndustrialUnlocks:true);
                 bool landOk=landBuyer.TryBuild("lumber",new(4,3))==BuildResult.Allowed &&
                     landBuyer.TryBuild("quarry",new(13,3))==BuildResult.Allowed;
                 var seedBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory seed expedition refused.");
@@ -2907,6 +2950,16 @@ public partial class Main : Control
                 eventOk &= !eventIndicator.Visible && eventIndicator.Text.Length==0;
                 if(!eventOk){GD.PushError("Settlement event status smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_SETTLEMENT_EVENT_UI_OK");
+                categoryChoice.Select(0);PopulateCategory(0);
+                bool unlockUiOk=session.HeadquartersLevel==2 && session.StagedIndustrialUnlocks &&
+                    catalogButtons["copper-mine"].Text==BuildingName("copper-mine") &&
+                    catalogButtons["oil-pump"].Text.Contains("HQ 3");
+                catalogButtons["oil-pump"].EmitSignal(Button.SignalName.Pressed);
+                world.InspectTile(new(15,1));
+                unlockUiOk &= build.Disabled && buildStatus.Text.Contains("HQ 3");
+                world.SelectBuildType(null);
+                if(!unlockUiOk){GD.PushError("Staged catalog unlock UI smoke failed.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_STAGED_CATALOG_UI_OK");
             }
             P0Art.Report();
             if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
