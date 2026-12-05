@@ -165,6 +165,72 @@ internal static class StagedIndustrialChecks
             }
             Reject("locked-solar",24,3,SettlementSession.RulesVersion);
             Reject("future-policy",23,4,"settlement-industry-v27");
+
+            // Consolidated QC: extend the same legitimately earned HQ4
+            // settlement with paid roads, individual research and competing
+            // production. Compare physical gross flows across a split restart.
+            SettlementTile[] route=[new(7,6),new(9,7),new(9,6),new(9,5),
+                new(10,5),new(11,5),new(12,5),new(13,5),new(13,4)];
+            foreach(var tile in route)
+            {
+                Until(()=>s.CheckRoad(tile)==BuildResult.Allowed,"afford QC road");
+                Require(s.TryBuildRoad(tile)==BuildResult.Allowed,"paid QC road");
+            }
+            Require(s.ExtractionTransportBonus(s.BuildingAt(new(13,3))!)==10 &&
+                s.ManufacturingTransportBonus(s.Buildings.Single(b=>b.Id==stone))==10 &&
+                s.ExtractionTransportBonus(s.BuildingAt(new(4,3))!)==0,"combined connected and unconnected industry");
+            long secondFactory=Build("manufacturing-plant",new(11,4));
+            long coalPlant=s.Buildings.Single(b=>b.TypeId=="basic-generator").Id;
+            Until(()=>s.CheckMaterialResearch(factory)==UpgradeResult.Allowed,"afford material efficiency");
+            Require(s.TryResearchMaterial(factory)==UpgradeResult.Allowed,"paid material efficiency");
+            Until(()=>s.CheckPowerResearch(factory)==UpgradeResult.Allowed,"afford power efficiency");
+            Require(s.TryResearchPower(factory)==UpgradeResult.Allowed,"paid power efficiency");
+            Until(()=>s.CheckFuelResearch(coalPlant)==UpgradeResult.Allowed,"afford fuel efficiency");
+            Require(s.TryResearchFuel(coalPlant)==UpgradeResult.Allowed,"paid fuel efficiency");
+            Require(s.TrySetManufacturingOrder(smelter,"smelt-iron",ProductionMode.Continuous,0) &&
+                s.TrySetManufacturingOrder(refinery,"refine-fuel",ProductionMode.Continuous,0) &&
+                s.TrySetManufacturingOrder(secondFactory,"make-iron-plate",ProductionMode.Continuous,0) &&
+                s.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Continuous,0),
+                "configure complete active industry");
+            // A fresh paid order prevents a completed finite order from
+            // making a parity test pass solely because nothing is operating.
+            long openingGear=s.Buildings.Single(b=>b.Id==factory).LifetimeOutput;
+            long xp=s.Experience,keys=s.Keys,gems=s.Gems,gold=s.Inventory.Get("gold").Quantity;
+            Require(store.Save(s,anchor,1)==2,"persist mixed QC setup");
+            var offlineSession=store.Load()!.Session;
+            var samples=new List<IndustrialMaterialFlow>();
+            const int duration=120;
+            for(int t=0;t<duration;t++)
+            {
+                var opening=s.Inventory;
+                s.AdvanceOneSecond();
+                var sample=s.LastIndustrialFlow!;
+                samples.AddRange(sample.Materials);
+                foreach(var material in s.Inventory.Materials.Values)
+                {
+                    long net=sample.Materials.Where(x=>x.MaterialId==material.Id).Sum(x=>x.Net);
+                    Require(material.Quantity-opening.Get(material.Id).Quantity==net,"mixed per-tick net "+material.Id);
+                    Require(material.Quantity>=0 && (material.Capacity is not long cap || material.Quantity<=cap),
+                        "mixed stock bounds "+material.Id);
+                }
+            }
+            var firstReport=offlineSession.AdvanceOffline(37);
+            Require(store.Save(offlineSession,anchor.AddSeconds(37),2)==3,"persist partial offline QC");
+            offlineSession=store.Load()!.Session;
+            var secondReport=offlineSession.AdvanceOffline(83);
+            IndustrialMaterialFlow[] Aggregate(IEnumerable<IndustrialMaterialFlow> rows)=>rows
+                .GroupBy(x=>x.MaterialId,StringComparer.Ordinal).OrderBy(x=>x.Key,StringComparer.Ordinal)
+                .Select(x=>new IndustrialMaterialFlow(x.Key,x.Sum(y=>y.Produced),x.Sum(y=>y.Consumed))).ToArray();
+            Require(offlineSession.Fingerprint()==s.Fingerprint(),"combined online vs split offline restart fingerprint");
+            Require(Aggregate(firstReport.GrossMaterialFlow.Concat(secondReport.GrossMaterialFlow)).SequenceEqual(Aggregate(samples)),
+                "combined offline gross equals online gross");
+            Require(firstReport.ElapsedSeconds+secondReport.ElapsedSeconds==duration,"combined elapsed time exact");
+            Require(s.Buildings.Single(b=>b.Id==factory).LifetimeOutput>openingGear &&
+                samples.Any(x=>x.MaterialId=="iron-plate" && x.Consumed>0) &&
+                samples.Any(x=>x.MaterialId=="coal" && x.Consumed>0),"actual powered and material activity");
+            Require(s.Experience==xp && s.Keys==keys && s.Gems==gems && s.Inventory.Get("gold").Quantity==gold,
+                "mixed industry grants no passive expedition rewards");
+            Console.WriteLine("TOWER_M05_CONSOLIDATED_INDUSTRY_QC_OK");
         }
         finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("TOWER_M05_EARNED_STAGED_INDUSTRY_OK");
