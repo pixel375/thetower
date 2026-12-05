@@ -8,6 +8,42 @@ namespace Tower.Game;
 public partial class Main : Control
 {
     private System.Action? safeExit;
+
+    // Successful smoke tests construct and detach many disposable scene
+    // trees synchronously in _Ready. Do not start C# language shutdown in
+    // that same frame while queued deletions and managed resource wrappers
+    // may still be awaiting release. Keep this experiment smoke-only.
+    private static async void FinishSmoke(SceneTree tree,Main? root)
+    {
+        try
+        {
+            tree.Paused=true;
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            GD.Print("TOWER_SMOKE_SHUTDOWN detached-queue-drained");
+            root!.safeExit=null;
+            root.QueueFree();
+            root=null;
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            GD.Print("TOWER_SMOKE_SHUTDOWN scene-released");
+            // Give unreachable wrappers a chance to release native refs
+            // while Godot's C# language and object bindings are still live.
+            System.GC.Collect();
+            System.GC.WaitForPendingFinalizers();
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            System.GC.Collect();
+            System.GC.WaitForPendingFinalizers();
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            GD.Print("TOWER_SMOKE_SHUTDOWN managed-finalizers-drained");
+            tree.Quit(0);
+        }
+        catch(System.Exception ex)
+        {
+            GD.PushError("Smoke shutdown failed: "+ex);
+            tree.Quit(1);
+        }
+    }
     public override void _Notification(int what)
     {
         if(what==NotificationWMCloseRequest) safeExit?.Invoke();
@@ -2870,7 +2906,7 @@ public partial class Main : Control
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required" && !ExpansionArt.Verify())
             {GD.PushError("P1/P2 proposal package verification failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
-            GetTree().Quit(0);
+            FinishSmoke(GetTree(),this);
         }
     }
 }
