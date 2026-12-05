@@ -7,6 +7,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     long NextId,long LastWorkshopServed,ExtractionBuilding[] Buildings,SettlementTile[] ClearedTiles,
     Dictionary<string,long> Quantities,OwnedExpeditionCheckpoint? Expedition)
 {
+    public bool StagedIndustrialUnlocks {get;init;}
     public bool BallistaUnlocked { get; init; }
     public bool SlowingUnlocked { get; init; }
     public bool AntiAirUnlocked { get; init; }
@@ -37,7 +38,7 @@ public sealed partial class SettlementSession
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
-            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
+            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {StagedIndustrialUnlocks=StagedIndustrialUnlocks,BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
                 PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray()};
     }
@@ -45,7 +46,7 @@ public sealed partial class SettlementSession
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var s=new SettlementSession();
+        var s=new SettlementSession(state.StagedIndustrialUnlocks);
         if(state.Rules!=RulesVersion || state.RegionVersion!=StartingRegion.Version || state.InventoryVersion!=s.Inventory.Version)
             throw new NotSupportedException("Unsupported settlement content version.");
         if(state.Experience<0 || state.Keys<0 || state.Gems<0 || state.HeadquartersLevel<1 ||
@@ -84,6 +85,8 @@ public sealed partial class SettlementSession
                 b.ManufacturingTransportCarry is <0 or >90 || b.ManufacturingTransportCarry%10!=0)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
+            if(state.HeadquartersLevel<s.MinimumBuildingHeadquartersLevel(b.TypeId))
+                throw new FormatException("Saved facility is not unlocked.");
             if(!IndustrialResearch.ValidFuelOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved fuel research.");
             if(!IndustrialResearch.ValidMaterialOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved material research.");
             if(!IndustrialResearch.ValidPowerOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved efficiency research.");
@@ -102,7 +105,7 @@ public sealed partial class SettlementSession
             else if(def.IsManufacturing)
             {
                 var recipe=SettlementManufacturing.FindRecipe(b.TypeId,b.RecipeId);
-                if(recipe==null || state.HeadquartersLevel<recipe.MinimumHeadquartersLevel ||
+                if(recipe==null || state.HeadquartersLevel<s.MinimumRecipeHeadquartersLevel(recipe) ||
                     (b.RecipeId!="" && recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id))
                     throw new FormatException("Invalid manufacturing recipe selection.");
                 bool validOrder=SettlementManufacturing.ValidOrder(b.Mode,b.OrderUnits) ||

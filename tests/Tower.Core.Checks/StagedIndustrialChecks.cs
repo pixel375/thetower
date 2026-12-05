@@ -1,13 +1,13 @@
 using Tower.Core;
 
 /// <summary>Earned HQ1–4 witness constrained by the proposed unlock table.
-/// The fixture deliberately leaves production and construction reducers intact.
-/// It is not a test of live lock enforcement, which is not enabled yet.</summary>
+/// Exercises actual staged construction and recipe guards, without changing
+/// the ordinary production reducer or the legacy prototype policy.</summary>
 internal static class StagedIndustrialChecks
 {
     public static int Run()
     {
-        var s=new SettlementSession();
+        var s=new SettlementSession(stagedIndustrialUnlocks:true);
         int checks=0;
         void Require(bool ok,string message)
         {
@@ -43,7 +43,12 @@ internal static class StagedIndustrialChecks
         }
         void StageComplete(int level)
         {
-            Require(s.HeadquartersLevel==level,"actual HQ stage "+level);
+            Require(s.HeadquartersLevel==level && s.StagedIndustrialUnlocks,"actual HQ stage "+level);
+            string beforeLocks=s.Fingerprint();
+            foreach(var item in IndustrialUnlockSchedule.Buildings.Where(x=>x.Value>level))
+                Require(s.CheckBuild(item.Key,new(0,0))==BuildResult.HeadquartersUnlock &&
+                    s.TryBuild(item.Key,new(0,0))==BuildResult.HeadquartersUnlock,"locked facility "+item.Key);
+            Require(s.Fingerprint()==beforeLocks,"rejected construction nonmutation");
             Require(s.Buildings.Select(x=>x.TypeId).ToHashSet(StringComparer.Ordinal).SetEquals(
                 IndustrialUnlockSchedule.Buildings.Where(x=>x.Value<=level).Select(x=>x.Key)),
                 "all and only staged facilities constructed HQ"+level);
@@ -113,7 +118,12 @@ internal static class StagedIndustrialChecks
         Order(factory,"make-iron-plate");
         Build("oil-power-plant",new(10,4));
         StageComplete(3);
+        string beforeRecipeLock=s.Fingerprint();
+        Require(!s.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1) &&
+            s.EligibleManufacturingRecipes("manufacturing-plant").Count==2 &&
+            s.Fingerprint()==beforeRecipeLock,"HQ3 gear lock is atomic");
         EarnNextHQ();
+        Require(s.EligibleManufacturingRecipes("manufacturing-plant").Count==3,"HQ4 automatically unlocks gear");
 
         Build("solar-panel-station",new(9,4));
         Order(factory,"make-gears");
@@ -127,10 +137,34 @@ internal static class StagedIndustrialChecks
             var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
             Require(store.Save(s,anchor,0)==1,"save earned HQ4 industry");
             var restored=store.Load()!.Session;
-            Require(restored.HeadquartersLevel==4 && restored.Fingerprint()==s.Fingerprint(),"earned HQ4 save roundtrip");
+            Require(restored.StagedIndustrialUnlocks && restored.HeadquartersLevel==4 && restored.Fingerprint()==s.Fingerprint(),"earned HQ4 save roundtrip");
             for(int t=0;t<60;t++)s.AdvanceOneSecond();
             restored.AdvanceOffline(60);
             Require(restored.Fingerprint()==s.Fingerprint(),"earned staged settlement offline parity");
+
+            // Recompute the checksum to test semantic validation, not checksum failure.
+            var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"settlement.json")))!.AsObject();
+            var payload=System.Text.Json.Nodes.JsonNode.Parse(Convert.FromBase64String(envelope["Payload"]!.GetValue<string>()))!.AsObject();
+            void Reject(string name,int schema,int hq,string rules)
+            {
+                var altered=payload.DeepClone().AsObject();
+                altered["Schema"]=schema;
+                var state=altered["State"]!.AsObject();
+                state["HeadquartersLevel"]=hq;
+                state["Rules"]=rules;
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(altered.ToJsonString());
+                var wrapper=envelope.DeepClone().AsObject();
+                wrapper["Payload"]=Convert.ToBase64String(bytes);
+                wrapper["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                string path=Path.Combine(dir,name+".json");
+                File.WriteAllText(path,wrapper.ToJsonString());
+                bool rejected=false;
+                try{rejected=new SettlementSaveStore(path).Load()==null;}
+                catch(InvalidDataException){rejected=true;}
+                Require(rejected,"reject "+name);
+            }
+            Reject("locked-solar",24,3,SettlementSession.RulesVersion);
+            Reject("future-policy",23,4,"settlement-industry-v27");
         }
         finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("TOWER_M05_EARNED_STAGED_INDUSTRY_OK");

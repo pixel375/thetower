@@ -22,13 +22,31 @@ public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile T
     // Fractional unpaid work for an ordinary manufacturing order.
     public int ManufacturingTransportCarry {get;init;}
 }
-public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess, ExpeditionInProgress }
+public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess, ExpeditionInProgress, HeadquartersUnlock }
 
 /// <summary>Single-threaded, in-memory settlement prototype. Values are provisional, not durable save schema.
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v27";
+    public const string RulesVersion = "settlement-industry-v28";
+    // Historical prototype civilizations retain the original catalog.
+    // The game entry switch and lock presentation follow in a later pass.
+    public SettlementSession(bool stagedIndustrialUnlocks=false)
+    {
+        StagedIndustrialUnlocks=stagedIndustrialUnlocks;
+    }
+    public bool StagedIndustrialUnlocks {get;}
+    public int MinimumBuildingHeadquartersLevel(string typeId)
+    {
+        var def=Definition(typeId);
+        return StagedIndustrialUnlocks?IndustrialUnlockSchedule.BuildingLevel(typeId):
+            def.IsManufacturing?SettlementManufacturing.RecipeFor(typeId).MinimumHeadquartersLevel:1;
+    }
+    public int MinimumRecipeHeadquartersLevel(ManufacturingRecipe recipe)=>
+        StagedIndustrialUnlocks?IndustrialUnlockSchedule.RecipeLevel(recipe.Id):recipe.MinimumHeadquartersLevel;
+    public IReadOnlyList<ManufacturingRecipe> EligibleManufacturingRecipes(string typeId)=>
+        Array.AsReadOnly(SettlementManufacturing.Recipes.Where(r=>r.BuildingId==typeId &&
+            MinimumRecipeHeadquartersLevel(r)<=HeadquartersLevel).ToArray());
     public long EventElapsedSeconds {get;private set;}
     public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
@@ -299,12 +317,11 @@ public sealed partial class SettlementSession
     {
         if(ManagementLocked) return BuildResult.ExpeditionInProgress;
         var def = Definition(typeId);
+        if(HeadquartersLevel<MinimumBuildingHeadquartersLevel(typeId))return BuildResult.HeadquartersUnlock;
         if (BuildingAt(tile) != null || HasRoad(tile)) return BuildResult.Occupied;
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
         if (!def.IsExtraction)
         {
-            if(def.IsManufacturing && HeadquartersLevel<SettlementManufacturing.RecipeFor(typeId).MinimumHeadquartersLevel)
-                return BuildResult.HeadquartersLimit;
             int allowance = def.IsManufacturing ? StartingWorkshopLimit : StartingWarehouseLimit;
             if (buildings.Count(b => b.TypeId == typeId) >= allowance * HeadquartersLevel)
                 return BuildResult.HeadquartersLimit;
@@ -675,6 +692,7 @@ public sealed partial class SettlementSession
     public string Fingerprint(bool includeEventClock) => CanonicalState.Digest(w =>
     {
         w.Id(RulesVersion); w.Id("region-" + Region.Fingerprint()); w.Id(Inventory.Version);
+        w.Int64(StagedIndustrialUnlocks?1:0);
         if(includeEventClock){w.Id(SettlementEvents.Version);w.Int64(EventElapsedSeconds);}
         w.Int64(PlayerLevel); w.Int64(HeadquartersLevel); w.Int64(nextId); w.Int64(lastWorkshopServed);
         w.Int64(poweredCursor);
@@ -820,7 +838,7 @@ public sealed partial class SettlementSession
         if(index<0)return false;
         var b=buildings[index];
         var recipe=SettlementManufacturing.FindRecipe(b.TypeId,recipeId);
-        if(recipe==null || recipe.MinimumHeadquartersLevel>HeadquartersLevel)return false;
+        if(recipe==null || MinimumRecipeHeadquartersLevel(recipe)>HeadquartersLevel)return false;
         string canonical=recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id?"":recipe.Id;
         if(b.RecipeId==canonical && b.Mode==mode && b.OrderUnits==units)return true;
         buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0,ManufacturingTransportCarry=0,

@@ -198,6 +198,7 @@ internal static class IndustrialReachabilityChecks
                 if(schema==20)data["Rules"]="settlement-industry-v24";
                 if(schema==21)data["Rules"]="settlement-industry-v25";
                 if(schema==22)data["Rules"]="settlement-industry-v26";
+                if(schema==23)data["Rules"]="settlement-industry-v27";
                 if(cells==null)data.Remove("Roads");
                 else data["Roads"]=System.Text.Json.JsonSerializer.SerializeToNode(cells);
                 byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
@@ -210,12 +211,13 @@ internal static class IndustrialReachabilityChecks
                 try{result=new SettlementSaveStore(altered).Load()?.Session;}
                 catch(InvalidDataException) when(!accepted){}
                 Require((result!=null)==accepted,"road save validation "+name);
-                if(accepted)Require(result!.Roads.ToHashSet().SetEquals(cells??Array.Empty<SettlementTile>()),"legacy save preserves eligible roads");
+                if(accepted)Require(!result!.StagedIndustrialUnlocks && result.Roads.ToHashSet().SetEquals(cells??Array.Empty<SettlementTile>()),"legacy save preserves policy and eligible roads");
             }
             AlterRoadSave("legacy20",20,null,true);
             AlterRoadSave("legacy20-future",20,[first],false);
             AlterRoadSave("legacy21",21,[first,second],true);
             AlterRoadSave("legacy22",22,[first,second],true);
+            AlterRoadSave("legacy23",23,[first,second],true);
             AlterRoadSave("duplicate21",21,[first,first],false);
             AlterRoadSave("building21",21,[new(6,5)],false);
             AlterRoadSave("deposit21",21,[new(3,3)],false);
