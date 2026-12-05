@@ -1,0 +1,42 @@
+name: SteamOS P10 combat and environment refinement batch
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p10_*/**'
+      - 'asset_pipeline/style/p10_materials.py'
+      - '.github/workflows/steamos-p10-combat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p10-combat
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build all 15 candidates with inherited native contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          build() {
+            local dir="$1" catalog="$2" marker="$3" reuse="$4"
+            local root="$TOWER_BUILD_CACHE/$catalog"
+            python3 "asset_pipeline/$dir/publish.py" --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/$catalog.log"
+            grep -F "$marker" "$RUNNER_TEMP/$catalog.log"
+            python3 "asset_pipeline/$dir/publish.py" --root "$root" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/$catalog-reuse.log"
+            grep -F "$reuse" "$RUNNER_TEMP/$catalog-reuse.log"
+          }
+          build p10_starter p10-starter-catalog 'P8_STARTER_CATALOG_READY count=2' P8_STARTER_CACHE_HIT
+          build p10_tower_family p10-tower-family-catalog 'P8_FAMILY_CATALOG_READY count=3' P8_FAMILY_CACHE_HIT
+          build p10_environment p10-environment-catalog 'P8_ENV_CATALOG_READY count=3' P8_ENV_CACHE_HIT
+          build p10_units p10-unit-catalog 'P8_UNITS_CATALOG_READY count=7' P8_UNITS_CACHE_HIT
+          echo P10_COMBAT_BATCH_OK count=15
