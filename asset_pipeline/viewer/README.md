@@ -84,3 +84,6 @@ Performance lab has independent Geometry option: LOD0 full, LOD1 reduced, LOD2 f
 
 ## v0.16 — Prototype civic buildings
 A04 Tower Research and Commanders entries load from the separate local civic-catalog after native generation passes. Two 2x2 management buildings with distinct shapes and idle animations. No new graphics configurations. Further LOD and performance lab expansion deferred in favor of playable asset coverage.
+
+## v0.30 — Bulk P8 review (P10.01)
+After the P10 Studio workflow passes, reopen the existing Asset Studio launcher (or use Refresh models after updating). All 38 exact previously validated P8 candidates appear together in Source, grouped by family prefix, with P8 previous/next navigation. A and B are first; Compare variants shows both starter alternatives at shared zoom and angle. Imported clips and Fit work for the batch; no need to launch separate game builds for each model. Current batch loads all-or-nothing from pinned local immutable generations using SHA-256 and size checks. Older catalogs remain available; no production approval or automatic game activation. Actual graphical review and FPS still unmeasured. Subsequent candidate batches will be delivered together rather than individually requesting user feedback.
