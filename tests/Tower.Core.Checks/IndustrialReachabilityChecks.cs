@@ -58,6 +58,30 @@ internal static class IndustrialReachabilityChecks
                 "credit exactly one batch "+recipeId);
         }
 
+        Require(IndustrialUnlockSchedule.Audit(IndustrialUnlockSchedule.Buildings,
+            IndustrialUnlockSchedule.Recipes).Count==0,"staged catalog has sustainable structural dependencies");
+        Require(IndustrialUnlockSchedule.BuildingLevel("lumber")==1 &&
+            IndustrialUnlockSchedule.BuildingLevel("quarry")==1 &&
+            IndustrialUnlockSchedule.RecipeLevel("make-plank")==1 &&
+            IndustrialUnlockSchedule.RecipeLevel("process-stone")==1 &&
+            IndustrialUnlockSchedule.RecipeLevel("make-gears")==4,"starter and advanced availability distinct");
+        var delayedStorage=IndustrialUnlockSchedule.Buildings.ToDictionary(x=>x.Key,x=>x.Value);
+        delayedStorage["liquid-storage-tank"]=4;
+        Require(IndustrialUnlockSchedule.Audit(delayedStorage,IndustrialUnlockSchedule.Recipes)
+            .Any(x=>x.Contains("HQ3: unreachable recipe refine-fuel")),"audit rejects premature refinery without liquid capacity");
+        var delayedCoal=IndustrialUnlockSchedule.Buildings.ToDictionary(x=>x.Key,x=>x.Value);
+        delayedCoal["coal-mine"]=3;
+        Require(IndustrialUnlockSchedule.Audit(delayedCoal,IndustrialUnlockSchedule.Recipes)
+            .Any(x=>x.Contains("HQ2: unreachable recipe smelt-copper")),"audit rejects premature smelting without coal");
+        var prematureGears=IndustrialUnlockSchedule.Recipes.ToDictionary(x=>x.Key,x=>x.Value);
+        prematureGears["make-gears"]=2;
+        Require(IndustrialUnlockSchedule.Audit(IndustrialUnlockSchedule.Buildings,prematureGears)
+            .Any(x=>x.Contains("HQ2: unreachable recipe make-gears")),"audit rejects premature recipe");
+        var incomplete=IndustrialUnlockSchedule.Buildings.ToDictionary(x=>x.Key,x=>x.Value);
+        incomplete.Remove("lumber");
+        Require(IndustrialUnlockSchedule.Audit(incomplete,IndustrialUnlockSchedule.Recipes).Count>0,"audit rejects incomplete schedule");
+        Console.WriteLine("TOWER_M05_UNLOCK_SCHEDULE_OK");
+
         var initialMonitor=settlement.InspectIndustry();
         Require(initialMonitor.ObservedSeconds==0 && initialMonitor.Facilities.Count==0 &&
             initialMonitor.Resources.All(x=>x.ActualProductionPerMinute==null && x.ActualConsumptionPerMinute==null &&
