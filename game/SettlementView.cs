@@ -163,6 +163,25 @@ public partial class SettlementView : Node3D
         Visible = enabled;
         if (enabled) camera.MakeCurrent();
     }
+    public const string RoadBuildType="road";
+    private readonly Dictionary<SettlementTile,MeshInstance3D> roadArt=new();
+    public int RenderedRoads=>roadArt.Count;
+    public bool SelectedRoad=>selected is SettlementTile tile && Session.HasRoad(tile);
+    private void DrawRoad(SettlementTile tile)
+    {
+        if(roadArt.ContainsKey(tile))return;
+        var mesh=Box(new Vector3(tile.X+.5f,.025f,tile.Z+.5f),new Vector3(1f,.035f,1f),new Color("#a38a65"));
+        mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+        roadArt.Add(tile,mesh);
+    }
+    public bool RemoveSelectedRoad(SettlementTile expected)
+    {
+        if(MovingBuildingId!=null || buildType!=null || selected!=expected || !Session.TryRemoveRoad(expected))return false;
+        if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
+        InventoryChanged?.Invoke();
+        InspectTile(expected);
+        return true;
+    }
     private string? buildType;
     public string? SelectedBuildType => buildType;
     public void ClearInspection()
@@ -173,7 +192,7 @@ public partial class SettlementView : Node3D
         if (outline != null) outline.Visible = false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
-        ? Session.CheckBuild(buildType, tile) : BuildResult.NoSelection;
+        ? (buildType==RoadBuildType?Session.CheckRoad(tile):Session.CheckBuild(buildType, tile)) : BuildResult.NoSelection;
     public void SelectBuildType(string? type)
     {
         buildType = type;
@@ -183,10 +202,10 @@ public partial class SettlementView : Node3D
     public BuildResult BuildSelected()
     {
         if (selected is not SettlementTile tile || buildType == null) return BuildResult.NoSelection;
-        var result = Session.TryBuild(buildType, tile);
+        var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):Session.TryBuild(buildType, tile);
         if (result != BuildResult.Allowed) return result;
-        var building = Session.BuildingAt(tile)!;
-        DrawExtraction(building);
+        if(buildType==RoadBuildType)DrawRoad(tile);
+        else DrawExtraction(Session.BuildingAt(tile)!);
         InventoryChanged?.Invoke();
         InspectTile(tile);
         return result;
@@ -410,6 +429,7 @@ public partial class SettlementView : Node3D
         ResetCamera();
         camera.Current = true;
         foreach(var building in Session.Buildings) DrawExtraction(building);
+        foreach(var tile in Session.Roads)DrawRoad(tile);
         worldReticle=WorldReticle.Create(this);
         P0Art.Report();
     }

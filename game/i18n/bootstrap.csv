@@ -381,3 +381,9 @@ settlement.advice_shared,Review competing orders and shared ingredient or output
 settlement.advice_power,Review generation capacity and fuel availability before adding powered demand.
 settlement.advice_fuel,Review supply and consumption of {0} for fuel-powered generation.
 settlement.advice_affected,Affected facilities: {0}
+settlement.category_transport,Transport
+settlement.road,Basic road
+settlement.road_remove,Remove road
+settlement.road_remove_confirm,Remove this road? No materials are refunded.
+settlement.road_connected,Connected to headquarters. Production bonuses not active yet.
+settlement.road_disconnected,Not connected to headquarters. Production remains available.

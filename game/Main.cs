@@ -306,6 +306,7 @@ public partial class Main : Control
         categoryChoice.AddItem(Tr("settlement.category_storage"));
         categoryChoice.AddItem(Tr("settlement.category_manufacturing"));
         categoryChoice.AddItem(Tr("settlement.category_power"));
+        categoryChoice.AddItem(Tr("settlement.category_transport"));
         buildColumn.AddChild(categoryChoice);
         var cards = new GridContainer { Columns = 2 };
         buildColumn.AddChild(cards);
@@ -340,6 +341,24 @@ public partial class Main : Control
         };
         var stats = new Label();
         column.AddChild(stats);
+        var removeRoad=new Button {Text=Tr("settlement.road_remove"),Visible=false};
+        column.AddChild(removeRoad);
+        var roadDialog=new ConfirmationDialog {Title=Tr("settlement.road_remove"),DialogText=Tr("settlement.road_remove_confirm")};
+        AddChild(roadDialog);
+        SettlementTile? pendingRoad=null;
+        removeRoad.Pressed+=()=>
+        {
+            if(!center.Visible || !removeRoad.Visible || !world.SelectedRoad || world.SelectedBuildType!=null ||
+                world.MovingBuildingId!=null || session.ManagementLocked)return;
+            pendingRoad=world.SelectedTile;
+            roadDialog.PopupCentered();
+        };
+        roadDialog.Confirmed+=()=>
+        {
+            if(pendingRoad is SettlementTile tile && center.Visible && removeRoad.Visible)
+                world.RemoveSelectedRoad(tile);
+            pendingRoad=null;
+        };
         var recipeChoice=new OptionButton {Visible=false};
         column.AddChild(recipeChoice);
         var recipePreview=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -507,15 +526,15 @@ public partial class Main : Control
         {
             foreach (var pair in catalogButtons)
             {
-                var definition = SettlementSession.Definition(pair.Key);
-                bool affordable = session.Inventory.TryBatch(definition.Costs, []) != null;
+                var costs=pair.Key==SettlementView.RoadBuildType?SettlementSession.RoadCost:SettlementSession.Definition(pair.Key).Costs;
+                bool affordable = session.Inventory.TryBatch(costs, []) != null;
                 pair.Value.Modulate = affordable ? Colors.White : new Color("#a1a7ad");
                 pair.Value.SetPressedNoSignal(world.SelectedBuildType == pair.Key);
             }
             if (world.SelectedBuildType is string type)
             {
-                var def = SettlementSession.Definition(type);
-                cost.Text = string.Format(Tr("settlement.owned_cost"), OwnedMaterialCost(def.Costs));
+                var costs=type==SettlementView.RoadBuildType?SettlementSession.RoadCost:SettlementSession.Definition(type).Costs;
+                cost.Text = string.Format(Tr("settlement.owned_cost"), OwnedMaterialCost(costs));
             }
             else cost.Text = "";
             var result = world.SelectedBuildResult;
@@ -545,7 +564,7 @@ public partial class Main : Control
             _=>Tr("settlement.territory_unavailable")
         };
         bool TerritoryContext()=>world.SelectedTerritory is TerritoryPreview plot &&
-            world.MovingBuildingId==null && world.SelectedBuilding==null &&
+            world.MovingBuildingId==null && world.SelectedBuilding==null && !world.SelectedRoad &&
             (!session.Territories.Owns(plot.Plot) || world.SelectedBuildType==null);
         void RefreshTerritory()
         {
@@ -631,6 +650,7 @@ public partial class Main : Control
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
+            removeRoad.Visible=!moving && world.SelectedRoad && world.SelectedBuildType==null && !session.ManagementLocked;
             upgradeDetails.Text = "";
             RefreshTerritory();
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
@@ -732,6 +752,8 @@ public partial class Main : Control
             if(upgradeBranch.Selected<0 || upgradeBranch.IsItemDisabled(upgradeBranch.Selected))upgradeBranch.Select(0);
             upgrade.Disabled = true;
             if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
+            else if(world.SelectedRoad && world.SelectedTile is SettlementTile roadTile)
+                stats.Text=session.InspectTransport().HeadquartersConnectedRoads.Contains(roadTile)?Tr("settlement.road_connected"):Tr("settlement.road_disconnected");
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
@@ -1012,6 +1034,16 @@ public partial class Main : Control
                 child.QueueFree();
             }
             catalogButtons.Clear();
+            if(category==4)
+            {
+                var roadCard=new Button {Text=Tr("settlement.road"),ToggleMode=true,
+                    CustomMinimumSize=new Vector2(160,48),SizeFlagsHorizontal=SizeFlags.ExpandFill,
+                    TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,Alignment=HorizontalAlignment.Left,
+                    TooltipText=Tr("settlement.road")+"\n"+string.Format(Tr("settlement.build_cost"),MaterialCost(SettlementSession.RoadCost))};
+                roadCard.Pressed+=()=>{world.SelectBuildType(SettlementView.RoadBuildType);RefreshBuild();};
+                cards.AddChild(roadCard);
+                catalogButtons.Add(SettlementView.RoadBuildType,roadCard);
+            }
             foreach (var def in SettlementSession.Definitions)
             {
                 int group = def.IsGenerator ? 3 : def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
@@ -1047,7 +1079,7 @@ public partial class Main : Control
         void OnTileSelected(SettlementTile _,PlacementResult result)
         {
             center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
-                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || TerritoryContext();
+                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || world.SelectedRoad || TerritoryContext();
             clear.Disabled = !world.CanClearSelected;
             clear.Visible = world.CanClearSelected;
             manageRow.Visible = world.SelectedBuilding != null || world.MovingBuildingId != null;
@@ -1059,7 +1091,7 @@ public partial class Main : Control
                 "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
-                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?Tr("settlement.road"):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
             };
             resource.Text = world.SelectedResource switch
             {
@@ -1482,6 +1514,7 @@ public partial class Main : Control
             world.ClearInspection();
             RefreshManagement();
             statistics.Hide();
+            roadDialog.Hide();pendingRoad=null;
             center.Visible = stockPanel.Visible = menuPanel.Visible = false;
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
@@ -2692,6 +2725,31 @@ public partial class Main : Control
                 formattedReport.Contains("Power shortage duration:");
             if(!industryUiOk){GD.PushError("Industry monitoring and offline report UI smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_INDUSTRIAL_MONITOR_UI_OK");
+            // Real paid road construction via the catalog and contextual
+            // removal handlers, without altering the earlier industrial tests.
+            var roadTile=new SettlementTile(8,6);
+            for(int sec=0;sec<120 && session.CheckRoad(roadTile)!=BuildResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            categoryChoice.Select(4);PopulateCategory(4);
+            buildPanel.Visible=true;
+            catalogButtons[SettlementView.RoadBuildType].EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(roadTile);
+            var beforeRoad=session.Inventory;
+            bool roadOk=!build.Disabled && cost.Text.Contains("Wood");
+            build.EmitSignal(Button.SignalName.Pressed);
+            roadOk &= session.HasRoad(roadTile) && world.RenderedRoads==1 && build.Disabled &&
+                session.Inventory.Get("wood").Quantity==beforeRoad.Get("wood").Quantity-1 &&
+                session.Inventory.Get("stone").Quantity==beforeRoad.Get("stone").Quantity-1;
+            world.SelectBuildType(null);world.InspectTile(roadTile);
+            roadOk &= center.Visible && removeRoad.Visible && stats.Text.Contains("Connected");
+            removeRoad.EmitSignal(Button.SignalName.Pressed);
+            roadOk &= roadDialog.Visible;
+            roadDialog.EmitSignal("confirmed");roadDialog.Hide();
+            roadOk &= !session.HasRoad(roadTile) && world.RenderedRoads==0 &&
+                !removeRoad.Visible && session.Inventory.Get("wood").Quantity==beforeRoad.Get("wood").Quantity-1;
+            categoryChoice.Select(0);PopulateCategory(0);buildPanel.Visible=false;
+            if(!roadOk){GD.PushError("Optional road construction UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ROAD_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
