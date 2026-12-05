@@ -562,7 +562,7 @@ Run 47397805029 passed, published generation 63ae048ba7b65465b674e90f322359eeaa3
 - [x] P9.04 construction and contextual management.
 - [x] P9.05 expedition HUD and results.
 - [x] P9.06 automated responsive, focus and English extended-label checks; physical controller/localization review remains open.
-- [ ] P9.07 combined review and reversible handoff; P8 A/B owner decision still open.
+- [x] P9.07 combined review and reversible handoff; P8 A/B owner decision still open.
 
 ## P9.01 verified completion
 Run 47406197933 passed shared theme contract, required 33 P0 / 36 expansion packages, startup and native export smoke. No actual graphical or controller approval.
@@ -601,7 +601,7 @@ Run 47451935747 passed native full smoke and P9_LAYOUT_QA_OK / P9_LAYOUT_STRESS_
 Pinned green gameplay main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd. Preflight 70 cumulative P9 and five P8 source anchors (plus staging hook), exact immutable P8 trial, two environment models and 15 material icons. Run both starter alternatives against same main, full required packages, P8 generator/environment markers, P9 UI markers and three deferred layout/stress resolutions per variant. Keep standalone P8/P9 workflows, existing review cache, lighting, gameplay branch and player saves unchanged. P9.07b publishes separate combined review builds only after both variants pass; no default activation or starter selection. Physical visual/controller/performance review remains open.
 
 - [x] P9.07a combined P8/P9 native smoke and layout stress for A/B.
-- [ ] P9.07b separate immutable combined playable handoff, after green P9.07a; owner review before default activation.
+- [x] P9.07b separate immutable combined playable handoff, after green P9.07a; owner review before default activation.
 
 ## P9.07a corrective pass
 Run 47455063527 failed during Python imports before staging/compilation: material_icons prepends compatibility/ to sys.path, shadowing p8_review/review.py. Standalone P9 run 47455063414 passed. Load and validate the P8 review module first, then load material icons; add an explicit import-only check before checkout preparation. Preserve exact same combined main pin and all package/layout/asset checks. No native combined validation yet; publish remains gated.
@@ -620,3 +620,9 @@ python3 "$TOWER_BUILD_CACHE/p9-playable/launch.py" B
 ````
 
 Physical review checklist: settlement scale/readability, all HQ and facility models, inventory scroll/pins, build and context controls, expedition tower base stationary / rotating attachment, enemies and commander silhouettes, gate/borders, HUD readability, Steam Deck triggers/focus, sustained frame pacing. Choose starter A/B and report visual or functional issues before default integration. Current review palette remains provisional. No changes to lighting, gameplay or normal launcher. Publication pending.
+
+## P9.07b verified completion — owner review gate
+Run 47459424450 passed. Published immutable generation 657b8e3eb304fa1e93eea4cbf74f004938433a8ef5e944040f8aef76df346f0f, variant A 194 files / 174240432 bytes, B 194 files / 174242192 bytes, total 348482624 bytes. Full native and copied-export smoke/layout tests at all three resolutions passed for both, both launcher verify-only checks passed, no errors in job log. Main pin remains 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd. Review launches are available via the P9.07b commands above. Await owner visual feedback, starter A/B selection, controller and performance review before any default integration. Headless tests do not prove physical graphics or controller usability. Existing normal launcher, main and saved games untouched. No corrective code changes required.
+
+- [ ] Owner visual/controller/performance review and starter A/B selection.
+- [ ] Revalidate approved presentation against current main and integrate only approved changes.
