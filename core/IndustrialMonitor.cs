@@ -83,7 +83,7 @@ public sealed partial class SettlementSession
             {
                 var stock=Inventory.Get(def.ResourceId);
                 Add(production,def.ResourceId,60m*SettlementProgression.ExtractionOutput(b.PurchasedNodes)*
-                    DepositRichnessPercent(b.DepositId)/100m/def.IntervalSeconds);
+                    (DepositRichnessPercent(b.DepositId)+ExtractionTransportBonus(b))/100m/def.IntervalSeconds);
                 condition=stock.Quantity>=stock.Capacity!.Value?
                     IndustrialFacilityCondition.StorageFull:IndustrialFacilityCondition.Ready;
             }

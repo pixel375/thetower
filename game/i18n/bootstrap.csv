@@ -385,5 +385,6 @@ settlement.category_transport,Transport
 settlement.road,Basic road
 settlement.road_remove,Remove road
 settlement.road_remove_confirm,Remove this road? No materials are refunded.
-settlement.road_connected,Connected to headquarters. Production bonuses not active yet.
+settlement.road_connected,Connected to headquarters. Adjacent extractors receive an optional yield bonus.
 settlement.road_disconnected,Not connected to headquarters. Production remains available.
+settlement.extraction_road_bonus,Road bonus: +{0}% of base extraction yield

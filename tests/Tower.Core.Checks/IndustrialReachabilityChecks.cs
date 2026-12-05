@@ -164,6 +164,7 @@ internal static class IndustrialReachabilityChecks
                 copy["Schema"]=schema;
                 var data=copy["State"]!.AsObject();
                 if(schema==20)data["Rules"]="settlement-industry-v24";
+                if(schema==21)data["Rules"]="settlement-industry-v25";
                 if(cells==null)data.Remove("Roads");
                 else data["Roads"]=System.Text.Json.JsonSerializer.SerializeToNode(cells);
                 byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
@@ -176,10 +177,11 @@ internal static class IndustrialReachabilityChecks
                 try{result=new SettlementSaveStore(altered).Load()?.Session;}
                 catch(InvalidDataException) when(!accepted){}
                 Require((result!=null)==accepted,"road save validation "+name);
-                if(accepted)Require(result!.Roads.Count==0,"legacy save starts without roads");
+                if(accepted)Require(result!.Roads.ToHashSet().SetEquals(cells??Array.Empty<SettlementTile>()),"legacy save preserves eligible roads");
             }
             AlterRoadSave("legacy20",20,null,true);
             AlterRoadSave("legacy20-future",20,[first],false);
+            AlterRoadSave("legacy21",21,[first,second],true);
             AlterRoadSave("duplicate21",21,[first,first],false);
             AlterRoadSave("building21",21,[new(6,5)],false);
             AlterRoadSave("deposit21",21,[new(3,3)],false);
@@ -187,6 +189,52 @@ internal static class IndustrialReachabilityChecks
         }
         finally{if(Directory.Exists(roadDir))Directory.Delete(roadDir,true);}
         Console.WriteLine("TOWER_M05_ROAD_PERSISTENCE_OK");
+        // Separate legal HQ1 road yield witness. Fill initial stocks,
+        // then pay for eleven road cells to create eleven units of output room.
+        var roadEconomy=new SettlementSession();
+        Require(roadEconomy.TryBuild("lumber",new(4,3))==BuildResult.Allowed,"transport yield lumber");
+        roadEconomy.AdvanceOffline(10);
+        Require(roadEconomy.TryBuild("quarry",new(13,3))==BuildResult.Allowed,"transport yield quarry");
+        roadEconomy.AdvanceOffline(60);
+        SettlementTile[] paidRoute=[new(9,7),new(9,6),new(9,5),new(10,5),new(11,5),new(12,5),
+            new(13,5),new(13,4),new(14,4),new(14,3),new(14,2)];
+        foreach(var tile in paidRoute)
+            Require(roadEconomy.TryBuildRoad(tile)==BuildResult.Allowed,"paid extraction route");
+        var q=roadEconomy.BuildingAt(new(13,3))!;
+        var l=roadEconomy.BuildingAt(new(4,3))!;
+        Require(roadEconomy.ExtractionTransportBonus(q)==10 && roadEconomy.ExtractionTransportBonus(l)==0,
+            "connected nonstacking bonus and independent unconnected production");
+        // Two adjacent connected cells do not double the bonus.
+        long beforeYield=q.LifetimeOutput;
+        long beforeStock=roadEconomy.Inventory.Get("stone").Quantity;
+        roadEconomy.AdvanceOffline(10);
+        q=roadEconomy.BuildingAt(q.Tile)!;
+        Require(q.TransportCarry==50 && q.LifetimeOutput==beforeYield+5 &&
+            roadEconomy.Inventory.Get("stone").Quantity==beforeStock+5,"five paid productive cycles carry exact fraction");
+        Require(roadEconomy.InspectIndustry().Resources.Single(x=>x.MaterialId=="stone").NominalProductionPerMinute==33m,
+            "nominal rate includes road bonus");
+        string bonusDir=Path.Combine(Path.GetTempPath(),"tower-road-yield-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SettlementSaveStore(Path.Combine(bonusDir,"settlement.json"));
+            var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+            Require(store.Save(roadEconomy,anchor,0)==1,"fractional road yield saved");
+            var restored=store.Load()!.Session;
+            Require(restored.Fingerprint()==roadEconomy.Fingerprint(),"road carry roundtrip");
+            for(int second=0;second<60;second++)roadEconomy.AdvanceOneSecond();
+            restored.AdvanceOffline(60);
+            Require(restored.Fingerprint()==roadEconomy.Fingerprint(),"road yield online/offline parity");
+            q=restored.BuildingAt(q.Tile)!;
+            Require(q.TransportCarry==0 && q.LifetimeOutput==beforeYield+11 && restored.Inventory.Get("stone").Quantity==12,"one actual bonus unit and exact full-store cap");
+            int carry=q.TransportCarry;
+            restored.AdvanceOffline(3600);
+            Require(restored.BuildingAt(q.Tile)!.TransportCarry==carry,"idle full storage cannot accumulate transport work");
+            Require(restored.TryRemoveRoad(new(9,7)) && restored.ExtractionTransportBonus(q)==0,
+                "disconnection invalidates cached road benefit");
+            Require(restored.ExtractionTransportBonus(l)==0,"unconnected baseline unchanged");
+        }
+        finally{if(Directory.Exists(bonusDir))Directory.Delete(bonusDir,true);}
+        Console.WriteLine("TOWER_M05_ROAD_YIELD_OK");
 
         // Keep the intermediate producer working whenever there is room.
         Require(settlement.TrySetProductionMode(stone,ProductionMode.Continuous,0),"replenish processed stone");
@@ -450,11 +498,11 @@ internal static class IndustrialReachabilityChecks
             }
             AlterMaterialSave("legacy18-no-material",18,0,0,true,true);
             AlterMaterialSave("legacy18-future-material",18,1,9,false,true);
-            AlterMaterialSave("invalid21-negative-epoch",21,1,-1,false);
-            AlterMaterialSave("invalid21-epoch-without-research",21,0,9,false);
-            AlterMaterialSave("invalid21-exceeds-lifetime",21,1,prepaidFactory.LifetimeOutput+1,false);
-            AlterMaterialSave("invalid21-hq-tier",21,2,9,false);
-            AlterMaterialSave("invalid21-negative-tier",21,-1,0,false);
+            AlterMaterialSave("invalid22-negative-epoch",22,1,-1,false);
+            AlterMaterialSave("invalid22-epoch-without-research",22,0,9,false);
+            AlterMaterialSave("invalid22-exceeds-lifetime",22,1,prepaidFactory.LifetimeOutput+1,false);
+            AlterMaterialSave("invalid22-hq-tier",22,2,9,false);
+            AlterMaterialSave("invalid22-negative-tier",22,-1,0,false);
 
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);
@@ -542,11 +590,11 @@ internal static class IndustrialReachabilityChecks
             }
             AlterFuelSave("legacy19-no-fuel-research",19,0,120,previousCredit.Credit,true);
             AlterFuelSave("legacy19-future-fuel-research",19,1,132,previousCredit.Credit,false);
-            AlterFuelSave("invalid21-fuel-negative",21,-1,132,previousCredit.Credit,false);
-            AlterFuelSave("invalid21-fuel-hq-tier",21,2,144,previousCredit.Credit,false);
-            AlterFuelSave("invalid21-fuel-old-rate",21,1,120,previousCredit.Credit,false);
-            AlterFuelSave("invalid21-fuel-excess-credit",21,1,132,132,false);
-            AlterFuelSave("invalid21-solar-fuel-research",21,1,132,previousCredit.Credit,false,true);
+            AlterFuelSave("invalid22-fuel-negative",22,-1,132,previousCredit.Credit,false);
+            AlterFuelSave("invalid22-fuel-hq-tier",22,2,144,previousCredit.Credit,false);
+            AlterFuelSave("invalid22-fuel-old-rate",22,1,120,previousCredit.Credit,false);
+            AlterFuelSave("invalid22-fuel-excess-credit",22,1,132,132,false);
+            AlterFuelSave("invalid22-solar-fuel-research",22,1,132,previousCredit.Credit,false,true);
 
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);

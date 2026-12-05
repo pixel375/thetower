@@ -840,6 +840,8 @@ public partial class Main : Control
                 else stats.Text = def.WarehouseCategory != null
                     ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
                     : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
+                if(def.IsExtraction && session.ExtractionTransportBonus(facility)>0)
+                    stats.Text+="\n"+string.Format(Tr("settlement.extraction_road_bonus"),session.ExtractionTransportBonus(facility));
                 if(def.IsExtraction && session.DepositRichnessPercent(facility.DepositId)!=100)
                     stats.Text+="\n"+string.Format(Tr("settlement.extraction_richness"),session.DepositRichnessPercent(facility.DepositId));
                 if(def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&

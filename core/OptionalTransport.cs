@@ -19,12 +19,25 @@ public sealed record TransportLayoutPreview(IReadOnlyList<SettlementTile> Roads,
 /// recipients. No mandatory routes or logistics simulation.</summary>
 public static class OptionalTransport
 {
-    private static IEnumerable<SettlementTile> Neighbors(SettlementTile tile)
+    internal static IEnumerable<SettlementTile> Neighbors(SettlementTile tile)
     {
         yield return new(tile.X-1,tile.Z);
         yield return new(tile.X+1,tile.Z);
         yield return new(tile.X,tile.Z-1);
         yield return new(tile.X,tile.Z+1);
+    }
+
+    internal static HashSet<SettlementTile> ConnectedRoads(StartingRegion region,HashSet<SettlementTile> roadSet)
+    {
+        var connected=new HashSet<SettlementTile>();
+        var queue=new Queue<SettlementTile>();
+        foreach(var tile in roadSet)
+            if(Neighbors(tile).Any(n=>region.ManagementBuildingAt(n)=="hq") && connected.Add(tile))
+                queue.Enqueue(tile);
+        while(queue.Count>0)
+            foreach(var n in Neighbors(queue.Dequeue()))
+                if(roadSet.Contains(n) && connected.Add(n))queue.Enqueue(n);
+        return connected;
     }
 
     public static TransportLayoutPreview Inspect(SettlementSession session,IEnumerable<SettlementTile> proposed)
@@ -41,14 +54,7 @@ public static class OptionalTransport
         // granting connections through an illegal or unowned tile.
         if(issues.Length==0)
         {
-            var roadSet=roads.ToHashSet();
-            var queue=new Queue<SettlementTile>();
-            foreach(var tile in roads)
-                if(Neighbors(tile).Any(n=>session.Region.ManagementBuildingAt(n)=="hq") && connected.Add(tile))
-                    queue.Enqueue(tile);
-            while(queue.Count>0)
-                foreach(var n in Neighbors(queue.Dequeue()))
-                    if(roadSet.Contains(n) && connected.Add(n))queue.Enqueue(n);
+            connected=ConnectedRoads(session.Region,roads.ToHashSet());
         }
         var facilities=session.Buildings.Where(b=>
         {
@@ -66,6 +72,17 @@ public static class OptionalTransport
 public sealed partial class SettlementSession
 {
     private readonly HashSet<SettlementTile> roads=new();
+    private HashSet<SettlementTile>? connectedRoadCache;
+    public const int RoadExtractionBonusPercent=10;
+    // Derived from road topology, not saved or recomputed on each work tick.
+    // Buildings can move without invalidating the road graph.
+    public int ExtractionTransportBonus(ExtractionBuilding building)
+    {
+        if(roads.Count==0 || !Definition(building.TypeId).IsExtraction)return 0;
+        connectedRoadCache??=OptionalTransport.ConnectedRoads(Region,roads);
+        return OptionalTransport.Neighbors(building.Tile).Any(connectedRoadCache.Contains)?
+            RoadExtractionBonusPercent:0;
+    }
     public IReadOnlyList<SettlementTile> Roads=>Array.AsReadOnly(roads.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray());
     public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
         Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});
@@ -93,11 +110,17 @@ public sealed partial class SettlementSession
         if(gate!=BuildResult.Allowed)return gate;
         var next=Inventory.TryBatch(RoadCost,[])!;
         roads.Add(tile);
+        connectedRoadCache=null;
         Inventory=next;
         return gate;
     }
     // No refund in the first provisional implementation; no resource grants
     // or storage interactions. The road can be rebuilt normally.
-    public bool TryRemoveRoad(SettlementTile tile)=>!ManagementLocked && roads.Remove(tile);
+    public bool TryRemoveRoad(SettlementTile tile)
+    {
+        if(ManagementLocked || !roads.Remove(tile))return false;
+        connectedRoadCache=null;
+        return true;
+    }
     public TransportLayoutPreview InspectTransport()=>OptionalTransport.Inspect(this,Roads);
 }

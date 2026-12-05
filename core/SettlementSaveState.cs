@@ -80,14 +80,14 @@ public sealed partial class SettlementSession
                 s.Region.CheckPlacement(b.Tile,1,1)!=PlacementResult.Allowed ||
                 b.PurchasedNodes<0 || b.PurchasedNodes>2 || b.PurchasedNodes>SettlementProgression.MaximumTier(state.HeadquartersLevel) ||
                 b.LifetimeOutput<0 || b.ElapsedSeconds<0 || b.DepositId==null || b.RecipeId==null ||
-                b.RichnessCarry is <0 or >99)
+                b.RichnessCarry is <0 or >99 || b.TransportCarry is <0 or >90 || b.TransportCarry%10!=0)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
             if(!IndustrialResearch.ValidFuelOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved fuel research.");
             if(!IndustrialResearch.ValidMaterialOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved material research.");
             if(!IndustrialResearch.ValidPowerOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved efficiency research.");
             if(!def.IsManufacturing && b.RecipeId!="")throw new FormatException("Non-manufacturing recipe selection.");
-            if(!def.IsExtraction && b.RichnessCarry!=0)throw new FormatException("Non-extractor richness carry.");
+            if(!def.IsExtraction && (b.RichnessCarry!=0 || b.TransportCarry!=0))throw new FormatException("Non-extractor production carry.");
             if(def.IsExtraction)
             {
                 var deposit=s.EligibleDeposit(def,b.Tile);
