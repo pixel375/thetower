@@ -2717,6 +2717,11 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<25)
+    {
+        state["Rules"]="settlement-industry-v28";
+        if(!retainFutureFlags)state.Remove("RegionalCenters");
+    }
     if(schema<24)
     {
         state["Rules"]="settlement-industry-v27";

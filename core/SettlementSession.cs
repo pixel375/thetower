@@ -28,7 +28,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v28";
+    public const string RulesVersion = "settlement-industry-v29";
     // Historical prototype civilizations retain the original catalog.
     // The game entry switch and lock presentation follow in a later pass.
     public SettlementSession(bool stagedIndustrialUnlocks=false)
@@ -301,6 +301,7 @@ public sealed partial class SettlementSession
         if (rotated) (width, depth) = (depth, width);
         return buildings.Any(b => b.Tile.X >= tile.X && b.Tile.X < tile.X + width &&
             b.Tile.Z >= tile.Z && b.Tile.Z < tile.Z + depth) || roads.Any(t=>t.X>=tile.X && t.X<tile.X+width &&
+            t.Z>=tile.Z && t.Z<tile.Z+depth) || regionalCenters.Keys.Any(t=>t.X>=tile.X && t.X<tile.X+width &&
             t.Z>=tile.Z && t.Z<tile.Z+depth) ? PlacementResult.Occupied : result;
     }
 
@@ -318,7 +319,7 @@ public sealed partial class SettlementSession
         if(ManagementLocked) return BuildResult.ExpeditionInProgress;
         var def = Definition(typeId);
         if(HeadquartersLevel<MinimumBuildingHeadquartersLevel(typeId))return BuildResult.HeadquartersUnlock;
-        if (BuildingAt(tile) != null || HasRoad(tile)) return BuildResult.Occupied;
+        if (BuildingAt(tile) != null || HasRoad(tile) || HasRegionalCenter(tile)) return BuildResult.Occupied;
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
         if (!def.IsExtraction)
         {
@@ -717,6 +718,8 @@ public sealed partial class SettlementSession
         }
         w.Count(roads.Count);
         foreach(var tile in Roads){w.Int64(tile.X);w.Int64(tile.Z);}
+        w.Count(regionalCenters.Count);
+        foreach(var center in RegionalCenters){w.Int64(center.Tile.X);w.Int64(center.Tile.Z);w.Int64((int)center.Specialization);}
         w.Count(buildings.Count);
         foreach (var building in buildings.OrderBy(x => x.Id))
         {
@@ -753,7 +756,7 @@ public sealed partial class SettlementSession
         foreach (var b in buildings)
         {
             var tile = destinations.TryGetValue(b.Id, out var target) ? target : b.Tile;
-            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || HasRoad(tile) || !occupied.Add(tile)) return null;
+            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || HasRoad(tile) || HasRegionalCenter(tile) || !occupied.Add(tile)) return null;
             var def = Definition(b.TypeId);
             string depositId = "";
             if (def.IsExtraction)
@@ -1024,5 +1027,5 @@ public sealed partial class SettlementSession
         return UpgradeResult.Allowed;
     }
 
-    public bool TryClear(SettlementTile tile) => !ManagementLocked && BuildingAt(tile) == null && Region.TryClearVegetation(tile);
+    public bool TryClear(SettlementTile tile) => !ManagementLocked && BuildingAt(tile) == null && !HasRegionalCenter(tile) && Region.TryClearVegetation(tile);
 }

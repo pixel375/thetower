@@ -99,12 +99,12 @@ public sealed partial class SettlementSession
     internal PlacementResult CheckRoadTerrain(SettlementTile tile)
     {
         var result=Region.CheckPlacement(tile,1,1);
-        return result==PlacementResult.Allowed && BuildingAt(tile)!=null?PlacementResult.Occupied:result;
+        return result==PlacementResult.Allowed && (BuildingAt(tile)!=null || HasRegionalCenter(tile))?PlacementResult.Occupied:result;
     }
     public BuildResult CheckRoad(SettlementTile tile)
     {
         if(ManagementLocked)return BuildResult.ExpeditionInProgress;
-        if(HasRoad(tile) || BuildingAt(tile)!=null)return BuildResult.Occupied;
+        if(HasRoad(tile) || BuildingAt(tile)!=null || HasRegionalCenter(tile))return BuildResult.Occupied;
         if(CheckRoadTerrain(tile)!=PlacementResult.Allowed)return BuildResult.InvalidTerrain;
         var next=Inventory.TryBatch(RoadCost,[]);
         if(next==null)return BuildResult.InsufficientMaterials;

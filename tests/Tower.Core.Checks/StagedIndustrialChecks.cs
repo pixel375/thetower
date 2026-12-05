@@ -44,6 +44,7 @@ internal static class StagedIndustrialChecks
         void StageComplete(int level)
         {
             Require(s.HeadquartersLevel==level && s.StagedIndustrialUnlocks,"actual HQ stage "+level);
+            if(level<4)Require(s.TryBuildRegionalCenter(new(2,2),RegionalSpecialization.Extraction)==BuildResult.HeadquartersUnlock,"regional HQ lock");
             string beforeLocks=s.Fingerprint();
             foreach(var item in IndustrialUnlockSchedule.Buildings.Where(x=>x.Value>level))
                 Require(s.CheckBuild(item.Key,new(0,0))==BuildResult.HeadquartersUnlock &&
@@ -163,7 +164,7 @@ internal static class StagedIndustrialChecks
                 catch(InvalidDataException){rejected=true;}
                 Require(rejected,"reject "+name);
             }
-            Reject("locked-solar",24,3,SettlementSession.RulesVersion);
+            Reject("locked-solar",25,3,SettlementSession.RulesVersion);
             Reject("future-policy",23,4,"settlement-industry-v27");
 
             // Consolidated QC: extend the same legitimately earned HQ4
@@ -231,6 +232,41 @@ internal static class StagedIndustrialChecks
             Require(s.Experience==xp && s.Keys==keys && s.Gems==gems && s.Inventory.Get("gold").Quantity==gold,
                 "mixed industry grants no passive expedition rewards");
             Console.WriteLine("TOWER_M05_CONSOLIDATED_INDUSTRY_QC_OK");
+
+            // Paid regional center ledger on the same earned settlement.
+            // Stop the plate consumer and replenish iron for construction.
+            Require(s.TrySetProductionMode(factory,ProductionMode.Paused,0) &&
+                s.TrySetProductionMode(secondFactory,ProductionMode.Paused,0),"pause regional construction consumers");
+            var centerTile=new SettlementTile(6,3);
+            Until(()=>s.CheckRegionalCenter(centerTile,RegionalSpecialization.Extraction)==BuildResult.Allowed,"afford regional center");
+            var centerStock=s.Inventory;
+            Require(s.TryBuildRegionalCenter(centerTile,RegionalSpecialization.Extraction)==BuildResult.Allowed &&
+                s.HasRegionalCenter(centerTile),"paid extraction center");
+            foreach(var cost in RegionalCommandPreview.ProposedCost)
+                Require(s.Inventory.Get(cost.ResourceId).Quantity==centerStock.Get(cost.ResourceId).Quantity-cost.Quantity,
+                    "regional exact cost "+cost.ResourceId);
+            string centerBefore=s.Fingerprint();
+            Require(s.TryBuildRegionalCenter(centerTile,RegionalSpecialization.Manufacturing)==BuildResult.Occupied &&
+                s.TryBuildRoad(centerTile)==BuildResult.Occupied &&
+                s.CheckBuild("workshop",centerTile)==BuildResult.Occupied &&
+                s.CheckPlacement(centerTile,1,1,false)==PlacementResult.Occupied &&
+                !s.TryRelocate(new Dictionary<long,SettlementTile>{{workshop,centerTile}}) &&
+                !s.TryRelocateRegionalCenter(centerTile,new(7,7)) && s.Fingerprint()==centerBefore,
+                "regional center protects occupancy and rejects invalid actions atomically");
+            Require(s.InspectRegionalCoverage().Facilities.Single(x=>x.FacilityId==s.BuildingAt(new(4,3))!.Id).BonusPercent==10,
+                "paid center preview covers lumber");
+            Require(s.TryRelocateRegionalCenter(centerTile,new(6,2)) && !s.HasRegionalCenter(centerTile) &&
+                s.RegionalCenters.Single().Specialization==RegionalSpecialization.Extraction,"free relocation preserves specialization");
+            var regionalStore=new SettlementSaveStore(Path.Combine(dir,"regional.json"));
+            Require(regionalStore.Save(s,anchor,0)==1,"save paid center");
+            var regionalRestored=regionalStore.Load()!.Session;
+            Require(regionalRestored.RegionalCenters.SequenceEqual(s.RegionalCenters) &&
+                regionalRestored.Fingerprint()==s.Fingerprint(),"regional save roundtrip");
+            var beforeRemoval=regionalRestored.Inventory;
+            Require(regionalRestored.TryRemoveRegionalCenter(new(6,2)) && regionalRestored.RegionalCenters.Count==0 &&
+                regionalRestored.Inventory.Materials.Values.SequenceEqual(beforeRemoval.Materials.Values),
+                "removal restores occupancy without refund");
+            Console.WriteLine("TOWER_M05_REGIONAL_CENTER_LEDGER_OK");
         }
         finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("TOWER_M05_EARNED_STAGED_INDUSTRY_OK");

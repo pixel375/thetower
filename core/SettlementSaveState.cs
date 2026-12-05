@@ -17,6 +17,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public TerritoryCheckpoint? Territory {get;init;}
     public long? EventElapsedSeconds {get;init;}
     public SettlementTile[] Roads {get;init;}=Array.Empty<SettlementTile>();
+    public RegionalCenterProposal[] RegionalCenters {get;init;}=Array.Empty<RegionalCenterProposal>();
 }
 
 public sealed partial class SettlementSession
@@ -40,7 +41,7 @@ public sealed partial class SettlementSession
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
             OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {StagedIndustrialUnlocks=StagedIndustrialUnlocks,BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
-                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray()};
+                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray(),RegionalCenters=RegionalCenters.ToArray()};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -135,6 +136,17 @@ public sealed partial class SettlementSession
         foreach(var tile in state.Roads)
             if(s.CheckRoadTerrain(tile)!=PlacementResult.Allowed || !s.roads.Add(tile))
                 throw new FormatException("Invalid or duplicate saved road.");
+        if(state.RegionalCenters==null || state.RegionalCenters.Length>state.HeadquartersLevel ||
+            state.RegionalCenters.Length>s.Territories.OwnedPlots.Count*StartingRegion.PlotSize*StartingRegion.PlotSize ||
+            (state.RegionalCenters.Length>0 && state.HeadquartersLevel<RegionalCommandPreview.MinimumHeadquartersLevel))
+            throw new FormatException("Invalid regional center count or HQ gate.");
+        foreach(var center in state.RegionalCenters)
+        {
+            if(center==null || !Enum.IsDefined(center.Specialization) ||
+                s.CheckPlacement(center.Tile,1,1,false)!=PlacementResult.Allowed ||
+                !s.regionalCenters.TryAdd(center.Tile,center))
+                throw new FormatException("Invalid saved regional center.");
+        }
         s.Inventory=s.Inventory.RestoreQuantities(state.Quantities);
         if(!PreservesStartingAccess(s.Inventory,s.buildings.Select(b=>b.TypeId)))
             throw new FormatException("Saved settlement cannot restore starting access.");
