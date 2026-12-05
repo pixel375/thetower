@@ -38,3 +38,58 @@ internal sealed class IndustrialFlowAccumulator
         return new(elapsedSecond,Array.AsReadOnly(rows.ToArray()));
     }
 }
+
+
+/// <summary>Gross totals over known simulated time, including proven idle
+/// seconds. Rates are derived from the actual observed duration, not a
+/// hypothetical maximum or an assumed full window.</summary>
+public sealed record IndustrialFlowWindow(long ObservedSeconds,IReadOnlyList<IndustrialMaterialFlow> Materials);
+
+internal sealed class IndustrialFlowTotals
+{
+    private readonly SortedDictionary<string,(long Produced,long Consumed)> totals=new(StringComparer.Ordinal);
+    public void Apply(IndustrialFlowSample sample,bool remove=false)
+    {
+        foreach(var row in sample.Materials)
+        {
+            var previous=totals.GetValueOrDefault(row.MaterialId);
+            long produced=checked(previous.Produced+(remove?-row.Produced:row.Produced));
+            long consumed=checked(previous.Consumed+(remove?-row.Consumed:row.Consumed));
+            if(produced<0 || consumed<0)throw new InvalidOperationException("Invalid flow window removal.");
+            if(produced==0 && consumed==0)totals.Remove(row.MaterialId);
+            else totals[row.MaterialId]=(produced,consumed);
+        }
+    }
+    public IndustrialFlowWindow Snapshot(long seconds)=>new(seconds,
+        Array.AsReadOnly(totals.Select(x=>new IndustrialMaterialFlow(x.Key,x.Value.Produced,x.Value.Consumed)).ToArray()));
+}
+
+/// <summary>Bounded trailing 60 industrial seconds. Keep only nonempty
+/// samples and expire them by elapsed time; a huge offline idle interval
+/// requires no per-second allocations or loop. Never persisted.</summary>
+internal sealed class IndustrialRollingFlow
+{
+    public const int WindowSeconds=60;
+    private readonly Queue<IndustrialFlowSample> samples=new();
+    private readonly IndustrialFlowTotals totals=new();
+    private long observed;
+    private long end;
+    public void Advance(long elapsedSecond,long seconds,IndustrialFlowSample? sample=null)
+    {
+        if(seconds<=0 || elapsedSecond<seconds ||
+            (observed!=0 && elapsedSecond-end!=seconds) ||
+            (sample!=null && (seconds!=1 || sample.ElapsedSecond!=elapsedSecond)))
+            throw new ArgumentException("Invalid flow observation.");
+        end=elapsedSecond;
+        observed=Math.Min(WindowSeconds,observed+Math.Min(seconds,WindowSeconds));
+        long cutoff=end-WindowSeconds;
+        while(samples.Count>0 && samples.Peek().ElapsedSecond<=cutoff)
+            totals.Apply(samples.Dequeue(),remove:true);
+        if(sample!=null && sample.Materials.Count!=0)
+        {
+            samples.Enqueue(sample);
+            totals.Apply(sample);
+        }
+    }
+    public IndustrialFlowWindow Snapshot()=>totals.Snapshot(observed);
+}

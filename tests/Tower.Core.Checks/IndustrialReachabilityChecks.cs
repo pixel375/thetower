@@ -449,12 +449,14 @@ internal static class IndustrialReachabilityChecks
             var restored=store.Load()!.Session;
             Require(restored.LastIndustrialFlow==null,"loaded flow sample unknown");
             long gearsProduced=0,platesConsumed=0,fuelConsumed=0;
+            var samples=new List<IndustrialFlowSample>();
             for(int i=0;i<30;i++)
             {
                 var opening=settlement.Inventory;
                 var buildingOpening=settlement.Buildings.Single(b=>b.Id==factory);
                 settlement.AdvanceOneSecond();
                 var sample=settlement.LastIndustrialFlow!;
+                samples.Add(sample);
                 Require(sample.ElapsedSecond==settlement.EventElapsedSeconds,"flow timestamp");
                 Require(sample.Materials.Select(x=>x.MaterialId).Distinct().Count()==sample.Materials.Count,
                     "unique flow material");
@@ -481,13 +483,41 @@ internal static class IndustrialReachabilityChecks
                     Require(sample.Materials.Single(x=>x.MaterialId==debit.ResourceId).Consumed>=debit.Quantity,
                         "fuel debit included");
             }
-            restored.AdvanceOffline(30);
+            var offline=restored.AdvanceOffline(30);
             Require(restored.Fingerprint()==settlement.Fingerprint(),"telemetry excluded from durable state");
+            var expected=samples.SelectMany(x=>x.Materials).GroupBy(x=>x.MaterialId,StringComparer.Ordinal)
+                .OrderBy(x=>x.Key,StringComparer.Ordinal)
+                .Select(x=>new IndustrialMaterialFlow(x.Key,x.Sum(y=>y.Produced),x.Sum(y=>y.Consumed))).ToArray();
+            Require(offline.GrossMaterialFlow.SequenceEqual(expected),"offline gross equals actual online samples");
+            Require(restored.RecentIndustrialFlow().ObservedSeconds==30 &&
+                restored.RecentIndustrialFlow().Materials.SequenceEqual(expected),"partial window uses observed time");
+            Require(offline.MaterialChanges.All(x=>offline.GrossMaterialFlow.Single(y=>y.MaterialId==x.MaterialId).Net==x.NetChange),
+                "offline gross reconciles net");
+            var noTime=restored.AdvanceOffline(0);
+            Require(noTime.GrossMaterialFlow.Count==0 && restored.RecentIndustrialFlow().ObservedSeconds==30,
+                "zero duration does not duplicate totals or advance window");
+            // Compare a complete trailing window with a direct reconstruction.
+            for(int i=0;i<45;i++)
+            {
+                settlement.AdvanceOneSecond();
+                samples.Add(settlement.LastIndustrialFlow!);
+            }
+            restored.AdvanceOffline(45);
+            var expectedWindow=samples.TakeLast(60).SelectMany(x=>x.Materials)
+                .GroupBy(x=>x.MaterialId,StringComparer.Ordinal).OrderBy(x=>x.Key,StringComparer.Ordinal)
+                .Select(x=>new IndustrialMaterialFlow(x.Key,x.Sum(y=>y.Produced),x.Sum(y=>y.Consumed))).ToArray();
+            Require(restored.RecentIndustrialFlow().ObservedSeconds==60 &&
+                restored.RecentIndustrialFlow().Materials.SequenceEqual(expectedWindow) &&
+                settlement.RecentIndustrialFlow().Materials.SequenceEqual(expectedWindow),
+                "online/offline trailing window expires old samples exactly");
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"split catch-up preserves state");
             Require(gearsProduced==1 && platesConsumed==1,"one real gear and its actual plate debit");
             Require(fuelConsumed>=0,"fuel count nonnegative");
             // Long stalled offline skips must not present stale single-tick samples.
             restored.AdvanceOffline(3600);
             Require(restored.LastIndustrialFlow==null,"skipped tail has no current flow sample");
+            Require(restored.RecentIndustrialFlow().ObservedSeconds==60 && restored.RecentIndustrialFlow().Materials.Count==0,
+                "long idle skip expires all activity without retaining stale rates");
         }
         finally{if(Directory.Exists(flowDir))Directory.Delete(flowDir,true);}
         Console.WriteLine("TOWER_M05_INDUSTRIAL_FLOW_OK");

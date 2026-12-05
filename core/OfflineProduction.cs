@@ -12,6 +12,7 @@ public sealed record OfflineProductionReport(long ElapsedSeconds,long SimulatedS
     // Counts industrial seconds with admitted demand exceeding actual supply,
     // including provably stalled blackout intervals. Not a persisted ledger.
     public long PowerShortageSeconds {get;init;}
+    public IReadOnlyList<IndustrialMaterialFlow> GrossMaterialFlow {get;init;}=Array.Empty<IndustrialMaterialFlow>();
 }
 
 /// <summary>In-memory UTC high-water clock for ordinary offline production.

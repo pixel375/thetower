@@ -453,6 +453,7 @@ public sealed partial class SettlementSession
         if(dispatch!=null)
             foreach(var fuel in dispatch.Debits)flow.Consume(fuel.ResourceId,fuel.Quantity);
         LastIndustrialFlow=flow.Snapshot(eventAdvance.ElapsedSeconds,opening,Inventory);
+        rollingIndustrialFlow.Advance(eventAdvance.ElapsedSeconds,1,LastIndustrialFlow);
         LastPowerTick=new PowerTickReport(dispatch?.Delivery ?? SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0),
             InstalledPowerCapacity,dispatch?.Generators ?? Array.Empty<FuelGeneratorDispatch>(),
             dispatch?.Debits ?? Array.Empty<MaterialAmount>());
@@ -466,6 +467,8 @@ public sealed partial class SettlementSession
         IReadOnlyList<FuelGeneratorDispatch> Generators,IReadOnlyList<MaterialAmount> FuelDebits);
     public PowerTickReport? LastPowerTick {get;private set;}
     public IndustrialFlowSample? LastIndustrialFlow {get;private set;}
+    private readonly IndustrialRollingFlow rollingIndustrialFlow=new();
+    public IndustrialFlowWindow RecentIndustrialFlow()=>rollingIndustrialFlow.Snapshot();
     public long InstalledPowerCapacity=>buildings.Where(b=>Definition(b.TypeId).IsGenerator).Sum(GeneratorCapacity);
     private long poweredCursor;
     public static long GeneratorCapacity(ExtractionBuilding b)=>(b.TypeId==ExtractionDefinition.OilGeneratorId?40L:20L)*(1+b.PurchasedNodes);
@@ -517,6 +520,7 @@ public sealed partial class SettlementSession
         _=checked(EventElapsedSeconds+seconds); // reject overflow before mutating any industry
         var before=Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal);
         long remaining=seconds, simulated=0, skipped=0, shortageSeconds=0;
+        var gross=new IndustrialFlowTotals();
         while(remaining>0)
         {
             if(IndustryStalled(out bool stalledShortage))
@@ -527,11 +531,13 @@ public sealed partial class SettlementSession
                 // entirely unserved throughout this skipped interval.
                 LastPowerTick=null;
                 LastIndustrialFlow=null;
+                rollingIndustrialFlow.Advance(EventElapsedSeconds,remaining);
                 if(stalledShortage)shortageSeconds=checked(shortageSeconds+remaining);
                 skipped=remaining;
                 break;
             }
             AdvanceOneSecond();
+            gross.Apply(LastIndustrialFlow!);
             if(LastPowerTick?.Delivery.Shortage==true)shortageSeconds++;
             remaining--;
             simulated++;
@@ -543,8 +549,9 @@ public sealed partial class SettlementSession
             .Select(b=>new OfflineWorkshopStatus(b.Id,CheckManufacturing(b.Id))).ToArray();
         var full=Inventory.Materials.Values.Where(s=>s.Capacity is long limit && s.Quantity>=limit)
             .Select(s=>s.Id).ToArray();
+        var totals=gross.Snapshot(seconds);
         return new OfflineProductionReport(seconds,simulated,skipped,Array.AsReadOnly(changes),
-            Array.AsReadOnly(blocked),Array.AsReadOnly(full)){PowerShortageSeconds=shortageSeconds};
+            Array.AsReadOnly(blocked),Array.AsReadOnly(full)){PowerShortageSeconds=shortageSeconds,GrossMaterialFlow=totals.Materials};
     }
 
     private bool IndustryStalled(out bool powerShortage)
