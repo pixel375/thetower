@@ -1200,6 +1200,7 @@ public partial class Main : Control
         var monitorResources=MonitorTab(Tr("settlement.monitor_resources"));
         var monitorFacilities=MonitorTab(Tr("settlement.monitor_facilities"));
         var monitorLifetime=MonitorTab(Tr("settlement.monitor_lifetime"));
+        var monitorAdvice=MonitorTab(Tr("settlement.monitor_advice"));
         string Rate(decimal? value)=>value?.ToString("0.##")??Tr("settlement.monitor_unknown").ToString();
         string MonitorCondition(IndustrialFacilityCondition condition)=>condition switch
         {
@@ -1247,6 +1248,23 @@ public partial class Main : Control
                     +(row.MissingMaterialIds.Count==0?"":" · "+string.Join(", ",row.MissingMaterialIds.Select(id=>pinNames[id])))
                     +(row.RequestedPower>0?"\n"+string.Format(Tr("settlement.dependency_power"),row.RequestedPower):"")
                     +(row.ProjectedGeneration is long generation?"\n"+string.Format(Tr("settlement.monitor_generation"),generation):"")));
+            var advice=IndustrialRecommendations.Inspect(snapshot);
+            string AdviceText(IndustrialRecommendation row)
+            {
+                string material=row.MaterialId==null?"":pinNames[row.MaterialId];
+                string message=row.Kind switch
+                {
+                    IndustrialRecommendationKind.ReviewInputSupply=>string.Format(Tr("settlement.advice_input"),material),
+                    IndustrialRecommendationKind.ReviewStorage=>string.Format(Tr("settlement.advice_storage"),material),
+                    IndustrialRecommendationKind.ProtectStartingReserve=>Tr("settlement.advice_reserve"),
+                    IndustrialRecommendationKind.ReviewSharedOrders=>Tr("settlement.advice_shared"),
+                    IndustrialRecommendationKind.ReviewPower=>Tr("settlement.advice_power"),
+                    _=>string.Format(Tr("settlement.advice_fuel"),material)
+                };
+                return message+"\n"+string.Format(Tr("settlement.advice_affected"),row.FacilityIds.Count);
+            }
+            monitorAdvice.Text=Tr("settlement.advice_explanation")+"\n\n"+(advice.Count==0?
+                Tr("settlement.advice_none").ToString():string.Join("\n\n",advice.Select(AdviceText)));
             var lines = new System.Collections.Generic.List<string>();
             foreach (var def in SettlementSession.Definitions)
             {
@@ -2657,13 +2675,13 @@ public partial class Main : Control
             if(!fuelUiOk){GD.PushError("Generator fuel research UI smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_FUEL_RESEARCH_UI_OK");
             string beforeIndustryUi=session.Fingerprint();
-            bool industryUiOk=OpenIndustryMonitor() && statistics.Visible && monitorTabs.GetTabCount()==4 &&
+            bool industryUiOk=OpenIndustryMonitor() && statistics.Visible && monitorTabs.GetTabCount()==5 &&
                 monitorOverview.Text.Contains("Observed:") && monitorResources.Text.Contains("Wood") &&
                 monitorResources.Text.Contains("Actual/min") && monitorFacilities.Text.Contains("Basic Generator") && monitorFacilities.Text.Contains("Projected generation:") &&
-                monitorLifetime.Text.Length>0;
-            monitorTabs.CurrentTab=1;
+                monitorLifetime.Text.Length>0 && monitorAdvice.Text.Contains("Suggestions only");
+            monitorTabs.CurrentTab=4;
             monitorRefresh.EmitSignal(Button.SignalName.Pressed);
-            industryUiOk &= monitorTabs.CurrentTab==1 && session.Fingerprint()==beforeIndustryUi;
+            industryUiOk &= monitorTabs.CurrentTab==4 && monitorAdvice.Text.Length>0 && session.Fingerprint()==beforeIndustryUi;
             statistics.Hide();
             industryUiOk &= !RefreshIndustryMonitor() && session.Fingerprint()==beforeIndustryUi;
             var reportFixture=new OfflineProductionReport(60,60,0,System.Array.Empty<OfflineMaterialChange>(),

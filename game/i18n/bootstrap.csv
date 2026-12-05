@@ -355,7 +355,7 @@ settlement.monitor_resources,Resources
 settlement.monitor_facilities,Facilities
 settlement.monitor_lifetime,Lifetime
 settlement.monitor_unknown,—
-settlement.monitor_shared,Competing for shared materials
+settlement.monitor_shared,Competing for shared inputs or output space
 settlement.monitor_shortage,Power shortage
 settlement.monitor_idle,Idle generation
 settlement.monitor_generating,Generating
@@ -371,3 +371,13 @@ settlement.monitor_empty_estimate,Estimated empty in {0} min
 settlement.monitor_no_facilities,No industrial facilities built
 settlement.monitor_generation,Projected generation: {0}
 settlement.offline_gross,{0}: +{1} / -{2} / net {3}
+settlement.monitor_advice,Advice
+settlement.advice_explanation,Suggestions only. No purchases or production changes are made automatically.
+settlement.advice_none,No current constraints requiring a suggestion.
+settlement.advice_input,"Review production or supply of {0}; inspect the production chain and current orders."
+settlement.advice_storage,"Review storage for {0}; use existing stock or consider eligible storage expansion."
+settlement.advice_reserve,Keep the starting material reserve available for essential construction.
+settlement.advice_shared,Review competing orders and shared ingredient or output capacity.
+settlement.advice_power,Review generation capacity and fuel availability before adding powered demand.
+settlement.advice_fuel,Review supply and consumption of {0} for fuel-powered generation.
+settlement.advice_affected,Affected facilities: {0}

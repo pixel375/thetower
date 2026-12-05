@@ -63,6 +63,7 @@ internal static class IndustrialReachabilityChecks
             initialMonitor.Resources.All(x=>x.ActualProductionPerMinute==null && x.ActualConsumptionPerMinute==null &&
                 x.SecondsToFull==null && x.SecondsToEmpty==null),"unobserved rates unknown");
         Require(initialMonitor.Resources.All(x=>x.MaterialId!="gold"),"expedition resources excluded from industrial rates");
+        Require(IndustrialRecommendations.Inspect(initialMonitor).Count==0,"no advice for unused empty settlement");
         Require(settlement.HeadquartersLevel==1 && settlement.PlayerLevel==1,"fresh HQ1");
         Require(settlement.Buildings.Count==0,"no prebuilt facilities");
         Require(settlement.Inventory.Get("oil").Capacity==0 && settlement.Inventory.Get("refined-fuel").Capacity==0,
@@ -103,6 +104,8 @@ internal static class IndustrialReachabilityChecks
         Require(blackoutMonitor.CurrentPower.Demand==40 && blackoutMonitor.CurrentPower.Served==0 &&
             blackoutMonitor.Facilities.Single(x=>x.FacilityId==factory).Condition==IndustrialFacilityCondition.PowerShortage,
             "blackout classified independently from inputs");
+        Require(IndustrialRecommendations.Inspect(blackoutMonitor).Any(x=>x.Kind==IndustrialRecommendationKind.ReviewPower),
+            "blackout advice");
         Require(settlement.Fingerprint()==beforeInspect,"monitor never advances economy");
         Build("basic-generator",new(8,4));
         Require(settlement.PowerPreview().Efficiency==500000,"coal generator supplies half demand");
@@ -554,6 +557,13 @@ internal static class IndustrialReachabilityChecks
             var plateMonitor=missingMonitor.Resources.Single(x=>x.MaterialId=="iron-plate");
             Require(plateMonitor.NominalRecipeConsumptionPerMinute==9m &&
                 plateMonitor.ActualConsumptionPerMinute==0,"nominal researched consumption distinct from actual");
+            string adviceBefore=restored.Fingerprint();
+            var advice=IndustrialRecommendations.Inspect(missingMonitor);
+            Require(advice.Any(x=>x.Kind==IndustrialRecommendationKind.ReviewInputSupply && x.MaterialId=="iron-plate" &&
+                x.FacilityIds.Contains(factory)),"specific missing input advice");
+            Require(advice.Any(x=>x.Kind==IndustrialRecommendationKind.ReviewStorage),"full storage advice");
+            Require(advice.All(x=>!x.FacilityIds.Contains(workshop)),"paused order not treated as bottleneck");
+            Require(restored.Fingerprint()==adviceBefore,"advice never changes settlement");
         }
         finally{if(Directory.Exists(flowDir))Directory.Delete(flowDir,true);}
         Console.WriteLine("TOWER_M05_INDUSTRIAL_MONITOR_OK");

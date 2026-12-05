@@ -46,6 +46,30 @@ public sealed partial class SettlementSession
             SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0);
         var operations=powerTick?.Operations.ToDictionary(x=>x.FacilityId);
         var generators=powerTick?.Admission.Fuel.Generators.ToDictionary(x=>x.FacilityId);
+        // Use the ordinary batch planner with the same opening-stock,
+        // reserves and fairness rules as the live reducer. This is a
+        // current-stock projection, without the next extraction handoff.
+        var due=buildings.Where(b=>Definition(b.TypeId).IsManufacturing &&
+            CheckManufacturing(b.Id)==ManufacturingStatus.Ready).Where(b=>
+            {
+                var recipe=SettlementManufacturing.ActiveRecipe(b);
+                return recipe.RequiredPower==0 &&
+                    (long)b.ElapsedSeconds+SettlementManufacturing.WorkPerSecond(b.PurchasedNodes)>=recipe.Work;
+            }).Select(IndustrialResearch.BatchDemand).ToArray();
+        var deferredOrdinary=new HashSet<long>();
+        if(due.Length>0)
+        {
+            var types=buildings.Select(b=>b.TypeId).ToHashSet(StringComparer.Ordinal);
+            bool wood=types.Contains("lumber"),stone=types.Contains("quarry");
+            var reserves=new Dictionary<string,long>();
+            if(!wood)reserves["wood"]=stone?2:4;
+            if(!stone)reserves["stone"]=wood?1:2;
+            var plan=ManufacturingBatchPlanner.Plan(Inventory,due,lastWorkshopServed,
+                stock=>PreservesStartingAccess(stock,types),manufacturingCredits,reserves);
+            var selected=plan.SelectedIds.ToHashSet();
+            foreach(var demand in due)
+                if(!selected.Contains(demand.FacilityId))deferredOrdinary.Add(demand.FacilityId);
+        }
         var facilities=new List<IndustrialFacilityMonitor>();
         foreach(var b in buildings.OrderBy(x=>x.Id))
         {
@@ -91,6 +115,8 @@ public sealed partial class SettlementSession
                 if(status==ManufacturingStatus.MissingInputs)
                     missing=IndustrialResearch.NextMaterialCosts(b).Where(x=>Inventory.Get(x.ResourceId).Quantity<x.Quantity)
                         .Select(x=>x.ResourceId).ToArray();
+                if(status==ManufacturingStatus.Ready && deferredOrdinary.Contains(b.Id))
+                    condition=IndustrialFacilityCondition.SharedMaterialConstraint;
                 if(status==ManufacturingStatus.Ready && recipe.RequiredPower>0 && operations!=null &&
                     operations.TryGetValue(b.Id,out var op))
                 {

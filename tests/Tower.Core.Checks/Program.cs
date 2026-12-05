@@ -3415,7 +3415,18 @@ allocationLive.AdvanceOffline(60);
 Equal(5L,allocationLive.Inventory.Get("plank").Quantity,"odd output stock");
 Equal(true,allocationLive.TrySetProductionMode(firstWorkshop,ProductionMode.Continuous,0),"first simultaneous demand");
 Equal(true,allocationLive.TrySetProductionMode(secondWorkshop,ProductionMode.Continuous,0),"second simultaneous demand");
-allocationLive.AdvanceOffline(120);
+// Two synchronized workshops, one remaining slot after three paired
+// batches. Inspect the due fourth batch before advancing the real reducer.
+for(int i=0;i<23;i++)allocationLive.AdvanceOneSecond();
+Equal(11L,allocationLive.Inventory.Get("plank").Quantity,"one shared output slot remaining");
+string allocationInspectBefore=allocationLive.Fingerprint();
+var allocationInspect=allocationLive.InspectIndustry();
+Equal(1,allocationInspect.Facilities.Count(x=>x.Condition==IndustrialFacilityCondition.SharedMaterialConstraint),
+    "due ordinary batch deferred by shared capacity");
+Equal(true,IndustrialRecommendations.Inspect(allocationInspect).Any(x=>x.Kind==IndustrialRecommendationKind.ReviewSharedOrders),
+    "shared allocation advice");
+Equal(allocationInspectBefore,allocationLive.Fingerprint(),"allocation inspection does not advance cursor or fairness");
+allocationLive.AdvanceOffline(97);
 Equal(12L,allocationLive.Inventory.Get("plank").Quantity,"shared output capacity honored");
 Equal(2,allocationLive.ManufacturingFairnessCredits.Count,"live contention leaves two fractional credits");
 Equal(true,allocationLive.ManufacturingFairnessCredits.Values.Contains(500000),"loser retains fractional entitlement");
