@@ -1,0 +1,7 @@
+# P10 consolidated review
+
+## P10.04b verified completion
+Run 47492301184 passed compact HUD construction, all original terrain and native game checks, both starter variants and layout/stress at all three resolutions. No error lines in logs. No physical graphical approval.
+
+## P10.04c.1 — integrated native review
+Build temporary isolated trial packages from immutable P8 trial plus all seven exact P10 catalog generations already validated in Studio. Check all 38 GLBs, reports, Blender source hashes, five preview hashes, clip rosters and unique IDs. Use inherited P8 runtime materialization with 22 P0 replacements and 13 expansion replacements per starter variant, plus two decorative environment replacements (37 unique designs per variant; both starter alternatives across the two builds). Preserve remaining 34 legacy model bindings, effects, original inventory icons and all gameplay contracts. Verify exact replacement coverage, distinct P0 generation identities, immutable prior trial and staged copy hashes; no active cache pointer changes. Use verified cumulative terrain/HUD on pinned main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd, not advancing gameplay main, for reproducibility. Native smoke and three layout/stress resolutions for each starter variant before any playable publication. P10.04c.2 after green publishes both isolated exports together, with separate review states and complete payload hashes. No individual asset testing requested. No visual or FPS approval claim.

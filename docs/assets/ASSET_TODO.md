@@ -675,7 +675,7 @@ Run 47487488624 passed all 76 pinned models and 38 matched comparisons; all nine
 Isolated review on the known-good P9 combined gameplay pin 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd, not current main or player saves. Replace 27x19 expedition ground box with one vertex-colored mesh of identical extents and top, use restrained deterministic world-space greens; replace disjoint route boxes with one indexed mesh of the exact union of original 1.35m-wide rectangles at original .06m top, exposed side faces only, blended earth edges and subtle center variation. No overlapping top planes or internal box walls. Add subtle world-coordinate color variation to settlement biome surfaces without changing territory sampling, ownership tint, grid or placement. Use built-in material/vertex colors, no shader or renderer change, no lighting changes. Visual meshes have no collision or simulation authority. Native audit checks exact union area, committed top-triangle area and centroid coverage, indexed counts and finite vertex heights, bounded geometry; synthetic straight/L/overlap cases and original ground bounds. Full P8/P9 smoke and 3 layout resolutions for A/B retained. This intentionally isolates terrain changes using earlier P8/P9 art; P10 model integration and UI compaction are separate upcoming passes. No actual graphical quality or FPS confirmation yet. No manual test requested until consolidated review.
 
 - [x] P10.04a validate terrain/path surfaces with native smoke and geometry audit.
-- [ ] P10.04b expedition HUD density/readability.
+- [x] P10.04b expedition HUD density/readability.
 - [ ] P10.04c consolidated P10 models + terrain/HUD review.
 
 ## P10.04a corrective pass
@@ -686,3 +686,12 @@ Run 47491175586 passed both starter variants, four synthetic route cases, actual
 
 ## P10.04b — compact expedition HUD candidate
 Layer only on validated isolated P8/P9 + P10 terrain pin. Fixed context title/status and always-accessible Help/Diagnostics footer, compact notice with original notice tooltip, 38px tower buttons with existing icons, smaller text hierarchy without removing wave/air warnings or reward totals, explicit localized Snap on/off toggle and contextual cancel button only during placement. Preserve current focus gate, control actions, reward strings and modal behavior; move focus before hiding cancel. No assertion about exact cause of prior blank-looking control. Retain existing right-side width, camera framing and all original gameplay. Verify native construction and utility bounds/containment/disjointness with inherited P9 audits at 1280x800, 1280x720 and 1680x1050 for both starter variants. No main edits; consolidated P10 asset integration remains P10.04c. No individual owner test until consolidated batch.
+
+## P10.04b verified completion
+Run 47492301184 passed compact HUD construction, all original terrain and native game checks, both starter variants and layout/stress at all three resolutions. No error lines in logs. No physical graphical approval.
+
+## P10.04c.1 — integrated native review
+Build temporary isolated trial packages from immutable P8 trial plus all seven exact P10 catalog generations already validated in Studio. Check all 38 GLBs, reports, Blender source hashes, five preview hashes, clip rosters and unique IDs. Use inherited P8 runtime materialization with 22 P0 replacements and 13 expansion replacements per starter variant, plus two decorative environment replacements (37 unique designs per variant; both starter alternatives across the two builds). Preserve remaining 34 legacy model bindings, effects, original inventory icons and all gameplay contracts. Verify exact replacement coverage, distinct P0 generation identities, immutable prior trial and staged copy hashes; no active cache pointer changes. Use verified cumulative terrain/HUD on pinned main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd, not advancing gameplay main, for reproducibility. Native smoke and three layout/stress resolutions for each starter variant before any playable publication. P10.04c.2 after green publishes both isolated exports together, with separate review states and complete payload hashes. No individual asset testing requested. No visual or FPS approval claim.
+
+- [ ] P10.04c.1 validate integrated P10 models, terrain and compact HUD.
+- [ ] P10.04c.2 publish consolidated isolated review exports.
