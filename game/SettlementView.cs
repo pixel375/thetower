@@ -278,6 +278,19 @@ public partial class SettlementView : Node3D
         return result;
     }
 
+    public UpgradeResult ResearchFuelSelected()
+    {
+        if(MovingBuildingId!=null || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
+        var result=Session.TryResearchFuel(b.Id);
+        if(result==UpgradeResult.Allowed)
+        {
+            var updated=Session.BuildingAt(b.Tile)!;
+            TierStars.Update(buildingStars[b.Id],System.Math.Max(updated.FuelEfficiencyNodes,System.Math.Max(updated.MaterialEfficiencyNodes,System.Math.Max(updated.PurchasedNodes,updated.PowerEfficiencyNodes))));
+            InventoryChanged?.Invoke();InspectTile(b.Tile);
+        }
+        return result;
+    }
+
     public bool BeginMove()
     {
         if (SelectedBuilding is not ExtractionBuilding building) return false;

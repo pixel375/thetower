@@ -344,3 +344,8 @@ settlement.material_prepaid,Prepaid (no new ingredients)
 settlement.material_next_batch,Next batch costs above · {0}% material savings
 settlement.recipe_draft_power,Power after Apply: {0}
 settlement.recipe_epoch_reset,Changing recipes resets prepaid rounding.
+settlement.upgrade_generation,Generation capacity
+settlement.upgrade_fuel,Fuel efficiency
+settlement.fuel_research_current,Fuel yield: {0} output per unit
+settlement.fuel_research_next,Next yield: {0} output per unit
+settlement.fuel_research_scope,Increases output from future fuel purchases. Previously paid fuel is unchanged.

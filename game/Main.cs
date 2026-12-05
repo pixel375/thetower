@@ -379,6 +379,7 @@ public partial class Main : Control
         upgradeBranch.AddItem(Tr("settlement.upgrade_speed"));
         upgradeBranch.AddItem(Tr("settlement.upgrade_power"));
         upgradeBranch.AddItem(Tr("settlement.upgrade_material"));
+        upgradeBranch.AddItem(Tr("settlement.upgrade_fuel"));
         upgradeBranch.Select(0);
         column.AddChild(upgradeBranch);
         var upgradeDetails = new Label { Visible = false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -721,10 +722,14 @@ public partial class Main : Control
             upgradeOverview.Text = showUpgradeDetails ? Tr("settlement.hide_upgrades") : Tr("settlement.upgrades");
             upgradeDetails.Visible = selectedUpgradeId != null && showUpgradeDetails;
             upgrade.Visible = upgradeDetails.Visible;
-            upgradeBranch.Visible=upgradeDetails.Visible && workshopSelected;
             bool supportsPower=facility!=null && IndustrialResearch.SupportsPower(facility.TypeId);
+            bool supportsFuel=facility!=null && SettlementSession.GeneratorFuel(facility.TypeId)!=null;
+            upgradeBranch.Visible=upgradeDetails.Visible && (workshopSelected || supportsFuel);
+            upgradeBranch.SetItemText(0,supportsFuel?Tr("settlement.upgrade_generation"):Tr("settlement.upgrade_speed"));
             upgradeBranch.SetItemDisabled(1,!supportsPower);
-            if(!supportsPower && upgradeBranch.Selected==1)upgradeBranch.Select(0);
+            upgradeBranch.SetItemDisabled(2,!workshopSelected);
+            upgradeBranch.SetItemDisabled(3,!supportsFuel);
+            if(upgradeBranch.Selected<0 || upgradeBranch.IsItemDisabled(upgradeBranch.Selected))upgradeBranch.Select(0);
             upgrade.Disabled = true;
             if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
             else if (facility != null)
@@ -785,13 +790,34 @@ public partial class Main : Control
                 upgrade.Text = Tr("settlement.upgrade");
                 bool powerBranch=upgradeBranch.Visible && supportsPower && upgradeBranch.Selected==1;
                 bool materialBranch=upgradeBranch.Visible && upgradeBranch.Selected==2;
-                var result = materialBranch?session.CheckMaterialResearch(facility.Id):
+                bool fuelBranch=upgradeBranch.Visible && supportsFuel && upgradeBranch.Selected==3;
+                var result = fuelBranch?session.CheckFuelResearch(facility.Id):materialBranch?session.CheckMaterialResearch(facility.Id):
                     powerBranch?session.CheckPowerResearch(facility.Id):session.CheckUpgrade(facility.Id);
                 upgrade.Disabled = result != UpgradeResult.Allowed;
                 string level = string.Format(Tr("settlement.building_level"), IndustrialResearch.DisplayLevel(facility));
                 if(showUpgradeDetails)
                 {
-                    if(powerBranch || materialBranch)
+                    if(fuelBranch)
+                    {
+                        int nodes=facility.FuelEfficiencyNodes;
+                        long current=SettlementSession.GeneratorFuelYield(facility);
+                        upgradeDetails.Text=level+"\n"+string.Format(Tr("settlement.fuel_research_current"),current);
+                        if(nodes<2)
+                        {
+                            long next=IndustrialResearch.FuelYield(SettlementSession.GeneratorFuelYield(facility.TypeId),nodes+1);
+                            var cost=IndustrialResearch.FuelNodeCost(nodes+1);
+                            upgradeDetails.Text+="\n"+string.Format(Tr("settlement.fuel_research_next"),next)
+                                +"\n"+string.Format(Tr("settlement.node_cost"),nodes+1,cost[0].Quantity,cost[1].Quantity)
+                                +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(cost));
+                        }
+                        else upgradeDetails.Text+="\n"+Tr("settlement.upgrade_complete");
+                        if(result==UpgradeResult.ExpeditionInProgress)
+                            upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
+                        else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
+                            upgradeDetails.Text+="\n"+UpgradeStatus(result);
+                        upgradeDetails.Text+="\n"+Tr("settlement.fuel_research_scope");
+                    }
+                    else if(powerBranch || materialBranch)
                     {
                         int nodes=materialBranch?facility.MaterialEfficiencyNodes:facility.PowerEfficiencyNodes;
                         int Savings(int n)=>materialBranch?IndustrialResearch.MaterialSavings(n):IndustrialResearch.PowerSavings(n);
@@ -860,7 +886,8 @@ public partial class Main : Control
             if(!center.Visible || !upgrade.Visible || upgrade.Disabled || !showUpgradeDetails ||
                 session.ManagementLocked || world.MovingBuildingId!=null ||
                 world.SelectedBuilding is not ExtractionBuilding selected || selected.Id!=upgradeInstance)return;
-            if(upgradeBranch.Visible && upgradeBranch.Selected==2)world.ResearchMaterialSelected();
+            if(upgradeBranch.Visible && upgradeBranch.Selected==3)world.ResearchFuelSelected();
+            else if(upgradeBranch.Visible && upgradeBranch.Selected==2)world.ResearchMaterialSelected();
             else if(upgradeBranch.Visible && upgradeBranch.Selected==1)world.ResearchPowerSelected();
             else world.UpgradeSelected();
             RefreshStock();
@@ -2512,6 +2539,38 @@ public partial class Main : Control
             materialUiOk &= upgradeDetails.Text.Contains("Material savings: 0%");
             if(!materialUiOk){GD.PushError("Facility material research UI smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_MATERIAL_RESEARCH_UI_OK");
+            var coalUi=session.Buildings.Single(b=>b.TypeId=="basic-generator");
+            for(int sec=0;sec<120 && session.CheckFuelResearch(coalUi.Id)!=UpgradeResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.InspectTile(coalUi.Tile);upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            bool fuelUiOk=upgradeBranch.Visible && upgradeBranch.Selected==0 &&
+                upgradeBranch.IsItemDisabled(1) && upgradeBranch.IsItemDisabled(2) &&
+                !upgradeBranch.IsItemDisabled(3);
+            upgradeBranch.Select(3);upgradeBranch.EmitSignal("item_selected",3L);
+            fuelUiOk &= !upgrade.Disabled && upgradeDetails.Text.Contains("Fuel yield: 120") &&
+                upgradeDetails.Text.Contains("Next yield: 132");
+            var fuelUiStock=session.Inventory;
+            string beforeFuelUi=session.Fingerprint();
+            long beforeFuelCapacity=session.InstalledPowerCapacity;
+            center.Visible=false;upgrade.EmitSignal(Button.SignalName.Pressed);
+            fuelUiOk &= session.Fingerprint()==beforeFuelUi;
+            center.Visible=true;upgrade.EmitSignal(Button.SignalName.Pressed);
+            var paidFuel=session.Buildings.Single(b=>b.Id==coalUi.Id);
+            fuelUiOk &= paidFuel.FuelEfficiencyNodes==1 && paidFuel.PurchasedNodes==coalUi.PurchasedNodes &&
+                stats.Text.Contains("Yield: 132") && upgradeDetails.Text.Contains("Fuel yield: 132") &&
+                upgradeDetails.Text.Contains("Next yield: 144") && upgrade.Disabled &&
+                world.BuildingStarCount(coalUi.Id)==1 && session.InstalledPowerCapacity==beforeFuelCapacity;
+            foreach(var ingredient in IndustrialResearch.FuelNodeCost(1))
+                fuelUiOk &= session.Inventory.Get(ingredient.ResourceId).Quantity==
+                    fuelUiStock.Get(ingredient.ResourceId).Quantity-ingredient.Quantity;
+            string lockedFuelUi=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            fuelUiOk &= session.Fingerprint()==lockedFuelUi;
+            var solarUi=session.Buildings.Single(b=>b.TypeId=="solar-panel-station");
+            world.InspectTile(solarUi.Tile);upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            fuelUiOk &= !upgradeBranch.Visible && upgradeBranch.Selected==0 && upgradeBranch.IsItemDisabled(3);
+            if(!fuelUiOk){GD.PushError("Generator fuel research UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_FUEL_RESEARCH_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

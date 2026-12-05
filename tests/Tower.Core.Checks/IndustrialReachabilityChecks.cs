@@ -378,6 +378,45 @@ internal static class IndustrialReachabilityChecks
             Require(store.Save(settlement,anchor,0)==1,"save upgraded fuel credit");
             var restored=store.Load()!.Session;
             Require(restored.Fingerprint()==settlement.Fingerprint(),"restore fuel ownership and credit");
+            // Explicitly exercise migration and corrupt ownership/rate
+            // rejection using isolated checksummed copies, never live saves.
+            var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fuelDir,"settlement.json")))!.AsObject();
+            byte[] originalPayload=Convert.FromBase64String(envelope["Payload"]!.GetValue<string>());
+            void AlterFuelSave(string name,int schema,int nodes,long yield,long credit,bool accepted,bool solar=false)
+            {
+                var copy=System.Text.Json.Nodes.JsonNode.Parse(originalPayload)!.AsObject();
+                copy["Schema"]=schema;
+                var state=copy["State"]!.AsObject();
+                if(schema==19)state["Rules"]="settlement-industry-v23";
+                var rows=state["Buildings"]!.AsArray();
+                var row=rows.Single(b=>b!["Id"]!.GetValue<long>()==coalPlant)!;
+                if(schema==19 && nodes==0)row.AsObject().Remove("FuelEfficiencyNodes");
+                else row["FuelEfficiencyNodes"]=nodes;
+                if(solar)row["TypeId"]="solar-panel-station";
+                var fuel=state["PowerCarry"]!["Fuel"]!.AsArray().Single(c=>c!["FacilityId"]!.GetValue<long>()==coalPlant)!;
+                fuel["OutputPerFuelUnit"]=yield;fuel["Credit"]=credit;
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
+                var modified=envelope.DeepClone().AsObject();
+                modified["Payload"]=Convert.ToBase64String(bytes);
+                modified["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                string path=Path.Combine(fuelDir,name+".json");
+                File.WriteAllText(path,modified.ToJsonString());
+                SettlementSession? loaded=null;
+                try{loaded=new SettlementSaveStore(path).Load()?.Session;}
+                catch(InvalidDataException) when(!accepted){}
+                Require((loaded!=null)==accepted,"fuel save validation "+name);
+                if(accepted)Require(loaded!.Buildings.Single(b=>b.Id==coalPlant).FuelEfficiencyNodes==0 &&
+                    loaded.PowerCarry.Fuel.Single(c=>c.FacilityId==coalPlant).Credit==credit,
+                    "legacy fuel credit retained without research");
+            }
+            AlterFuelSave("legacy19-no-fuel-research",19,0,120,previousCredit.Credit,true);
+            AlterFuelSave("legacy19-future-fuel-research",19,1,132,previousCredit.Credit,false);
+            AlterFuelSave("invalid20-fuel-negative",20,-1,132,previousCredit.Credit,false);
+            AlterFuelSave("invalid20-fuel-hq-tier",20,2,144,previousCredit.Credit,false);
+            AlterFuelSave("invalid20-fuel-old-rate",20,1,120,previousCredit.Credit,false);
+            AlterFuelSave("invalid20-fuel-excess-credit",20,1,132,132,false);
+            AlterFuelSave("invalid20-solar-fuel-research",20,1,132,previousCredit.Credit,false,true);
+
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);
             Require(restored.Fingerprint()==settlement.Fingerprint(),"fuel efficiency online/offline parity");
