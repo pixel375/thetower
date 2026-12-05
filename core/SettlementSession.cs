@@ -340,6 +340,8 @@ public sealed partial class SettlementSession
     public long AdvanceOneSecond()
     {
         var eventAdvance=SettlementEvents.Advance(EventElapsedSeconds,1);
+        var opening=Inventory;
+        var flow=new IndustrialFlowAccumulator();
         long credited = AdvanceExtractionSecond();
         if(starterMiningAssigned && ++starterMiningSeconds==StarterCommander.MiningExtraWorkInterval)
         {
@@ -350,6 +352,11 @@ public sealed partial class SettlementSession
             credited=checked(credited+AdvanceExtractionSecond());
         // All extraction credits are available before manufacturing work in this second.
         // Collect equal-sized eligible whole-batch demands before committing any of them.
+        foreach(var stock in Inventory.Materials.Values)
+        {
+            long gained=stock.Quantity-opening.Get(stock.Id).Quantity;
+            if(gained>0)flow.Produce(stock.Id,gained);
+        }
         long openingPlates=Inventory.Get("iron-plate").Quantity;
         long openingFuel=Inventory.Get("refined-fuel").Quantity;
         var due = new List<long>();
@@ -386,6 +393,8 @@ public sealed partial class SettlementSession
                 int index=buildings.FindIndex(x=>x.Id==id);
                 var b=buildings[index];var recipe=SettlementManufacturing.ActiveRecipe(b);
                 bool complete=b.Mode==ProductionMode.Quantity && b.OrderUnits==1;
+                foreach(var ingredient in IndustrialResearch.NextMaterialCosts(b))flow.Consume(ingredient.ResourceId,ingredient.Quantity);
+                flow.Produce(recipe.Output.ResourceId,recipe.Output.Quantity);
                 updates.Add((index,b with
                 {
                     LifetimeOutput=checked(b.LifetimeOutput+recipe.Output.Quantity),
@@ -423,6 +432,12 @@ public sealed partial class SettlementSession
             {
                 int index=buildings.FindIndex(x=>x.Id==result.FacilityId);
                 var b=buildings[index];
+                if(result.Completed)
+                {
+                    foreach(var ingredient in IndustrialResearch.NextMaterialCosts(b))flow.Consume(ingredient.ResourceId,ingredient.Quantity);
+                    var recipe=SettlementManufacturing.ActiveRecipe(b);
+                    flow.Produce(recipe.Output.ResourceId,recipe.Output.Quantity);
+                }
                 updates.Add((index,b with {ElapsedSeconds=result.Progress,OrderUnits=result.OrderUnits,
                     LifetimeOutput=checked(b.LifetimeOutput+(result.Completed?1:0)),
                     MaterialEpochBatches=powered.Tick.CompletedMaterialEpochs.TryGetValue(b.Id,out var epoch)?epoch.CompletedBatches:b.MaterialEpochBatches}));
@@ -435,6 +450,9 @@ public sealed partial class SettlementSession
             credited=nextCredited;
         }
         var dispatch=powered?.Tick.Admission.Fuel;
+        if(dispatch!=null)
+            foreach(var fuel in dispatch.Debits)flow.Consume(fuel.ResourceId,fuel.Quantity);
+        LastIndustrialFlow=flow.Snapshot(eventAdvance.ElapsedSeconds,opening,Inventory);
         LastPowerTick=new PowerTickReport(dispatch?.Delivery ?? SettlementPower.Balance(Array.Empty<PowerDemand>(),0,0),
             InstalledPowerCapacity,dispatch?.Generators ?? Array.Empty<FuelGeneratorDispatch>(),
             dispatch?.Debits ?? Array.Empty<MaterialAmount>());
@@ -447,6 +465,7 @@ public sealed partial class SettlementSession
     public sealed record PowerTickReport(PowerBalance Delivery,long InstalledCapacity,
         IReadOnlyList<FuelGeneratorDispatch> Generators,IReadOnlyList<MaterialAmount> FuelDebits);
     public PowerTickReport? LastPowerTick {get;private set;}
+    public IndustrialFlowSample? LastIndustrialFlow {get;private set;}
     public long InstalledPowerCapacity=>buildings.Where(b=>Definition(b.TypeId).IsGenerator).Sum(GeneratorCapacity);
     private long poweredCursor;
     public static long GeneratorCapacity(ExtractionBuilding b)=>(b.TypeId==ExtractionDefinition.OilGeneratorId?40L:20L)*(1+b.PurchasedNodes);
@@ -507,6 +526,7 @@ public sealed partial class SettlementSession
                 // credit or cursor can change. A stalled demand may remain
                 // entirely unserved throughout this skipped interval.
                 LastPowerTick=null;
+                LastIndustrialFlow=null;
                 if(stalledShortage)shortageSeconds=checked(shortageSeconds+remaining);
                 skipped=remaining;
                 break;

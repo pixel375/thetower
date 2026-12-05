@@ -434,6 +434,63 @@ internal static class IndustrialReachabilityChecks
         Require(renewable.Debits.Count==0 && renewable.Generators.Single().Generated==0,
             "researched generation still renewable-first");
         Console.WriteLine("TOWER_M05_FUEL_RESEARCH_OK");
+        // Measure exact physical movement, not differences in stock alone.
+        // No management calls occur within a sampled industrial second.
+        var flowDir=Path.Combine(Path.GetTempPath(),"tower-flow-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SettlementSaveStore(Path.Combine(flowDir,"settlement.json"));
+            var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+            Order(smelter,"smelt-iron");
+            Order(factory,"make-iron-plate");
+            Require(settlement.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Quantity,1),
+                "flow measurement powered gear");
+            Require(store.Save(settlement,anchor,0)==1,"flow fixture save");
+            var restored=store.Load()!.Session;
+            Require(restored.LastIndustrialFlow==null,"loaded flow sample unknown");
+            long gearsProduced=0,platesConsumed=0,fuelConsumed=0;
+            for(int i=0;i<30;i++)
+            {
+                var opening=settlement.Inventory;
+                var buildingOpening=settlement.Buildings.Single(b=>b.Id==factory);
+                settlement.AdvanceOneSecond();
+                var sample=settlement.LastIndustrialFlow!;
+                Require(sample.ElapsedSecond==settlement.EventElapsedSeconds,"flow timestamp");
+                Require(sample.Materials.Select(x=>x.MaterialId).Distinct().Count()==sample.Materials.Count,
+                    "unique flow material");
+                foreach(var stock in settlement.Inventory.Materials.Values)
+                {
+                    var row=sample.Materials.SingleOrDefault(x=>x.MaterialId==stock.Id);
+                    Require((row?.Net??0)==stock.Quantity-opening.Get(stock.Id).Quantity,
+                        "physical net reconciles "+stock.Id);
+                    if(row!=null)Require(row.Produced>=0 && row.Consumed>=0 &&
+                        (row.Produced>0 || row.Consumed>0),"nonnegative gross movement");
+                }
+                var gear=sample.Materials.SingleOrDefault(x=>x.MaterialId=="gears");
+                var plate=sample.Materials.SingleOrDefault(x=>x.MaterialId=="iron-plate");
+                long output=settlement.Buildings.Single(b=>b.Id==factory).LifetimeOutput-buildingOpening.LifetimeOutput;
+                Require((gear?.Produced??0)==output,"actual powered completion measured");
+                if(output>0)
+                    Require((plate?.Consumed??0)==IndustrialResearch.NextMaterialCosts(buildingOpening).Sum(x=>x.Quantity),
+                        "actual researched debit measured");
+                var fuel=settlement.LastPowerTick!.FuelDebits.Sum(x=>x.Quantity);
+                fuelConsumed+=fuel;
+                gearsProduced+=gear?.Produced??0;
+                platesConsumed+=plate?.Consumed??0;
+                foreach(var debit in settlement.LastPowerTick.FuelDebits)
+                    Require(sample.Materials.Single(x=>x.MaterialId==debit.ResourceId).Consumed>=debit.Quantity,
+                        "fuel debit included");
+            }
+            restored.AdvanceOffline(30);
+            Require(restored.Fingerprint()==settlement.Fingerprint(),"telemetry excluded from durable state");
+            Require(gearsProduced==1 && platesConsumed==1,"one real gear and its actual plate debit");
+            Require(fuelConsumed>=0,"fuel count nonnegative");
+            // Long stalled offline skips must not present stale single-tick samples.
+            restored.AdvanceOffline(3600);
+            Require(restored.LastIndustrialFlow==null,"skipped tail has no current flow sample");
+        }
+        finally{if(Directory.Exists(flowDir))Directory.Delete(flowDir,true);}
+        Console.WriteLine("TOWER_M05_INDUSTRIAL_FLOW_OK");
         return checks;
     }
 }

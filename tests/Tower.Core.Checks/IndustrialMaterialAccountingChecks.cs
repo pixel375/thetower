@@ -134,6 +134,35 @@ internal static class IndustrialMaterialAccountingChecks
             "next batch must pay again");
         Require(empty.Get("gears").Quantity==0 && prepaid.MaterialEpoch!.CompletedBatches==9,
             "planning never mutates opening stock or epoch");
+        // Combined contention: two fresh plate consumers and one prepaid
+        // consumer share one plate, half electrical supply and one paid fuel.
+        var combinedRecipe=IndustrialEfficiency.Project("manufacturing-plant","make-gears",new(0,1000));
+        var combinedStock=empty.TryBatch([], [new("iron-plate",1),new("coal",1)])!;
+        PoweredOperation Combined(long id,long count)=>new(new IndustrialPowerCandidate(
+            new ManufacturingBatchDemand(id,combinedRecipe,ProductionMode.Quantity,1)
+            {MaterialEpoch=new MaterialEfficiencyEpoch(id,"manufacturing-plant","make-gears",1000,count)},36),2,11);
+        var combined=IndustrialPoweredTick.Plan(combinedStock,
+            new[]{Combined(11,0),Combined(12,0),Combined(13,9)},18,
+            new[]{new FuelGenerator(20,"coal",18,132)});
+        Require(combined.Admission.AdmittedIds.Count==2 && combined.Admission.AdmittedIds.Contains(13) &&
+            combined.Admission.DeferredIds.Count==1,"prepaid and one competing paid batch admitted");
+        Require(combined.Admission.Fuel.Delivery.Demand==72 &&
+            combined.Admission.Fuel.Delivery.Served==36 &&
+            combined.Admission.Fuel.Delivery.Efficiency==500000,"shared proportional shortage with researched power");
+        Require(combined.Operations.Count(x=>x.Completed)==2 &&
+            combined.CompletedMaterialEpochs.Count==2 &&
+            combined.CompletedMaterialEpochs[13].CompletedBatches==10 &&
+            combined.ProjectedInventory.Get("iron-plate").Quantity==0 &&
+            combined.ProjectedInventory.Get("gears").Quantity==2,"exact combined material completion");
+        Require(combined.Admission.Fuel.Delivery.RenewableUsed==18 &&
+            combined.Admission.Fuel.Debits.Single().Quantity==1 &&
+            combined.Admission.Fuel.Generators.Single().NextCredit==114 &&
+            combined.ProjectedInventory.Get("coal").Quantity==0,"renewable first and researched fuel conservation");
+        Require(combined.NextCursor!=0 && combined.NextCursor!=13 &&
+            combined.Admission.ContestedIds.SequenceEqual(new long[]{11,12}),"rotate scarce paid batch only");
+        Require(combinedStock.Get("iron-plate").Quantity==1 && combinedStock.Get("coal").Quantity==1 &&
+            combinedStock.Get("gears").Quantity==0,"combined planner is read only");
+        Console.WriteLine("TOWER_M05_COMBINED_RESEARCH_ALLOCATION_OK");
         Console.WriteLine("TOWER_M05_PREPAID_ALLOCATION_OK");
         Console.WriteLine("TOWER_M05_MATERIAL_ACCOUNTING_OK recipes="+SettlementManufacturing.Recipes.Count);
         return checks;
