@@ -2840,6 +2840,36 @@ public partial class Main : Control
             categoryChoice.Select(0);PopulateCategory(0);buildPanel.Visible=false;
             if(!roadOk){GD.PushError("Optional road construction UI smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_ROAD_UI_OK");
+            // Cosmetic road activity must not affect the settlement reducer.
+            // A single connected tile has no edge to animate.
+            var cartA=new SettlementTile(8,6);
+            var cartB=new SettlementTile(9,6);
+            bool cartOk=world.RenderedRoadVehicles==0;
+            foreach(var tile in new[]{cartA,cartB})
+            {
+                for(int sec=0;sec<240 && session.CheckRoad(tile)!=BuildResult.Allowed;sec++)
+                    world.AdvanceIndustrialSecond();
+                world.SelectBuildType(SettlementView.RoadBuildType);world.InspectTile(tile);
+                cartOk &= world.BuildSelected()==BuildResult.Allowed;
+            }
+            world.SelectBuildType(null);
+            string cartBefore=session.Fingerprint();
+            var cartStart=world.FirstRoadVehiclePosition;
+            world.UpdateRoadVehicles(1);
+            cartOk &= world.RenderedRoadVehicles==1 && cartStart.HasValue &&
+                world.FirstRoadVehiclePosition.HasValue && cartStart!=world.FirstRoadVehiclePosition &&
+                session.Fingerprint()==cartBefore;
+            world.SetWorldInteraction(false);
+            var hiddenCart=world.FirstRoadVehiclePosition;
+            world.UpdateRoadVehicles(1);
+            cartOk &= world.FirstRoadVehiclePosition==hiddenCart && session.Fingerprint()==cartBefore;
+            world.SetWorldInteraction(true);
+            world.InspectTile(cartB);
+            cartOk &= world.RemoveSelectedRoad(cartB) && world.RenderedRoadVehicles==0;
+            world.InspectTile(cartA);
+            cartOk &= world.RemoveSelectedRoad(cartA) && world.RenderedRoads==0;
+            if(!cartOk){GD.PushError("Cosmetic connected road activity smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ROAD_ACTIVITY_UI_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

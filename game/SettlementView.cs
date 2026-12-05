@@ -166,6 +166,83 @@ public partial class SettlementView : Node3D
     public const string RoadBuildType="road";
     private readonly Dictionary<SettlementTile,MeshInstance3D> roadArt=new();
     public int RenderedRoads=>roadArt.Count;
+    // Cosmetic only. Bound the scene cost independently of road count.
+    private const int MaxRoadVehicles=3;
+    private readonly List<(Node3D Node,SettlementTile A,SettlementTile B)> roadVehicles=new();
+    private double roadAnimationTime;
+    public int RenderedRoadVehicles=>roadVehicles.Count;
+    public Vector3? FirstRoadVehiclePosition=>roadVehicles.Count==0?null:roadVehicles[0].Node.Position;
+
+    private void RefreshRoadVehicles()
+    {
+        // Rebuild only on road topology change or initial restoration.
+        // Use disjoint orthogonal edges of the HQ-connected component;
+        // this is ambient motion, not a simulated delivery route.
+        var connected=Session.InspectTransport().HeadquartersConnectedRoads;
+        var available=connected.ToHashSet();
+        var used=new HashSet<SettlementTile>();
+        var edges=new List<(SettlementTile A,SettlementTile B)>();
+        foreach(var tile in connected)
+        {
+            if(used.Contains(tile))continue;
+            foreach(var neighbor in new[]{new SettlementTile(tile.X+1,tile.Z),new SettlementTile(tile.X,tile.Z+1)})
+            {
+                if(!available.Contains(neighbor) || used.Contains(neighbor))continue;
+                edges.Add((tile,neighbor));used.Add(tile);used.Add(neighbor);
+                break;
+            }
+            if(edges.Count==MaxRoadVehicles)break;
+        }
+        // Reuse existing vehicle nodes whenever possible.
+        while(roadVehicles.Count>edges.Count)
+        {
+            var node=roadVehicles[^1].Node;
+            roadVehicles.RemoveAt(roadVehicles.Count-1);
+            RemoveChild(node);node.QueueFree();
+        }
+        for(int i=0;i<edges.Count;i++)
+        {
+            var edge=edges[i];
+            if(i<roadVehicles.Count)
+            {
+                roadVehicles[i]=(roadVehicles[i].Node,edge.A,edge.B);
+                continue;
+            }
+            var cart=new Node3D();
+            AddChild(cart);
+            void Part(Vector3 pos,Vector3 size,Color color)
+            {
+                Box(pos,size,color,cart).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            Part(new(0,.15f,0),new(.32f,.15f,.46f),new Color("#795a3d"));
+            Part(new(0,.27f,.04f),new(.28f,.15f,.28f),new Color("#d0a66a"));
+            Part(new(-.17f,.10f,-.13f),new(.075f,.14f,.14f),new Color("#38403d"));
+            Part(new(.17f,.10f,-.13f),new(.075f,.14f,.14f),new Color("#38403d"));
+            Part(new(-.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
+            Part(new(.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
+            roadVehicles.Add((cart,edge.A,edge.B));
+        }
+        UpdateRoadVehicles(0);
+    }
+
+    public void UpdateRoadVehicles(double delta)
+    {
+        if(!WorldInteractionEnabled || !Visible || Session.ManagementLocked || roadVehicles.Count==0)return;
+        roadAnimationTime=(roadAnimationTime+Math.Max(0,delta))%6.0;
+        for(int i=0;i<roadVehicles.Count;i++)
+        {
+            var (node,a,b)=roadVehicles[i];
+            float phase=(float)((roadAnimationTime+i*.8)%6.0/6.0);
+            bool forward=phase<.5f;
+            float t=forward?phase*2:(1-phase)*2;
+            // Stay on the two connected road cells, even at the turn.
+            Vector3 start=new(a.X+.5f,.045f,a.Z+.5f);
+            Vector3 end=new(b.X+.5f,.045f,b.Z+.5f);
+            node.Position=start.Lerp(end,t);
+            Vector3 d=forward?end-start:start-end;
+            node.Rotation=new Vector3(0,Mathf.Atan2(d.X,d.Z),0);
+        }
+    }
     public bool SelectedRoad=>selected is SettlementTile tile && Session.HasRoad(tile);
     private void DrawRoad(SettlementTile tile)
     {
@@ -178,6 +255,7 @@ public partial class SettlementView : Node3D
     {
         if(MovingBuildingId!=null || buildType!=null || selected!=expected || !Session.TryRemoveRoad(expected))return false;
         if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
+        RefreshRoadVehicles();
         InventoryChanged?.Invoke();
         InspectTile(expected);
         return true;
@@ -204,7 +282,7 @@ public partial class SettlementView : Node3D
         if (selected is not SettlementTile tile || buildType == null) return BuildResult.NoSelection;
         var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):Session.TryBuild(buildType, tile);
         if (result != BuildResult.Allowed) return result;
-        if(buildType==RoadBuildType)DrawRoad(tile);
+        if(buildType==RoadBuildType){DrawRoad(tile);RefreshRoadVehicles();}
         else DrawExtraction(Session.BuildingAt(tile)!);
         InventoryChanged?.Invoke();
         InspectTile(tile);
@@ -430,6 +508,7 @@ public partial class SettlementView : Node3D
         camera.Current = true;
         foreach(var building in Session.Buildings) DrawExtraction(building);
         foreach(var tile in Session.Roads)DrawRoad(tile);
+        RefreshRoadVehicles();
         worldReticle=WorldReticle.Create(this);
         P0Art.Report();
     }
@@ -503,6 +582,7 @@ public partial class SettlementView : Node3D
             AdvanceIndustrialSecond();
         }
         if (!WorldInteractionEnabled) return;
+        UpdateRoadVehicles(delta);
         var focused = GetViewport().GuiGetFocusOwner();
         if(WorldCursorActive && focused!=null) EndWorldCursor(false);
         if (focused is LineEdit || focused is TextEdit) return;
