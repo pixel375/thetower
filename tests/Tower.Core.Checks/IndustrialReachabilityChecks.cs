@@ -165,6 +165,7 @@ internal static class IndustrialReachabilityChecks
                 var data=copy["State"]!.AsObject();
                 if(schema==20)data["Rules"]="settlement-industry-v24";
                 if(schema==21)data["Rules"]="settlement-industry-v25";
+                if(schema==22)data["Rules"]="settlement-industry-v26";
                 if(cells==null)data.Remove("Roads");
                 else data["Roads"]=System.Text.Json.JsonSerializer.SerializeToNode(cells);
                 byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
@@ -182,10 +183,37 @@ internal static class IndustrialReachabilityChecks
             AlterRoadSave("legacy20",20,null,true);
             AlterRoadSave("legacy20-future",20,[first],false);
             AlterRoadSave("legacy21",21,[first,second],true);
+            AlterRoadSave("legacy22",22,[first,second],true);
             AlterRoadSave("duplicate21",21,[first,first],false);
             AlterRoadSave("building21",21,[new(6,5)],false);
             AlterRoadSave("deposit21",21,[new(3,3)],false);
             AlterRoadSave("unowned21",21,[new(-1,0)],false);
+            Require(builder.ManufacturingTransportBonus(builder.BuildingAt(new(6,5))!)==10,
+                "connected ordinary workshop bonus");
+            Require(builder.TrySetProductionMode(workshop,ProductionMode.Quantity,2),"two paid road workshop batches");
+            long outputBefore=builder.BuildingAt(new(6,5))!.LifetimeOutput;
+            Require(builder.InspectIndustry().Resources.Single(x=>x.MaterialId=="plank").NominalProductionPerMinute==11m,
+                "nominal manufacturing road work");
+            builder.AdvanceOffline(5);
+            var partial=builder.BuildingAt(new(6,5))!;
+            Require(partial.ElapsedSeconds==5 && partial.ManufacturingTransportCarry==50 &&
+                partial.LifetimeOutput==outputBefore,"five seconds exact ordinary road work");
+            Require(store.Save(builder,anchor,2)==3,"save ordinary road work");
+            var resumed=store.Load()!.Session;
+            Require(resumed.Fingerprint()==builder.Fingerprint(),"ordinary road work roundtrip");
+            for(int t=0;t<5;t++)builder.AdvanceOneSecond();
+            resumed.AdvanceOffline(5);
+            Require(resumed.Fingerprint()==builder.Fingerprint(),"ordinary road online offline parity");
+            partial=resumed.BuildingAt(new(6,5))!;
+            Require(partial.LifetimeOutput==outputBefore+1 && partial.ElapsedSeconds==5 &&
+                partial.ManufacturingTransportCarry==0 && partial.OrderUnits==1,"ten seconds eleven work and one exact batch");
+            Require(resumed.TryRemoveRoad(first) && resumed.ManufacturingTransportBonus(partial)==0,
+                "manufacturing disconnect immediately");
+            resumed.AdvanceOneSecond();
+            partial=resumed.BuildingAt(new(6,5))!;
+            Require(partial.LifetimeOutput==outputBefore+2 && partial.OrderUnits==0 && partial.ElapsedSeconds==0 &&
+                partial.ManufacturingTransportCarry==0,"ordinary finite order clears carry");
+            Console.WriteLine("TOWER_M05_ROAD_MANUFACTURING_OK");
         }
         finally{if(Directory.Exists(roadDir))Directory.Delete(roadDir,true);}
         Console.WriteLine("TOWER_M05_ROAD_PERSISTENCE_OK");

@@ -4,7 +4,10 @@ namespace Tower.Core;
 /// progress; fractional remainder is expressed in millionths of work.
 /// Caller owns the authored recipe, upgrade rate and durable identity.</summary>
 public sealed record PoweredOperation(IndustrialPowerCandidate Candidate,int NominalWork,
-    int Progress=0,int Remainder=0);
+    int Progress=0,int Remainder=0)
+{
+    public int RoadBonusPercent {get;init;}
+}
 public sealed record PoweredOperationResult(long FacilityId,bool Admitted,bool Completed,
     int Progress,int Remainder,long OrderUnits);
 public sealed record IndustrialPoweredTickPlan(IndustrialPowerAdmissionPlan Admission,
@@ -35,6 +38,8 @@ public static class IndustrialPoweredTick
         {
             if(row==null || row.Candidate==null || row.Candidate.Batch==null ||
                 row.Candidate.Batch.Recipe==null || row.NominalWork is <1 or >3 ||
+                row.RoadBonusPercent is not (0 or SettlementSession.RoadManufacturingBonusPercent) ||
+                (row.Candidate.RequiredPower==0 && row.RoadBonusPercent!=0) ||
                 row.Candidate.Batch.Recipe.Work<row.NominalWork ||
                 row.Candidate.RequiredPower<0 || row.Progress<0 ||
                 (long)row.Progress>(long)row.Candidate.Batch.Recipe.Work+2 ||
@@ -67,8 +72,10 @@ public static class IndustrialPoweredTick
             var row=byId[id];var batch=row.Candidate.Batch;
             int efficiency=row.Candidate.RequiredPower==0?SettlementPower.FullEfficiency:
                 admission.Fuel.Delivery.Efficiency;
+            // Bonus scales delivered power only, flooring sub-millionth work.
+            long scaled=(long)row.NominalWork*efficiency*(100+row.RoadBonusPercent)/100+row.Remainder;
             var work=row.Progress>=batch.Recipe.Work?new PoweredWork(0,0):
-                SettlementPower.ScaleWork(row.NominalWork,efficiency,row.Remainder);
+                new PoweredWork(scaled/SettlementPower.FullEfficiency,(int)(scaled%SettlementPower.FullEfficiency));
             long total=(long)row.Progress+work.Completed;
             bool completed=total>=batch.Recipe.Work;
             long units=batch.Units;

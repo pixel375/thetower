@@ -19,6 +19,8 @@ public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile T
     public int RichnessCarry {get;init;}
     // Hundredths of base extraction output earned from optional roads.
     public int TransportCarry {get;init;}
+    // Fractional unpaid work for an ordinary manufacturing order.
+    public int ManufacturingTransportCarry {get;init;}
 }
 public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoEligibleDeposit, DepositLimit, PlayerLimit, InsufficientMaterials, HeadquartersLimit, StartingAccess, ExpeditionInProgress }
 
@@ -26,7 +28,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v26";
+    public const string RulesVersion = "settlement-industry-v27";
     public long EventElapsedSeconds {get;private set;}
     public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
@@ -370,9 +372,15 @@ public sealed partial class SettlementSession
                 CheckManufacturing(building.Id) != ManufacturingStatus.Ready) continue;
             var recipe=SettlementManufacturing.ActiveRecipe(building);
             if(recipe.RequiredPower>0)continue;
-            int work = building.ElapsedSeconds >= recipe.Work ? building.ElapsedSeconds :
-                building.ElapsedSeconds + SettlementManufacturing.WorkPerSecond(building.PurchasedNodes);
-            buildings[i] = building with { ElapsedSeconds = work };
+            int work=building.ElapsedSeconds;
+            int carry=building.ManufacturingTransportCarry;
+            if(work<recipe.Work)
+            {
+                int hundredths=OrdinaryWorkHundredths(building)+carry;
+                work+=hundredths/100;
+                carry=hundredths%100;
+            }
+            buildings[i]=building with {ElapsedSeconds=work,ManufacturingTransportCarry=carry};
             if (work >= recipe.Work) due.Add(building.Id);
         }
         if (due.Count != 0)
@@ -403,7 +411,8 @@ public sealed partial class SettlementSession
                     LifetimeOutput=checked(b.LifetimeOutput+recipe.Output.Quantity),
                     MaterialEpochBatches=plan.CompletedMaterialEpochs.TryGetValue(id,out var epoch)?epoch.CompletedBatches:b.MaterialEpochBatches,
                     OrderUnits=b.Mode==ProductionMode.Quantity?b.OrderUnits-1:b.OrderUnits,
-                    ElapsedSeconds=complete?0:b.ElapsedSeconds-recipe.Work
+                    ElapsedSeconds=complete?0:b.ElapsedSeconds-recipe.Work,
+                    ManufacturingTransportCarry=complete?0:b.ManufacturingTransportCarry
                 }));
             }
             long nextCredited=checked(credited+plan.SelectedIds.Count);
@@ -497,7 +506,7 @@ public sealed partial class SettlementSession
             .Select(x=>new PoweredOperation(new IndustrialPowerCandidate(
                 IndustrialResearch.BatchDemand(x.Building),
                 x.Recipe.RequiredPower),SettlementManufacturing.WorkPerSecond(x.Building.PurchasedNodes),
-                x.Building.ElapsedSeconds)).ToArray();
+                x.Building.ElapsedSeconds){RoadBonusPercent=ManufacturingTransportBonus(x.Building)}).ToArray();
         var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator && GeneratorFuel(b.TypeId)!=null)
             .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b))).ToArray();
         long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity);
@@ -697,7 +706,7 @@ public sealed partial class SettlementSession
             w.Int64(building.Tile.X); w.Int64(building.Tile.Z);
             w.Int64(building.DepositId.Length == 0 ? 0 : 1);
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
-            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry); w.Int64(building.TransportCarry);
+            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry); w.Int64(building.TransportCarry); w.Int64(building.ManufacturingTransportCarry);
             w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64(building.MaterialEfficiencyNodes); w.Int64(building.FuelEfficiencyNodes); w.Int64(building.MaterialEpochBatches); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
             w.Int64(building.RecipeId.Length==0?0:1);
             if(building.RecipeId.Length!=0)w.Id(building.RecipeId);
@@ -814,7 +823,7 @@ public sealed partial class SettlementSession
         if(recipe==null || recipe.MinimumHeadquartersLevel>HeadquartersLevel)return false;
         string canonical=recipe.Id==SettlementManufacturing.RecipeFor(b.TypeId).Id?"":recipe.Id;
         if(b.RecipeId==canonical && b.Mode==mode && b.OrderUnits==units)return true;
-        buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0,
+        buildings[index]=b with {RecipeId=canonical,Mode=mode,OrderUnits=units,ElapsedSeconds=0,ManufacturingTransportCarry=0,
             MaterialEpochBatches=b.RecipeId==canonical?b.MaterialEpochBatches:0};
         powerCarry=PowerCarryState.WithoutFacility(powerCarry,id);
         manufacturingCredits.Remove(id);

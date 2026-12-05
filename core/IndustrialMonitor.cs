@@ -54,7 +54,7 @@ public sealed partial class SettlementSession
             {
                 var recipe=SettlementManufacturing.ActiveRecipe(b);
                 return recipe.RequiredPower==0 &&
-                    (long)b.ElapsedSeconds+SettlementManufacturing.WorkPerSecond(b.PurchasedNodes)>=recipe.Work;
+                    (long)b.ElapsedSeconds+(OrdinaryWorkHundredths(b)+b.ManufacturingTransportCarry)/100>=recipe.Work;
             }).Select(IndustrialResearch.BatchDemand).ToArray();
         var deferredOrdinary=new HashSet<long>();
         if(due.Length>0)
@@ -95,7 +95,8 @@ public sealed partial class SettlementSession
                 var goal=SettlementManufacturing.CheckGoal(b.Mode,b.OrderUnits,Inventory.Get(recipe.Output.ResourceId).Quantity);
                 if(goal==ManufacturingStatus.Ready)
                 {
-                    decimal batches=60m*SettlementManufacturing.WorkPerSecond(b.PurchasedNodes)/recipe.Work;
+                    decimal batches=60m*SettlementManufacturing.WorkPerSecond(b.PurchasedNodes)*
+                        (100+ManufacturingTransportBonus(b))/100m/recipe.Work;
                     Add(production,recipe.Output.ResourceId,batches*recipe.Output.Quantity);
                     decimal factor=1m-IndustrialResearch.MaterialSavings(b.MaterialEfficiencyNodes)/10000m;
                     foreach(var ingredient in recipe.Inputs)

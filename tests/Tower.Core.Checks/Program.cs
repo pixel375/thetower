@@ -2717,6 +2717,12 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
     }
+    if(schema<23)
+    {
+        state["Rules"]="settlement-industry-v26";
+        if(!retainFutureFlags)
+            foreach(var row in state["Buildings"]!.AsArray())row!.AsObject().Remove("ManufacturingTransportCarry");
+    }
     if(schema<22)
     {
         state["Rules"]="settlement-industry-v25";
@@ -3964,6 +3970,15 @@ Equal(2L,halfTick.ProjectedInventory.Get("coal").Quantity,"fuel debit only befor
 Equal(4L,halfTick.ProjectedInventory.Get("copper").Quantity,"unpaid recipe ingredients unchanged");
 Equal(0L,halfTick.ProjectedInventory.Get("copper-ingot").Quantity,"no premature output");
 Equal(0L,halfTick.NextCursor,"hypothetical winners do not rotate cursor");
+var roadPowered=poweredCopper with {Progress=0,RoadBonusPercent=10};
+var roadHalf=IndustrialPoweredTick.Plan(admissionStock,new[]{roadPowered},20,Array.Empty<FuelGenerator>());
+Equal(550000,roadHalf.Operations[0].Remainder,"road bonus scales delivered half power");
+Equal(0,roadHalf.Operations[0].Progress,"fractional road powered work");
+var roadBlackout=IndustrialPoweredTick.Plan(admissionStock,new[]{roadPowered with {Remainder=550000}},0,Array.Empty<FuelGenerator>());
+Equal(550000,roadBlackout.Operations[0].Remainder,"road cannot create work in blackout");
+var roadFull=IndustrialPoweredTick.Plan(admissionStock,new[]{roadPowered with {Remainder=550000}},40,Array.Empty<FuelGenerator>());
+Equal(1,roadFull.Operations[0].Progress,"powered road whole work");
+Equal(650000,roadFull.Operations[0].Remainder,"powered road preserves fractional work");
 var resumedCopper=poweredCopper with {Progress=halfTick.Operations[0].Progress,Remainder=halfTick.Operations[0].Remainder};
 var resumedIron=poweredIron with {Progress=halfTick.Operations[1].Progress,Remainder=halfTick.Operations[1].Remainder};
 var blackoutTick=IndustrialPoweredTick.Plan(halfTick.ProjectedInventory,new[]{resumedCopper,resumedIron},0,

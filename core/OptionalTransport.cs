@@ -76,13 +76,19 @@ public sealed partial class SettlementSession
     public const int RoadExtractionBonusPercent=10;
     // Derived from road topology, not saved or recomputed on each work tick.
     // Buildings can move without invalidating the road graph.
-    public int ExtractionTransportBonus(ExtractionBuilding building)
+    public const int RoadManufacturingBonusPercent=10;
+    private bool HasConnectedRoad(ExtractionBuilding building)
     {
-        if(roads.Count==0 || !Definition(building.TypeId).IsExtraction)return 0;
+        if(roads.Count==0)return false;
         connectedRoadCache??=OptionalTransport.ConnectedRoads(Region,roads);
-        return OptionalTransport.Neighbors(building.Tile).Any(connectedRoadCache.Contains)?
-            RoadExtractionBonusPercent:0;
+        return OptionalTransport.Neighbors(building.Tile).Any(connectedRoadCache.Contains);
     }
+    public int ExtractionTransportBonus(ExtractionBuilding building)=>
+        Definition(building.TypeId).IsExtraction && HasConnectedRoad(building)?RoadExtractionBonusPercent:0;
+    public int ManufacturingTransportBonus(ExtractionBuilding building)=>
+        Definition(building.TypeId).IsManufacturing && HasConnectedRoad(building)?RoadManufacturingBonusPercent:0;
+    internal int OrdinaryWorkHundredths(ExtractionBuilding building)=>
+        SettlementManufacturing.WorkPerSecond(building.PurchasedNodes)*(100+ManufacturingTransportBonus(building));
     public IReadOnlyList<SettlementTile> Roads=>Array.AsReadOnly(roads.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray());
     public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
         Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});

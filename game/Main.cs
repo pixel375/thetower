@@ -818,6 +818,8 @@ public partial class Main : Control
                         MaterialCost(active.Outputs)) + "\n" + order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
                         "\n" + statusText;
+                    if(session.ManufacturingTransportBonus(facility)>0)
+                        stats.Text+="\n"+string.Format(Tr("settlement.manufacturing_road_bonus"),session.ManufacturingTransportBonus(facility));
                     if(facility.MaterialEfficiencyNodes>0)
                         stats.Text+="\n"+string.Format(Tr("settlement.material_next_batch"),IndustrialResearch.MaterialSavings(facility.MaterialEfficiencyNodes)/100);
                     if(active.RequiredPower>0)
