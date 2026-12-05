@@ -587,4 +587,9 @@ Run 47448495160 passed all four construction category checks, fixed actions, scr
 ## P9.05 verified completion
 Run 47449151437 passed cumulative settlement/inventory/construction, expedition dock and results group, full required packages and native export smoke. Both dock/results markers in all exercised views. No physical visual/layout/controller approval.
 
-- [ ] P9.06a actual deferred native layout rects at three logical resolutions, inventory focus and gamepad camera gating; fix failures and complete remaining responsive checks before combined P8/P9 handoff.
+- [x] P9.06a actual deferred native layout rects at three logical resolutions, inventory focus and gamepad camera gating; fix failures and complete remaining responsive checks before combined P8/P9 handoff.
+
+## P9.06a verified completion
+Run 47449651019 passed native full smoke and actual deferred layout audit at 1280x800, 1280x720 and 1680x1050. At 1280x800 settlement HUD 1104x126, dock 1248x56, inventory 1056x566, construction 450x566, inspector 410x566; battle top 1248x65, dock 1248x56, sidebar 294x592. At 1280x720 inventory height 486, sidebar 512. No measured overlap/out-of-bounds, inventory focus restoration and gamepad camera focus predicate passed. Physical input, rendering and other states remain unverified.
+
+- [ ] P9.06b all-pin, scroll, extended-label, terminal results bounds and modal focus stress at three resolutions; P9.07 next after green.

@@ -14,6 +14,23 @@ internal static class HudLayoutAudit
             r.End.X>viewport.X+.5f || r.End.Y>viewport.Y+.5f)
             throw new InvalidOperationException("Control outside viewport: "+name+" "+r+" in "+viewport);
     }
+    internal static void Contained(string name,Control inner,Control outer,float tolerance=.5f)
+    {
+        var a=inner.GetGlobalRect();var b=outer.GetGlobalRect().Grow(tolerance);
+        if(!b.Encloses(a))
+            throw new InvalidOperationException("Control clipped: "+name+" "+a+" in "+b);
+    }
+    internal static void RemoveFocus(Node root)
+    {
+        if(root is Control c)c.FocusMode=Control.FocusModeEnum.None;
+        foreach(Node child in root.GetChildren())RemoveFocus(child);
+    }
+    internal static int FocusableCount(Node root)
+    {
+        int count=root is Control c && c.FocusMode!=Control.FocusModeEnum.None?1:0;
+        foreach(Node child in root.GetChildren())count+=FocusableCount(child);
+        return count;
+    }
     internal static void Disjoint(string name,Control a,Control b)
     {
         var ra=a.GetGlobalRect();var rb=b.GetGlobalRect();
