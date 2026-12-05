@@ -2666,8 +2666,8 @@ public partial class Main : Control
             industryUiOk &= monitorTabs.CurrentTab==1 && session.Fingerprint()==beforeIndustryUi;
             statistics.Hide();
             industryUiOk &= !RefreshIndustryMonitor() && session.Fingerprint()==beforeIndustryUi;
-            var reportFixture=new OfflineProductionReport(60,60,0,Array.Empty<OfflineMaterialChange>(),
-                Array.Empty<OfflineWorkshopStatus>(),Array.Empty<string>())
+            var reportFixture=new OfflineProductionReport(60,60,0,System.Array.Empty<OfflineMaterialChange>(),
+                System.Array.Empty<OfflineWorkshopStatus>(),System.Array.Empty<string>())
                 {GrossMaterialFlow=new[]{new IndustrialMaterialFlow("coal",3,3)},PowerShortageSeconds=4};
             string formattedReport=OfflineSummaryText(reportFixture);
             industryUiOk &= formattedReport.Contains("Coal: +3 / -3 / net 0") &&
