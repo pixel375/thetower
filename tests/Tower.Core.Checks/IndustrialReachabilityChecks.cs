@@ -138,6 +138,46 @@ internal static class IndustrialReachabilityChecks
             transport.Facilities.SequenceEqual(reversed.Facilities),"order-independent topology");
         Require(settlement.Fingerprint()==transportBefore,"transport inspection never changes inventory or work");
         Console.WriteLine("TOWER_M05_TRANSPORT_TOPOLOGY_OK");
+        // Read-only regional coverage proposals; no construction or live
+        // regional modifier in this pass. Use the real paid HQ1 facilities.
+        string regionalBefore=settlement.Fingerprint();
+        var extractCenter=new RegionalCenterProposal(new(6,3),RegionalSpecialization.Extraction);
+        var secondCenter=new RegionalCenterProposal(new(6,4),RegionalSpecialization.Extraction);
+        var manufacturingCenter=new RegionalCenterProposal(new(7,5),RegionalSpecialization.Manufacturing);
+        var regional=RegionalCommandPreview.Inspect(settlement,new[]{extractCenter,secondCenter,manufacturingCenter,extractCenter});
+        long lumberId=settlement.BuildingAt(new(4,3))!.Id;
+        long quarryId=settlement.BuildingAt(new(13,3))!.Id;
+        Require(regional.Valid && regional.Centers.Count==3 &&
+            regional.Facilities.Single(x=>x.FacilityId==lumberId).BonusPercent==10 &&
+            regional.Facilities.Single(x=>x.FacilityId==quarryId).BonusPercent==0 &&
+            regional.Facilities.Single(x=>x.FacilityId==workshop).BonusPercent==10 &&
+            regional.Facilities.Single(x=>x.FacilityId==stone).BonusPercent==10 &&
+            regional.Facilities.All(x=>x.FacilityId!=settlement.BuildingAt(new(5,4))!.Id),
+            "regional specialization, radius, overlap, duplicate and ineligible storage");
+        Require(RegionalCommandPreview.Covers(new(0,0),new(2,2)) &&
+            !RegionalCommandPreview.Covers(new(0,0),new(3,2)) &&
+            !RegionalCommandPreview.Covers(new(int.MinValue,0),new(int.MaxValue,0)),
+            "regional Manhattan radius and overflow safety");
+        var reversedRegional=RegionalCommandPreview.Inspect(settlement,regional.Centers.Reverse());
+        Require(reversedRegional.Centers.SequenceEqual(regional.Centers) &&
+            reversedRegional.Facilities.SequenceEqual(regional.Facilities),"regional input order independence");
+        var emptyRegional=RegionalCommandPreview.Inspect(settlement,Array.Empty<RegionalCenterProposal>());
+        Require(emptyRegional.Valid && emptyRegional.Facilities.All(x=>x.BonusPercent==0),"no coverage required");
+        var badRegional=RegionalCommandPreview.Inspect(settlement,new[]{
+            extractCenter,extractCenter with {Specialization=RegionalSpecialization.Manufacturing},
+            new RegionalCenterProposal(new(4,3),RegionalSpecialization.Extraction),
+            new RegionalCenterProposal(new(7,7),RegionalSpecialization.Extraction),
+            new RegionalCenterProposal(new(-1,0),RegionalSpecialization.Extraction),
+            new RegionalCenterProposal(new(1,5),RegionalSpecialization.Extraction)});
+        Require(!badRegional.Valid && badRegional.Issues.Count==5 &&
+            badRegional.Issues.Any(x=>x.Status==PlacementResult.Unowned) &&
+            badRegional.Issues.Any(x=>x.Status==PlacementResult.NeedsClearing) &&
+            badRegional.Facilities.All(x=>x.BonusPercent==0),"illegal regional plan fails closed");
+        Require(RegionalCommandPreview.MinimumHeadquartersLevel==4 &&
+            RegionalCommandPreview.ProposedCost.All(c=>IndustrialDependencies.Inspect(c.ResourceId,c.Quantity)!=null),
+            "proposed regional cost has authored sources");
+        Require(settlement.Fingerprint()==regionalBefore,"regional preview never spends or grants");
+        Console.WriteLine("TOWER_M05_REGIONAL_COVERAGE_PREVIEW_OK");
         // Use a disposable restored copy to keep the existing reachability
         // witness unchanged, including its original construction costs.
         string roadDir=Path.Combine(Path.GetTempPath(),"tower-road-"+Guid.NewGuid().ToString("N"));
