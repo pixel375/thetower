@@ -3,8 +3,7 @@ namespace Tower.Core;
 public sealed record TransportPlacementIssue(SettlementTile Tile,PlacementResult Status);
 public sealed record TransportFacilityConnection(long FacilityId,bool Connected);
 
-/// <summary>Hypothetical road layout only. No construction, inventory debit,
-/// saved roads, speed changes or vehicle movement in this topology pass.</summary>
+/// <summary>Read-only preview of a proposed or installed road layout.</summary>
 public sealed record TransportLayoutPreview(IReadOnlyList<SettlementTile> Roads,
     IReadOnlyList<TransportPlacementIssue> Issues,
     IReadOnlyList<SettlementTile> HeadquartersConnectedRoads,
@@ -35,7 +34,7 @@ public static class OptionalTransport
         // Layout is a set, so duplicate brush samples never multiply a road
         // or future costs/bonuses. Validate every distinct cell against the preview.
         var roads=proposed.Distinct().OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray();
-        var issues=roads.Select(t=>new TransportPlacementIssue(t,session.CheckPlacement(t,1,1,false)))
+        var issues=roads.Select(t=>new TransportPlacementIssue(t,session.CheckRoadTerrain(t)))
             .Where(x=>x.Status!=PlacementResult.Allowed).ToArray();
         var connected=new HashSet<SettlementTile>();
         // Reject a malformed plan as a whole rather than accidentally
@@ -61,4 +60,44 @@ public static class OptionalTransport
             Array.AsReadOnly(connected.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray()),
             Array.AsReadOnly(facilities));
     }
+}
+
+
+public sealed partial class SettlementSession
+{
+    private readonly HashSet<SettlementTile> roads=new();
+    public IReadOnlyList<SettlementTile> Roads=>Array.AsReadOnly(roads.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray());
+    public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
+        Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});
+    public bool HasRoad(SettlementTile tile)=>roads.Contains(tile);
+    // Existing roads are legal members of a topology preview; actual
+    // construction checks duplicate occupancy separately.
+    internal PlacementResult CheckRoadTerrain(SettlementTile tile)
+    {
+        var result=Region.CheckPlacement(tile,1,1);
+        return result==PlacementResult.Allowed && BuildingAt(tile)!=null?PlacementResult.Occupied:result;
+    }
+    public BuildResult CheckRoad(SettlementTile tile)
+    {
+        if(ManagementLocked)return BuildResult.ExpeditionInProgress;
+        if(HasRoad(tile) || BuildingAt(tile)!=null)return BuildResult.Occupied;
+        if(CheckRoadTerrain(tile)!=PlacementResult.Allowed)return BuildResult.InvalidTerrain;
+        var next=Inventory.TryBatch(RoadCost,[]);
+        if(next==null)return BuildResult.InsufficientMaterials;
+        return PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?
+            BuildResult.Allowed:BuildResult.StartingAccess;
+    }
+    public BuildResult TryBuildRoad(SettlementTile tile)
+    {
+        var gate=CheckRoad(tile);
+        if(gate!=BuildResult.Allowed)return gate;
+        var next=Inventory.TryBatch(RoadCost,[])!;
+        roads.Add(tile);
+        Inventory=next;
+        return gate;
+    }
+    // No refund in the first provisional implementation; no resource grants
+    // or storage interactions. The road can be rebuilt normally.
+    public bool TryRemoveRoad(SettlementTile tile)=>!ManagementLocked && roads.Remove(tile);
+    public TransportLayoutPreview InspectTransport()=>OptionalTransport.Inspect(this,Roads);
 }

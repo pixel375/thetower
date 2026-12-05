@@ -15,6 +15,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public long PoweredCursor {get;init;}
     public TerritoryCheckpoint? Territory {get;init;}
     public long? EventElapsedSeconds {get;init;}
+    public SettlementTile[] Roads {get;init;}=Array.Empty<SettlementTile>();
 }
 
 public sealed partial class SettlementSession
@@ -38,7 +39,7 @@ public sealed partial class SettlementSession
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
             OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
-                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds};
+                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray()};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -121,6 +122,11 @@ public sealed partial class SettlementSession
             s.buildings.Where(b=>!Definition(b.TypeId).IsExtraction).GroupBy(b=>b.TypeId)
                 .Any(g=>g.Count()>state.HeadquartersLevel))
             throw new FormatException("Saved building limit exceeded.");
+        if(state.Roads==null || state.Roads.Length>s.Territories.OwnedPlots.Count*StartingRegion.PlotSize*StartingRegion.PlotSize)
+            throw new FormatException("Invalid road count.");
+        foreach(var tile in state.Roads)
+            if(s.CheckRoadTerrain(tile)!=PlacementResult.Allowed || !s.roads.Add(tile))
+                throw new FormatException("Invalid or duplicate saved road.");
         s.Inventory=s.Inventory.RestoreQuantities(state.Quantities);
         if(!PreservesStartingAccess(s.Inventory,s.buildings.Select(b=>b.TypeId)))
             throw new FormatException("Saved settlement cannot restore starting access.");

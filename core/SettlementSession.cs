@@ -24,7 +24,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v24";
+    public const string RulesVersion = "settlement-industry-v25";
     public long EventElapsedSeconds {get;private set;}
     public SettlementEventWindow EventWindow=>SettlementEvents.Inspect(EventElapsedSeconds);
     private PowerCarryCheckpoint powerCarry=PowerCarryState.Empty();
@@ -278,7 +278,8 @@ public sealed partial class SettlementSession
         if (result != PlacementResult.Allowed) return result;
         if (rotated) (width, depth) = (depth, width);
         return buildings.Any(b => b.Tile.X >= tile.X && b.Tile.X < tile.X + width &&
-            b.Tile.Z >= tile.Z && b.Tile.Z < tile.Z + depth) ? PlacementResult.Occupied : result;
+            b.Tile.Z >= tile.Z && b.Tile.Z < tile.Z + depth) || roads.Any(t=>t.X>=tile.X && t.X<tile.X+width &&
+            t.Z>=tile.Z && t.Z<tile.Z+depth) ? PlacementResult.Occupied : result;
     }
 
     private SettlementDeposit? EligibleDeposit(ExtractionDefinition def, SettlementTile tile)
@@ -294,7 +295,7 @@ public sealed partial class SettlementSession
     {
         if(ManagementLocked) return BuildResult.ExpeditionInProgress;
         var def = Definition(typeId);
-        if (BuildingAt(tile) != null) return BuildResult.Occupied;
+        if (BuildingAt(tile) != null || HasRoad(tile)) return BuildResult.Occupied;
         if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed) return BuildResult.InvalidTerrain;
         if (!def.IsExtraction)
         {
@@ -682,6 +683,8 @@ public sealed partial class SettlementSession
             w.Id(stock.Id); w.Int64((int)stock.Category); w.Int64(stock.Quantity);
             w.Int64(stock.Capacity ?? -1);
         }
+        w.Count(roads.Count);
+        foreach(var tile in Roads){w.Int64(tile.X);w.Int64(tile.Z);}
         w.Count(buildings.Count);
         foreach (var building in buildings.OrderBy(x => x.Id))
         {
@@ -718,7 +721,7 @@ public sealed partial class SettlementSession
         foreach (var b in buildings)
         {
             var tile = destinations.TryGetValue(b.Id, out var target) ? target : b.Tile;
-            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || !occupied.Add(tile)) return null;
+            if (Region.CheckPlacement(tile, 1, 1) != PlacementResult.Allowed || HasRoad(tile) || !occupied.Add(tile)) return null;
             var def = Definition(b.TypeId);
             string depositId = "";
             if (def.IsExtraction)

@@ -113,6 +113,80 @@ internal static class IndustrialReachabilityChecks
             transport.Facilities.SequenceEqual(reversed.Facilities),"order-independent topology");
         Require(settlement.Fingerprint()==transportBefore,"transport inspection never changes inventory or work");
         Console.WriteLine("TOWER_M05_TRANSPORT_TOPOLOGY_OK");
+        // Use a disposable restored copy to keep the existing reachability
+        // witness unchanged, including its original construction costs.
+        string roadDir=Path.Combine(Path.GetTempPath(),"tower-road-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            string path=Path.Combine(roadDir,"settlement.json");
+            var store=new SettlementSaveStore(path);
+            var anchor=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+            Require(store.Save(settlement,anchor,0)==1,"save road fixture");
+            var builder=store.Load()!.Session;
+            var first=new SettlementTile(7,6);
+            var second=new SettlementTile(7,5);
+            builder.AdvanceOffline(60);
+            var stock=builder.Inventory;
+            Require(builder.TryBuildRoad(first)==BuildResult.Allowed &&
+                builder.TryBuildRoad(second)==BuildResult.Allowed,"pay for two road cells");
+            foreach(var cost in SettlementSession.RoadCost)
+                Require(builder.Inventory.Get(cost.ResourceId).Quantity==stock.Get(cost.ResourceId).Quantity-2*cost.Quantity,
+                    "road exact debit "+cost.ResourceId);
+            string paid=builder.Fingerprint();
+            Require(builder.TryBuildRoad(first)==BuildResult.Occupied &&
+                builder.TryBuildRoad(new(7,7))==BuildResult.InvalidTerrain &&
+                builder.TryBuildRoad(new(-1,0))==BuildResult.InvalidTerrain &&
+                builder.Fingerprint()==paid,"invalid road build does not spend");
+            Require(builder.CheckPlacement(first,1,1,false)==PlacementResult.Occupied &&
+                builder.CheckBuild("workshop",first)==BuildResult.Occupied &&
+                !builder.TryRelocate(new Dictionary<long,SettlementTile>{{workshop,first}}),
+                "road blocks building and relocation");
+            Require(builder.InspectTransport().HeadquartersConnectedRoads.Count==2 &&
+                builder.InspectTransport().Facilities.Single(x=>x.FacilityId==workshop).Connected,"installed roads connect");
+            Require(store.Save(builder,anchor,1)==2,"persist roads");
+            var loaded=store.Load()!.Session;
+            Require(loaded.Fingerprint()==paid && loaded.Roads.SequenceEqual(builder.Roads),"road roundtrip");
+            var beforeRemoval=loaded.Inventory;
+            Require(loaded.TryRemoveRoad(first) && !loaded.TryRemoveRoad(first) &&
+                loaded.InspectTransport().HeadquartersConnectedRoads.Count==0 &&
+                loaded.Inventory.Materials.Values.SequenceEqual(beforeRemoval.Materials.Values),
+                "removal disconnects without refund");
+            Require(loaded.CheckPlacement(first,1,1,false)==PlacementResult.Allowed,"removal frees tile");
+            var locked=loaded.BeginStarterExpedition();
+            Require(locked!=null && loaded.TryBuildRoad(first)==BuildResult.ExpeditionInProgress &&
+                !loaded.TryRemoveRoad(second),"expedition locks road management");
+            // Corrupt checksummed snapshots, without touching the actual save.
+            var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            byte[] payload=Convert.FromBase64String(envelope["Payload"]!.GetValue<string>());
+            void AlterRoadSave(string name,int schema,SettlementTile[]? cells,bool accepted)
+            {
+                var copy=System.Text.Json.Nodes.JsonNode.Parse(payload)!.AsObject();
+                copy["Schema"]=schema;
+                var data=copy["State"]!.AsObject();
+                if(schema==20)data["Rules"]="settlement-industry-v24";
+                if(cells==null)data.Remove("Roads");
+                else data["Roads"]=System.Text.Json.JsonSerializer.SerializeToNode(cells);
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(copy.ToJsonString());
+                var modified=envelope.DeepClone().AsObject();
+                modified["Payload"]=Convert.ToBase64String(bytes);
+                modified["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                string altered=Path.Combine(roadDir,name+".json");
+                File.WriteAllText(altered,modified.ToJsonString());
+                SettlementSession? result=null;
+                try{result=new SettlementSaveStore(altered).Load()?.Session;}
+                catch(InvalidDataException) when(!accepted){}
+                Require((result!=null)==accepted,"road save validation "+name);
+                if(accepted)Require(result!.Roads.Count==0,"legacy save starts without roads");
+            }
+            AlterRoadSave("legacy20",20,null,true);
+            AlterRoadSave("legacy20-future",20,[first],false);
+            AlterRoadSave("duplicate21",21,[first,first],false);
+            AlterRoadSave("building21",21,[new(6,5)],false);
+            AlterRoadSave("deposit21",21,[new(3,3)],false);
+            AlterRoadSave("unowned21",21,[new(-1,0)],false);
+        }
+        finally{if(Directory.Exists(roadDir))Directory.Delete(roadDir,true);}
+        Console.WriteLine("TOWER_M05_ROAD_PERSISTENCE_OK");
 
         // Keep the intermediate producer working whenever there is room.
         Require(settlement.TrySetProductionMode(stone,ProductionMode.Continuous,0),"replenish processed stone");
@@ -376,11 +450,11 @@ internal static class IndustrialReachabilityChecks
             }
             AlterMaterialSave("legacy18-no-material",18,0,0,true,true);
             AlterMaterialSave("legacy18-future-material",18,1,9,false,true);
-            AlterMaterialSave("invalid20-negative-epoch",20,1,-1,false);
-            AlterMaterialSave("invalid20-epoch-without-research",20,0,9,false);
-            AlterMaterialSave("invalid20-exceeds-lifetime",20,1,prepaidFactory.LifetimeOutput+1,false);
-            AlterMaterialSave("invalid20-hq-tier",20,2,9,false);
-            AlterMaterialSave("invalid20-negative-tier",20,-1,0,false);
+            AlterMaterialSave("invalid21-negative-epoch",21,1,-1,false);
+            AlterMaterialSave("invalid21-epoch-without-research",21,0,9,false);
+            AlterMaterialSave("invalid21-exceeds-lifetime",21,1,prepaidFactory.LifetimeOutput+1,false);
+            AlterMaterialSave("invalid21-hq-tier",21,2,9,false);
+            AlterMaterialSave("invalid21-negative-tier",21,-1,0,false);
 
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);
@@ -468,11 +542,11 @@ internal static class IndustrialReachabilityChecks
             }
             AlterFuelSave("legacy19-no-fuel-research",19,0,120,previousCredit.Credit,true);
             AlterFuelSave("legacy19-future-fuel-research",19,1,132,previousCredit.Credit,false);
-            AlterFuelSave("invalid20-fuel-negative",20,-1,132,previousCredit.Credit,false);
-            AlterFuelSave("invalid20-fuel-hq-tier",20,2,144,previousCredit.Credit,false);
-            AlterFuelSave("invalid20-fuel-old-rate",20,1,120,previousCredit.Credit,false);
-            AlterFuelSave("invalid20-fuel-excess-credit",20,1,132,132,false);
-            AlterFuelSave("invalid20-solar-fuel-research",20,1,132,previousCredit.Credit,false,true);
+            AlterFuelSave("invalid21-fuel-negative",21,-1,132,previousCredit.Credit,false);
+            AlterFuelSave("invalid21-fuel-hq-tier",21,2,144,previousCredit.Credit,false);
+            AlterFuelSave("invalid21-fuel-old-rate",21,1,120,previousCredit.Credit,false);
+            AlterFuelSave("invalid21-fuel-excess-credit",21,1,132,132,false);
+            AlterFuelSave("invalid21-solar-fuel-research",21,1,132,previousCredit.Credit,false,true);
 
             for(int i=0;i<30;i++)settlement.AdvanceOneSecond();
             restored.AdvanceOffline(30);
