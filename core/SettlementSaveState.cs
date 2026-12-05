@@ -82,7 +82,7 @@ public sealed partial class SettlementSession
                 s.Region.CheckPlacement(b.Tile,1,1)!=PlacementResult.Allowed ||
                 b.PurchasedNodes<0 || b.PurchasedNodes>2 || b.PurchasedNodes>SettlementProgression.MaximumTier(state.HeadquartersLevel) ||
                 b.LifetimeOutput<0 || b.ElapsedSeconds<0 || b.DepositId==null || b.RecipeId==null ||
-                b.RichnessCarry is <0 or >99 || b.TransportCarry is <0 or >90 || b.TransportCarry%10!=0 ||
+                b.RichnessCarry is <0 or >99 || b.TransportCarry is <0 or >99 || b.ExtractionBonusSubCarry is <0 or >99 ||
                 b.ManufacturingTransportCarry is <0 or >90 || b.ManufacturingTransportCarry%10!=0)
                 throw new FormatException("Invalid saved building.");
             var def=Definition(b.TypeId);
@@ -92,7 +92,7 @@ public sealed partial class SettlementSession
             if(!IndustrialResearch.ValidMaterialOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved material research.");
             if(!IndustrialResearch.ValidPowerOwnership(b,state.HeadquartersLevel))throw new FormatException("Invalid saved efficiency research.");
             if(!def.IsManufacturing && b.RecipeId!="")throw new FormatException("Non-manufacturing recipe selection.");
-            if(!def.IsExtraction && (b.RichnessCarry!=0 || b.TransportCarry!=0))throw new FormatException("Non-extractor production carry.");
+            if(!def.IsExtraction && (b.RichnessCarry!=0 || b.TransportCarry!=0 || b.ExtractionBonusSubCarry!=0))throw new FormatException("Non-extractor production carry.");
             if(!def.IsManufacturing && b.ManufacturingTransportCarry!=0)
                 throw new FormatException("Non-manufacturer work carry.");
             if(def.IsExtraction)
@@ -111,7 +111,7 @@ public sealed partial class SettlementSession
                     throw new FormatException("Invalid manufacturing recipe selection.");
                 bool validOrder=SettlementManufacturing.ValidOrder(b.Mode,b.OrderUnits) ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0 && b.ElapsedSeconds==0);
-                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>recipe.Work+(recipe.RequiredPower==0?3:2) ||
+                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>recipe.Work+3 ||
                     (b.ManufacturingTransportCarry!=0 && (recipe.RequiredPower!=0 || b.Mode==ProductionMode.Paused ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0))))
                     throw new FormatException("Invalid saved workshop.");

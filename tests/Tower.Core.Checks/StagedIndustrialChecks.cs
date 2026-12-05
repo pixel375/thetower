@@ -164,7 +164,7 @@ internal static class StagedIndustrialChecks
                 catch(InvalidDataException){rejected=true;}
                 Require(rejected,"reject "+name);
             }
-            Reject("locked-solar",25,3,SettlementSession.RulesVersion);
+            Reject("locked-solar",26,3,SettlementSession.RulesVersion);
             Reject("future-policy",23,4,"settlement-industry-v27");
 
             // Consolidated QC: extend the same legitimately earned HQ4
@@ -267,6 +267,37 @@ internal static class StagedIndustrialChecks
                 regionalRestored.Inventory.Materials.Values.SequenceEqual(beforeRemoval.Materials.Values),
                 "removal restores occupancy without refund");
             Console.WriteLine("TOWER_M05_REGIONAL_CENTER_LEDGER_OK");
+
+            // The restored and original paid centers must affect the actual
+            // economy, not merely the coverage preview. Compare nominal
+            // extraction and observed active/offline work after a paid debit.
+            var lumber=s.BuildingAt(new(4,3))!;
+            Require(s.RegionalProductionBonus(lumber)==10 &&
+                s.RegionalProductionBonus(s.BuildingAt(new(13,3))!)==0,
+                "specialized live extraction coverage");
+            Require(s.InspectIndustry().Resources.Single(x=>x.MaterialId=="wood").NominalProductionPerMinute==33m,
+                "regional nominal extraction rate");
+            var manufacturingTile=new SettlementTile(6,2);
+            Require(s.TryRelocateRegionalCenter(manufacturingTile,new(6,1)),"move first center away");
+            manufacturingTile=new(6,3);
+            Until(()=>s.CheckRegionalCenter(manufacturingTile,RegionalSpecialization.Manufacturing)==BuildResult.Allowed,
+                "afford manufacturing center");
+            Require(s.TryBuildRegionalCenter(manufacturingTile,RegionalSpecialization.Manufacturing)==BuildResult.Allowed,
+                "paid manufacturing center");
+            Require(s.RegionalProductionBonus(s.Buildings.Single(b=>b.Id==factory))==10 &&
+                s.RegionalProductionBonus(s.Buildings.Single(b=>b.Id==stone))==10 &&
+                s.ManufacturingTransportBonus(s.Buildings.Single(b=>b.Id==stone))==10,
+                "regional manufacturing and road bonuses both eligible");
+            Require(s.TrySetManufacturingOrder(secondFactory,"make-iron-plate",ProductionMode.Continuous,0) &&
+                s.TrySetManufacturingOrder(factory,"make-gears",ProductionMode.Continuous,0),"resume mixed regional work");
+            long beforeRegionalGear=s.Buildings.Single(b=>b.Id==factory).LifetimeOutput;
+            Require(regionalStore.Save(s,anchor,1)==2,"save mixed regional production");
+            var regionOffline=regionalStore.Load()!.Session;
+            for(int t=0;t<120;t++)s.AdvanceOneSecond();
+            regionOffline.AdvanceOffline(120);
+            Require(s.Fingerprint()==regionOffline.Fingerprint(),"mixed regional active offline parity");
+            Require(s.Buildings.Single(b=>b.Id==factory).LifetimeOutput>beforeRegionalGear,"actual powered regional production");
+            Console.WriteLine("TOWER_M05_REGIONAL_PRODUCTION_OK");
         }
         finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("TOWER_M05_EARNED_STAGED_INDUSTRY_OK");

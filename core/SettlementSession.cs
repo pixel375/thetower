@@ -19,6 +19,8 @@ public sealed record ExtractionBuilding(long Id, string TypeId, SettlementTile T
     public int RichnessCarry {get;init;}
     // Hundredths of base extraction output earned from optional roads.
     public int TransportCarry {get;init;}
+    // Remainder below one hundredth of material from external extraction bonuses.
+    public int ExtractionBonusSubCarry {get;init;}
     // Fractional unpaid work for an ordinary manufacturing order.
     public int ManufacturingTransportCarry {get;init;}
 }
@@ -28,7 +30,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v29";
+    public const string RulesVersion = "settlement-industry-v30";
     // Historical prototype civilizations retain the original catalog.
     // The game entry switch and lock presentation follow in a later pass.
     public SettlementSession(bool stagedIndustrialUnlocks=false)
@@ -524,7 +526,7 @@ public sealed partial class SettlementSession
             .Select(x=>new PoweredOperation(new IndustrialPowerCandidate(
                 IndustrialResearch.BatchDemand(x.Building),
                 x.Recipe.RequiredPower),SettlementManufacturing.WorkPerSecond(x.Building.PurchasedNodes),
-                x.Building.ElapsedSeconds){RoadBonusPercent=ManufacturingTransportBonus(x.Building)}).ToArray();
+                x.Building.ElapsedSeconds){RoadBonusPercent=ManufacturingTransportBonus(x.Building),RegionalBonusPercent=RegionalProductionBonus(x.Building)}).ToArray();
         var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator && GeneratorFuel(b.TypeId)!=null)
             .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b))).ToArray();
         long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity);
@@ -667,11 +669,12 @@ public sealed partial class SettlementSession
                 {
                     long hundredths=SettlementProgression.ExtractionOutput(building.PurchasedNodes)*
                         DepositRichnessPercent(building.DepositId)+building.RichnessCarry;
-                    long roadHundredths=SettlementProgression.ExtractionOutput(building.PurchasedNodes)*
-                        ExtractionTransportBonus(building)+building.TransportCarry;
-                    units=Math.Min(remaining,checked(hundredths/100+roadHundredths/100));
+                    long bonusUnits=SettlementProgression.ExtractionOutput(building.PurchasedNodes)*
+                        DepositRichnessPercent(building.DepositId)*(ExtractionTransportBonus(building)+RegionalProductionBonus(building))
+                        +building.TransportCarry*100L+building.ExtractionBonusSubCarry;
+                    units=Math.Min(remaining,checked(hundredths/100+bonusUnits/10000));
                     building=building with {RichnessCarry=(int)(hundredths%100),
-                        TransportCarry=(int)(roadHundredths%100)};
+                        TransportCarry=(int)(bonusUnits%10000/100),ExtractionBonusSubCarry=(int)(bonusUnits%100)};
                 }
                 if (units > 0)
                 {
@@ -727,7 +730,7 @@ public sealed partial class SettlementSession
             w.Int64(building.Tile.X); w.Int64(building.Tile.Z);
             w.Int64(building.DepositId.Length == 0 ? 0 : 1);
             if (building.DepositId.Length != 0) w.Id(building.DepositId);
-            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry); w.Int64(building.TransportCarry); w.Int64(building.ManufacturingTransportCarry);
+            w.Int64(building.ElapsedSeconds); w.Int64(building.LifetimeOutput); w.Int64(building.RichnessCarry); w.Int64(building.TransportCarry); w.Int64(building.ExtractionBonusSubCarry); w.Int64(building.ManufacturingTransportCarry);
             w.Int64(building.PurchasedNodes); w.Int64(building.PowerEfficiencyNodes); w.Int64(building.MaterialEfficiencyNodes); w.Int64(building.FuelEfficiencyNodes); w.Int64(building.MaterialEpochBatches); w.Int64((int)building.Mode); w.Int64(building.OrderUnits);
             w.Int64(building.RecipeId.Length==0?0:1);
             if(building.RecipeId.Length!=0)w.Id(building.RecipeId);

@@ -89,7 +89,7 @@ public sealed partial class SettlementSession
     public int ManufacturingTransportBonus(ExtractionBuilding building)=>
         Definition(building.TypeId).IsManufacturing && HasConnectedRoad(building)?RoadManufacturingBonusPercent:0;
     internal int OrdinaryWorkHundredths(ExtractionBuilding building)=>
-        SettlementManufacturing.WorkPerSecond(building.PurchasedNodes)*(100+ManufacturingTransportBonus(building));
+        SettlementManufacturing.WorkPerSecond(building.PurchasedNodes)*(100+ManufacturingTransportBonus(building)+RegionalProductionBonus(building));
     public IReadOnlyList<SettlementTile> Roads=>Array.AsReadOnly(roads.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray());
     public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
         Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});

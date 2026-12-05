@@ -83,7 +83,8 @@ public sealed partial class SettlementSession
             {
                 var stock=Inventory.Get(def.ResourceId);
                 Add(production,def.ResourceId,60m*SettlementProgression.ExtractionOutput(b.PurchasedNodes)*
-                    (DepositRichnessPercent(b.DepositId)+ExtractionTransportBonus(b))/100m/def.IntervalSeconds);
+                    DepositRichnessPercent(b.DepositId)/100m*
+                    (100+ExtractionTransportBonus(b)+RegionalProductionBonus(b))/100m/def.IntervalSeconds);
                 condition=stock.Quantity>=stock.Capacity!.Value?
                     IndustrialFacilityCondition.StorageFull:IndustrialFacilityCondition.Ready;
             }
@@ -96,7 +97,7 @@ public sealed partial class SettlementSession
                 if(goal==ManufacturingStatus.Ready)
                 {
                     decimal batches=60m*SettlementManufacturing.WorkPerSecond(b.PurchasedNodes)*
-                        (100+ManufacturingTransportBonus(b))/100m/recipe.Work;
+                        (100+ManufacturingTransportBonus(b)+RegionalProductionBonus(b))/100m/recipe.Work;
                     Add(production,recipe.Output.ResourceId,batches*recipe.Output.Quantity);
                     decimal factor=1m-IndustrialResearch.MaterialSavings(b.MaterialEfficiencyNodes)/10000m;
                     foreach(var ingredient in recipe.Inputs)
