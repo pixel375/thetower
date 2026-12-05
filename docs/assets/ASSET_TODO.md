@@ -633,7 +633,8 @@ Owner states current art is nowhere near production-ready; slight preference for
 - [x] P10.01 bulk P8 Asset Studio import and review navigation native validation.
 - [x] P10.02 coherent combat/foundation/environment batch (technical validation and Studio delivery).
 - [x] P10.03 settlement and industrial art refinement batch (technical validation and Studio delivery).
-- [ ] P10.04 consolidated UI/art review and eventual integration.
+- [x] P10.04 consolidated UI/art review (technical delivery).
+- [ ] Future: bulk visual feedback and approval before any eventual main integration.
 
 ## P10.01 verified completion
 Run 47468859573 passed all 38 exact P8 model imports, animation rosters, previous/next navigation and A/B comparison; all nine other triggered Studio/reference workflows also succeeded. Studio v0.30 ready. No final art approval.
@@ -676,7 +677,7 @@ Isolated review on the known-good P9 combined gameplay pin 123e742ffb2639b1d4ac8
 
 - [x] P10.04a validate terrain/path surfaces with native smoke and geometry audit.
 - [x] P10.04b expedition HUD density/readability.
-- [ ] P10.04c consolidated P10 models + terrain/HUD review.
+- [x] P10.04c consolidated P10 models + terrain/HUD review (technical validation and publication).
 
 ## P10.04a corrective pass
 Run 47489777453 compiled without errors but failed the first actual expedition route audit, followed by incomplete-view errors. Original audit did not log individual predicates, so the exact failure is unconfirmed. A likely cause is float-derived Rect2 ends differing from adjacent starts by tiny ULPs, producing sliver or degenerate cells (the original box renderer skipped widths/depths <=.0001). Canonicalize rectangle boundaries to integer mm with strict .00002m round-trip check, compute coarse union occupancy and area using integer bounds, use double precision area and centroid accumulation, reject degenerate triangles, and print specific diagnostic fields on failure. Add synthetic fourth case matching real five-segment starter route, independently expected area 53.1225m². No widened limits, route/placement changes or lighting modifications. Retest both variants and all layouts; HUD pass blocked until green.
@@ -694,10 +695,16 @@ Run 47492301184 passed compact HUD construction, all original terrain and native
 Build temporary isolated trial packages from immutable P8 trial plus all seven exact P10 catalog generations already validated in Studio. Check all 38 GLBs, reports, Blender source hashes, five preview hashes, clip rosters and unique IDs. Use inherited P8 runtime materialization with 22 P0 replacements and 13 expansion replacements per starter variant, plus two decorative environment replacements (37 unique designs per variant; both starter alternatives across the two builds). Preserve remaining 34 legacy model bindings, effects, original inventory icons and all gameplay contracts. Verify exact replacement coverage, distinct P0 generation identities, immutable prior trial and staged copy hashes; no active cache pointer changes. Use verified cumulative terrain/HUD on pinned main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd, not advancing gameplay main, for reproducibility. Native smoke and three layout/stress resolutions for each starter variant before any playable publication. P10.04c.2 after green publishes both isolated exports together, with separate review states and complete payload hashes. No individual asset testing requested. No visual or FPS approval claim.
 
 - [x] P10.04c.1 validate integrated P10 models, terrain and compact HUD.
-- [ ] P10.04c.2 publish consolidated isolated review exports.
+- [x] P10.04c.2 publish consolidated isolated review exports.
 
 ## P10.04c.1 verified completion
 Run 47569385393 completed successfully. Integrated trial identity 9a161770f28a52852e4ce354f2486b48a21f02d1817da43912949fb35361fd29 (revision bf4543ea7df7c9774ac573d6e6338727cac61d18); exact P0 A 5c56d05973f501b3fdcf91c20c41bd973753aadcbc60c2097cddd86cfedb2efd and B 427abbae455a86eba6a9c45f755d9d722a84e971e34f54266e897c36666c3ae4. All 38 sources verified; 37 designs per variant; terrain, HUD, native smoke and all three layout/stress sizes passed. Logged P0 fallback=0, no errors. No physical art/FPS approval.
 
 ## P10.04c.2 — opt-in consolidated playable publication
 Rebuild both isolated variants from the verified pinned main and exact P10 catalogs, require the same P0 generations, verify the temporary trial manifest and full file inventory, capture each native Linux export separately. Re-run the copied executables with isolated temporary XDG state, all terrain/HUD/game markers, all layout stress checks and zero error/fallback guards. Publish both together only after all tests, complete byte/SHA-256/executable-mode inventories and 5GiB free-space reserve. Separate cache p10-playable, no overwrite of P8/P9 reviews or active game. Launcher verifies entire payload before starting and uses separate review-state/A or B; no normal saves. After publication use existing Asset Studio for bulk model inspection or optional consolidated playable review (not individual model tests). Launch: source "$HOME/Applications/TowerToolchain/environment.sh"; python3 "$TOWER_BUILD_CACHE/p10-playable/launch.py" A (or B). Commands only usable after successful publication. Main integration and production visual approval remain separate; no automatic A/B choice. Gameplay pin retained for reproducibility, not latest main.
+
+## P10.04c.2 verified publication — technical milestone complete
+Run 47570366531 (job 145831564734) succeeded at revision 0db86c906cad37dc9ed84287a972013cc7d04d2b. P10 playable generation 4ff1884bd28e1e6b92f1a7326cb2a13a0b8e78a3fdfc4b3e7d3db4d90f25a5d1; publication trial 840a89e5385cfe51016305678cb80ac4bae8b9a7496353a5c7d8ad94664db6bb. Same exact P0 A/B identities as integration run. Each variant has 194 files, A 170407248 bytes, B 170410128 bytes; total 340817376 bytes. Both copied executable native smokes, all three layout/stress sizes per variant, P10 terrain/HUD markers and launcher complete file/mode/hash verification passed. No error lines or reported environment fallback. Cache: $TOWER_BUILD_CACHE/p10-playable. Existing P8/P9 and normal game remain unchanged.
+
+### Consolidated visual review checkpoint
+P10 technical work is complete, not production-art approval. Review the full 76-model batch in Asset Studio v0.32 when convenient; optionally use the consolidated playable A/B launcher, not separate tests for each model. Open timber is only a provisional preference, no A/B selection or active gameplay integration. Current main may have moved ahead of the deliberately pinned gameplay revision. Physical graphics, actual Steam Deck performance, visual polish and selection remain unverified. Next art pass should be driven by bulk visual feedback or an explicitly approved new direction, not another round of minor unreviewed refinements. No automatic merges, no required individual tests.
