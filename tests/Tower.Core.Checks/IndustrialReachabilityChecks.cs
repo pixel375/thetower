@@ -76,6 +76,44 @@ internal static class IndustrialReachabilityChecks
         Order(workshop,"make-plank");
         long stone=Build("stone-processing-plant",new(6,6));
         Order(stone,"process-stone");
+        // Preview a legal optional transport network without spending or
+        // changing the earned settlement. Roads are hypothetical only.
+        string transportBefore=settlement.Fingerprint();
+        SettlementTile[] route=[new(7,6),new(7,5),new(7,4),new(7,3),new(6,3),new(6,4),
+            new(8,6),new(9,6),new(9,5),new(10,5),new(11,5),new(12,5),new(13,5),new(13,4),
+            new(7,6),new(1,1)];
+        var transport=OptionalTransport.Inspect(settlement,route);
+        Require(transport.Valid && transport.Roads.Count==15 &&
+            transport.HeadquartersConnectedRoads.Count==14,"legal branched network and duplicate tile deduplication");
+        Require(transport.Facilities.Single(x=>x.FacilityId==workshop).Connected &&
+            transport.Facilities.Single(x=>x.FacilityId==stone).Connected &&
+            transport.Facilities.Single(x=>x.FacilityId==settlement.BuildingAt(new(13,3))!.Id).Connected,
+            "orthogonal HQ road connection reaches eligible industrial facilities");
+        Require(!transport.Facilities.Single(x=>x.FacilityId==settlement.BuildingAt(new(4,3))!.Id).Connected &&
+            transport.Facilities.All(x=>x.FacilityId!=settlement.BuildingAt(new(5,4))!.Id),
+            "unconnected extraction and ineligible warehouse distinguished");
+        var severed=OptionalTransport.Inspect(settlement,route.Where(t=>t!=new SettlementTile(13,4) && t!=new SettlementTile(13,5)));
+        Require(!severed.Facilities.Single(x=>x.FacilityId==settlement.BuildingAt(new(13,3))!.Id).Connected,
+            "removing connecting road removes hypothetical connection");
+        var diagonal=OptionalTransport.Inspect(settlement,new SettlementTile[]{new(7,6),new(6,5)});
+        Require(!diagonal.Valid && diagonal.Issues.Single().Status==PlacementResult.Occupied &&
+            diagonal.HeadquartersConnectedRoads.Count==0,"occupied road plan fails closed");
+        var invalid=OptionalTransport.Inspect(settlement,new SettlementTile[]{
+            new(7,7),new(3,3),new(1,5),new(0,15),new(-1,0),new(int.MaxValue,0)});
+        Require(!invalid.Valid && invalid.Issues.Select(x=>x.Status).ToHashSet().SetEquals(new[]{
+            PlacementResult.Occupied,PlacementResult.ProtectedDeposit,PlacementResult.NeedsClearing,
+            PlacementResult.Unsuitable,PlacementResult.Unowned,PlacementResult.OutsidePreview}),
+            "HQ deposit vegetation rock unowned and outside rejected");
+        var diagonalOnly=OptionalTransport.Inspect(settlement,new SettlementTile[]{new(6,9)});
+        Require(diagonalOnly.Valid && diagonalOnly.HeadquartersConnectedRoads.Count==0,
+            "diagonal HQ touch not connected");
+        var reversed=OptionalTransport.Inspect(settlement,route.Reverse());
+        Require(transport.Roads.SequenceEqual(reversed.Roads) &&
+            transport.HeadquartersConnectedRoads.SequenceEqual(reversed.HeadquartersConnectedRoads) &&
+            transport.Facilities.SequenceEqual(reversed.Facilities),"order-independent topology");
+        Require(settlement.Fingerprint()==transportBefore,"transport inspection never changes inventory or work");
+        Console.WriteLine("TOWER_M05_TRANSPORT_TOPOLOGY_OK");
+
         // Keep the intermediate producer working whenever there is room.
         Require(settlement.TrySetProductionMode(stone,ProductionMode.Continuous,0),"replenish processed stone");
         Build("copper-mine",new(4,12));
