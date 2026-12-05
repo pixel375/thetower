@@ -44,7 +44,26 @@ func _run() -> void:
 		if stationary.is_empty():
 			_fail("missing stationary structure "+filename)
 			return
+		# A merged mesh may have empty corners in its local AABB. Retain
+		# actual imported vertices so broad-phase overhangs can be resolved
+		# without expanding the allowed footprint or changing the model.
+		var vertices := {}
+		for mesh: MeshInstance3D in meshes:
+			var points := PackedVector3Array()
+			for surface in range(mesh.mesh.get_surface_count()):
+				var local_vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+				points.append_array(local_vertices)
+			if points.is_empty():
+				_fail("empty mesh "+filename)
+				return
+			for point in points:
+				if not point.is_finite():
+					_fail("nonfinite local vertex "+filename)
+					return
+			vertices[mesh]=points
+		var exact_checks := 0
 		player.play("Attack")
+		player.seek(0,true)
 		var rest := muzzle.global_position
 		var movement := 0.0
 		var clip := player.get_animation("Attack")
@@ -58,13 +77,23 @@ func _run() -> void:
 						_fail("stationary base moved "+filename)
 						return
 					var bounds: AABB=mesh.global_transform*mesh.get_aabb()
-					if bounds.position.x < -0.551 or bounds.end.x > 0.551 or bounds.position.z < -0.551 or bounds.end.z > 0.551 or bounds.position.y < -0.002 or bounds.end.y > 1.451:
-						_fail("imported animated envelope "+filename+" "+str(bounds))
+					if not bounds.position.is_finite() or not bounds.end.is_finite():
+						_fail("nonfinite imported bounds "+filename)
 						return
+					if bounds.position.x < -0.551 or bounds.end.x > 0.551 or bounds.position.z < -0.551 or bounds.end.z > 0.551 or bounds.position.y < -0.002 or bounds.end.y > 1.451:
+						exact_checks += 1
+						var transform: Transform3D = mesh.global_transform
+						var points: PackedVector3Array = vertices[mesh]
+						for v in points:
+							var point: Vector3 = transform*v
+							if not point.is_finite() or absf(point.x)>0.551 or absf(point.z)>0.551 or point.y < -0.002 or point.y > 1.451:
+								_fail("imported animated vertex envelope "+filename+" "+str(point))
+								return
 				aim.rotation.y=0.0
-		if movement < 0.025:
-			_fail("missing recoil motion "+filename)
+		if movement < 0.025 or muzzle.global_position.distance_to(rest) > 0.002:
+			_fail("missing recoil motion or seam "+filename)
 			return
+		print("P10_STARTER_EXACT_BOUNDS_CHECKS ",filename," count=",exact_checks)
 		print("P8_STARTER_IMPORTED ",filename," animated_muzzle_m=",movement," meshes=",meshes.size())
 		root.remove_child(model)
 		model.free()

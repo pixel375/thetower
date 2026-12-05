@@ -643,3 +643,6 @@ Separate revision-5 catalogs for 15 candidates: two starter variants, three comb
 
 - [ ] P10.02a validate 15 revision-5 combat/environment candidates.
 - [ ] P10.02b consolidated Studio delivery and scene-level terrain/UI follow-up.
+
+## P10.02a correction — native starter envelope
+Run 47473205606 failed on imported AABB overhang for a merged starter A aiming mesh (z=-0.589976 vs allowed -0.551). Both Blender candidates were generated and passed measured actual vertices, animated yaw radius .469774 and 0.93m x 0.93m resting footprint; A 2776 triangles / 11 merged meshes, B 2904 / 12 (previous 5452/37 and 5508/39). Six related reference workflows passed. Correct P10 starter native probe to cache imported surface vertices and, when transformed AABB exceeds the original limits, test every actual transformed vertex at the same 25 animation samples and eight yaw angles; reject any real overhang/nonfinite vertex or bounds, retain fixed-base transform and socket checks and verify recoil returns to rest. This uses the proven P8 family/unit broad-phase + exact fallback, not a larger permitted envelope. Native retest required before claiming a false positive or publication; 13 other models did not yet run. Preserve existing art and cache, no main changes.
