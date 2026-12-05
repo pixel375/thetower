@@ -632,7 +632,7 @@ Owner states current art is nowhere near production-ready; slight preference for
 
 - [x] P10.01 bulk P8 Asset Studio import and review navigation native validation.
 - [x] P10.02 coherent combat/foundation/environment batch (technical validation and Studio delivery).
-- [ ] P10.03 settlement and industrial art refinement batch.
+- [x] P10.03 settlement and industrial art refinement batch (technical validation and Studio delivery).
 - [ ] P10.04 consolidated UI/art review and eventual integration.
 
 ## P10.01 verified completion
@@ -660,10 +660,20 @@ Run 47482478561 and standard Studio 47482478539 passed. 53 pinned models, 15 mat
 23 revision-5 candidate models in separate catalogs: 6 civic/landmarks (four HQs, research and commander halls), 8 extraction/early processing facilities, 9 storage/processing/power facilities. Match P10 combat materials, reduce bevel subdivisions, preserve ground contact and existing structural top height with chamfered sloped foundations rather than an enlarged ornamental slab. Add roof ridges, facade lintels and window separation, landmark-specific details, headframe braces, machinery housings, vents, structural supports and functional visual cues. Each model retains its existing footprint, sockets and exact clip contract (three storage models remain static), editable Blender source and five previews; native probes unchanged. Explicit max 6500 triangles / 60 mesh objects per candidate, not a measured FPS claim. Separate P10 catalogs with dependency-keyed reuse; no changes to P8 art, gameplay lighting or main. Narrow combat workflow trigger to its own four model directories; changing it may cause one cached revalidation. After native green, P10.03b adds all 23 to Studio with P8 comparison; P10.04 terrain/path and UI presentation remains separate. Art remains provisional; no intermediate owner approval needed.
 
 - [x] P10.03a validate all 23 settlement models.
-- [ ] P10.03b consolidated Studio delivery with matched P8 models.
+- [x] P10.03b consolidated Studio delivery with matched P8 models.
 
 ## P10.03a verified completion
 Run 47485832976 passed all 23 models and all three cache-reuse checks; cached combat regression 47485832888 also passed. No errors in settlement job log. Geometry 596–1936 triangles, 9–24 mesh objects per model, below the configured budgets; no real graphical FPS measurement. Published exact generations: p10-landmark-catalog 54257af32030e2e67226278e09748464c9f2e5f669c0a591d5b270016489e4ea; p10-industry-catalog aa11ee823cbc078dfded3d99a4224e9312f9f055d3a2f49f88d802a488b5aae0; p10-power-catalog 0b7426b45bd746f44294f5ea1734da159191fbcafcbfd416bb457d549790ff07.
 
 ## P10.03b — consolidated Studio v0.32
 Extend the pinned P10 batch from 15 to all 38 candidates, in the same asset ID order as P8 (starter, combat, environment, civic, industry, power, units). All 76 P8/P10 models remain available with exact generation/hash checks, matched prior comparisons and starter A/B mode. Batch navigation includes the 23 new settlement entries, with native smoke checking full roster, duplicates, category boundaries, all clips and comparisons. P10 remains all-or-nothing; if any required catalog is missing or corrupt the existing P8 batch and other catalogs remain available. No new individual owner approval gate; P10.04 terrain/path and HUD presentation follows green Studio verification. No main, lighting, existing gameplay or saved-data changes. Art not production approved.
+
+## P10.03b verified completion
+Run 47487488624 passed all 76 pinned models and 38 matched comparisons; all nine related workflows also passed. Studio v0.32 is technically ready. No production art approval.
+
+## P10.04a — continuous terrain and route presentation
+Isolated review on the known-good P9 combined gameplay pin 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd, not current main or player saves. Replace 27x19 expedition ground box with one vertex-colored mesh of identical extents and top, use restrained deterministic world-space greens; replace disjoint route boxes with one indexed mesh of the exact union of original 1.35m-wide rectangles at original .06m top, exposed side faces only, blended earth edges and subtle center variation. No overlapping top planes or internal box walls. Add subtle world-coordinate color variation to settlement biome surfaces without changing territory sampling, ownership tint, grid or placement. Use built-in material/vertex colors, no shader or renderer change, no lighting changes. Visual meshes have no collision or simulation authority. Native audit checks exact union area, committed top-triangle area and centroid coverage, indexed counts and finite vertex heights, bounded geometry; synthetic straight/L/overlap cases and original ground bounds. Full P8/P9 smoke and 3 layout resolutions for A/B retained. This intentionally isolates terrain changes using earlier P8/P9 art; P10 model integration and UI compaction are separate upcoming passes. No actual graphical quality or FPS confirmation yet. No manual test requested until consolidated review.
+
+- [ ] P10.04a validate terrain/path surfaces with native smoke and geometry audit.
+- [ ] P10.04b expedition HUD density/readability.
+- [ ] P10.04c consolidated P10 models + terrain/HUD review.
