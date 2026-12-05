@@ -8,6 +8,10 @@ var active_p8 := false
 var p8_status := "P8 batch not installed"
 var p8_previous: Button
 var p8_next: Button
+var p10_start := -1
+var p10_rows: Array = []
+var active_p10 := false
+var p10_status := "P10 batch not installed"
 const MODEL_DIR = "user://models"
 const REPORT_DIR = "user://reports"
 const MAX_GLB_BYTES = 32 * 1024 * 1024
@@ -157,7 +161,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.30")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.31")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -181,8 +185,8 @@ func _ready() -> void:
 	_button(left,"Refresh models",_refresh_files)
 	var batch_nav := HBoxContainer.new()
 	left.add_child(batch_nav)
-	p8_previous = _button(batch_nav,"P8 previous",func(): _step_p8(-1))
-	p8_next = _button(batch_nav,"P8 next",func(): _step_p8(1))
+	p8_previous = _button(batch_nav,"Batch previous",func(): _step_p8(-1))
+	p8_next = _button(batch_nav,"Batch next",func(): _step_p8(1))
 	search_box = LineEdit.new()
 	search_box.placeholder_text = "Filter asset families"
 	left.add_child(search_box)
@@ -378,6 +382,7 @@ func _refresh_files() -> void:
 	_read_collectible_catalog()
 	_read_projectile_catalog()
 	_read_p8_batch()
+	_read_p10_batch()
 	var dir := DirAccess.open(MODEL_DIR)
 	if dir != null:
 		var files := dir.get_files()
@@ -388,7 +393,9 @@ func _refresh_files() -> void:
 				source.add_item("Local · " + filename)
 	source.select(0)
 	if not OS.get_cmdline_user_args().has("--studio-smoke"):
-		if p8_start > 0:
+		if p10_start > 0:
+			source.select(p10_start)
+		elif p8_start > 0:
 			source.select(p8_start)
 		elif mixed_index > 0:
 			source.select(mixed_index)
@@ -411,15 +418,39 @@ func _read_p8_batch() -> void:
 		source.add_item(row["title"])
 	p8_status = "P8 batch: %d provisional models" % p8_rows.size()
 
-func _step_p8(direction: int) -> void:
-	if p8_start <= 0:
+func _read_p10_batch() -> void:
+	p10_start = -1
+	p10_rows = P8Batch.load_p10_batch()
+	p10_status = "P10 batch unavailable or invalid"
+	if p10_rows.is_empty():
 		return
-	var offset := source.selected-p8_start
-	if not active_p8:
-		offset = 0 if direction > 0 else p8_rows.size()-1
+	p10_start = source.item_count
+	for row in p10_rows:
+		local_paths.append(row["path"])
+		source.add_item(row["title"])
+	p10_status = "P10 batch: %d provisional models" % p10_rows.size()
+
+func _p10_previous_index() -> int:
+	if not active_p10 or p8_start <= 0:
+		return -1
+	var id: String = p10_rows[source.selected-p10_start]["id"]
+	for i in range(p8_rows.size()):
+		if p8_rows[i]["id"] == id:
+			return p8_start+i
+	return -1
+
+func _step_p8(direction: int) -> void:
+	var use_p10 := active_p10 or (not active_p8 and p10_start>0)
+	var start := p10_start if use_p10 else p8_start
+	var rows: Array = p10_rows if use_p10 else p8_rows
+	if start <= 0 or rows.is_empty():
+		return
+	var offset := source.selected-start
+	if offset<0 or offset>=rows.size():
+		offset = 0 if direction > 0 else rows.size()-1
 	else:
-		offset = posmod(offset+direction,p8_rows.size())
-	source.select(p8_start+offset)
+		offset = posmod(offset+direction,rows.size())
+	source.select(start+offset)
 	_rebuild()
 
 func _is_legacy_concept(filename: String) -> bool:
@@ -1699,8 +1730,12 @@ func _rebuild() -> void:
 	var now_p8 := p8_start>0 and source.selected>=p8_start and source.selected<p8_start+p8_rows.size()
 	var p8_pair := now_p8 and source.selected<p8_start+2
 	active_p8 = now_p8
-	p8_previous.disabled = p8_start<=0
-	p8_next.disabled = p8_start<=0
+	active_p10 = p10_start>0 and source.selected>=p10_start and source.selected<p10_start+p10_rows.size()
+	var p10_pair := active_p10 and source.selected<p10_start+2
+	var p10_prior := _p10_previous_index()
+	var p10_compare := active_p10 and (p10_pair or p10_prior>0)
+	p8_previous.disabled = p8_start<=0 and p10_start<=0
+	p8_next.disabled = p8_start<=0 and p10_start<=0
 	var now_reference := _is_reference()
 	var now_extraction := _is_extraction()
 	var now_landmark := _is_landmark()
@@ -1745,17 +1780,18 @@ func _rebuild() -> void:
 	active_combat = now_combat
 	active_civic = now_civic
 	active_landmark = now_landmark
-	compare_previous.visible = active_reference
-	compare_previous.disabled = not active_reference or previous_reference_paths.size() != 2
+	compare_previous.visible = active_reference or p10_pair
+	compare_previous.text = "Compare with P8 revision" if p10_pair else "Compare with original V1"
+	compare_previous.disabled = p10_prior<=0 if p10_pair else (not active_reference or previous_reference_paths.size() != 2)
 	if compare_previous.disabled:
 		compare_previous.set_pressed_no_signal(false)
 	time = 0.0
 	error_text = ""
-	pane_b.visible = comparison.button_pressed and (p8_pair or active_reference or active_extraction or active_landmark or active_evolution or (not imported and stress.selected == 0))
+	pane_b.visible = comparison.button_pressed and (p10_compare or p8_pair or active_reference or active_extraction or active_landmark or active_evolution or (not imported and stress.selected == 0))
 	view_b.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if pane_b.visible else SubViewport.UPDATE_DISABLED
 	for opt in [family,style,technology,lod,stress,compare_style]:
 		opt.disabled = imported
-	comparison.disabled = not p8_pair and not active_reference and not active_extraction and not active_landmark and not active_evolution and (imported or stress.selected != 0)
+	comparison.disabled = not p10_compare and not p8_pair and not active_reference and not active_extraction and not active_landmark and not active_evolution and (imported or stress.selected != 0)
 	compare_style.disabled = imported or not pane_b.visible
 	_clear(view_a)
 	_clear(view_b)
@@ -1765,7 +1801,17 @@ func _rebuild() -> void:
 			view_a.root.add_child(model)
 			_collect(view_a,model)
 		caption_a.text = source.get_item_text(source.selected)
-		if p8_pair and pane_b.visible:
+		if p10_compare and pane_b.visible:
+			var other := p10_prior
+			if p10_pair and (not compare_previous.button_pressed or p10_prior<=0):
+				other = p10_start+(1 if source.selected==p10_start else 0)
+			if other>0:
+				var second := _load_glb(local_paths[other-1])
+				if second != null:
+					view_b.root.add_child(second)
+					_collect(view_b,second)
+				caption_b.text = source.get_item_text(other)
+		elif p8_pair and pane_b.visible:
 			var other := p8_start + (1 if source.selected==p8_start else 0)
 			var second := _load_glb(local_paths[other-1])
 			if second != null:
@@ -1830,7 +1876,7 @@ func _rebuild() -> void:
 	clip.disabled = active_extraction or not imported or clip.item_count <= 1
 	_update_actions()
 	_apply_clips()
-	if active_p8:
+	if active_p8 or active_p10:
 		_fit_model()
 	_update_cameras()
 	_update_info()
@@ -1899,12 +1945,12 @@ func _update_cameras() -> void:
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
 		var target := Vector3(0,0.65 if active_mixed else (0.13 if active_projectile else 0.23 if active_collectible else 0.30 if active_biome else 0.40 if active_infrastructure else 1.25 if active_civilization_hq else 0.64 if active_civilization else 0.72 if active_boss else 0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
-		if active_p8 and view.stats.bounds != null:
+		if (active_p8 or active_p10) and view.stats.bounds != null:
 			var bounds: AABB = view.stats.bounds
 			target = bounds.get_center()
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_p8 or active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_p10 or active_p8 or active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1926,7 +1972,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	if active_p8:
+	if active_p8 or active_p10:
 		_fit_model()
 		return
 	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic or active_boss or active_civilization_hq else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 6.5)))
@@ -1951,6 +1997,9 @@ func _fit_model() -> void:
 	if view_a.stats.bounds != null:
 		var bounds: AABB = view_a.stats.bounds
 		var scale := maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
+		if (active_p8 or active_p10) and pane_b.visible and view_b.stats.bounds != null:
+			var other: AABB = view_b.stats.bounds
+			scale = maxf(scale,maxf(other.size.x,maxf(other.size.y,other.size.z)))
 		if not imported and stress.selected > 0:
 			scale /= 3.0 if stress.selected == 1 else 5.5
 		_set_zoom(scale*1.9)
@@ -2130,7 +2179,7 @@ func _update_info() -> void:
 	if pane_b.visible:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
-	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status + "  |  " + evolution_status + "  |  " + civic_status + "  |  " + combat_status + "  |  " + playtest_status + "  |  " + p8_status)
+	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status + "  |  " + evolution_status + "  |  " + civic_status + "  |  " + combat_status + "  |  " + playtest_status + "  |  " + p8_status + "  |  " + p10_status)
 
 func _export_report() -> void:
 	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
@@ -2651,5 +2700,58 @@ func _smoke() -> void:
 			get_tree().quit(1)
 			return
 		print("STUDIO_P8_BATCH_OK count=38 starter_compare=2")
+	if "--studio-p10-smoke" in OS.get_cmdline_user_args():
+		if p10_start<=0 or p10_rows.size()!=15 or p8_start<=0:
+			push_error("P10/P8 batch unavailable")
+			get_tree().quit(1)
+			return
+		for i in range(p10_rows.size()):
+			comparison.set_pressed_no_signal(false)
+			compare_previous.set_pressed_no_signal(false)
+			source.select(p10_start+i)
+			_rebuild()
+			if not active_p10 or view_a.stats.meshes<1 or not error_text.is_empty():
+				push_error("P10 preview failed: "+str(p10_rows[i]["id"]))
+				get_tree().quit(1)
+				return
+			var clips: Array[String] = []
+			for player in view_a.players:
+				for anim in player.get_animation_list():
+					if anim!="RESET" and not clips.has(anim):
+						clips.append(anim)
+			var expected: Array = p10_rows[i]["clips"].duplicate()
+			expected.sort()
+			clips.sort()
+			if clips!=expected:
+				push_error("P10 clip roster mismatch: "+str(p10_rows[i]["id"]))
+				get_tree().quit(1)
+				return
+			comparison.set_pressed_no_signal(true)
+			compare_previous.set_pressed_no_signal(true)
+			_rebuild()
+			var prior := _p10_previous_index()
+			if prior<=0 or not pane_b.visible or view_b.stats.meshes<1 or not error_text.is_empty() or caption_b.text!=source.get_item_text(prior):
+				push_error("P10 matched prior comparison failed")
+				get_tree().quit(1)
+				return
+		source.select(p10_start)
+		compare_previous.set_pressed_no_signal(false)
+		comparison.set_pressed_no_signal(true)
+		_rebuild()
+		if not pane_b.visible or caption_b.text!=source.get_item_text(p10_start+1):
+			push_error("P10 starter A/B comparison failed")
+			get_tree().quit(1)
+			return
+		_step_p8(-1)
+		if source.selected!=p10_start+p10_rows.size()-1:
+			push_error("P10 navigation backward wrap failed")
+			get_tree().quit(1)
+			return
+		_step_p8(1)
+		if source.selected!=p10_start:
+			push_error("P10 navigation forward wrap failed")
+			get_tree().quit(1)
+			return
+		print("STUDIO_P10_BATCH_OK count=15 prior_compare=15 starter_compare=2")
 	print("ASSET_STUDIO_SMOKE_OK concepts=",checks)
 	get_tree().quit(0)

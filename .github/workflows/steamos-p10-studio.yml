@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify all 38 pinned models and bulk review navigation
+      - name: Verify all 53 pinned models and matched revision comparisons
         shell: bash
         run: |
           set -euo pipefail
@@ -34,7 +34,8 @@ jobs:
           export TOWER_BUILD_CACHE
           timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
-          timeout 180 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-p8-smoke 2>&1 | tee "$work/smoke.log"
+          timeout 180 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-smoke --studio-p8-smoke --studio-p10-smoke 2>&1 | tee "$work/smoke.log"
           grep -F 'ASSET_STUDIO_SMOKE_OK concepts=420' "$work/smoke.log"
           grep -F 'STUDIO_P8_BATCH_OK count=38 starter_compare=2' "$work/smoke.log"
+          grep -F 'STUDIO_P10_BATCH_OK count=15 prior_compare=15 starter_compare=2' "$work/smoke.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/smoke.log"; then exit 1; fi
