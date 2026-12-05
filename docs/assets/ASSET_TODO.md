@@ -561,7 +561,7 @@ Run 47397805029 passed, published generation 63ae048ba7b65465b674e90f322359eeaa3
 - [x] P9.03 complete inventory redesign.
 - [x] P9.04 construction and contextual management.
 - [x] P9.05 expedition HUD and results.
-- [ ] P9.06 responsive, input and localization checks.
+- [x] P9.06 automated responsive, focus and English extended-label checks; physical controller/localization review remains open.
 - [ ] P9.07 combined review and reversible handoff; P8 A/B owner decision still open.
 
 ## P9.01 verified completion
@@ -592,4 +592,13 @@ Run 47449151437 passed cumulative settlement/inventory/construction, expedition 
 ## P9.06a verified completion
 Run 47449651019 passed native full smoke and actual deferred layout audit at 1280x800, 1280x720 and 1680x1050. At 1280x800 settlement HUD 1104x126, dock 1248x56, inventory 1056x566, construction 450x566, inspector 410x566; battle top 1248x65, dock 1248x56, sidebar 294x592. At 1280x720 inventory height 486, sidebar 512. No measured overlap/out-of-bounds, inventory focus restoration and gamepad camera focus predicate passed. Physical input, rendering and other states remain unverified.
 
-- [ ] P9.06b all-pin, scroll, extended-label, terminal results bounds and modal focus stress at three resolutions; P9.07 next after green.
+- [x] P9.06b all-pin, scroll, extended-label, terminal results bounds and modal focus stress at three resolutions; P9.07 next after green.
+
+## P9.06b verified completion
+Run 47451935747 passed native full smoke and P9_LAYOUT_QA_OK / P9_LAYOUT_STRESS_OK at 1280x800, 1280x720 and 1680x1050; P9_RESPONSIVE_OK. All-pin overflow, scroll/focus, extended inspector label and actual withdrawal/result modal checks passed. Physical graphics, real controller input and translated locales remain unverified.
+
+## P9.07a — Combined native compatibility
+Pinned green gameplay main 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd. Preflight 70 cumulative P9 and five P8 source anchors (plus staging hook), exact immutable P8 trial, two environment models and 15 material icons. Run both starter alternatives against same main, full required packages, P8 generator/environment markers, P9 UI markers and three deferred layout/stress resolutions per variant. Keep standalone P8/P9 workflows, existing review cache, lighting, gameplay branch and player saves unchanged. P9.07b publishes separate combined review builds only after both variants pass; no default activation or starter selection. Physical visual/controller/performance review remains open.
+
+- [ ] P9.07a combined P8/P9 native smoke and layout stress for A/B.
+- [ ] P9.07b separate immutable combined playable handoff, after green P9.07a; owner review before default activation.

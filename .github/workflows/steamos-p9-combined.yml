@@ -1,0 +1,71 @@
+name: SteamOS P9 combined P8 art and HUD review smoke
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p9_ui/combined.py'
+      - '.github/workflows/steamos-p9-combined.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p9-combined
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 123e742ffb2639b1d4ac89dc8f5cdd6d78fd8dcd
+          path: ui-main
+          persist-credentials: false
+      - name: Verify combined art and UI at both starter variants
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/p9_ui/combined.py --cache "$TOWER_BUILD_CACHE" --checkout "$PWD/ui-main"
+          trial="$TOWER_BUILD_CACHE/p8-runtime-trial/generations/74011f2e8f4b0a8085761c75d3dece1e6ae91a9b3fcf8ee0b2673efc749a31ff"
+          work="$(mktemp -d "$RUNNER_TEMP/p9-combined.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          for choice in A B; do
+            export XDG_DATA_HOME="$work/$choice/data" XDG_CONFIG_HOME="$work/$choice/config" XDG_CACHE_HOME="$work/$choice/cache"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            export TOWER_P0_MODE=required TOWER_EXPANSION_MODE=required TOWER_P8_ISOLATED_TRIAL=1
+            export TOWER_HANDOFF_ROOT="$trial/p0-$choice"
+            case "$choice" in
+              A) generation=b8ce603a0a06abd01da95d2397cb969dcba9b1196a95db23bb4697d8a6408bec ;;
+              B) generation=2a07e688c84814cbedc8723090b659531cffa63b8eb0314928a2fc08722dd228 ;;
+            esac
+            log="$work/$choice/smoke.log"
+            bash ui-main/scripts/dev.sh playtest-smoke 2>&1 | tee "$log"
+            for marker in \
+              "P0_GAME_PACKAGE_OK generation=$generation models=33 icons=33 effects=8" \
+              'EXPANSION_GAME_PACKAGE_OK models=36 icons=36' \
+              'P8_GENERATOR_STATE_OK' 'P8_ENV_TRIAL_OK gate=1 borders=8' \
+              'P9_HUD_THEME_OK' 'P9_SETTLEMENT_DOCK_OK' \
+              'P9_INVENTORY_TILES_OK count=15 groups=4' \
+              'P9_CONSTRUCTION_INSPECTOR_OK categories=4' \
+              'P9_EXPEDITION_DOCK_OK' 'P9_EXPEDITION_RESULTS_GROUP_OK' \
+              'TOWER_BOOTSTRAP_SMOKE_OK' 'TOWER_STEAMOS_PLAYTEST_NATIVE_OK'; do
+              grep -F "$marker" "$log"
+            done
+            if grep -F 'P8_ENV_TRIAL_FAILED' "$log"; then exit 1; fi
+            binary="$PWD/ui-main/dist/linux/TheTower.x86_64"
+            for resolution in 1280x800 1280x720 1680x1050; do
+              layout="$work/$choice/layout-$resolution.log"
+              timeout 45s "$binary" --headless --quit-after 300 -- "--p9-layout-qa=$resolution" 2>&1 | tee "$layout"
+              grep -F "P9_LAYOUT_QA_OK $resolution" "$layout"
+              grep -F "P9_LAYOUT_STRESS_OK $resolution" "$layout"
+              if grep -F 'P8_ENV_TRIAL_FAILED' "$layout"; then exit 1; fi
+            done
+            echo "P9_COMBINED_VARIANT_OK $choice generation=$generation"
+          done
+          echo P9_COMBINED_BOTH_OK
