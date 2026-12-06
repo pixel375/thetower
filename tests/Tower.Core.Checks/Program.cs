@@ -619,14 +619,16 @@ Equal(false,territory.Owns(eastPlot),"territory original ledger immutable");
 Equal(true,eastPurchase.Ledger.Owns(eastPlot),"territory new ownership");
 Equal(territory.BiomeAtVertex(16,8),eastPurchase.Ledger.BiomeAtVertex(16,8),"biome ownership never changes blend");
 var westBiomePurchase=territory.Purchase(new(-1,0),2,0,10,true);
-Equal(TerritoryPurchaseStatus.Allowed,westBiomePurchase.Status,"biome west approach purchase unchanged");
+Equal((int)TerritoryPurchaseStatus.Allowed,(int)westBiomePurchase.Status,"biome west approach purchase unchanged");
 foreach(var climate in new[]{new SettlementTile(-1,-1),new SettlementTile(-1,1)})
 {
     var acquired=westBiomePurchase.Ledger.Purchase(climate,2,0,westBiomePurchase.GemsRemaining,true);
-    Equal(TerritoryPurchaseStatus.Allowed,acquired.Status,"corner biome existing adjacency and price preserved");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)acquired.Status,"corner biome existing adjacency and price preserved");
     var restoredClimate=TerritoryLedger.Restore(acquired.Ledger.Capture(),2,0);
-    Equal(acquired.Ledger.Reveal(climate),restoredClimate.Reveal(climate),"corner discovery stable across restore");
-    Equal(territory.BiomeAtPlot(climate),restoredClimate.BiomeAtPlot(climate),"corner climate stable across restore");
+    var acquiredClimateReveal=acquired.Ledger.Reveal(climate)??throw new InvalidOperationException("Purchased corner discovery missing.");
+    var restoredClimateReveal=restoredClimate.Reveal(climate)??throw new InvalidOperationException("Restored corner discovery missing.");
+    Equal(acquiredClimateReveal,restoredClimateReveal,"corner discovery stable across restore");
+    Equal((int)territory.BiomeAtPlot(climate),(int)restoredClimate.BiomeAtPlot(climate),"corner climate stable across restore");
     Equal(territory.BiomeAtVertex(climate.X*16+8,climate.Z*16+8),
         restoredClimate.BiomeAtVertex(climate.X*16+8,climate.Z*16+8),"corner blend independent of ownership");
 }
