@@ -1,0 +1,31 @@
+name: SteamOS mechanical Blender rig template library
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/rig_studio/mechanical_rigs/**'
+      - 'asset_pipeline/rig_studio/workspace/rig_contracts.json'
+      - '.github/workflows/steamos-rig-template-library.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-mechanical-rig-library
+  cancel-in-progress: false
+jobs:
+  templates:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and validate draft rig templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/rig_studio/mechanical_rigs/build_library.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/rs-mechanical-library.log"
+          grep -F 'RS_MECHANICAL_LIBRARY_READY' "$RUNNER_TEMP/rs-mechanical-library.log"

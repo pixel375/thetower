@@ -29,3 +29,15 @@ Exit 0 means required joint names, nearest skin-joint parents and clip names mat
 | piston | Idle, Work | Draft convention |
  
 Clip names intentionally use Idle/Move, not separate Walk/Run aliases, to match the existing Scout interface. Extra motion variants can be added explicitly later. Names/parentage for quadruped, biped, wheels and turret match existing presets; the other six are provisional design choices. Only Scout has an actual model witness in this pass. No Blender generators, rig binaries or animation templates are created or downloaded here. Next step: parameterized rig construction and reusable clip recipes using these contracts, with actual per-family fixtures.
+
+## RS-05b — Blender starter library
+The generator now creates ten editable rest-only armatures and rigid proxy test meshes from the contracts. All dimensions and fixed rest bone axes are provisional, not final hinge directions. For a real asset, remove QA_Proxy_DELETE_BEFORE_ART, fit rest pivots, choose local axes and bind the actual geometry. Prefer the owner Scout R2 source over the generic quadruped. Do not reuse proxies as game models or assume the draft is animation-ready.
+
+On SteamOS the workflow builds privately under $TOWER_BUILD_CACHE/rig-template-library/generations/<generation>/, with current.json selecting the last validated generation. No repository binary assets, no game or Studio installation. To generate a new individual scaled template into a previously nonexistent directory from the checkout:
+
+```bash
+source "$HOME/Applications/TowerToolchain/environment.sh"
+"$BLENDER_BIN" --background --factory-startup --disable-autoexec --python-exit-code 1 --python asset_pipeline/rig_studio/mechanical_rigs/generate.py -- --family turret --scale 2 --output /tmp/tower-turret-new
+````
+
+The exported GLB deliberately has no clips yet; the full RS-05a CLI is expected to report missing required clips. The separate library validator independently checks exported skin names, nearest joint hierarchy, finite inverse bind matrices, exact rigid weight sums and coverage of every bone. It does not test deformed animation, texture quality or actual model contact. Next: add reusable animation recipes on this foundation, then validate native playback.
