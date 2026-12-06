@@ -2613,6 +2613,8 @@ try
         Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(StarterCommander.Id,commanderPosition),"M06 free commander actual placement");
         var airPositions=routeAirPositions??new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)};
         int airIndex=0,next=0;
+        long campaignTicks=0;
+        int lowestBoundaryHealth=run.Health;
         bool air=run.Plan.Enemies.Values.Any(e=>e.Movement!=EnemyMovement.Ground);
         if(air && identity.Level==1)
         {
@@ -2636,6 +2638,12 @@ try
             Equal(true,run.StartWave(),"M06 candidate actual encounter start");
             long ticks=run.AdvanceHost(TimeSpan.FromSeconds(100));
             Equal(true,run.Phase!=ExpeditionPhase.Active,"M06 candidate encounter bounded");
+            campaignTicks+=ticks;
+            lowestBoundaryHealth=Math.Min(lowestBoundaryHealth,run.Health);
+            // This strategy never sells. All kill income remains attributable
+            // to live towers; every invested coin must reconcile exactly.
+            Equal((long)BattleTowerCatalog.PreviewStartingCoins+run.WaveCoinsEarned+run.Towers.Sum(t=>t.CoinsEarned),
+                (long)run.Coins+run.Towers.Sum(t=>(long)t.InvestedCoins),"M06 earned campaign coin conservation");
             owner.SyncExpeditionRewards();
             Equal(false,owner.SyncExpeditionRewards(),"M06 candidate receipt idempotent");
             Console.WriteLine($"TOWER_M06_CAMPAIGN level={identity.Level} tier={identity.Tier} encounter={encounter+1} ticks={ticks} hp={run.Health} coins={run.Coins} towers={run.Towers.Count} phase={run.Phase}");
@@ -2649,6 +2657,7 @@ try
         Equal(xp+run.BankedRewards.Xp+run.CompletionRewards.Xp,owner.Experience,"M06 exact earned XP");
         Equal(keys+identity.Tier,owner.Keys,"M06 exact earned keys");
         Equal(gems+identity.Tier+2,owner.Gems,"M06 exact earned gems");
+        Console.WriteLine($"TOWER_M06_EARNED_ECONOMY level={identity.Level} tier={identity.Tier} hq={run.Headquarters.HeadquartersLevel} ticks={campaignTicks} minBoundaryHp={lowestBoundaryHealth} maxHp={run.MaximumHealth} coins={run.Coins} invested={run.Towers.Sum(t=>(long)t.InvestedCoins)} killCoins={run.Towers.Sum(t=>t.CoinsEarned)} waveCoins={run.WaveCoinsEarned} gold={run.BankedRewards.Resources+run.CompletionRewards.Resources} xp={run.BankedRewards.Xp+run.CompletionRewards.Xp}");
         return run;
     }
     var m06L2Victory=WinM06(m06Independent,new(2,1),m06L2Positions);
@@ -4553,6 +4562,59 @@ try
     Equal(campaign.Fingerprint(),mixedSession.Fingerprint(),"mixed withdrawal restores same earned settlement");
 }
 finally {if(Directory.Exists(migrationDir)) Directory.Delete(migrationDir,true);}
+
+// M06.02 controlled balance matrix. These are disposable reducer runs,
+// not owned settlements: no grants, unlocks, save writes or issuance.
+// Use one common unupgraded HQ2 snapshot to isolate content differences
+// across tiers and levels, and deliberately hold the starting defense fixed.
+// Outcomes are observations, not assertions of a finalized difficulty curve.
+foreach(var entry in ExpeditionCatalog.Entries)
+{
+    var plan=entry.Plan??throw new InvalidOperationException("M06 balance plan missing");
+    var id=entry.Identity;
+    var hq=HeadquartersCombatSnapshot.Capture(2);
+    var allSpawns=plan.Encounters.SelectMany(w=>w.Spawns).Select(s=>plan.Enemies[s.EnemyId]).ToArray();
+    long maxKillCoins=allSpawns.Sum(e=>(long)hq.KillCoins(e.KillCoins));
+    int maxWaveSpawns=plan.Encounters.Max(w=>w.Spawns.Count);
+    Console.WriteLine($"TOWER_M06_PLAN_PRESSURE level={id.Level} tier={id.Tier} version={plan.ContentVersion} encounters={plan.Encounters.Count} enemies={allSpawns.Length} air={allSpawns.Count(e=>e.Movement!=EnemyMovement.Ground)} health={allSpawns.Sum(e=>(long)e.Health)} shields={allSpawns.Sum(e=>(long)e.Shield)} maxWaveSpawns={maxWaveSpawns} maxKillCoins={maxKillCoins} maxWaveCoins={plan.Encounters.Where(w=>!w.Final).Sum(w=>w.CompletionCoins)}");
+    var commander=id.Level==1?new BattlefieldPoint(4000,1500):new BattlefieldPoint(4500,9000);
+    var sites=id.Level==1
+        ?new BattlefieldPoint[]{new(2000,4500),new(6000,4500),new(6000,1500)}
+        :new BattlefieldPoint[]{new(2000,9000),new(4500,6500),new(7500,5500)};
+    foreach(string strategy in new[]{"undefended","commander-only","fixed-ground","fixed-mixed"})
+    {
+        var run=new ExpeditionRun(plan,selectedLoadout:new[]{BattleTowerCatalog.Starter.Id,BattleTowerCatalog.AntiAir.Id},
+            headquarters:hq,previewRewards:true,starterCommander:true);
+        if(strategy!="undefended")
+            Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(StarterCommander.Id,commander),"M06 balance commander");
+        if(strategy is "fixed-ground" or "fixed-mixed")
+            for(int i=0;i<sites.Length;i++)
+            {
+                string type=strategy=="fixed-mixed" && i==0?BattleTowerCatalog.AntiAir.Id:BattleTowerCatalog.Starter.Id;
+                Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(type,sites[i]),"M06 balance fixed defense");
+            }
+        long invested=run.Towers.Sum(t=>(long)t.InvestedCoins),totalTicks=0;
+        int minBoundaryHp=run.Health;
+        Equal((long)BattleTowerCatalog.PreviewStartingCoins,(long)run.Coins+invested,"M06 balance initial coin conservation");
+        while(!run.IsTerminal)
+        {
+            int before=run.CompletedEncounters;
+            Equal(true,run.StartWave(),"M06 balance start wave");
+            long ticks=run.AdvanceHost(TimeSpan.FromSeconds(100));
+            totalTicks+=ticks;
+            Equal(true,ticks>0 && run.Phase!=ExpeditionPhase.Active,"M06 balance bounded encounter");
+            Equal(before+(run.Phase==ExpeditionPhase.Failed?0:1),run.CompletedEncounters,"M06 balance encounter progression");
+            minBoundaryHp=Math.Min(minBoundaryHp,run.Health);
+            long killCoins=run.Towers.Sum(t=>t.CoinsEarned);
+            Equal((long)BattleTowerCatalog.PreviewStartingCoins+killCoins+run.WaveCoinsEarned,
+                (long)run.Coins+invested,"M06 balance fixed defense coin conservation");
+            Equal(true,killCoins<=maxKillCoins,"M06 balance kill income within authored bound");
+            Equal(invested,run.Towers.Sum(t=>(long)t.InvestedCoins),"M06 balance no hidden spending");
+        }
+        long earnedGold=run.BankedRewards.Resources+run.CompletionRewards.Resources;
+        Console.WriteLine($"TOWER_M06_BALANCE_MATRIX level={id.Level} tier={id.Tier} strategy={strategy} completed={run.CompletedEncounters} phase={run.Phase} ticks={totalTicks} hp={run.Health} minBoundaryHp={minBoundaryHp} maxHp={run.MaximumHealth} invested={invested} coins={run.Coins} killCoins={run.Towers.Sum(t=>t.CoinsEarned)} waveCoins={run.WaveCoinsEarned} kills={run.Towers.Sum(t=>t.Kills)} airKills={run.Towers.Where(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id).Sum(t=>t.Kills)} gold={earnedGold} xp={run.BankedRewards.Xp+run.CompletionRewards.Xp}");
+    }
+}
 
 // M04.03 balance observations: controlled fresh civilizations, no free
 // permanent grants, test damage or artificial material credits. These are

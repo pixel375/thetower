@@ -251,7 +251,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M06.01 — Expedition levels, five tiers and map variety
 
-- Status: NOT STARTED
+- Status: VERIFIED — scoped playable L1/L2 catalog, all ten earned tiers and exported restart/recovery; run 47621383988. Physical playtest, L2-specific forced termination and final balance carried forward.
 - Dependencies: M04
 - Primary decision IDs: B-04, B-05, M-01, M-02, M-03, M-09
 - Deliverable and acceptance evidence: HQ sole ordinary level gate plus tier victories, independent higher-level T1 interpretation, five tiers and fixed maps, meaningful short/long choices; specialized modes deferred.
@@ -259,7 +259,7 @@ The approved S-02 sequence is retained; these pass subdivisions and acceptance c
 
 #### M06.02 — Expanded towers, enemies and encounter content
 
-- Status: NOT STARTED
+- Status: IN PROGRESS — controlled baseline and earned economy accounting, then candidate content and balance; final thresholds remain owner-gated.
 - Dependencies: M03; M06.01
 - Primary decision IDs: M-06, M-07
 - Deliverable and acceptance evidence: Expand tower specializations, aerial/LOS/defense variety, predefined boss/ordinary spawns and resource-specific level/tier reward curves; validate all I/L/C requirements as well as M-04/05, no new modes or random wave promises.
