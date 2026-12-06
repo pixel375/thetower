@@ -5,6 +5,7 @@ import {inventory,profile,match} from './inventory.js'
 import scout from './scout.json'
 import {PoseSession} from './pose.js'
 import {resolveLegs,bakeGait} from './gait.js'
+import {auditPlayback} from './gait_audit.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {loadLibrary,saveLibrary,deriveProfile,editRoles} from './profile_library.js'
 const $=id=>document.getElementById(id),modelInput=$('model'),clip=$('clip'),time=$('time'),play=$('play')
@@ -35,10 +36,10 @@ const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
 let renderer=null,orbit=null,transform=null,pose=null,dragBefore=null,gaitClip=null
 function gaitButtons(){
   $('gait-apply').disabled=!!pose||!model||!info||!clips.some(c=>c.name==='Move')
-  $('gait-reset').disabled=!gaitClip
+  $('gait-reset').disabled=!!pose||!gaitClip
 }
 function clearGait(){
-  if(!gaitClip)return
+  if(!gaitClip||pose)return
   mixer?.stopAllAction();mixer?.uncacheClip(gaitClip);gaitClip=null
   clip.querySelector('option[value="gait"]')?.remove()
   $('gait-results').textContent='No gait preview baked.'
@@ -48,14 +49,16 @@ function applyGait(){
   if(pose||!model||!mixer||!info)return
   try{
     const source=clips.find(c=>c.name==='Move'),p=selectedProfile()
-    const rig=resolveLegs(info,actual,p),factor=Number($('gait-factor').value),lower=Number($('gait-lower').value)
+    const rig=resolveLegs(info,actual,p),factor=Number($('gait-factor').value),lower=Number($('gait-lower').value),bend=Number($('gait-bend').value)
     mixer.stopAllAction();playing=false;action=null;play.textContent='Play'
-    const result=bakeGait(model,source,rig,factor,lower)
+    const result=bakeGait(model,source,rig,factor,lower,bend)
+    let auditText=''
+    try{const a=auditPlayback(model,result.clip,rig,{samples:33,maxVertices:20000});auditText='\nSampled mesh min Y: '+(a.min[1]*1000).toFixed(2)+' mm\nReplay min knee: '+a.minBendDeg.toFixed(1)+'°\nLoop seam: '+a.maxLoopVertexDeltaMm.toFixed(2)+' mm';if(a.min[1]<-.003||a.minBendDeg<bend-1||a.maxLoopVertexDeltaMm>2)auditText+='\nWarning: preview quality checks need review.'}catch(e){auditText='\nMesh audit unavailable: '+String(e)}
     if(gaitClip)mixer.uncacheClip(gaitClip)
     gaitClip=result.clip
     if(!clip.querySelector('option[value="gait"]'))clip.add(new Option('Move (gait preview)','gait'))
     clip.value='gait';changeClip()
-    $('gait-results').textContent=result.stats.legs.map(l=>l.id+': '+l.baselineMm.toFixed(1)+' → '+l.achievedMm.toFixed(1)+' mm').join('\n')+'\nReach-limited samples: '+result.stats.clamps+' / '+(result.stats.samples*4)+'\nMinimum knee bend: '+(result.stats.minBend===null?'baseline':result.stats.minBend.toFixed(1)+'°')+'\nAnkle origin min Y: '+result.stats.minAnkleMm.toFixed(1)+' mm (not sole contact)'
+    $('gait-results').textContent=result.stats.legs.map(l=>l.id+': '+l.baselineMm.toFixed(1)+' → '+l.achievedMm.toFixed(1)+' mm (target '+l.requestedMm.toFixed(1)+')').join('\n')+'\nReach-limited samples: '+result.stats.clamps+' / '+(result.stats.samples*4)+'\nMinimum knee bend: '+(result.stats.minBend===null?'baseline':result.stats.minBend.toFixed(1)+'°')+'\nAnkle origin min Y: '+result.stats.minAnkleMm.toFixed(1)+' mm (not sole contact)'+'\nMax target miss: '+result.stats.maxTargetErrorMm.toFixed(2)+' mm'+auditText
     message('Temporary IK gait baked. Play or scrub the preview; no source changes.')
   }catch(e){if(gaitClip)clearGait();else{clip.value=String(clips.findIndex(c=>c.name==='Move'));changeClip()}message('Gait preview unavailable: '+String(e))}
   gaitButtons()
@@ -137,6 +140,7 @@ $('pose-undo').onclick=()=>{pose?.undo();zeroOffsets();joint();poseButtons()}
 $('pose-redo').onclick=()=>{pose?.redo();zeroOffsets();joint();poseButtons()}
 $('gait-factor').oninput=()=>{$('factor-value').textContent=Number($('gait-factor').value).toFixed(2)+'×'}
 $('gait-lower').oninput=()=>{$('lower-value').textContent=$('gait-lower').value+' mm'}
+$('gait-bend').oninput=()=>{$('bend-value').textContent=$('gait-bend').value+'°'}
 $('gait-apply').onclick=applyGait;$('gait-reset').onclick=clearGait
 profiles();poseButtons();if(saved.warning)message(saved.warning)
 let last=performance.now(),lastJoint=0
