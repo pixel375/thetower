@@ -61,10 +61,11 @@ def smoke(files):
         thread=threading.Thread(target=srv.serve_forever,daemon=True);thread.start()
         try:
             c=http.client.HTTPConnection("127.0.0.1",srv.server_port,timeout=10)
-            for path in ("/","/assets/manifest.json","/retarget/","/composer/","/LICENSE-MIT.MD"):
+            for path in ("/","/assets/manifest.json","/retarget/","/composer/","/LICENSE-MIT.MD","/tower/workspace.html"):
                 c.request("GET",path);r=c.getresponse();content=r.read()
                 assert r.status==200 and content and r.getheader("Content-Security-Policy")==CSP,(path,r.status)
                 if path=="/":assert b"The Tower Rig Studio - Create" in content
+                if path=="/tower/workspace.html":assert b"Custom workspace" in content
             for path in ("/../manifest.json","/%2e%2e/manifest.json","/not-present"):
                 c.request("GET",path);r=c.getresponse();r.read();assert r.status==404
             c.request("GET","/",headers={"Host":"untrusted.example"});r=c.getresponse();r.read();assert r.status==403

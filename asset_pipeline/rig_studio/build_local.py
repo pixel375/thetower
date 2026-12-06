@@ -47,6 +47,7 @@ def patch(src):
     s=cfg.read_text()
     s=exact(s,"host: true,","host: '127.0.0.1',")
     s=exact(s,"open: !is_code_sandbox","open: false")
+    s=exact(s,"main: resolve(__dirname, 'src/index.html'),","main: resolve(__dirname, 'src/index.html'),\n          tower: resolve(__dirname, 'src/tower/workspace.html'),")
     cfg.write_text(s)
     for path in ("src/create.html","src/index.html"):
         p=src/path;s=p.read_text()
@@ -56,7 +57,13 @@ def patch(src):
             s=exact(s,'alt="Mesh2Motion logo"','alt="Mesh2Motion (upstream foundation)"')
         else:
             s=exact(s,"Explore - Mesh2Motion","The Tower Rig Studio - Explore")
+        s=exact(s,"</body>",'<a href="/tower/workspace.html" style="position:fixed;right:12px;bottom:12px;z-index:1000;padding:8px;background:#213b44;color:white;border-radius:4px">Custom rig workspace</a></body>')
         p.write_text(s)
+    tower=src/"src"/"tower";tower.mkdir()
+    for file in sorted((HERE/"workspace").iterdir()):
+        require(file.is_file() and not file.is_symlink(),"Invalid workspace file")
+        shutil.copyfile(file,tower/file.name)
+    shutil.copyfile(HERE/"profiles"/"scout.json",tower/"scout.json")
     # Existing upstream logo retained deliberately; title and local entry identify derivative.
     # Full rebrand and external-link audit are later. Static localhost CSP blocks remote resources.
 def verify_generation(dest,key):
@@ -93,6 +100,8 @@ def main():
             npm_version=subprocess.check_output([npm,"--version"],env=env,text=True,timeout=20).strip()
             fingerprint={"schema":1,"upstream":PIN["commit"],"tree":PIN["tree"],"lock":lock,"node":nv,"npm":npm_version,
                          "scripts":{f:digest(HERE/f) for f in ("build_local.py","launch_local.py","prepare_upstream.py","mesh2motion_pin.json")}}
+            fingerprint["workspace"]=files(HERE/"workspace")
+            fingerprint["profile"]=digest(HERE/"profiles"/"scout.json")
             key=hashlib.sha256(canonical(fingerprint).encode()).hexdigest()
             dest=gens/key
             if dest.exists():
@@ -108,9 +117,12 @@ def main():
                 print("RS_NPM_CI_OK",nv,npm_version,flush=True)
                 subprocess.run([node,"node_modules/vitest/vitest.mjs","run","--maxWorkers=2"],cwd=src,env=env,check=True,timeout=240)
                 print("RS_UPSTREAM_UNIT_TESTS_OK",flush=True)
+                scout=cache/"p11-studio-catalog"/"generations"/"537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851"/"models"/"scout-r2.glb"
+                require(scout.is_file(),"Missing validated local Scout fixture")
+                subprocess.run([node,"src/tower/fixture.js",str(scout),"src/tower/scout.json"],cwd=src,env=env,check=True,timeout=30)
                 subprocess.run([node,"node_modules/vite/bin/vite.js","build"],cwd=src,env=env,check=True,timeout=240)
                 dist=src/"dist"
-                require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json")),"Missing build pages")
+                require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html")),"Missing build pages")
                 require("The Tower Rig Studio - Create" in (dist/"create.html").read_text(),"Brand patch absent")
                 for f in PIN["license_files"]:shutil.copyfile(src/f,dist/f)
                 (dist/"TOWER-LOCAL-NOTICE.txt").write_text("The Tower Rig Studio — local Mesh2Motion baseline. Upstream "+PIN["commit"]+". See LICENSE-MIT.MD and LICENSE-CC0.MD. Third-party sample assets have individual licenses/attributions; do not redistribute this exploratory bundle as a product. Custom rig editor not implemented yet.\n")

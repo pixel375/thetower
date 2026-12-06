@@ -5,6 +5,8 @@ on:
     paths:
       - 'asset_pipeline/rig_studio/build_local.py'
       - 'asset_pipeline/rig_studio/launch_local.py'
+      - 'asset_pipeline/rig_studio/workspace/**'
+      - 'asset_pipeline/rig_studio/profiles/**'
       - '.github/workflows/steamos-rig-studio-build.yml'
   workflow_dispatch:
 permissions:
