@@ -22,6 +22,10 @@ public static class ExpeditionCatalog
     public const string TierFourVersion="l1t4-candidate-v1";
     public const string TierFiveVersion="l1t5-candidate-v1";
     public const string LevelTwoVersion="l2t1-candidate-v1";
+    public const string LevelTwoTierTwoVersion="l2t2-candidate-v1";
+    public const string LevelTwoTierThreeVersion="l2t3-candidate-v1";
+    public const string LevelTwoTierFourVersion="l2t4-candidate-v1";
+    public const string LevelTwoTierFiveVersion="l2t5-candidate-v1";
 
     // Explicit authoring, not a random or auto-scaled live wave generator.
     // L1T3 extends the known starter battlefield with a third set.
@@ -104,12 +108,69 @@ public static class ExpeditionCatalog
         return new(route,enemies,encounters,contentVersion:LevelTwoVersion);
     }
 
+    // Rocky uplands use their own fixed schedule and stronger ground
+    // formations. Introduce aerial threats from T2 onward without altering
+    // the already-versioned ground-only L2T1 plan or its enemy definitions.
+    private static ExpeditionPlan ExtendLevelTwo(ExpeditionPlan previous,int tier)
+    {
+        if(tier is <2 or >5 || previous.OrdinaryWaveCount!=10*(tier-1))
+            throw new ArgumentException("Unexpected uplands extension.");
+        var enemies=tier==2?previous.Enemies.Values.Concat(new ExpeditionEnemyDefinition[]{
+            new("mini-guardian",150,190,35,KillCoins:16,Armor:2,Shield:18,MiniBoss:true),
+            new("winged-scout",18,350,3,KillCoins:4,Movement:EnemyMovement.Flying),
+            new("swift-flier",15,380,4,KillCoins:5,Movement:EnemyMovement.AdvancedFlying)
+        }):previous.Enemies.Values;
+        var encounters=previous.Encounters.Take(previous.Encounters.Count-1).ToList();
+        encounters.Add(new(false,new ScheduledEnemy[]{
+            new(0,"guard"),new(15,"scout"),new(30,"mini-guardian"),
+            new(45,"winged-scout"),new(60,"guard"),new(80,"swift-flier"),
+            new(100,"guard")},miniBoss:true,completionCoins:5));
+        for(int wave=10*(tier-1)+1;wave<=10*tier;wave++)
+        {
+            var spawns=new List<ScheduledEnemy>();
+            int groupSize=tier<=3?2:3;
+            for(int i=0;i<3+wave;i++)
+            {
+                int tick=(i/groupSize)*(tier<=3?22:19)+(i/(groupSize*4))*20;
+                string enemy=(i%12) switch
+                {
+                    0=>"winged-scout",
+                    1 when tier>=3=>"swift-flier",
+                    6 when tier>=4=>"winged-scout",
+                    9=>"swift-flier",
+                    2 or 3 or 5 or 8 or 10=>"guard",
+                    _=>"scout"
+                };
+                spawns.Add(new(tick,enemy));
+            }
+            encounters.Add(new(false,spawns,completionCoins:5));
+        }
+        encounters.Add(new(true,new ScheduledEnemy[]{
+            new(0,"guard"),new(0,"winged-scout"),new(18,"guard"),
+            new(35,"final-guardian"),new(50,"swift-flier"),new(65,"guard"),
+            new(80,"winged-scout"),new(100,"scout"),new(115,"guard")}));
+        string version=tier switch
+        {
+            2=>LevelTwoTierTwoVersion,
+            3=>LevelTwoTierThreeVersion,
+            4=>LevelTwoTierFourVersion,
+            5=>LevelTwoTierFiveVersion,
+            _=>throw new ArgumentOutOfRangeException(nameof(tier))
+        };
+        return new(previous.Route,enemies,encounters,previous.Obstacles,version);
+    }
+
     private static IReadOnlyList<ExpeditionCatalogEntry> Build()
     {
         var entries=new List<ExpeditionCatalogEntry>();
         var tierThree=TierThree();
         var tierFour=ExtendStarter(tierThree,4);
         var tierFive=ExtendStarter(tierFour,5);
+        var uplandsOne=LevelTwoTierOne();
+        var uplandsTwo=ExtendLevelTwo(uplandsOne,2);
+        var uplandsThree=ExtendLevelTwo(uplandsTwo,3);
+        var uplandsFour=ExtendLevelTwo(uplandsThree,4);
+        var uplandsFive=ExtendLevelTwo(uplandsFour,5);
         for(int level=1;level<=2;level++)
             for(int tier=1;tier<=TiersPerLevel;tier++)
             {
@@ -120,7 +181,11 @@ public static class ExpeditionCatalog
                     (1,3)=>tierThree,
                     (1,4)=>tierFour,
                     (1,5)=>tierFive,
-                    (2,1)=>LevelTwoTierOne(),
+                    (2,1)=>uplandsOne,
+                    (2,2)=>uplandsTwo,
+                    (2,3)=>uplandsThree,
+                    (2,4)=>uplandsFour,
+                    (2,5)=>uplandsFive,
                     _=>null
                 };
                 // Candidate HQ threshold, not finalized pacing.
