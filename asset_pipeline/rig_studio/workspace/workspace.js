@@ -7,6 +7,7 @@ import {PoseSession} from './pose.js'
 import {resolveLegs,bakeGait} from './gait.js'
 import {auditPlayback,scoutQuality} from './gait_audit.js'
 import {fitScoutGait} from './gait_fit.js'
+import {exportMoveCandidate,patchesForPreview} from './gait_export.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {loadLibrary,saveLibrary,deriveProfile,editRoles} from './profile_library.js'
 const $=id=>document.getElementById(id),modelInput=$('model'),clip=$('clip'),time=$('time'),play=$('play')
@@ -34,15 +35,16 @@ function newProfile(){try{const id='rig-'+Date.now().toString(36);showDraft(deri
 let info=null,model=null,helper=null,mixer=null,action=null,clips=[],playing=false,selected=null
 const actual=new Map(),scene=new THREE.Scene();scene.background=new THREE.Color(0x17212a)
 const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
-let renderer=null,orbit=null,transform=null,pose=null,dragBefore=null,gaitClip=null
+let renderer=null,orbit=null,transform=null,pose=null,dragBefore=null,gaitClip=null,sourceGlb=null,sourceName='',exportSpec=null
 function gaitButtons(){
   $('gait-apply').disabled=!!pose||!model||!info||!clips.some(c=>c.name==='Move')
   $('gait-reset').disabled=!!pose||!gaitClip
   $('gait-fit').disabled=$('gait-apply').disabled||selectedProfile().id!==builtinId
+  $('gait-export').disabled=!!pose||!sourceGlb||!exportSpec||!gaitClip||selectedProfile().id!==builtinId
 }
 function clearGait(){
   if(!gaitClip||pose)return
-  mixer?.stopAllAction();mixer?.uncacheClip(gaitClip);gaitClip=null
+  mixer?.stopAllAction();mixer?.uncacheClip(gaitClip);gaitClip=null;exportSpec=null
   clip.querySelector('option[value="gait"]')?.remove()
   $('gait-results').textContent='No gait preview baked.'
   clip.value=String(clips.findIndex(c=>c.name==='Move'));changeClip();gaitButtons()
@@ -59,7 +61,7 @@ function applyGait(fit=false){
     let auditText=fit?'\nFitted multiplier: '+fitted.factor.toFixed(3)+'× ('+fitted.trials.length+' trials)':''
     try{const a=fitted?.audit??auditPlayback(model,result.clip,rig,{samples:65,maxVertices:20000});auditText+='\nSampled mesh min Y: '+(a.min[1]*1000).toFixed(2)+' mm\nReplay min knee: '+a.minBendDeg.toFixed(1)+'°\nLoop seam: '+a.maxLoopVertexDeltaMm.toFixed(2)+' mm';if(p.id===builtinId){const quality=scoutQuality(a,bend);auditText+='\nScout envelope: '+(quality.bounds?'pass':'exceeded '+quality.overrunMm.toFixed(2)+' mm');if(!quality.pass)auditText+='\nWarning: preview quality checks need review.'}else if(a.min[1]<-.003||a.minBendDeg<bend-.25||a.maxLoopVertexDeltaMm>2)auditText+='\nWarning: preview quality checks need review.'}catch(e){auditText='\nMesh audit unavailable: '+String(e)}
     if(gaitClip)mixer.uncacheClip(gaitClip)
-    gaitClip=result.clip
+    gaitClip=result.clip;exportSpec=p.id===builtinId?{rig,lower,bend}:null
     if(!clip.querySelector('option[value="gait"]'))clip.add(new Option('Move (gait preview)','gait'))
     clip.value='gait';changeClip()
     $('gait-results').textContent=result.stats.legs.map(l=>l.id+': '+l.baselineMm.toFixed(1)+' → '+l.achievedMm.toFixed(1)+' mm (target '+l.requestedMm.toFixed(1)+')').join('\n')+'\nReach-limited samples: '+result.stats.clamps+' / '+(result.stats.samples*4)+'\nMinimum knee bend: '+(result.stats.minBend===null?'baseline':result.stats.minBend.toFixed(1)+'°')+'\nAnkle origin min Y: '+result.stats.minAnkleMm.toFixed(1)+' mm (not sole contact)'+'\nMax target miss: '+result.stats.maxTargetErrorMm.toFixed(2)+' mm'+auditText
@@ -68,6 +70,20 @@ function applyGait(fit=false){
   gaitButtons()
 }
 
+async function downloadGait(){
+  if(!sourceGlb||!gaitClip||!exportSpec||pose||selectedProfile().id!==builtinId)return
+  const spec=exportSpec,preview=gaitClip
+  try{
+    mixer.stopAllAction();playing=false;action=null
+    const a=auditPlayback(model,preview,spec.rig,{samples:129,maxVertices:20000})
+    if(!scoutQuality(a,spec.bend).pass)throw Error('Export blocked by 129-sample quality audit. Fit Scout bounds first.')
+    const buffer=exportMoveCandidate(sourceGlb,patchesForPreview(preview,spec.rig,actual,spec.lower))
+    const url=URL.createObjectURL(new Blob([buffer],{type:'model/gltf-binary'})),link=document.createElement('a')
+    link.href=url;link.download=sourceName.replace(/\.glb$/i,'')+'-gait-candidate.glb';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+    message('Candidate GLB prepared; original unchanged. Requires independent Godot and visual validation.')
+  }catch(e){message(String(e))}
+  finally{clip.value='gait';changeClip();gaitButtons()}
+}
 function poseButtons(){
   const enabled=!!pose&&actual.has(selected)
   for(const id of ['pose-apply','pose-reset-joint','pose-translate','pose-rotate'])$(id).disabled=!enabled
@@ -113,9 +129,9 @@ const byParent=new Map();for(const b of info.bones){const a=byParent.get(b.paren
 function add(parent,depth){for(const b of byParent.get(parent)??[]){const button=document.createElement('button');button.textContent=b.name+(result.roles.has(b.name)?' · '+result.roles.get(b.name):'');button.style.paddingLeft=(6+depth*11)+'px';button.setAttribute('aria-pressed',String(selected===b.index));button.onclick=()=>chooseJoint(b.index);panel.append(button);add(b.index,depth+1)}}add(null,0);if(!info.bones.length)panel.textContent='No skin joints.'}
 function joint(){const b=info?.bones.find(x=>x.index===selected);if(!b){$('joint').textContent='Select a bone in the hierarchy.';marker.visible=false;return}const node=actual.get(b.index);$('joint').textContent=b.name+'\nNode '+b.index+'\nRest: '+JSON.stringify(b.rest,null,2)+(node?'\nLocal XYZ: '+node.position.toArray().map(x=>x.toFixed(4)).join(', ')+'\nQuaternion: '+node.quaternion.toArray().map(x=>x.toFixed(3)).join(', '):'');marker.visible=!!node&&$('skeleton').checked}
 function fit(){if(!model||!orbit)return;model.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model);if(b.isEmpty())return;const c=b.getCenter(new THREE.Vector3()),s=Math.max(.02,b.getSize(new THREE.Vector3()).length());orbit.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(1,.8,1.2).normalize().multiplyScalar(s*1.8));camera.near=Math.max(.0001,s/500);camera.far=Math.max(50,s*100);camera.updateProjectionMatrix();orbit.update();marker.scale.setScalar(s*.9)}
-function cleanup(){exitPose(true);gaitClip=null;$('gait-results').textContent='No gait preview baked.';mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);mixer=null;action=null;playing=false;if(helper){scene.remove(helper);helper.dispose();helper=null}if(model){scene.remove(model);const mats=new Set(),geos=new Set(),tex=new Set();model.traverse(o=>{if(o.isMesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m)}});for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)tex.add(v);m.dispose()}for(const t of tex)t.dispose();for(const g of geos)g.dispose()}model=null;actual.clear();clips=[];selected=null;info=null;marker.visible=false;clip.replaceChildren(new Option('Rest pose','-1'));play.disabled=true;time.disabled=true;play.textContent='Play';time.value='0';$('clock').textContent='0.00 s';$('bones').replaceChildren();joint();poseButtons()}
+function cleanup(){exitPose(true);gaitClip=null;sourceGlb=null;sourceName='';exportSpec=null;$('gait-results').textContent='No gait preview baked.';mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);mixer=null;action=null;playing=false;if(helper){scene.remove(helper);helper.dispose();helper=null}if(model){scene.remove(model);const mats=new Set(),geos=new Set(),tex=new Set();model.traverse(o=>{if(o.isMesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m)}});for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)tex.add(v);m.dispose()}for(const t of tex)t.dispose();for(const g of geos)g.dispose()}model=null;actual.clear();clips=[];selected=null;info=null;marker.visible=false;clip.replaceChildren(new Option('Rest pose','-1'));play.disabled=true;time.disabled=true;play.textContent='Play';time.value='0';$('clock').textContent='0.00 s';$('bones').replaceChildren();joint();poseButtons()}
 function changeClip(){if(pose)return;mixer?.stopAllAction();action=null;playing=false;play.textContent='Play';const c=clip.value==='gait'?gaitClip:clips[Number(clip.value)];play.disabled=!c||!mixer;time.disabled=!c||!mixer;time.value='0';$('clock').textContent='0.00 s';if(c&&mixer){action=mixer.clipAction(c);action.reset().setLoop(THREE.LoopRepeat,Infinity).play();mixer.update(0);time.max=String(c.duration)}}
-async function load(file){modelInput.disabled=true;cleanup();$('status').textContent='Inspecting '+file.name+'…';try{if(file.size>32*1024*1024)throw Error('Maximum GLB size is 32 MiB.');const data=await file.arrayBuffer();info=inventory(data);$('summary').textContent=info.kind+' · '+info.bones.length+' joints · '+info.meshCount+' meshes · '+info.clips.length+' clips';hierarchy();if(!renderer){$('status').textContent='Metadata loaded. WebGL unavailable.';return}const gltf=await new GLTFLoader().parseAsync(data,'');model=gltf.scene;scene.add(model);model.traverse(o=>{if(o.isBone){const a=gltf.parser.associations.get(o);if(a&&typeof a.nodes==='number')actual.set(a.nodes,o)}if(o.isMesh)o.visible=$('mesh').checked});if(info.bones.length){helper=new THREE.SkeletonHelper(model);helper.material.depthTest=false;helper.material.depthWrite=false;helper.renderOrder=999;helper.visible=$('skeleton').checked;scene.add(helper)}clips=gltf.animations;mixer=new THREE.AnimationMixer(model);clips.forEach((c,i)=>clip.add(new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))));if(clips.length){const i=clips.findIndex(c=>c.name==='Idle');clip.value=String(i<0?0:i);changeClip()}fit();poseButtons();$('status').textContent='Loaded locally · '+actual.size+' mapped joint objects.'}catch(e){cleanup();$('summary').textContent='No model loaded.';$('match').textContent='Load a model to compare.';$('status').textContent=String(e)}finally{modelInput.disabled=false;modelInput.value=''}}
+async function load(file){modelInput.disabled=true;cleanup();$('status').textContent='Inspecting '+file.name+'…';try{if(file.size>32*1024*1024)throw Error('Maximum GLB size is 32 MiB.');const data=await file.arrayBuffer();info=inventory(data);sourceGlb=data;sourceName=file.name;$('summary').textContent=info.kind+' · '+info.bones.length+' joints · '+info.meshCount+' meshes · '+info.clips.length+' clips';hierarchy();if(!renderer){$('status').textContent='Metadata loaded. WebGL unavailable.';return}const gltf=await new GLTFLoader().parseAsync(data,'');model=gltf.scene;scene.add(model);model.traverse(o=>{if(o.isBone){const a=gltf.parser.associations.get(o);if(a&&typeof a.nodes==='number')actual.set(a.nodes,o)}if(o.isMesh)o.visible=$('mesh').checked});if(info.bones.length){helper=new THREE.SkeletonHelper(model);helper.material.depthTest=false;helper.material.depthWrite=false;helper.renderOrder=999;helper.visible=$('skeleton').checked;scene.add(helper)}clips=gltf.animations;mixer=new THREE.AnimationMixer(model);clips.forEach((c,i)=>clip.add(new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))));if(clips.length){const i=clips.findIndex(c=>c.name==='Idle');clip.value=String(i<0?0:i);changeClip()}fit();poseButtons();$('status').textContent='Loaded locally · '+actual.size+' mapped joint objects.'}catch(e){cleanup();$('summary').textContent='No model loaded.';$('match').textContent='Load a model to compare.';$('status').textContent=String(e)}finally{modelInput.disabled=false;modelInput.value=''}}
 modelInput.onchange=()=>{const f=modelInput.files?.[0];if(f)void load(f)}
 $('profile-file').onchange=async e=>{const input=e.target;try{const f=input.files?.[0];if(!f)return;if(f.size>128*1024)throw Error('Profile exceeds 128 KiB.');const p=profile(JSON.parse(await f.text()));if(library.some(x=>x.id===p.id))throw Error('Profile ID already exists.');persist([...library,p]);choose(p.id);message('Profile imported and saved locally.')}catch(e){$('status').textContent=String(e)}finally{input.value=''}}
 $('profiles').onchange=()=>{updateLibraryUI();hierarchy();gaitButtons()};clip.onchange=changeClip;play.onclick=()=>{if(action){playing=!playing;play.textContent=playing?'Pause':'Play'}};time.oninput=()=>{if(action&&mixer){playing=false;play.textContent='Play';action.time=Math.min(Number(time.value),Math.max(0,action.getClip().duration-.00001));mixer.update(0);$('clock').textContent=action.time.toFixed(2)+' s';joint()}}
@@ -145,7 +161,7 @@ $('pose-redo').onclick=()=>{pose?.redo();zeroOffsets();joint();poseButtons()}
 $('gait-factor').oninput=()=>{$('factor-value').textContent=Number($('gait-factor').value).toFixed(2)+'×'}
 $('gait-lower').oninput=()=>{$('lower-value').textContent=$('gait-lower').value+' mm'}
 $('gait-bend').oninput=()=>{$('bend-value').textContent=$('gait-bend').value+'°'}
-$('gait-apply').onclick=()=>applyGait(false);$('gait-fit').onclick=()=>applyGait(true);$('gait-reset').onclick=clearGait
+$('gait-apply').onclick=()=>applyGait(false);$('gait-fit').onclick=()=>applyGait(true);$('gait-reset').onclick=clearGait;$('gait-export').onclick=downloadGait
 profiles();poseButtons();if(saved.warning)message(saved.warning)
 let last=performance.now(),lastJoint=0
 function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;if(playing&&action&&mixer){mixer.update(dt*Number($('speed').value));time.value=String(action.time);$('clock').textContent=action.time.toFixed(2)+' s'}if(selected!==null&&marker.visible)actual.get(selected)?.getWorldPosition(marker.position);if(now-lastJoint>150&&selected!==null){joint();lastJoint=now}orbit?.update();renderer?.render(scene,camera)}

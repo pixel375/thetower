@@ -5,6 +5,7 @@ import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
 import {auditPlayback,scoutQuality} from './gait_audit.js'
 import {fitScoutGait} from './gait_fit.js'
+import {readGlb,encodeGlb,exportMoveCandidate,patchesForPreview} from './gait_export.js'
 const raw=readFileSync(process.argv[2]),array=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),info=inventory(array)
 const len=raw.readUInt32LE(12),json=JSON.parse(raw.subarray(20,20+len).toString())
 delete json.images;delete json.textures;delete json.materials;delete json.samplers
@@ -34,3 +35,22 @@ if(fitted.result.stats.legs.some(l=>l.achievedMm<=l.baselineMm))throw Error('Fit
 console.log('RS_GAIT_FIT_OK',JSON.stringify({factor:fitted.factor,stats:fitted.result.stats,audit:fitted.audit,trials:fitted.trials.map(t=>({factor:t.factor,quality:t.quality}))}))
 console.log('RS_GAIT_FIXTURE_OK',JSON.stringify(two.stats))
 console.log('RS_GAIT_DEFORMED_AUDIT',JSON.stringify({baseline,adjusted,checks}))
+
+const exported=exportMoveCandidate(array,patchesForPreview(fitted.result.clip,rig,actual,3))
+const src=readGlb(array),out=readGlb(exported)
+for(const key of ['nodes','skins','meshes','materials','images','textures','samplers'])if(JSON.stringify(src.json[key])!==JSON.stringify(out.json[key]))throw Error('Export modified '+key)
+if(JSON.stringify(src.json.animations.find(a=>a.name==='Idle'))!==JSON.stringify(out.json.animations.find(a=>a.name==='Idle')))throw Error('Idle modified')
+if(!Buffer.from(src.bin).equals(Buffer.from(out.bin.subarray(0,src.bin.length))))throw Error('Original binary bytes changed')
+const candidateJson=out.json
+delete candidateJson.images;delete candidateJson.textures;delete candidateJson.materials;delete candidateJson.samplers
+for(const mesh of candidateJson.meshes??[])for(const p of mesh.primitives)delete p.material
+const round=await new GLTFLoader().parseAsync(encodeGlb(candidateJson,out.bin),'')
+const roundActual=new Map()
+round.scene.traverse(o=>{if(o.isBone){const a=round.parser.associations.get(o);if(a&&typeof a.nodes==='number')roundActual.set(a.nodes,o)}})
+const roundRig=resolveLegs(info,roundActual,profile(JSON.parse(readFileSync(process.argv[3],'utf8'))))
+const candidate=round.animations.find(c=>c.name==='Move')
+if(!candidate||Math.abs(candidate.duration-move.duration)>.00001)throw Error('Move duration changed')
+const replay=auditPlayback(round.scene,candidate,roundRig,{samples:129})
+if(!scoutQuality(replay,10).pass)throw Error('Round-trip quality failure: '+JSON.stringify(replay))
+for(const key of ['min','max'])for(let i=0;i<3;i++)if(Math.abs(replay[key][i]-fitted.audit[key][i])>.0001)throw Error('Round-trip bounds differ')
+console.log('RS_GAIT_EXPORT_ROUNDTRIP_OK',JSON.stringify({bytes:exported.byteLength,originalBytes:array.byteLength,originalBinaryPreserved:true,idlePreserved:true,quality:scoutQuality(replay,10),audit:replay}))
