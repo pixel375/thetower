@@ -5,6 +5,8 @@ const P8Batch = preload("res://p8_batch.gd")
 const P11Catalog = preload("res://p11_catalog.gd")
 const RigCorrections = preload("res://rig_corrections.gd")
 const CandidateInbox = preload("res://candidate_inbox.gd")
+const CandidateSubmit = preload("res://candidate_submit.gd")
+var submit_dialog: CandidateSubmit
 var candidate_mode := false
 var candidate_toggle: Button
 var rig_correction_mode := false
@@ -174,7 +176,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.42")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.43")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -201,6 +203,14 @@ func _ready() -> void:
 	correction_toggle.visible = p11_mode
 	candidate_toggle = _button(left,"Candidate inbox",_toggle_candidate_inbox)
 	candidate_toggle.visible = p11_mode
+	var submit_button := _button(left,"Submit candidate…",_open_candidate_submission)
+	submit_button.visible = p11_mode
+	submit_dialog = CandidateSubmit.new()
+	add_child(submit_dialog)
+	submit_dialog.submitted.connect(func():
+		candidate_mode=true
+		rig_correction_mode=false
+		_refresh_files())
 	var batch_nav := HBoxContainer.new()
 	left.add_child(batch_nav)
 	p8_previous = _button(batch_nav,"Batch previous",func(): _step_p8(-1))
@@ -301,7 +311,9 @@ func _ready() -> void:
 		source.grab_focus()
 	else:
 		family.grab_focus()
-	if "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args() or "--studio-candidate-smoke" in OS.get_cmdline_user_args():
+	if "--studio-submit-smoke" in OS.get_cmdline_user_args():
+		call_deferred("_submit_smoke")
+	elif "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args() or "--studio-candidate-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_p11_smoke")
 	elif "--studio-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke")
@@ -388,6 +400,9 @@ func _toggle_rig_corrections() -> void:
 	rig_correction_mode = not rig_correction_mode
 	candidate_mode = false
 	_refresh_files()
+
+func _open_candidate_submission() -> void:
+	submit_dialog.popup_centered()
 
 func _toggle_candidate_inbox() -> void:
 	candidate_mode = not candidate_mode
@@ -1994,6 +2009,22 @@ func _rebuild_p11() -> void:
 	_fit_model()
 	_update_cameras()
 	_update_info()
+
+func _submit_smoke() -> void:
+	# Exercise actual dialog worker, without a real display/file picker.
+	submit_dialog.model_path=OS.get_environment("RS_SUBMIT_SMOKE_GLB")
+	submit_dialog.original_path=OS.get_environment("RS_SUBMIT_SMOKE_ORIGINAL")
+	submit_dialog.family.select(1)
+	submit_dialog._submit()
+	var deadline := Time.get_ticks_msec()+200000
+	while submit_dialog.worker!=null and Time.get_ticks_msec()<deadline:
+		await get_tree().create_timer(0.05).timeout
+	if submit_dialog.worker!=null or not candidate_mode or p11_rows.size()!=1:
+		push_error("Submission dialog failed: "+submit_dialog.message_label.text)
+		get_tree().quit(1)
+		return
+	print("RS_SUBMIT_DIALOG_OK count=1")
+	_p11_smoke()
 
 func _p11_smoke() -> void:
 	var expect := 4 if rig_correction_mode else OS.get_environment("P11_EXPECT_COUNT").to_int()

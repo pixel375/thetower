@@ -4,6 +4,8 @@ on:
     branches: [assets/development]
     paths:
       - 'asset_pipeline/rig_studio/candidate_intake.py'
+      - 'asset_pipeline/rig_studio/candidate_submit.py'
+      - 'asset_pipeline/viewer/candidate_submit.gd'
       - 'asset_pipeline/rig_studio/candidate_probe.gd'
       - 'asset_pipeline/viewer/candidate_inbox.gd'
       - 'asset_pipeline/viewer/studio.gd'
@@ -68,3 +70,9 @@ jobs:
           smoke 0
           grep -F "RS_INBOX_REJECTED model size" "$work/smoke.log"
           echo RS_INBOX_SMOKE_OK accepted=3 rejected=2 tamper_hidden=true idempotent=true bake_rates=30,60,120
+          export TOWER_BUILD_CACHE="$work/submit-cache"
+          mkdir -p "$TOWER_BUILD_CACHE"
+          RS_SUBMIT_SMOKE_GLB="$scout" P11_EXPECT_COUNT=1 timeout 210 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-submit-smoke 2>&1 | tee "$work/submit.log"
+          grep -F "RS_SUBMIT_DIALOG_OK count=1" "$work/submit.log"
+          grep -F "STUDIO_P11_OK count=1 legacy_hidden=true" "$work/submit.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' "$work/submit.log"; then exit 1; fi

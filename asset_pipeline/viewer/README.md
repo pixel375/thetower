@@ -108,3 +108,6 @@ After RS-07a passes and the launcher updates, select **Rig corrections** on the 
 
 ## v0.42 — Candidate inbox
 Select Candidate inbox on the left to review explicitly validated local GLBs. See docs/assets/CODEX_RIG_CONTRACTS.md for the intake command. Refresh models reloads validated entries; Back to P11 models restores existing catalog. No folder scanning or game activation. Inbox receipts and exact candidate bytes are checked on every refresh; an invalid index or file hides the batch rather than loading unverified data. Preview-only.
+
+## RS-07c — Desktop submission
+Asset Studio v0.43: Submit candidate → choose exported GLB → choose rig family → Validate and add. For a correction choose its original GLB too; bridge hashes it automatically. Use appropriate import bake rate (tested 2x Scout uses 60 FPS). Existing Node 24 must be on PATH or in the installed runner cache; no install attempted. Candidate inbox refreshes automatically after success. Browser remains read-only; save GLB from Rig Studio then select it in Asset Studio. No game integration or visual approval.
