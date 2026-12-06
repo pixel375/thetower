@@ -3,6 +3,7 @@ Separate private candidate generation, no game/Studio install.
 """
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -12,7 +13,7 @@ HERE=Path(__file__).resolve().parent
 def digest(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 def canonical(x):return json.dumps(x,sort_keys=True,indent=2)+"\n"
-def validate(cache,source,candidate,work,revision):
+def validate(cache,source,candidate,work,revision,pivot=None):
     godot=Path(os.environ["GODOT_STUDIO_BIN"]).resolve()
     version=subprocess.check_output([str(godot),"--version"],text=True,timeout=15).strip()
     require(version.startswith("4.7.2.stable"),"Unexpected native Godot version "+version)
@@ -29,13 +30,26 @@ def validate(cache,source,candidate,work,revision):
     home=project/"home";home.mkdir()
     env={"PATH":"/usr/bin:/bin","HOME":str(home),"XDG_DATA_HOME":str(home/"data"),"XDG_CONFIG_HOME":str(home/"config"),"XDG_CACHE_HOME":str(home/"cache"),"LANG":"C.UTF-8"}
     reports={}
-    for key,path in (("baseline",source),("candidate",candidate)):
+    inputs=[("baseline",source),("candidate",candidate)]
+    if pivot is not None:
+        require(pivot.is_file() and digest(pivot)!=digest(source) and digest(pivot)!=digest(candidate),"Missing/distinct pivot candidate")
+        inputs.append(("pivot",pivot))
+    for key,path in inputs:
         result=subprocess.run([str(godot),"--headless","--path",str(project),"--quit-after","600","--script","res://probe.gd"],env={**env,"P11_SCOUT_GLB":str(path)},capture_output=True,text=True,timeout=120)
         print(result.stdout,flush=True);print(result.stderr,flush=True)
         require(result.returncode==0 and "P11_ANIMATED_IMPORT_OK clips=2" in result.stdout and "SCRIPT ERROR" not in result.stderr,"Native import/clip validation failed "+key)
         lines=[line.removeprefix("RS_NATIVE_TRAVEL ") for line in result.stdout.splitlines() if line.startswith("RS_NATIVE_TRAVEL ")]
         require(len(lines)==1,"Native travel report missing")
         reports[key]=json.loads(lines[0])
+    pivot_receipt=None
+    if pivot is not None:
+        p=reports.pop("pivot")
+        require(p["samples"]==129 and set(p["travel_mm"])=={"FL","FR","RL","RR"},"Native pivot sample contract")
+        require(all(math.isfinite(v) and 0<v<1000 for v in p["travel_mm"].values()),"Native pivot travel invalid")
+        require(math.isfinite(p["min_bend_deg"]) and 0<=p["min_bend_deg"]<=180,"Native pivot bend invalid")
+        require(math.isfinite(p["ankle_seam_mm"]) and 0<=p["ankle_seam_mm"]<=.1,"Native pivot loop seam failure")
+        pivot_receipt={"sha256":digest(pivot),"bytes":pivot.stat().st_size,"report":p,"scope":"Textured import, two animated clips, finite poses, 13-bone hierarchy, sampled ankle loop seam; not visual or contact approval"}
+        print("RS_NATIVE_PIVOT_OK",json.dumps(pivot_receipt,sort_keys=True),flush=True)
     baseline=reports["baseline"];adjusted=reports["candidate"]
     for leg in ("FL","FR","RL","RR"):
         require(24<baseline["travel_mm"][leg]<34,"Unexpected baseline leg travel "+leg)
@@ -55,4 +69,4 @@ def validate(cache,source,candidate,work,revision):
         (batch/"manifest.json").write_text(canonical(data))
         os.rename(batch,dest)
     print("RS_NATIVE_CANDIDATE_READY",key,json.dumps(reports,sort_keys=True),flush=True)
-    return {"generation":key,"manifest_sha256":digest(dest/"manifest.json"),"candidate_sha256":data["candidate_sha256"]}
+    return {"generation":key,"manifest_sha256":digest(dest/"manifest.json"),"candidate_sha256":data["candidate_sha256"],"pivot_validation":pivot_receipt}

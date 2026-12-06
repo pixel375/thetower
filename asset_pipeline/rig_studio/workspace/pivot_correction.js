@@ -36,7 +36,7 @@ export function correctPivots(source,draft){
    const delta=pos(local).sub(pos(m))
    if(delta.length()>1e-7){
     check(!n.matrix,'Matrix-authored joint correction is not supported; use TRS GLB.')
-    check(!n.mesh&&n.skin===undefined,'Joint also owns a mesh.')
+    check(n.mesh===undefined&&n.skin===undefined&&n.camera===undefined,'Joint also owns a mesh, skin or camera.')
     n.translation=pos(local).toArray();offsets.set(i,delta.toArray())
    }
    m.copy(local)

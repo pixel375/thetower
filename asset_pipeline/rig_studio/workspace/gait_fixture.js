@@ -112,3 +112,6 @@ const correctedTemplate=fromGlb(corrected.bytes,'Corrected'),correctedWorld=worl
 for(const j of dragged.joints)if(new Vector3().setFromMatrixPosition(correctedWorld.get(j.id)).distanceTo(new Vector3().setFromMatrixPosition(draggedWorld.get(j.id)))>1e-5)throw Error('Corrected pivot mismatch')
 if(correctedScene.animations.map(c=>c.name).join(',')!==gltf.animations.map(c=>c.name).join(','))throw Error('Corrected clips missing')
 console.log('RS_PIVOT_CORRECTION_OK changed='+corrected.changed+' translated='+corrected.translated+' rest_mesh_drift_mm='+(maxRest*1000).toFixed(6)+' clips_preserved=true')
+
+// Native probe receives the complete textured correction, not the geometry-only Node copy.
+if(process.argv[5])writeFileSync(process.argv[5],new Uint8Array(corrected.bytes),{flag:'wx'})

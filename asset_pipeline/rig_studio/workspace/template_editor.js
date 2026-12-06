@@ -149,7 +149,7 @@ async function openModel(f,correction=false){
   $('clip-preview').replaceChildren(new Option('Rest pose','-1'),...gltf.animations.map((c,i)=>new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))))
   const idle=gltf.animations.findIndex(c=>c.name==='Idle');lastClip=gltf.animations.length?(idle<0?0:idle):-1
   $('ref-status').textContent=referenceName+' · '+info.kind+' · '+info.bones.length+' joints · '+gltf.animations.length+' clips · '+vertices+' vertices'+templateWarning
-  setMode(info.bones.length||gltf.animations.length?'preview':'edit');fit();message(info.bones.length||gltf.animations.length?'Original model loaded. Preview animations or edit a separate skeleton draft.':'Unrigged model loaded. Choose a starting rig or add joints.')
+  setMode(info.bones.length||gltf.animations.length?'preview':'edit');fit();message(info.bones.length||gltf.animations.length?'Original model loaded. Preview animations or edit a separate skeleton draft.':'Unrigged model loaded. Choose a starting rig or add joints.');return true
  }catch(e){if(candidate)disposeReference(candidate);message(String(e))}
  finally{loadingReference=false;input.disabled=false;input.value='';render()}
 }
@@ -159,8 +159,8 @@ $('apply-rig').onclick=async()=>{
  try{
   const result=correctPivots(sourceBytes,t())
   const name=referenceName.replace(/(?:-pivot-candidate)?\.glb$/i,'')+'-pivot-candidate.glb'
-  await openModel(new File([result.bytes],name,{type:'model/gltf-binary'}),true)
-  if(correctedBytes)message('Corrected candidate loaded. Preview animation and export GLB. Original file unchanged.')
+  const loaded=await openModel(new File([result.bytes],name,{type:'model/gltf-binary'}),true)
+  if(loaded&&correctedBytes)message('Corrected candidate loaded. Preview animation and export GLB. Original file unchanged.')
  }catch(e){message(String(e))}
 }
 $('save-corrected').onclick=()=>{
