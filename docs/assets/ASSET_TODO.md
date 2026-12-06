@@ -772,8 +772,9 @@ RS-00 run 47599246360 (job 145923401249) passed self-tests and actual R1/R2 inve
 - [x] RS-04c stable launcher and build identity (404 resolved by restart).
 - [x] RS-04d model-first UX and original animation playback.
 - [x] RS-04e integrated Scout gait controls and export.
-- [ ] RS-04f direct point dragging and simplified interface.
-- [ ] RS-04g mechanical skin binding/export.
+- [x] RS-04f direct point dragging and simplified interface (math/build validated).
+- [ ] RS-04g real browser acceptance for direct drag and Scout import.
+- [ ] RS-04h mechanical skin binding/export.
 - [ ] Owner visual review of Scout gait candidate.
 
 ## RS-01a verified and RS-01b local baseline build
@@ -829,3 +830,6 @@ Run 47610297895 (job 145958188657) passed 186 tests, RS_MODEL_FIRST_PLAYBACK_OK 
 
 ## RS-04e verified / RS-04f direct viewport editing and simplified UX
 Run 47610868759 (job 145960036911) passed 188 tests, RS_INTEGRATED_GAIT_OK export byte identity and discard, HTTP and native regressions; generation 0cd3e8c8136bc0ab204311d6c0fc54d6cc7b2caf568c2dc02ad43e0b5e0ee775, regression 47610868910 success. Owner feedback: too complicated, no drag/drop points. RS-04f prioritizes direct screen-plane drag of visible point in Rig mode (capture before OrbitControls, preserve other points including children, release one undo entry, Escape/cancel rollback), front/side/top/3D camera presets, GLB drop into viewport, short Rig/Animate switch, compact visible actions and collapses numeric fitting/point properties/hierarchy/JSON/advanced gait checks. Existing gait and named rig library retained. Three new math/history tests and actual Scout world-position fixture; actual pointer interaction and browser visuals still not verified. Direct drag edits the rest skeleton draft over original model; NOT skin binding or animation retarget, explicit notice. No new page or game changes. Next prioritize usable skin binding/export and browser acceptance rather than expanding settings. Pending run.
+
+## RS-04f verified / RS-04g actual browser acceptance gate
+Run 47611219489 (job 145961105234) passed 191 tests/29 files, RS_DIRECT_POINT_FIXTURE_OK and integrated gait/native regressions, HTTP; generation 9ea15346ffe1109d8efbb057c9d1c4a0afd1a8e7d8d39d9133834af6b4d58912 (1352 files), compatibility 47611219445 success. User usability feedback prioritizes simple direct point placement; no extra user-visible controls or binding changes until actual browser interaction assessed. RS-04g adds independent native Chromium CDP acceptance against exact immutable generation on a kernel-selected loopback port with sandbox enabled, temporary isolated profile and sanitized environment, no install or external upload. Checks real mouse drag on a simple root, undo/redo, Escape cancel, full actual Scout file chooser import/animation timeline, actual Scout point hit/drag/undo and return to Animate, no runtime exceptions. Uses known system browser only; if absent reports explicit RS_BROWSER_NOT_AVAILABLE and optional known Flatpak inventory, NOT a passed browser test. Existing browser profiles untouched. No published build changes. Browser acceptance pending; if unavailable owner must try direct drag in Desktop browser or authorize suitable headless runner setup. Then mechanical binding, preserving simple workflow; do not claim template placement binds skin. Existing Node warnings remain. No main/Asset Studio change.

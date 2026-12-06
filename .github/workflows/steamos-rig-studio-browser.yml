@@ -1,0 +1,39 @@
+name: SteamOS Rig Studio browser acceptance
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/rig_studio/browser_acceptance.py'
+      - 'asset_pipeline/rig_studio/browser_acceptance.js'
+      - '.github/workflows/steamos-rig-studio-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-rig-studio-browser
+  cancel-in-progress: false
+jobs:
+  browser:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.11.0'
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+      - name: Test exact published build in installed browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_dir="$(dirname "$(command -v node)")"
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export PATH="$node_dir:$PATH"
+          ulimit -c 0 || true
+          python3 asset_pipeline/rig_studio/browser_acceptance.py --cache "$TOWER_BUILD_CACHE" 2>&1 | tee "$RUNNER_TEMP/rs-browser-acceptance.log"
+          grep -E 'RS_BROWSER_ACCEPTANCE_OK|RS_BROWSER_NOT_AVAILABLE' "$RUNNER_TEMP/rs-browser-acceptance.log"
