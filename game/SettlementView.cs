@@ -164,6 +164,37 @@ public partial class SettlementView : Node3D
         if (enabled) camera.MakeCurrent();
     }
     public const string RoadBuildType="road";
+    public const string RegionalExtractionType="regional-extraction",RegionalManufacturingType="regional-manufacturing";
+    public static RegionalSpecialization? RegionalType(string type)=>type switch
+    {
+        RegionalExtractionType=>RegionalSpecialization.Extraction,
+        RegionalManufacturingType=>RegionalSpecialization.Manufacturing,
+        _=>null
+    };
+    private readonly Dictionary<SettlementTile,Node3D> regionalArt=new();
+    public int RenderedRegionalCenters=>regionalArt.Count;
+    public RegionalCenterProposal? SelectedRegionalCenter=>selected is SettlementTile tile && Session.HasRegionalCenter(tile)
+        ?Session.RegionalCenters.Single(c=>c.Tile==tile):null;
+    private void DrawRegionalCenter(RegionalCenterProposal center)
+    {
+        if(regionalArt.ContainsKey(center.Tile))return;
+        var root=new Node3D {Position=new Vector3(center.Tile.X+.5f,0,center.Tile.Z+.5f)};
+        AddChild(root);
+        regionalArt.Add(center.Tile,root);
+        var accent=center.Specialization==RegionalSpecialization.Extraction?new Color("#73b898"):new Color("#e5ad66");
+        Box(new(0,.10f,0),new(.94f,.20f,.94f),new Color("#384955"),root);
+        Box(new(0,.52f,0),new(.76f,.64f,.76f),new Color("#c3b49a"),root);
+        Box(new(0,.88f,0),new(.85f,.15f,.85f),accent,root);
+        Box(new(0,1.13f,0),new(.12f,.45f,.12f),accent,root);
+    }
+    public bool RemoveSelectedRegionalCenter(RegionalCenterProposal expected)
+    {
+        if(MovingBuildingId!=null || buildType!=null || SelectedRegionalCenter!=expected ||
+            !Session.TryRemoveRegionalCenter(expected.Tile))return false;
+        if(regionalArt.Remove(expected.Tile,out var node)){RemoveChild(node);node.QueueFree();}
+        InventoryChanged?.Invoke();InspectTile(expected.Tile);
+        return true;
+    }
     private readonly Dictionary<SettlementTile,MeshInstance3D> roadArt=new();
     public int RenderedRoads=>roadArt.Count;
     // Cosmetic only. Bound the scene cost independently of road count.
@@ -270,7 +301,9 @@ public partial class SettlementView : Node3D
         if (outline != null) outline.Visible = false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
-        ? (buildType==RoadBuildType?Session.CheckRoad(tile):Session.CheckBuild(buildType, tile)) : BuildResult.NoSelection;
+        ? (buildType==RoadBuildType?Session.CheckRoad(tile):
+            RegionalType(buildType) is RegionalSpecialization specialization?Session.CheckRegionalCenter(tile,specialization):
+            Session.CheckBuild(buildType, tile)) : BuildResult.NoSelection;
     public void SelectBuildType(string? type)
     {
         buildType = type;
@@ -280,9 +313,12 @@ public partial class SettlementView : Node3D
     public BuildResult BuildSelected()
     {
         if (selected is not SettlementTile tile || buildType == null) return BuildResult.NoSelection;
-        var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):Session.TryBuild(buildType, tile);
+        var specialization=RegionalType(buildType);
+        var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):
+            specialization is RegionalSpecialization kind?Session.TryBuildRegionalCenter(tile,kind):Session.TryBuild(buildType,tile);
         if (result != BuildResult.Allowed) return result;
         if(buildType==RoadBuildType){DrawRoad(tile);RefreshRoadVehicles();}
+        else if(specialization is RegionalSpecialization regional)DrawRegionalCenter(new(tile,regional));
         else DrawExtraction(Session.BuildingAt(tile)!);
         InventoryChanged?.Invoke();
         InspectTile(tile);
@@ -508,6 +544,7 @@ public partial class SettlementView : Node3D
         camera.Current = true;
         foreach(var building in Session.Buildings) DrawExtraction(building);
         foreach(var tile in Session.Roads)DrawRoad(tile);
+        foreach(var center in Session.RegionalCenters)DrawRegionalCenter(center);
         RefreshRoadVehicles();
         worldReticle=WorldReticle.Create(this);
         P0Art.Report();

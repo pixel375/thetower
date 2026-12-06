@@ -394,3 +394,10 @@ settlement.build_locked_card,{0} · HQ {1}
 settlement.build_unlock,Unlocks at HQ {0}
 settlement.recipe_unlock_header,Upcoming recipes:
 settlement.recipe_unlock_item,{0} (HQ {1})
+settlement.category_regional,Regional
+settlement.regional_extraction,Extraction center
+settlement.regional_manufacturing,Manufacturing center
+settlement.regional_remove,Remove center
+settlement.regional_remove_confirm,Remove this regional center? No materials are refunded.
+settlement.regional_stats,"Coverage: {0} tiles · Bonus: +{1}% · Matching facilities: {2}"
+settlement.regional_bonus,Regional bonus: +{0}%

@@ -346,6 +346,7 @@ public partial class Main : Control
         categoryChoice.AddItem(Tr("settlement.category_manufacturing"));
         categoryChoice.AddItem(Tr("settlement.category_power"));
         categoryChoice.AddItem(Tr("settlement.category_transport"));
+        categoryChoice.AddItem(Tr("settlement.category_regional"));
         buildColumn.AddChild(categoryChoice);
         var cards = new GridContainer { Columns = 2 };
         buildColumn.AddChild(cards);
@@ -360,6 +361,8 @@ public partial class Main : Control
         buildColumn.AddChild(build);
         string BuildingName(string id) => id switch
         {
+            SettlementView.RegionalExtractionType=>Tr("settlement.regional_extraction"),
+            SettlementView.RegionalManufacturingType=>Tr("settlement.regional_manufacturing"),
             "lumber" => Tr("settlement.build_lumber"),
             "quarry" => Tr("settlement.build_quarry"),
             "copper-mine" => Tr("settlement.build_copper"),
@@ -402,6 +405,24 @@ public partial class Main : Control
             if(pendingRoad is SettlementTile tile && center.Visible && removeRoad.Visible)
                 world.RemoveSelectedRoad(tile);
             pendingRoad=null;
+        };
+        var removeRegional=new Button {Text=Tr("settlement.regional_remove"),Visible=false};
+        column.AddChild(removeRegional);
+        var regionalDialog=new ConfirmationDialog {Title=Tr("settlement.regional_remove"),DialogText=Tr("settlement.regional_remove_confirm")};
+        AddChild(regionalDialog);
+        RegionalCenterProposal? pendingRegional=null;
+        removeRegional.Pressed+=()=>
+        {
+            if(!center.Visible || !removeRegional.Visible || world.SelectedBuildType!=null ||
+                world.MovingBuildingId!=null || session.ManagementLocked || world.SelectedRegionalCenter is not RegionalCenterProposal selectedCenter)return;
+            pendingRegional=selectedCenter;regionalDialog.PopupCentered();
+        };
+        regionalDialog.Canceled+=()=>pendingRegional=null;
+        regionalDialog.Confirmed+=()=>
+        {
+            if(pendingRegional is RegionalCenterProposal expected && center.Visible && removeRegional.Visible)
+                world.RemoveSelectedRegionalCenter(expected);
+            pendingRegional=null;
         };
         var recipeChoice=new OptionButton {Visible=false};
         column.AddChild(recipeChoice);
@@ -569,14 +590,20 @@ public partial class Main : Control
         var dialog = new ConfirmationDialog();
         AddChild(dialog);
         long? pendingDemolition = null;
+        System.Collections.Generic.IReadOnlyList<MaterialAmount> BuildCosts(string type)=>type==SettlementView.RoadBuildType?
+            SettlementSession.RoadCost: SettlementView.RegionalType(type)!=null?RegionalCommandPreview.ProposedCost: SettlementSession.Definition(type).Costs;
+        int BuildMinimum(string type)=>type==SettlementView.RoadBuildType?1: SettlementView.RegionalType(type)!=null?
+            RegionalCommandPreview.MinimumHeadquartersLevel:session.MinimumBuildingHeadquartersLevel(type);
+        string RegionalName(RegionalSpecialization kind)=>BuildingName(kind==RegionalSpecialization.Extraction?
+            SettlementView.RegionalExtractionType:SettlementView.RegionalManufacturingType);
         void RefreshBuild()
         {
             foreach (var pair in catalogButtons)
             {
-                var costs=pair.Key==SettlementView.RoadBuildType?SettlementSession.RoadCost:SettlementSession.Definition(pair.Key).Costs;
+                var costs=BuildCosts(pair.Key);
                 bool affordable = session.Inventory.TryBatch(costs, []) != null;
                 bool road=pair.Key==SettlementView.RoadBuildType;
-                int required=road?1:session.MinimumBuildingHeadquartersLevel(pair.Key);
+                int required=BuildMinimum(pair.Key);
                 bool locked=session.HeadquartersLevel<required;
                 string name=road?Tr("settlement.road").ToString():BuildingName(pair.Key);
                 string label=locked?string.Format(Tr("settlement.build_locked_card"),name,required):name;
@@ -589,13 +616,13 @@ public partial class Main : Control
             }
             if (world.SelectedBuildType is string type)
             {
-                var costs=type==SettlementView.RoadBuildType?SettlementSession.RoadCost:SettlementSession.Definition(type).Costs;
+                var costs=BuildCosts(type);
                 cost.Text = string.Format(Tr("settlement.owned_cost"), OwnedMaterialCost(costs));
             }
             else cost.Text = "";
             bool selectedLocked=world.SelectedBuildType is string selectedType &&
                 selectedType!=SettlementView.RoadBuildType &&
-                session.HeadquartersLevel<session.MinimumBuildingHeadquartersLevel(selectedType);
+                session.HeadquartersLevel<BuildMinimum(selectedType);
             var result = selectedLocked?BuildResult.HeadquartersUnlock:world.SelectedBuildResult;
             build.Disabled = result != BuildResult.Allowed;
             buildStatus.Text = result switch
@@ -608,7 +635,7 @@ public partial class Main : Control
                 BuildResult.PlayerLimit => Tr("settlement.build_player_limit"),
                 BuildResult.HeadquartersLimit => Tr("settlement.build_hq_limit"),
                 BuildResult.HeadquartersUnlock => string.Format(Tr("settlement.build_unlock"),
-                    session.MinimumBuildingHeadquartersLevel(world.SelectedBuildType!)),
+                    BuildMinimum(world.SelectedBuildType!)),
                 BuildResult.StartingAccess => Tr("settlement.reserve_start"),
                 BuildResult.InsufficientMaterials => Tr("settlement.build_unaffordable"),
                 _ => Tr("settlement.build_hint")
@@ -625,7 +652,7 @@ public partial class Main : Control
             _=>Tr("settlement.territory_unavailable")
         };
         bool TerritoryContext()=>world.SelectedTerritory is TerritoryPreview plot &&
-            world.MovingBuildingId==null && world.SelectedBuilding==null && !world.SelectedRoad &&
+            world.MovingBuildingId==null && world.SelectedBuilding==null && !world.SelectedRoad && world.SelectedRegionalCenter==null &&
             (!session.Territories.Owns(plot.Plot) || world.SelectedBuildType==null);
         void RefreshTerritory()
         {
@@ -716,6 +743,7 @@ public partial class Main : Control
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
             removeRoad.Visible=!moving && world.SelectedRoad && world.SelectedBuildType==null && !session.ManagementLocked;
+            removeRegional.Visible=!moving && world.SelectedRegionalCenter!=null && world.SelectedBuildType==null && !session.ManagementLocked;
             upgradeDetails.Text = "";
             RefreshTerritory();
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
@@ -827,6 +855,14 @@ public partial class Main : Control
             if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
             else if(world.SelectedRoad && world.SelectedTile is SettlementTile roadTile)
                 stats.Text=session.InspectTransport().HeadquartersConnectedRoads.Contains(roadTile)?Tr("settlement.road_connected"):Tr("settlement.road_disconnected");
+            else if(world.SelectedRegionalCenter is RegionalCenterProposal regional)
+            {
+                int covered=session.Buildings.Count(b=>
+                    RegionalCommandPreview.Covers(regional.Tile,b.Tile) &&
+                    (regional.Specialization==RegionalSpecialization.Extraction?SettlementSession.Definition(b.TypeId).IsExtraction:
+                        SettlementSession.Definition(b.TypeId).IsManufacturing));
+                stats.Text=string.Format(Tr("settlement.regional_stats"),RegionalCommandPreview.Radius,RegionalCommandPreview.BonusPercent,covered);
+            }
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
@@ -881,6 +917,8 @@ public partial class Main : Control
                     : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
                 if(def.IsExtraction && session.ExtractionTransportBonus(facility)>0)
                     stats.Text+="\n"+string.Format(Tr("settlement.extraction_road_bonus"),session.ExtractionTransportBonus(facility));
+                if(session.RegionalProductionBonus(facility)>0)
+                    stats.Text+="\n"+string.Format(Tr("settlement.regional_bonus"),session.RegionalProductionBonus(facility));
                 if(def.IsExtraction && session.DepositRichnessPercent(facility.DepositId)!=100)
                     stats.Text+="\n"+string.Format(Tr("settlement.extraction_richness"),session.DepositRichnessPercent(facility.DepositId));
                 if(def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
@@ -1121,6 +1159,15 @@ public partial class Main : Control
                 cards.AddChild(roadCard);
                 catalogButtons.Add(SettlementView.RoadBuildType,roadCard);
             }
+            if(category==5)
+                foreach(string type in new[]{SettlementView.RegionalExtractionType,SettlementView.RegionalManufacturingType})
+                {
+                    var card=new Button {Text=BuildingName(type),ToggleMode=true,
+                        CustomMinimumSize=new Vector2(160,48),SizeFlagsHorizontal=SizeFlags.ExpandFill,
+                        TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,Alignment=HorizontalAlignment.Left};
+                    card.Pressed+=()=>{world.SelectBuildType(type);RefreshBuild();};
+                    cards.AddChild(card);catalogButtons.Add(type,card);
+                }
             foreach (var def in SettlementSession.Definitions)
             {
                 int group = def.IsGenerator ? 3 : def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
@@ -1156,7 +1203,7 @@ public partial class Main : Control
         void OnTileSelected(SettlementTile _,PlacementResult result)
         {
             center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
-                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || world.SelectedRoad || TerritoryContext();
+                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || world.SelectedRoad || world.SelectedRegionalCenter!=null || TerritoryContext();
             clear.Disabled = !world.CanClearSelected;
             clear.Visible = world.CanClearSelected;
             manageRow.Visible = world.SelectedBuilding != null || world.MovingBuildingId != null;
@@ -1168,7 +1215,7 @@ public partial class Main : Control
                 "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
-                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?Tr("settlement.road"):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?Tr("settlement.road"):world.SelectedRegionalCenter is RegionalCenterProposal regional?RegionalName(regional.Specialization):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
             };
             resource.Text = world.SelectedResource switch
             {
@@ -1592,6 +1639,7 @@ public partial class Main : Control
             RefreshManagement();
             statistics.Hide();
             roadDialog.Hide();pendingRoad=null;
+            regionalDialog.Hide();pendingRegional=null;
             center.Visible = stockPanel.Visible = menuPanel.Visible = false;
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
@@ -2989,6 +3037,12 @@ public partial class Main : Control
                 unlockUiOk &= build.Disabled && buildStatus.Text.Contains("HQ 3");
                 world.SelectBuildType(null);
                 if(!unlockUiOk){GD.PushError("Staged catalog unlock UI smoke failed.");GetTree().Quit(1);return;}
+                categoryChoice.Select(5);PopulateCategory(5);
+                unlockUiOk &= catalogButtons.Count==2 && catalogButtons.Values.All(c=>c.Text.Contains("HQ 4"));
+                catalogButtons[SettlementView.RegionalExtractionType].EmitSignal(Button.SignalName.Pressed);
+                unlockUiOk &= build.Disabled && buildStatus.Text.Contains("HQ 4");
+                world.SelectBuildType(null);
+                if(!unlockUiOk){GD.PushError("Regional catalog HQ lock smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_STAGED_CATALOG_UI_OK");
 
                 // Reuse the earned-victory staged settlement instead of
@@ -3069,6 +3123,31 @@ public partial class Main : Control
                     RequireStagedUi(session.Inventory.Get("gears").Quantity==1 &&
                         session.CheckManufacturing(stagedFactory)==ManufacturingStatus.OrderComplete,"actual powered gear output");
                     GD.Print("TOWER_STAGED_RECIPE_UI_OK");
+                    RequireStagedUi(session.TrySetManufacturingOrder(stagedSmelter,"smelt-iron",ProductionMode.Continuous,0),"replenish regional construction iron");
+                    var regionalTile=new SettlementTile(6,3);
+                    for(int sec=0;sec<240 && session.CheckRegionalCenter(regionalTile,RegionalSpecialization.Extraction)!=BuildResult.Allowed;sec++)
+                        world.AdvanceIndustrialSecond();
+                    categoryChoice.Select(5);PopulateCategory(5);buildPanel.Visible=true;
+                    RequireStagedUi(catalogButtons.Values.All(c=>!c.Text.Contains("HQ 4")),"regional catalog unlocked");
+                    catalogButtons[SettlementView.RegionalExtractionType].EmitSignal(Button.SignalName.Pressed);
+                    world.InspectTile(regionalTile);
+                    RequireStagedUi(!build.Disabled && cost.Text.Contains("Iron ingot"),"regional construction ready");
+                    build.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==1,"paid regional build via catalog");
+                    world.SelectBuildType(null);world.InspectTile(regionalTile);
+                    RequireStagedUi(center.Visible && removeRegional.Visible && stats.Text.Contains("10%"),"regional coverage inspection");
+                    world.InspectTile(new(4,3));
+                    RequireStagedUi(stats.Text.Contains("Regional bonus: +10%"),"covered extraction UI");
+                    world.InspectTile(regionalTile);
+                    string regionalBefore=session.Fingerprint();
+                    removeRegional.EmitSignal(Button.SignalName.Pressed);
+                    regionalDialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);regionalDialog.Hide();
+                    regionalDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                    RequireStagedUi(session.Fingerprint()==regionalBefore,"canceled regional removal safe");
+                    removeRegional.EmitSignal(Button.SignalName.Pressed);
+                    regionalDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);regionalDialog.Hide();
+                    RequireStagedUi(!session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==0,"confirmed regional removal");
+                    GD.Print("TOWER_REGIONAL_CENTER_UI_OK");
                 }
                 catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
             }
