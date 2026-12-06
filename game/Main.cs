@@ -75,9 +75,10 @@ public partial class Main : Control
 
         MouseFilter = MouseFilterEnum.Ignore;
         // Ordinary new saves (including disposable persistence QA) use
-        // staged progression. The extensive prototype smoke fixture retains
-        // its original unrestricted catalog; loaded saves retain their policy.
-        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,specializedResources:!smoke);
+        // staged progression and the expanded v4 world. Keep the established
+        // default seed for this rollout. The historical smoke fixture remains
+        // unchanged; an existing save replaces this candidate before rendering.
+        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke);
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
@@ -1711,9 +1712,21 @@ public partial class Main : Control
             }
             try
             {
+                // All isolated process QA files are seeded by the current
+                // game entry. Assert policy survives normal restart, backup
+                // recovery and forced termination, not just in-memory smoke.
+                Require(session.Territories.PolicyVersion==TerritoryLedger.ExpandedWorldVersion &&
+                    session.Territories.Seed==1000 && session.Region.MaximumPlotCount==25 &&
+                    world.IsReady && world.RenderedGroundPlots==25 && world.RenderedBiomeSurfaces==25 &&
+                    world.RenderedDeposits==30 && world.RenderedOwnedPlots==1,
+                    "expanded world entry and restoration");
+                GD.Print("TOWER_PERSISTENCE_EXPANDED_WORLD_OK mode="+qaMode);
                 if(qaMode is "seed" or "crash-seed")
                 {
                     Require(!session.ManagementLocked && session.Experience==0 && session.StagedIndustrialUnlocks,"fresh staged settlement");
+                    Require(session.Gems==0 && session.Keys==0 && session.Territories.Plots.Count==24 &&
+                        session.Territories.Plots.All(p=>session.Territories.Reveal(p.Plot)==null),
+                        "fresh expanded world grants no resources or discoveries");
                     categoryChoice.Select(0);PopulateCategory(0);
                     Require(catalogButtons["copper-mine"].Text.Contains("HQ 2") &&
                         catalogButtons["copper-mine"].TooltipText.Contains("HQ 2"),"locked catalog indicator");
