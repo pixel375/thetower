@@ -33,3 +33,6 @@ Latest run includes `TOWER_M05_OUTER_WORLD_GENERATION_OK`, `TOWER_M05_TERRITORY_
 
 ## Owner review and next action
 The scoped M05 prototype is ready for review. Preserve every full-scope TODO; do not mark owner acceptance or enter M06 without explicit owner approval of this prototype and deferral of remaining content, balance and polish work. Recommend accepting the implemented foundation provisionally and moving into combat expansion after approval, with outstanding items retained for later passes. Alternatively, address a specifically identified missing M05 mechanic first. Physical Deck review should use the existing launcher and a fresh or separately backed-up civilization for the expanded world; existing saves remain v1-v3 if created under those policies. Do not delete existing saves to force a new map. Inspect camera and controller behavior, territory interactions, production/power and monitoring, save/reopen and responsiveness. Record actual issues rather than treating headless smoke as proof of physical usability. No system/graphics changes in this audit.
+
+## Owner decision
+Owner explicitly approved the M05 prototype foundation, asked to retain all outstanding improvements, and authorized M06. All full-scope gaps and physical acceptance remain open; this supersedes the pending owner gate above.
