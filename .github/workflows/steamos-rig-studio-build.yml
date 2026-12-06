@@ -7,6 +7,7 @@ on:
       - 'asset_pipeline/rig_studio/native_candidate.py'
       - 'asset_pipeline/rig_studio/native_probe.gd'
       - 'asset_pipeline/rig_studio/launch_local.py'
+      - 'asset_pipeline/rig_studio/start_latest.py'
       - 'asset_pipeline/rig_studio/workspace/**'
       - 'asset_pipeline/rig_studio/profiles/**'
       - '.github/workflows/steamos-rig-studio-build.yml'

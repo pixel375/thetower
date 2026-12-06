@@ -58,7 +58,7 @@ def patch(src):
             s=exact(s,'alt="Mesh2Motion logo"','alt="Mesh2Motion (upstream foundation)"')
         else:
             s=exact(s,"Explore - Mesh2Motion","The Tower Rig Studio - Explore")
-        s=exact(s,"</body>",'<a href="/tower/workspace.html" style="position:fixed;right:12px;bottom:12px;z-index:1000;padding:8px;background:#213b44;color:white;border-radius:4px">Custom rig workspace</a></body>')
+        s=exact(s,"</body>",'<nav style="position:fixed;right:12px;bottom:12px;z-index:1000;display:flex;gap:12px;padding:8px;background:#213b44;border-radius:4px"><a style="color:white" href="/tower/workspace.html">Custom rig workspace</a><a style="color:white" href="/tower/template.html">Skeleton templates</a></nav></body>')
         p.write_text(s)
     tower=src/"src"/"tower";tower.mkdir()
     for file in sorted((HERE/"workspace").iterdir()):
@@ -100,7 +100,7 @@ def main():
                  "NPM_CONFIG_UPDATE_NOTIFIER":"false"}
             npm_version=subprocess.check_output([npm,"--version"],env=env,text=True,timeout=20).strip()
             fingerprint={"schema":1,"upstream":PIN["commit"],"tree":PIN["tree"],"lock":lock,"node":nv,"npm":npm_version,
-                         "scripts":{f:digest(HERE/f) for f in ("build_local.py","launch_local.py","prepare_upstream.py","mesh2motion_pin.json","native_candidate.py","native_probe.gd")}}
+                         "scripts":{f:digest(HERE/f) for f in ("build_local.py","launch_local.py","prepare_upstream.py","mesh2motion_pin.json","native_candidate.py","native_probe.gd","start_latest.py")}}
             fingerprint["workspace"]=files(HERE/"workspace")
             fingerprint["profile"]=digest(HERE/"profiles"/"scout.json")
             key=hashlib.sha256(canonical(fingerprint).encode()).hexdigest()
@@ -128,6 +128,7 @@ def main():
                 dist=src/"dist"
                 require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html","tower/template.html")),"Missing build pages")
                 require("The Tower Rig Studio - Create" in (dist/"create.html").read_text(),"Brand patch absent")
+                (dist/"tower"/"build-info.json").write_text(canonical({"generation":key,"revision":a.revision,"pages":["/tower/workspace.html","/tower/template.html"]}))
                 for f in PIN["license_files"]:shutil.copyfile(src/f,dist/f)
                 (dist/"TOWER-LOCAL-NOTICE.txt").write_text("The Tower Rig Studio — local Mesh2Motion baseline. Upstream "+PIN["commit"]+". See LICENSE-MIT.MD and LICENSE-CC0.MD. Third-party sample assets have individual licenses/attributions; do not redistribute this exploratory bundle as a product. Custom workspace includes experimental pose and gait editing; candidate export remains preview-only.\n")
                 batch=work/"publication";batch.mkdir();os.rename(dist,batch/"dist")
@@ -144,5 +145,9 @@ def main():
             fd,temp=tempfile.mkstemp(prefix=".current-",dir=root)
             with os.fdopen(fd,"w") as f:f.write(canonical({"schema":1,"generation":key,"manifest_sha256":digest(dest/"manifest.json")}))
             os.replace(temp,root/"current.json")
+            fd,starter=tempfile.mkstemp(prefix=".start-",dir=root)
+            with os.fdopen(fd,"wb") as f:f.write((HERE/"start_latest.py").read_bytes())
+            os.replace(starter,root/"start.py")
+            subprocess.run(["/usr/bin/python3",str(root/"start.py"),"--check"],env=env,check=True,timeout=20)
     print("RS_LOCAL_BUILD_READY",key,"files="+str(len(manifest["files"])),flush=True)
 if __name__=="__main__":main()

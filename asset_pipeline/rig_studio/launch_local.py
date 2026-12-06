@@ -61,12 +61,13 @@ def smoke(files):
         thread=threading.Thread(target=srv.serve_forever,daemon=True);thread.start()
         try:
             c=http.client.HTTPConnection("127.0.0.1",srv.server_port,timeout=10)
-            for path in ("/","/assets/manifest.json","/retarget/","/composer/","/LICENSE-MIT.MD","/tower/workspace.html","/tower/template.html"):
+            for path in ("/","/assets/manifest.json","/retarget/","/composer/","/LICENSE-MIT.MD","/tower/workspace.html","/tower/template.html","/tower/build-info.json"):
                 c.request("GET",path);r=c.getresponse();content=r.read()
                 assert r.status==200 and content and r.getheader("Content-Security-Policy")==CSP,(path,r.status)
                 if path=="/":assert b"The Tower Rig Studio - Create" in content
                 if path=="/tower/workspace.html":assert b"Custom workspace" in content
                 if path=="/tower/template.html":assert b"Skeleton templates" in content
+                if path=="/tower/build-info.json":assert json.loads(content)["generation"]==json.loads((BASE/"manifest.json").read_text())["generation"]
             for path in ("/../manifest.json","/%2e%2e/manifest.json","/not-present"):
                 c.request("GET",path);r=c.getresponse();r.read();assert r.status==404
             c.request("GET","/",headers={"Host":"untrusted.example"});r=c.getresponse();r.read();assert r.status==403
@@ -79,8 +80,17 @@ def main():
     files=verified()
     if a.smoke:smoke(files);return
     if not 1024<=a.port<=65535:raise ValueError("Choose a nonprivileged port")
-    with server(files,a.port) as srv:
-        print(f"Open http://127.0.0.1:{srv.server_port}/ in your browser. Ctrl+C stops Rig Studio.",flush=True)
+    try:
+        srv=server(files,a.port)
+    except OSError as e:
+        raise SystemExit(f"Cannot bind 127.0.0.1:{a.port}: {e}. Stop the existing Rig Studio server with Ctrl+C or use --port 8766.") from e
+    with srv:
+        meta=json.loads((BASE/"manifest.json").read_text())
+        print("Running generation:",meta["generation"],"revision:",meta["revision"],flush=True)
+        print(f"Home: http://127.0.0.1:{srv.server_port}/",flush=True)
+        print(f"Skeleton templates: http://127.0.0.1:{srv.server_port}/tower/template.html",flush=True)
+        print(f"Build identity: http://127.0.0.1:{srv.server_port}/tower/build-info.json",flush=True)
+        print("Ctrl+C stops Rig Studio. Restart using start.py after a new build.",flush=True)
         try:srv.serve_forever()
         except KeyboardInterrupt:pass
 if __name__=="__main__":main()
