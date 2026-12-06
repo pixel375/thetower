@@ -3234,8 +3234,8 @@ public partial class Main : Control
                     world.SetWorldInteraction(true);
                     RequireStagedUi(fleetRestored,"recreated view restores electric fleet without mutation");
                     world.InspectTile(new(9,4));
-                    long solarId=session.BuildingAt(new(9,4))!.Id;
-                    RequireStagedUi(world.DemolishSelected(solarId) && world.RenderedRoadVehicles==1 &&
+                    long fleetSolarId=session.BuildingAt(new(9,4))!.Id;
+                    RequireStagedUi(world.DemolishSelected(fleetSolarId) && world.RenderedRoadVehicles==1 &&
                         world.RenderedRoadVehicleStyle==TransportVehicleStyle.IndustrialHauler,"demolish solar restores hauler");
                     world.InspectTile(fleetA);
                     RequireStagedUi(world.RemoveSelectedRoad(fleetA) && world.RenderedRoadVehicles==0,
