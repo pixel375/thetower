@@ -1,0 +1,476 @@
+{
+  "schema": 1,
+  "coordinate_system": {
+    "up": "+Y",
+    "forward": "-Z",
+    "units": "meters"
+  },
+  "clip_semantics": {
+    "Idle": "loop",
+    "Move": "loop",
+    "Work": "loop",
+    "Blocked": "loop",
+    "Attack": "one_shot",
+    "Death": "one_shot",
+    "Reload": "one_shot",
+    "Start": "one_shot",
+    "Stop": "one_shot",
+    "Extend": "one_shot",
+    "Retract": "one_shot"
+  },
+  "families": [
+    {
+      "id": "quadruped",
+      "name": "Mechanical quadruped",
+      "status": "scout_reference",
+      "joints": [
+        {
+          "name": "chassis",
+          "parent": null
+        },
+        {
+          "name": "front.L.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "front.L.knee",
+          "parent": "front.L.hip"
+        },
+        {
+          "name": "front.L.ankle",
+          "parent": "front.L.knee"
+        },
+        {
+          "name": "front.R.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "front.R.knee",
+          "parent": "front.R.hip"
+        },
+        {
+          "name": "front.R.ankle",
+          "parent": "front.R.knee"
+        },
+        {
+          "name": "rear.L.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "rear.L.knee",
+          "parent": "rear.L.hip"
+        },
+        {
+          "name": "rear.L.ankle",
+          "parent": "rear.L.knee"
+        },
+        {
+          "name": "rear.R.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "rear.R.knee",
+          "parent": "rear.R.hip"
+        },
+        {
+          "name": "rear.R.ankle",
+          "parent": "rear.R.knee"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Move"
+      ],
+      "optional_clips": [
+        "Attack",
+        "Death"
+      ],
+      "procedural_controls": [],
+      "notes": "Scout R2 names and topology; ankle is not a measured sole contact. New geometry requires refit and independent motion validation."
+    },
+    {
+      "id": "biped",
+      "name": "Mechanical biped",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "body",
+          "parent": null
+        },
+        {
+          "name": "head",
+          "parent": "body"
+        },
+        {
+          "name": "hip-L",
+          "parent": "body"
+        },
+        {
+          "name": "knee-L",
+          "parent": "hip-L"
+        },
+        {
+          "name": "ankle-L",
+          "parent": "knee-L"
+        },
+        {
+          "name": "shoulder-L",
+          "parent": "body"
+        },
+        {
+          "name": "elbow-L",
+          "parent": "shoulder-L"
+        },
+        {
+          "name": "hand-L",
+          "parent": "elbow-L"
+        },
+        {
+          "name": "hip-R",
+          "parent": "body"
+        },
+        {
+          "name": "knee-R",
+          "parent": "hip-R"
+        },
+        {
+          "name": "ankle-R",
+          "parent": "knee-R"
+        },
+        {
+          "name": "shoulder-R",
+          "parent": "body"
+        },
+        {
+          "name": "elbow-R",
+          "parent": "shoulder-R"
+        },
+        {
+          "name": "hand-R",
+          "parent": "elbow-R"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Move"
+      ],
+      "optional_clips": [
+        "Attack",
+        "Death"
+      ],
+      "procedural_controls": [],
+      "notes": "Matches current starting preset; no universal humanoid retarget guarantee."
+    },
+    {
+      "id": "multiped",
+      "name": "Six-legged machine",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "chassis",
+          "parent": null
+        },
+        {
+          "name": "front.L.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "front.L.knee",
+          "parent": "front.L.hip"
+        },
+        {
+          "name": "front.L.ankle",
+          "parent": "front.L.knee"
+        },
+        {
+          "name": "front.R.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "front.R.knee",
+          "parent": "front.R.hip"
+        },
+        {
+          "name": "front.R.ankle",
+          "parent": "front.R.knee"
+        },
+        {
+          "name": "middle.L.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "middle.L.knee",
+          "parent": "middle.L.hip"
+        },
+        {
+          "name": "middle.L.ankle",
+          "parent": "middle.L.knee"
+        },
+        {
+          "name": "middle.R.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "middle.R.knee",
+          "parent": "middle.R.hip"
+        },
+        {
+          "name": "middle.R.ankle",
+          "parent": "middle.R.knee"
+        },
+        {
+          "name": "rear.L.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "rear.L.knee",
+          "parent": "rear.L.hip"
+        },
+        {
+          "name": "rear.L.ankle",
+          "parent": "rear.L.knee"
+        },
+        {
+          "name": "rear.R.hip",
+          "parent": "chassis"
+        },
+        {
+          "name": "rear.R.knee",
+          "parent": "rear.R.hip"
+        },
+        {
+          "name": "rear.R.ankle",
+          "parent": "rear.R.knee"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Move"
+      ],
+      "optional_clips": [
+        "Attack",
+        "Death"
+      ],
+      "procedural_controls": [],
+      "notes": "Six-legged starting contract only; more legs require a named variant."
+    },
+    {
+      "id": "wheels",
+      "name": "Four-wheel chassis",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "chassis",
+          "parent": null
+        },
+        {
+          "name": "front-L-wheel",
+          "parent": "chassis"
+        },
+        {
+          "name": "front-R-wheel",
+          "parent": "chassis"
+        },
+        {
+          "name": "rear-L-wheel",
+          "parent": "chassis"
+        },
+        {
+          "name": "rear-R-wheel",
+          "parent": "chassis"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Move"
+      ],
+      "optional_clips": [
+        "Attack",
+        "Death"
+      ],
+      "procedural_controls": [
+        "wheel spin",
+        "steering (if authored as separate pivots)"
+      ],
+      "notes": "Matches existing simple preset. Avoid combining runtime wheel rotation with baked rotation on the same axes."
+    },
+    {
+      "id": "tracked",
+      "name": "Tracked machine (articulated modules)",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "chassis",
+          "parent": null
+        },
+        {
+          "name": "track.L",
+          "parent": "chassis"
+        },
+        {
+          "name": "track.R",
+          "parent": "chassis"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Move"
+      ],
+      "optional_clips": [
+        "Attack",
+        "Death"
+      ],
+      "procedural_controls": [
+        "track travel or UV scrolling"
+      ],
+      "notes": "Track links are not prescribed; shader-driven tracks may need a different variant."
+    },
+    {
+      "id": "flying",
+      "name": "Flying / hovering machine",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "chassis",
+          "parent": null
+        },
+        {
+          "name": "propulsion.L",
+          "parent": "chassis"
+        },
+        {
+          "name": "propulsion.R",
+          "parent": "chassis"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Move"
+      ],
+      "optional_clips": [
+        "Attack",
+        "Death"
+      ],
+      "procedural_controls": [
+        "flight trajectory",
+        "propulsion spin if applicable"
+      ],
+      "notes": "Twin-propulsion variant, not a universal flying skeleton."
+    },
+    {
+      "id": "turret",
+      "name": "Stationary base and turret",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "base",
+          "parent": null
+        },
+        {
+          "name": "aim_pivot",
+          "parent": "base"
+        },
+        {
+          "name": "recoil_slide",
+          "parent": "aim_pivot"
+        },
+        {
+          "name": "muzzle_01",
+          "parent": "recoil_slide"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Attack"
+      ],
+      "optional_clips": [
+        "Reload"
+      ],
+      "procedural_controls": [
+        "aim yaw",
+        "optional pitch via separately approved variant"
+      ],
+      "notes": "Base remains stationary; aim is runtime controlled, Attack is recoil rather than targeting. Muzzle is a nondeforming marker represented as a skin joint in this specific starting contract."
+    },
+    {
+      "id": "industrial",
+      "name": "Industrial work machine",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "base",
+          "parent": null
+        },
+        {
+          "name": "work_pivot",
+          "parent": "base"
+        },
+        {
+          "name": "tool",
+          "parent": "work_pivot"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Work"
+      ],
+      "optional_clips": [
+        "Blocked"
+      ],
+      "procedural_controls": [],
+      "notes": "Simple work-arm variant; machine-specific pivots and timing need authoring."
+    },
+    {
+      "id": "rotary",
+      "name": "Rotary machinery",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "base",
+          "parent": null
+        },
+        {
+          "name": "rotor",
+          "parent": "base"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Work"
+      ],
+      "optional_clips": [
+        "Start",
+        "Stop"
+      ],
+      "procedural_controls": [
+        "rotor spin if not baked"
+      ],
+      "notes": "Use either procedural spin or baked Work on the rotor, not both."
+    },
+    {
+      "id": "piston",
+      "name": "Piston machinery",
+      "status": "draft",
+      "joints": [
+        {
+          "name": "base",
+          "parent": null
+        },
+        {
+          "name": "piston_rod",
+          "parent": "base"
+        }
+      ],
+      "required_clips": [
+        "Idle",
+        "Work"
+      ],
+      "optional_clips": [
+        "Extend",
+        "Retract"
+      ],
+      "procedural_controls": [],
+      "notes": "Linear rod travel; no scaling to fake translation. Optional one-shot extensions are not required loops."
+    }
+  ]
+}

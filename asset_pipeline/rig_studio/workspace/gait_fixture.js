@@ -115,3 +115,11 @@ console.log('RS_PIVOT_CORRECTION_OK changed='+corrected.changed+' translated='+c
 
 // Native probe receives the complete textured correction, not the geometry-only Node copy.
 if(process.argv[5])writeFileSync(process.argv[5],new Uint8Array(corrected.bytes),{flag:'wx'})
+
+// Reuse the actual Scout as the reference witness for the new structural contract.
+const {validateContracts,checkGlbContract}=await import('./rig_contracts.js')
+const contracts=validateContracts(JSON.parse(readFileSync(new URL('./rig_contracts.json',import.meta.url),'utf8')))
+const scoutContract=contracts.families.find(f=>f.id==='quadruped')
+const contractResults=[array,corrected.bytes].map(b=>checkGlbContract(b,scoutContract))
+if(contractResults.some(r=>!r.pass||r.extra_joints.length))throw Error('Scout rig contract mismatch '+JSON.stringify(contractResults))
+console.log('RS_RIG_CONTRACT_OK families='+contracts.families.length+' scout_original_and_pivot=true')
