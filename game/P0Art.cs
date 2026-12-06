@@ -280,7 +280,7 @@ internal static class P0Art
                 var preview=AttachCore(parent,group,id,position,ScoutPreviewSize,ScoutPreviewSize,depth,yaw,expansion,emphasizeHeight,recessFoundation,candidate);
                 if(preview!=null)
                 {
-                    if(!scoutPreviewReported){scoutPreviewReported=true;GD.Print("P11_SCOUT_PLAYTEST_ATTACHED candidate=gait preview_only=true");}
+                    if(!scoutPreviewReported){scoutPreviewReported=true;GD.Print("P11_SCOUT_PLAYTEST_ATTACHED candidate=visual-gait preview_only=true");}
                     return preview;
                 }
                 // Invalid overlay must not remove the normal enemy artwork.
