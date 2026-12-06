@@ -2566,6 +2566,129 @@ try
     Equal(2,m06Legacy.HighestExpeditionVictory(1),"M06 migrated L1 progress");
     Equal(0,m06Legacy.HighestExpeditionVictory(2),"M06 migrated no higher progress");
     Console.WriteLine("TOWER_M06_LEVEL_TIER_PERSISTENCE_OK");
+    // An independent HQ2 settlement earns combat upgrades without winning
+    // any L1 expedition. L2T1 must be attainable without an L1 tier victory.
+    var m06Independent=new SettlementSession();
+    Equal((int)BuildResult.Allowed,(int)m06Independent.TryBuild("lumber",new(4,3)),"M06 independent lumber");
+    Equal((int)BuildResult.Allowed,(int)m06Independent.TryBuild("quarry",new(13,3)),"M06 independent quarry");
+    var m06Seed=m06Independent.BeginStarterExpedition()!;
+    for(int i=0;i<2;i++)
+    {
+        Equal(true,m06Seed.StartWave(),"M06 independent seed wave");
+        m06Seed.AdvanceHost(TimeSpan.FromSeconds(30));
+        Equal(true,m06Independent.SyncExpeditionRewards(),"M06 independent seed bank");
+    }
+    m06Seed.Withdraw();
+    Equal(true,m06Independent.FinishExpedition(),"M06 independent seed return");
+    for(int branch=0;branch<2;branch++)
+    {
+        m06Independent.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)m06Independent.TryResearchStarter(branch),"M06 paid independent starter research");
+    }
+    m06Independent.AdvanceOffline(30);
+    Equal((int)UpgradeResult.Allowed,(int)m06Independent.TryUpgradeHeadquarters(),"M06 paid independent HQ2");
+    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+    {
+        m06Independent.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)m06Independent.TryUpgradeCombat(attribute),"M06 paid independent HQ attribute");
+    }
+    Equal(0,m06Independent.HighestStarterVictory,"M06 no preceding level victory");
+    Equal((int)ExpeditionAccess.Allowed,(int)m06Independent.CheckExpeditionAccess(new ExpeditionIdentity(2,1)),"M06 independent earned HQ gate");
+    var m06L2Positions=new BattlefieldPoint[]{
+        new(2000,9000),new(4000,9000),new(4500,6500),new(7500,5500),
+        new(8000,2500),new(10000,2500),new(12000,5500),new(14500,5500),
+        new(17500,5500),new(17500,8500),new(19500,8500),new(22000,8500),
+        new(22000,11500),new(19500,11500),new(10000,5500),new(4500,12500),
+        new(2000,12500),new(7500,9000),new(14500,8500),new(17500,11500)
+    };
+    // All placement, coin spending and damage use the normal owned reducer.
+    // The route-specific position lists are test strategy, not gameplay AI.
+    ExpeditionRun WinM06(SettlementSession owner,ExpeditionIdentity identity,BattlefieldPoint[] positions)
+    {
+        long gold=owner.Inventory.Get("gold").Quantity,xp=owner.Experience,keys=owner.Keys,gems=owner.Gems;
+        int previous=owner.HighestExpeditionVictory(identity.Level);
+        var run=owner.BeginExpedition(identity)??throw new InvalidOperationException("M06 candidate entry refused.");
+        var commanderPosition=identity.Level==2?new BattlefieldPoint(4500,9000):new BattlefieldPoint(4000,1500);
+        Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(StarterCommander.Id,commanderPosition),"M06 free commander actual placement");
+        var airPositions=new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)};
+        int airIndex=0,next=0;
+        bool air=run.Plan.Enemies.Values.Any(e=>e.Movement!=EnemyMovement.Ground);
+        if(air)
+        {
+            Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airPositions[airIndex++]),"M06 first actual air defense");
+        }
+        while(!run.IsTerminal)
+        {
+            int encounter=run.EncounterIndex;
+            // Install additional air coverage before the denser third set,
+            // once early ordinary encounters have funded it.
+            if(air && encounter>=6)
+                while(airIndex<airPositions.Length && run.Coins>=BattleTowerCatalog.AntiAir.Cost)
+                    Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airPositions[airIndex++]),"M06 additional paid air defense");
+            while(run.Coins>=BattleTowerCatalog.Starter.Cost && next<positions.Length)
+                run.TryPlaceTower(BattleTowerCatalog.Starter.Id,positions[next++]);
+            foreach(var tower in run.Towers.ToArray())
+                for(int branch=0;branch<2;branch++)
+                    if(run.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                        run.TryUpgradeTower(tower.Id,branch);
+            Equal(true,run.StartWave(),"M06 candidate actual encounter start");
+            long ticks=run.AdvanceHost(TimeSpan.FromSeconds(100));
+            Equal(true,run.Phase!=ExpeditionPhase.Active,"M06 candidate encounter bounded");
+            owner.SyncExpeditionRewards();
+            Equal(false,owner.SyncExpeditionRewards(),"M06 candidate receipt idempotent");
+            Console.WriteLine($"TOWER_M06_CAMPAIGN level={identity.Level} tier={identity.Tier} encounter={encounter+1} ticks={ticks} hp={run.Health} coins={run.Coins} towers={run.Towers.Count} phase={run.Phase}");
+            if(!run.IsTerminal)Equal(previous,owner.HighestExpeditionVictory(identity.Level),"M06 no premature tier victory");
+        }
+        Equal((int)ExpeditionPhase.Completed,(int)run.Phase,"M06 candidate actual victory");
+        Equal(11*identity.Tier,run.CompletedEncounters,"M06 candidate exact encounter completion");
+        Equal(true,run.Health>0,"M06 final HQ survives");
+        Equal(identity.Tier,owner.HighestExpeditionVictory(identity.Level),"M06 correct independent earned tier");
+        Equal(gold+run.BankedRewards.Resources+run.CompletionRewards.Resources,owner.Inventory.Get("gold").Quantity,"M06 exact earned gold");
+        Equal(xp+run.BankedRewards.Xp+run.CompletionRewards.Xp,owner.Experience,"M06 exact earned XP");
+        Equal(keys+identity.Tier,owner.Keys,"M06 exact earned keys");
+        Equal(gems+identity.Tier+2,owner.Gems,"M06 exact earned gems");
+        return run;
+    }
+    var m06L2Victory=WinM06(m06Independent,new(2,1),m06L2Positions);
+    Equal(0,m06Independent.HighestStarterVictory,"M06 L2 win does not grant L1");
+    Equal(1,m06Independent.HighestExpeditionVictory(2),"M06 L2 independent victory");
+    // Save before returning, so restored completed checkpoint must already
+    // contain the credited rewards and level-specific normal victory.
+    var m06L2WonPath=Path.Combine(territorySaveDir,"m06-l2-won.json");
+    var m06L2WonStore=new SettlementSaveStore(m06L2WonPath);
+    Equal(1L,m06L2WonStore.Save(m06Independent,DateTimeOffset.UnixEpoch,0),"M06 save terminal L2");
+    var m06L2Won=m06L2WonStore.Load()!.Session;
+    Equal(2,m06L2Won.OwnedExpeditionLevel,"M06 terminal level restored");
+    Equal((int)ExpeditionPhase.Completed,(int)m06L2Won.OwnedExpedition!.Phase,"M06 terminal phase restored");
+    Equal(false,m06L2Won.SyncExpeditionRewards(),"M06 restored L2 victory cannot duplicate");
+    Equal(true,m06L2Won.FinishExpedition(),"M06 terminal restored return");
+    Equal(0,m06L2Won.HighestStarterVictory,"M06 terminal restore no L1 progress");
+    Equal(1,m06L2Won.HighestExpeditionVictory(2),"M06 terminal restore L2 progress");
+    Equal((int)ExpeditionAccess.PreviousVictory,(int)m06L2Won.CheckExpeditionAccess(new ExpeditionIdentity(1,2)),"M06 L2 victory cannot unlock L1T2");
+    var m06PostWinStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l2-return.json"));
+    Equal(1L,m06PostWinStore.Save(m06L2Won,DateTimeOffset.UnixEpoch,0),"M06 returned higher progress save");
+    Equal(m06L2Won.Fingerprint(),m06PostWinStore.Load()!.Session.Fingerprint(),"M06 returned higher progress exact disk restore");
+
+    // The independently cloned earned L1T2 settlement can now attempt L1T3.
+    // Keep additional air positions reserved from the ordinary placement list.
+    var m06L1Owner=m06Base.Load()!.Session;
+    // Explicitly reserve all three air footprints and the commander.
+    var reservedM06=new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500),new(4000,1500)};
+    var m06L1Positions=campaignPositions.Where(p=>reservedM06.All(q=>Math.Abs(p.X-q.X)>=1100 ||
+        Math.Abs(p.Z-q.Z)>=1100)).Concat(new BattlefieldPoint[]{new(15000,10500),new(16000,13500),
+            new(20000,8500),new(23000,5500),new(13000,13500)}).ToArray();
+    var m06L1Victory=WinM06(m06L1Owner,new(1,3),m06L1Positions);
+    Equal(true,m06L1Victory.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"M06 L1T3 actual flying kills");
+    Equal(3,m06L1Owner.HighestStarterVictory,"M06 L1T3 advances legacy L1 projection");
+    Equal(0,m06L1Owner.HighestExpeditionVictory(2),"M06 L1T3 does not grant L2");
+    Equal(true,m06L1Owner.FinishExpedition(),"M06 L1T3 return");
+    var m06L1WonStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1t3-won.json"));
+    Equal(1L,m06L1WonStore.Save(m06L1Owner,DateTimeOffset.UnixEpoch,0),"M06 L1T3 save");
+    Equal(3,m06L1WonStore.Load()!.Session.HighestStarterVictory,"M06 L1T3 durable victory");
+    Equal((int)ExpeditionAccess.ContentPending,(int)m06L1Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,4)),"M06 unimplemented T4 remains unavailable");
+    Console.WriteLine("TOWER_M06_EARNED_LEVEL_VICTORIES_OK");
+
     var territoryStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"civilization.json"));
     Equal(1L,territoryStore.Save(campaign,DateTimeOffset.UnixEpoch,0),"territory earned campaign base");
     var buyer=territoryStore.Load()!.Session;
