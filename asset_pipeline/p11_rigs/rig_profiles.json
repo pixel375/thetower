@@ -54,6 +54,20 @@
         "xz_abs": 0.364,
         "y_min": -0.003,
         "y_max": 0.724
+      },
+      "scout_pilot_revision": {
+        "status": "v1 accepted direction; correction required, not final visual approval",
+        "front": "large orange main sensor; rear raised blue sensor module",
+        "runtime_forward": "-Z",
+        "move_stride_multiplier_initial_trial": 1.5,
+        "stride_measurement": "peak-to-peak forward/back foot travel relative to body; compare to v1 for each leg",
+        "preserve_gait": "existing near-correct quad walk as observed by owner; measure actual phases; do not force generic trot if current gait differs",
+        "constraints": [
+          "Preserve current rig, bind, textures and 6000 triangles; work on a copy.",
+          "Increase range only within joint, ground and animated envelope constraints; tune phase/contact/IK, not just multiply all Euler angles.",
+          "Confirm world speed from game source if available; otherwise report measured compatible speed and unresolved foot slip.",
+          "Save separately, no replacement of v1."
+        ]
       }
     },
     "tower": {
