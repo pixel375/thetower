@@ -396,6 +396,15 @@ Dependencies: M05.01–03. Acceptance: Optional connections and visual transport
 
 - [ ] M05 consolidated QC and acceptance: Deterministic active/offline equivalence and conservation; proportional multi-input/power allocation; no circular recipe or inaccessible progression; no passive collectibles.
 
+**M05 prototype acceptance review (pass 43, last verified native run 47594852086 / 51ef247):** The following evidence establishes implemented prototype scope, not full specification completion or owner acceptance. Keep the original full-scope checkboxes open.
+- M05.01 D-03/D-04/D-11/D-12: bounded nine-plot territory purchase, ordinary and special eligibility, hidden stable richness/opportunity ID, safe beneficial event and offline parity, three blended biome types, real native earned purchase. Prior scoped closure documented in M05 industrial pass 1 (47385264661). Broader procedural environment progression, distinct additional biome/resource concentrations, richer discovery content and final balancing remain open. No trusted collectible issuance.
+- M05.02 G-10/G-11: 17 current facilities/eight recipes, paid individual research, dependency tree, staged HQ1–4 and earned gear witness verified in passes 29–33 and later regression runs. Catalog breadth, pacing, balance and old unrestricted prototype-save policy remain open; do not infer migration to staged unlocks for legacy saves.
+- M05.03 G-04–G-09: shared grid, constrained production, fuel dispatch and renewable priority, material/power/fuel research, actual flow, save/restart parity and no battery system. Verified by consolidated core/native regression through 47594852086; broader economic tuning and real scene performance remain open.
+- M05.04 D-07/D-09/N-11/G-12: optional roads with small efficiency bonus, capped cosmetic carts, two regional specializations with live additive modifiers, paid construction/relocation/removal, persisted ownership, coverage markers and contextual UI, dashboard/advice and gross/net offline report. Native regional UI verified 47594852086. Technologically evolving transport infrastructure/vehicles, mature regional/transport assets, physical readability and controller/performance review remain open. No claim that the basic road network implements all approved future transport progression.
+- Consolidated QC: earned mixed production, actual resource bounds, conservation and split-restart parity verified pass 33; regional production and native controls verified pass 38/42. Pass 43 extends actual overlapping regional ownership and checksummed semantic save rejection with a positive control; validation pending.
+- Before full acceptance: finish remaining implementation or obtain explicit owner deferral of outstanding full-scope items; physical Steam Deck review and final balance remain separate from automated green checks. Do not silently advance into M06. The earlier native finalizer/runner failure cause remains unconfirmed.
+
+
 ### M06 — Combat expansion
 
 #### M06.01 — Expedition levels, five tiers and map variety

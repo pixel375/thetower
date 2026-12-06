@@ -298,6 +298,69 @@ internal static class StagedIndustrialChecks
             Require(s.Fingerprint()==regionOffline.Fingerprint(),"mixed regional active offline parity");
             Require(s.Buildings.Single(b=>b.Id==factory).LifetimeOutput>beforeRegionalGear,"actual powered regional production");
             Console.WriteLine("TOWER_M05_REGIONAL_PRODUCTION_OK");
+
+            // Exercise nonstacking live ownership, not just a hypothetical
+            // preview. Keep the existing paid manufacturing center active.
+            Require(s.TrySetProductionMode(factory,ProductionMode.Paused,0) &&
+                s.TrySetProductionMode(secondFactory,ProductionMode.Paused,0),"pause iron consumers for overlap fixture");
+            var overlapTile=new SettlementTile(3,2);
+            Until(()=>s.CheckRegionalCenter(overlapTile,RegionalSpecialization.Extraction)==BuildResult.Allowed,
+                "afford second extraction center");
+            Require(s.TryBuildRegionalCenter(overlapTile,RegionalSpecialization.Extraction)==BuildResult.Allowed,
+                "pay for overlapping center");
+            Require(s.RegionalCenters.Count==3 && s.RegionalProductionBonus(s.BuildingAt(new(4,3))!)==10 &&
+                s.InspectIndustry().Resources.Single(x=>x.MaterialId=="wood").NominalProductionPerMinute==33m,
+                "live overlapping centers do not stack");
+            var overlapStore=new SettlementSaveStore(Path.Combine(dir,"overlap.json"));
+            Require(overlapStore.Save(s,anchor,0)==1,"persist overlapping centers");
+            var overlapEnvelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"overlap.json")))!.AsObject();
+            var overlapPayload=System.Text.Json.Nodes.JsonNode.Parse(
+                Convert.FromBase64String(overlapEnvelope["Payload"]!.GetValue<string>()))!.AsObject();
+            void CheckRegionalSnapshot(string name,Action<System.Text.Json.Nodes.JsonObject> alter,bool valid)
+            {
+                var body=overlapPayload.DeepClone().AsObject();
+                alter(body);
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(body.ToJsonString());
+                var wrapper=overlapEnvelope.DeepClone().AsObject();
+                wrapper["Payload"]=Convert.ToBase64String(bytes);
+                wrapper["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                string snapshotPath=Path.Combine(dir,name+".json");
+                File.WriteAllText(snapshotPath,wrapper.ToJsonString());
+                SettlementSession? loaded=null;
+                try{loaded=new SettlementSaveStore(snapshotPath).Load()?.Session;}
+                catch(InvalidDataException){}
+                Require(valid?loaded!=null && loaded.Fingerprint()==s.Fingerprint():loaded==null,
+                    "regional semantic snapshot "+name);
+            }
+            // Positive control proves the rewritten envelope is readable.
+            CheckRegionalSnapshot("regional-positive",_=>{},true);
+            CheckRegionalSnapshot("regional-duplicate",body=>
+            {
+                var centers=body["State"]!["RegionalCenters"]!.AsArray();
+                centers.Add(centers[0]!.DeepClone());
+            },false);
+            CheckRegionalSnapshot("regional-invalid-specialization",body=>
+                body["State"]!["RegionalCenters"]![0]!["Specialization"]=999,false);
+            CheckRegionalSnapshot("regional-occupied",body=>
+            {
+                body["State"]!["RegionalCenters"]![0]!["Tile"]=System.Text.Json.Nodes.JsonNode.Parse("{\"X\":4,\"Z\":3}");
+            },false);
+            CheckRegionalSnapshot("regional-old-schema",body=>
+            {
+                body["Schema"]=24;
+                body["State"]!["Rules"]="settlement-industry-v28";
+            },false);
+            var overlapRestored=overlapStore.Load()!.Session;
+            Require(overlapRestored.TryRemoveRegionalCenter(overlapTile) &&
+                overlapRestored.RegionalProductionBonus(overlapRestored.BuildingAt(new(4,3))!)==10,
+                "remove one overlapping center preserves other bonus");
+            Require(overlapRestored.TryRemoveRegionalCenter(new(6,1)) &&
+                overlapRestored.RegionalProductionBonus(overlapRestored.BuildingAt(new(4,3))!)==0 &&
+                overlapRestored.InspectIndustry().Resources.Single(x=>x.MaterialId=="wood").NominalProductionPerMinute==30m,
+                "remove last extraction center restores baseline without disabling production");
+            Require(overlapRestored.RegionalProductionBonus(overlapRestored.Buildings.Single(b=>b.Id==factory))==10,
+                "independent manufacturing coverage retained");
+            Console.WriteLine("TOWER_M05_REGIONAL_OWNERSHIP_QC_OK");
         }
         finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("TOWER_M05_EARNED_STAGED_INDUSTRY_OK");
