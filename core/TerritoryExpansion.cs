@@ -2,9 +2,9 @@ namespace Tower.Core;
 
 // M05.01 territory ownership foundation. Live local gem debit and durable
 // checkpoints are connected; terrain access, UI and trusted issuance are not yet.
-public enum TerritoryBiome { Grassland, Woodland, RockyUplands }
+public enum TerritoryBiome { Grassland, Woodland, RockyUplands, Frozen, Arid }
 // Integer weights sum to 10,000. Visual sampling only; never changes deposits or placement.
-public readonly record struct BiomeBlend(int Grassland,int Woodland,int RockyUplands);
+public readonly record struct BiomeBlend(int Grassland,int Woodland,int RockyUplands,int Frozen=0,int Arid=0);
 public enum TerritoryPurchaseStatus
 {
     Allowed, UnknownPlot, AlreadyOwned, NotAdjacent, PlayerLevel, ExpeditionVictory,
@@ -41,13 +41,19 @@ public sealed class TerritoryLedger
             var plot=StartingRegion.PlotOf(d.Tile);
             int index=(plot.Z+1)*3+plot.X+1;
             bool special=plot==new SettlementTile(1,1);
-            // Biome labels describe prototype resource emphasis; actual terrain
-            // transitions and additional resources are later authored/generation work.
-            var biome=d.ResourceId switch
+            // Provisional corner climates extend visual variety. Keep the
+            // existing deposit identity, richness roll, terrain and eligibility
+            // intact: previously owned plots must not become ineligible.
+            var biome=plot switch
             {
-                "wood"=>TerritoryBiome.Woodland,
-                "stone" or "iron"=>TerritoryBiome.RockyUplands,
-                _=>TerritoryBiome.Grassland
+                {X:-1,Z:-1}=>TerritoryBiome.Frozen,
+                {X:-1,Z:1}=>TerritoryBiome.Arid,
+                _=>d.ResourceId switch
+                {
+                    "wood"=>TerritoryBiome.Woodland,
+                    "stone" or "iron"=>TerritoryBiome.RockyUplands,
+                    _=>TerritoryBiome.Grassland
+                }
             };
             return new TerritoryPreview("plot.preview-"+index.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plot,biome,d,special?2:1,special?3:2,special?1:0);
@@ -80,7 +86,7 @@ public sealed class TerritoryLedger
             return (lower,Math.Min(1,lower+1),Math.Clamp((shifted%size-size/4)*100/(size/2),0,100));
         }
         var ax=Axis(x);var az=Axis(z);
-        int grass=0,wood=0,rock=0;
+        int grass=0,wood=0,rock=0,frozen=0,arid=0;
         void Add(int px,int pz,int weight)
         {
             switch(BiomeAtPlot(new(px,pz)))
@@ -88,13 +94,15 @@ public sealed class TerritoryLedger
                 case TerritoryBiome.Grassland:grass+=weight;break;
                 case TerritoryBiome.Woodland:wood+=weight;break;
                 case TerritoryBiome.RockyUplands:rock+=weight;break;
+                case TerritoryBiome.Frozen:frozen+=weight;break;
+                case TerritoryBiome.Arid:arid+=weight;break;
             }
         }
         Add(ax.Lower,az.Lower,(100-ax.Weight)*(100-az.Weight));
         Add(ax.Upper,az.Lower,ax.Weight*(100-az.Weight));
         Add(ax.Lower,az.Upper,(100-ax.Weight)*az.Weight);
         Add(ax.Upper,az.Upper,ax.Weight*az.Weight);
-        return new(grass,wood,rock);
+        return new(grass,wood,rock,frozen,arid);
     }
 
     public TerritoryCheckpoint Capture()=>new(Version,seed,OwnedPlots.ToArray());

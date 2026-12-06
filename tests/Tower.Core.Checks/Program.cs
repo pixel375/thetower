@@ -582,12 +582,17 @@ Equal(new BiomeBlend(10000,0,0),territory.BiomeAtVertex(8,8),"biome central cent
 Equal(new BiomeBlend(5000,5000,0),territory.BiomeAtVertex(16,8),"biome east shared border blends woodland");
 Equal(new BiomeBlend(0,10000,0),territory.BiomeAtVertex(24,8),"biome east center woodland");
 Equal(new BiomeBlend(0,0,10000),territory.BiomeAtVertex(24,24),"biome southeast center rocky");
+Equal(new BiomeBlend(0,0,0,10000,0),territory.BiomeAtVertex(-8,-8),"biome northwest frozen center");
+Equal(new BiomeBlend(0,0,0,0,10000),territory.BiomeAtVertex(-8,24),"biome southwest arid center");
+Equal(5000,territory.BiomeAtVertex(0,-8).Frozen,"biome frozen border blends naturally");
+Equal(5000,territory.BiomeAtVertex(0,24).Arid,"biome arid border blends naturally");
+Equal(5,territory.Plots.Select(p=>p.Biome).Append(territory.BiomeAtPlot(TerritoryLedger.Home)).Distinct().Count(),"five visible biome profiles");
 for(int bz=-16;bz<=32;bz++)
     for(int bx=-16;bx<=32;bx++)
     {
         var blend=territory.BiomeAtVertex(bx,bz);
-        Equal(10000,blend.Grassland+blend.Woodland+blend.RockyUplands,"biome normalized sample");
-        Equal(true,blend.Grassland>=0 && blend.Woodland>=0 && blend.RockyUplands>=0,"biome nonnegative sample");
+        Equal(10000,blend.Grassland+blend.Woodland+blend.RockyUplands+blend.Frozen+blend.Arid,"biome normalized sample");
+        Equal(true,blend.Grassland>=0 && blend.Woodland>=0 && blend.RockyUplands>=0 && blend.Frozen>=0 && blend.Arid>=0,"biome nonnegative sample");
     }
 Throws<ArgumentOutOfRangeException>(()=>territory.BiomeAtVertex(int.MaxValue,0),"biome outside rejected");
 foreach(var plot in territory.Plots)
@@ -613,6 +618,18 @@ Equal(9L,eastPurchase.GemsRemaining,"territory exact gem debit");
 Equal(false,territory.Owns(eastPlot),"territory original ledger immutable");
 Equal(true,eastPurchase.Ledger.Owns(eastPlot),"territory new ownership");
 Equal(territory.BiomeAtVertex(16,8),eastPurchase.Ledger.BiomeAtVertex(16,8),"biome ownership never changes blend");
+var westBiomePurchase=territory.Purchase(new(-1,0),2,0,10,true);
+Equal(TerritoryPurchaseStatus.Allowed,westBiomePurchase.Status,"biome west approach purchase unchanged");
+foreach(var climate in new[]{new SettlementTile(-1,-1),new SettlementTile(-1,1)})
+{
+    var acquired=westBiomePurchase.Ledger.Purchase(climate,2,0,westBiomePurchase.GemsRemaining,true);
+    Equal(TerritoryPurchaseStatus.Allowed,acquired.Status,"corner biome existing adjacency and price preserved");
+    var restoredClimate=TerritoryLedger.Restore(acquired.Ledger.Capture(),2,0);
+    Equal(acquired.Ledger.Reveal(climate),restoredClimate.Reveal(climate),"corner discovery stable across restore");
+    Equal(territory.BiomeAtPlot(climate),restoredClimate.BiomeAtPlot(climate),"corner climate stable across restore");
+    Equal(territory.BiomeAtVertex(climate.X*16+8,climate.Z*16+8),
+        restoredClimate.BiomeAtVertex(climate.X*16+8,climate.Z*16+8),"corner blend independent of ownership");
+}
 var revealedEast=eastPurchase.Ledger.Reveal(eastPlot)??throw new InvalidOperationException("territory reveal missing");
 Equal(true,revealedEast.RichnessPercent>=100 && revealedEast.RichnessPercent<=150,"territory provisional richness bound");
 var eastRepeat=TerritoryLedger.Create(123).Purchase(eastPlot,2,0,10,true);

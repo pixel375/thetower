@@ -663,6 +663,8 @@ public partial class Main : Control
             {
                 TerritoryBiome.Woodland=>Tr("settlement.biome_woodland"),
                 TerritoryBiome.RockyUplands=>Tr("settlement.biome_rocky"),
+                TerritoryBiome.Frozen=>Tr("settlement.biome_frozen"),
+                TerritoryBiome.Arid=>Tr("settlement.biome_arid"),
                 _=>Tr("settlement.biome_grassland")
             };
             string summary=string.Format(Tr("settlement.territory_summary"),plot.Plot.X,plot.Plot.Z,biome,pinNames[plot.Deposit.ResourceId]);
@@ -2982,6 +2984,12 @@ public partial class Main : Control
                 world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
                 world.GamepadMenuFocus=buildToggle;
                 RefreshStock();RefreshProgress();RefreshSettlementEvent();
+                string beforeBiomeInspection=session.Fingerprint();
+                world.InspectTile(new(-8,-8));
+                landOk &= center.Visible && territoryInfo.Text.Contains("Frozen uplands") && territoryBuy.Disabled;
+                world.InspectTile(new(-8,24));
+                landOk &= center.Visible && territoryInfo.Text.Contains("Arid plains") && territoryBuy.Disabled &&
+                    session.Fingerprint()==beforeBiomeInspection && world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==9;
                 world.InspectTile(new(16,5));
                 var beforePurchase=session.Fingerprint();
                 landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1 &&

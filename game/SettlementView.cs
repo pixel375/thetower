@@ -64,13 +64,15 @@ public partial class SettlementView : Node3D
         var grass=new Color("#6e9758");
         var woodland=new Color("#587b4e");
         var rocky=new Color("#8d9278");
+        var frozen=new Color("#a9c2cd");
+        var arid=new Color("#c3a36b");
         var lockTint=new Color("#263b30");
         void Vertex(int x,int z)
         {
             var w=Session.Territories.BiomeAtVertex(x,z);
-            var color=new Color((grass.R*w.Grassland+woodland.R*w.Woodland+rocky.R*w.RockyUplands)/10000f,
-                (grass.G*w.Grassland+woodland.G*w.Woodland+rocky.G*w.RockyUplands)/10000f,
-                (grass.B*w.Grassland+woodland.B*w.Woodland+rocky.B*w.RockyUplands)/10000f);
+            var color=new Color((grass.R*w.Grassland+woodland.R*w.Woodland+rocky.R*w.RockyUplands+frozen.R*w.Frozen+arid.R*w.Arid)/10000f,
+                (grass.G*w.Grassland+woodland.G*w.Woodland+rocky.G*w.RockyUplands+frozen.G*w.Frozen+arid.G*w.Arid)/10000f,
+                (grass.B*w.Grassland+woodland.B*w.Woodland+rocky.B*w.RockyUplands+frozen.B*w.Frozen+arid.B*w.Arid)/10000f);
             if(!owned)color=color.Lerp(lockTint,.46f);
             // Inset to match existing slabs; sample the actual logical border.
             float vx=x==ox?x+.03f:x==ox+size?x-.03f:x;

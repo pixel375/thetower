@@ -321,6 +321,8 @@ settlement.territory_confirm,"Purchase for {0} gems? Trusted online discovery is
 settlement.biome_woodland,Woodland
 settlement.biome_rocky,Rocky uplands
 settlement.biome_grassland,Grassland
+settlement.biome_frozen,Frozen uplands
+settlement.biome_arid,Arid plains
 settlement.event_active,"Extraction +{0}% · {1}"
 settlement.dependency_open,Production chain
 settlement.dependency_explanation,"Base recipe inputs before individual research, not total order costs. Stock and installed facilities at opening; construction, storage and fuel are separate requirements."
