@@ -2708,16 +2708,16 @@ try
         Equal(0,uplandsOwner.HighestStarterVictory,"M06 uplands cannot grant L1 victory");
         var wonStore=new SettlementSaveStore(Path.Combine(territorySaveDir,$"m06-l2t{tier}-won.json"));
         Equal(1L,wonStore.Save(uplandsOwner,DateTimeOffset.UnixEpoch,0),"M06 save terminal uplands tier");
-        var restored=wonStore.Load()!.Session;
-        Equal(2,restored.OwnedExpeditionLevel,"M06 restored uplands level");
-        Equal(tier,restored.OwnedExpeditionTier,"M06 restored uplands tier");
-        Equal((int)ExpeditionPhase.Completed,(int)restored.OwnedExpedition!.Phase,"M06 restored uplands completion");
-        Equal(uplandsOwner.Fingerprint(),restored.Fingerprint(),"M06 uplands terminal exact ledger restore");
-        Equal(false,restored.SyncExpeditionRewards(),"M06 uplands restored rewards cannot duplicate");
-        Equal(true,restored.FinishExpedition(),"M06 uplands restored return");
-        Equal(tier,restored.HighestExpeditionVictory(2),"M06 durable uplands earned victory");
-        Equal(0,restored.HighestStarterVictory,"M06 durable independent uplands progress");
-        uplandsOwner=restored;
+        var uplandsRestored=wonStore.Load()!.Session;
+        Equal(2,uplandsRestored.OwnedExpeditionLevel,"M06 restored uplands level");
+        Equal(tier,uplandsRestored.OwnedExpeditionTier,"M06 restored uplands tier");
+        Equal((int)ExpeditionPhase.Completed,(int)uplandsRestored.OwnedExpedition!.Phase,"M06 restored uplands completion");
+        Equal(uplandsOwner.Fingerprint(),uplandsRestored.Fingerprint(),"M06 uplands terminal exact ledger restore");
+        Equal(false,uplandsRestored.SyncExpeditionRewards(),"M06 uplands restored rewards cannot duplicate");
+        Equal(true,uplandsRestored.FinishExpedition(),"M06 uplands restored return");
+        Equal(tier,uplandsRestored.HighestExpeditionVictory(2),"M06 durable uplands earned victory");
+        Equal(0,uplandsRestored.HighestStarterVictory,"M06 durable independent uplands progress");
+        uplandsOwner=uplandsRestored;
     }
     Equal((int)ExpeditionAccess.PreviousVictory,(int)uplandsOwner.CheckExpeditionAccess(new ExpeditionIdentity(1,2)),"M06 full L2 cannot unlock L1T2");
     for(int tier=1;tier<=5;tier++)
