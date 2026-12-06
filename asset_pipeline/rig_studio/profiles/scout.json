@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "mechanical-quadruped-scout",
+  "display_name": "Mechanical quadruped (Scout)",
+  "status": "provisional",
+  "profile": "quadruped",
+  "forward": "-Z",
+  "up": "+Y",
+  "role_bones": {
+    "body": "chassis",
+    "hip_FL": "front.L.hip",
+    "knee_FL": "front.L.knee",
+    "foot_FL": "front.L.ankle",
+    "hip_FR": "front.R.hip",
+    "knee_FR": "front.R.knee",
+    "foot_FR": "front.R.ankle",
+    "hip_RL": "rear.L.hip",
+    "knee_RL": "rear.L.knee",
+    "foot_RL": "rear.L.ankle",
+    "hip_RR": "rear.R.hip",
+    "knee_RR": "rear.R.knee",
+    "foot_RR": "rear.R.ankle"
+  },
+  "required_clips": [
+    "Idle",
+    "Move"
+  ],
+  "notes": "Role mapping only. Foot role maps to ankle bone, not measured sole contact. Exact local rest transforms from imported rig; no universal pivot positions or animation compatibility guarantee."
+}

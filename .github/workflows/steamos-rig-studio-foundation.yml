@@ -1,0 +1,40 @@
+name: SteamOS Rig Studio Mesh2Motion source and custom rig foundation
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/rig_studio/prepare_upstream.py'
+      - 'asset_pipeline/rig_studio/mesh2motion_pin.json'
+      - 'asset_pipeline/rig_studio/registry.py'
+      - 'asset_pipeline/rig_studio/profiles/**'
+      - '.github/workflows/steamos-rig-studio-foundation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-rig-studio-foundation
+  cancel-in-progress: false
+jobs:
+  foundation:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify actual Scout custom rig registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          generation="$TOWER_BUILD_CACHE/p11-studio-catalog/generations/537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851"
+          python3 asset_pipeline/rig_studio/registry.py "$generation/models/scout-r2.glb" --profile asset_pipeline/rig_studio/profiles/scout.json | tee "$RUNNER_TEMP/rs-registry.log"
+          grep -F 'RS_CUSTOM_RIG_OK mechanical-quadruped-scout bones=13' "$RUNNER_TEMP/rs-registry.log"
+      - name: Stage pinned Mesh2Motion source without running upstream code
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          python3 asset_pipeline/rig_studio/prepare_upstream.py --cache "$TOWER_BUILD_CACHE" | tee "$RUNNER_TEMP/rs-m2m-source.log"
+          grep -F 'RS_M2M_SOURCE_READY 342da14956893dab0d2a4687588c2ce09f423e01 source-only' "$RUNNER_TEMP/rs-m2m-source.log"

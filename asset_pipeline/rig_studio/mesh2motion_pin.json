@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "upstream": "https://github.com/Mesh2Motion/mesh2motion-app.git",
+  "commit": "342da14956893dab0d2a4687588c2ce09f423e01",
+  "tree": "0f88cbe680abfaff4dc7b22223697f451b2d541d",
+  "node": "24.11.0",
+  "license_files": [
+    "LICENSE-MIT.MD",
+    "LICENSE-CC0.MD"
+  ],
+  "source_policy": "read-only isolated upstream snapshot; no dependency installation or upstream code execution in this pass",
+  "third_party_assets": "individual attribution/license required; exclude unneeded sample models from custom distribution"
+}
