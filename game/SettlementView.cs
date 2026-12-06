@@ -89,7 +89,7 @@ public partial class SettlementView : Node3D
 
     public TerritoryPurchaseStatus PurchaseSelectedTerritory(SettlementTile expectedPlot,bool warningAcknowledged)
     {
-        if(!WorldInteractionEnabled || Session.ManagementLocked || MovingBuildingId!=null)
+        if(!WorldInteractionEnabled || Session.ManagementLocked || IsMoving)
             return TerritoryPurchaseStatus.ManagementLocked;
         if(SelectedTerritory?.Plot!=expectedPlot)return TerritoryPurchaseStatus.UnknownPlot;
         var result=Session.TryPurchaseTerritory(expectedPlot,warningAcknowledged);
@@ -120,8 +120,11 @@ public partial class SettlementView : Node3D
     public (int Meshes,int Materials) SharedVisualResourceCounts=>(boxMeshes.Count+2,palette.Count);
     public int RenderedVegetation=>vegetation.Count;
     public long? MovingBuildingId { get; private set; }
-    public bool CanConfirmMove => MovingBuildingId is long id && selected is SettlementTile tile &&
-        Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile });
+    public SettlementTile? MovingRegionalOrigin {get;private set;}
+    public bool IsMoving=>MovingBuildingId.HasValue || MovingRegionalOrigin.HasValue;
+    public bool CanConfirmMove => selected is SettlementTile tile &&
+        (MovingRegionalOrigin is SettlementTile origin?Session.CanRelocateRegionalCenter(origin,tile):
+        MovingBuildingId is long id && Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile }));
     public event Action? InventoryChanged;
     public event Action? IndustrialSecondAdvanced;
     private double industrialSeconds;
@@ -173,8 +176,55 @@ public partial class SettlementView : Node3D
     };
     private readonly Dictionary<SettlementTile,Node3D> regionalArt=new();
     public int RenderedRegionalCenters=>regionalArt.Count;
-    public RegionalCenterProposal? SelectedRegionalCenter=>selected is SettlementTile tile && Session.HasRegionalCenter(tile)
-        ?Session.RegionalCenters.Single(c=>c.Tile==tile):null;
+    public RegionalCenterProposal? SelectedRegionalCenter=>selected is SettlementTile tile?Session.RegionalCenterAt(tile):null;
+
+    // Lazy, bounded overlay: one shared mesh/material per marker appearance,
+    // no per-frame geometry creation and no authoritative simulation state.
+    private Node3D? regionalCoverage;
+    private readonly List<(SettlementTile Offset,MeshInstance3D Marker)> regionalMarkers=new();
+    public int VisibleRegionalCoverageTiles=>regionalCoverage?.IsVisibleInTree()==true?
+        regionalMarkers.Count(x=>x.Marker.Visible):0;
+    private void RefreshRegionalCoverage()
+    {
+        RegionalCenterProposal? proposal=null;
+        if(buildType==null && selected is SettlementTile tile)
+        {
+            if(MovingRegionalOrigin is SettlementTile origin)
+            {
+                if(CanConfirmMove && Session.RegionalCenterAt(origin) is RegionalCenterProposal source)
+                    proposal=source with {Tile=tile};
+            }
+            else if(!IsMoving)proposal=SelectedRegionalCenter;
+        }
+        if(proposal==null)
+        {
+            if(regionalCoverage!=null)regionalCoverage.Visible=false;
+            return;
+        }
+        if(regionalCoverage==null)
+        {
+            regionalCoverage=new Node3D();
+            AddChild(regionalCoverage);
+            int radius=RegionalCommandPreview.Radius;
+            for(int z=-radius;z<=radius;z++)
+                for(int x=-radius;x<=radius;x++)
+                {
+                    if(Math.Abs(x)+Math.Abs(z)>radius)continue;
+                    var marker=Box(new Vector3(x,.065f,z),new Vector3(.20f,.016f,.20f),new Color("#73b898"),regionalCoverage);
+                    marker.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                    regionalMarkers.Add((new(x,z),marker));
+                }
+        }
+        regionalCoverage.Position=new Vector3(proposal.Tile.X+.5f,0,proposal.Tile.Z+.5f);
+        var color=proposal.Specialization==RegionalSpecialization.Extraction?new Color("#73b898"):new Color("#e5ad66");
+        var material=Material(color);
+        foreach(var (offset,marker) in regionalMarkers)
+        {
+            marker.Visible=region.OwnsTile(new(proposal.Tile.X+offset.X,proposal.Tile.Z+offset.Z));
+            if(marker.MaterialOverride!=material)marker.MaterialOverride=material;
+        }
+        regionalCoverage.Visible=true;
+    }
     private void DrawRegionalCenter(RegionalCenterProposal center)
     {
         if(regionalArt.ContainsKey(center.Tile))return;
@@ -189,7 +239,7 @@ public partial class SettlementView : Node3D
     }
     public bool RemoveSelectedRegionalCenter(RegionalCenterProposal expected)
     {
-        if(MovingBuildingId!=null || buildType!=null || SelectedRegionalCenter!=expected ||
+        if(IsMoving || buildType!=null || SelectedRegionalCenter!=expected ||
             !Session.TryRemoveRegionalCenter(expected.Tile))return false;
         if(regionalArt.Remove(expected.Tile,out var node)){RemoveChild(node);node.QueueFree();}
         InventoryChanged?.Invoke();InspectTile(expected.Tile);
@@ -284,7 +334,7 @@ public partial class SettlementView : Node3D
     }
     public bool RemoveSelectedRoad(SettlementTile expected)
     {
-        if(MovingBuildingId!=null || buildType!=null || selected!=expected || !Session.TryRemoveRoad(expected))return false;
+        if(IsMoving || buildType!=null || selected!=expected || !Session.TryRemoveRoad(expected))return false;
         if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
         RefreshRoadVehicles();
         InventoryChanged?.Invoke();
@@ -297,6 +347,8 @@ public partial class SettlementView : Node3D
     {
         selected = null;
         MovingBuildingId = null;
+        MovingRegionalOrigin=null;
+        RefreshRegionalCoverage();
         if (highlight != null) highlight.Visible = false;
         if (outline != null) outline.Visible = false;
     }
@@ -307,7 +359,7 @@ public partial class SettlementView : Node3D
     public void SelectBuildType(string? type)
     {
         buildType = type;
-        if (type != null) MovingBuildingId = null;
+        if (type != null){MovingBuildingId=null;MovingRegionalOrigin=null;}
         if (selected is SettlementTile tile) InspectTile(tile);
     }
     public BuildResult BuildSelected()
@@ -373,7 +425,7 @@ public partial class SettlementView : Node3D
     }
     public UpgradeResult UpgradeSelected()
     {
-        if (MovingBuildingId != null || SelectedBuilding is not ExtractionBuilding b) return UpgradeResult.UnknownBuilding;
+        if (IsMoving || SelectedBuilding is not ExtractionBuilding b) return UpgradeResult.UnknownBuilding;
         var result = Session.TryUpgrade(b.Id);
         if (result == UpgradeResult.Allowed)
         {
@@ -387,7 +439,7 @@ public partial class SettlementView : Node3D
 
     public UpgradeResult ResearchPowerSelected()
     {
-        if(MovingBuildingId!=null || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
+        if(IsMoving || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
         var result=Session.TryResearchPower(b.Id);
         if(result==UpgradeResult.Allowed)
         {
@@ -400,7 +452,7 @@ public partial class SettlementView : Node3D
 
     public UpgradeResult ResearchMaterialSelected()
     {
-        if(MovingBuildingId!=null || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
+        if(IsMoving || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
         var result=Session.TryResearchMaterial(b.Id);
         if(result==UpgradeResult.Allowed)
         {
@@ -413,7 +465,7 @@ public partial class SettlementView : Node3D
 
     public UpgradeResult ResearchFuelSelected()
     {
-        if(MovingBuildingId!=null || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
+        if(IsMoving || SelectedBuilding is not ExtractionBuilding b)return UpgradeResult.UnknownBuilding;
         var result=Session.TryResearchFuel(b.Id);
         if(result==UpgradeResult.Allowed)
         {
@@ -426,14 +478,28 @@ public partial class SettlementView : Node3D
 
     public bool BeginMove()
     {
-        if (SelectedBuilding is not ExtractionBuilding building) return false;
-        MovingBuildingId = building.Id;
+        if(Session.ManagementLocked || IsMoving)return false;
+        if(SelectedRegionalCenter is RegionalCenterProposal regional)
+            MovingRegionalOrigin=regional.Tile;
+        else if(SelectedBuilding is ExtractionBuilding building)
+            MovingBuildingId=building.Id;
+        else return false;
         SelectBuildType(null);
         return true;
     }
     public bool ConfirmMove()
     {
-        if (MovingBuildingId is not long id || selected is not SettlementTile target ||
+        if(selected is not SettlementTile target)return false;
+        if(MovingRegionalOrigin is SettlementTile origin)
+        {
+            if(!regionalArt.TryGetValue(origin,out var root) || !Session.TryRelocateRegionalCenter(origin,target))return false;
+            regionalArt.Remove(origin);regionalArt.Add(target,root);
+            root.Position=new Vector3(target.X+.5f,0,target.Z+.5f);
+            MovingRegionalOrigin=null;
+            InspectTile(target);InventoryChanged?.Invoke();
+            return true;
+        }
+        if (MovingBuildingId is not long id ||
             !Session.TryRelocate(new Dictionary<long, SettlementTile> { [id] = target })) return false;
         buildingNodes[id].Position = new Vector3(target.X + .5f, 0, target.Z + .5f);
         MovingBuildingId = null;
@@ -443,7 +509,9 @@ public partial class SettlementView : Node3D
     public void CancelMove()
     {
         MovingBuildingId = null;
+        MovingRegionalOrigin=null;
         if (selected is SettlementTile tile) InspectTile(tile);
+        else RefreshRegionalCoverage();
     }
     public bool DemolishSelected(long expectedId)
     {
@@ -695,22 +763,23 @@ public partial class SettlementView : Node3D
     public PlacementResult InspectTile(SettlementTile tile)
     {
         selected = tile;
-        var result = Session.CheckPlacement(tile, buildType == null && MovingBuildingId == null ? previewWidth : 1, 1, buildType == null && MovingBuildingId == null && rotated);
+        var result = Session.CheckPlacement(tile, buildType == null && !IsMoving ? previewWidth : 1, 1, buildType == null && !IsMoving && rotated);
         UpdateHighlight(tile);
+        RefreshRegionalCoverage();
         TileSelected?.Invoke(tile, result);
         return result;
     }
 
     private void UpdateHighlight(SettlementTile tile)
     {
-        var result = Session.CheckPlacement(tile, buildType == null && MovingBuildingId == null ? previewWidth : 1, 1, buildType == null && MovingBuildingId == null && rotated);
-        bool fixedFootprint = buildType != null || MovingBuildingId != null;
+        var result = Session.CheckPlacement(tile, buildType == null && !IsMoving ? previewWidth : 1, 1, buildType == null && !IsMoving && rotated);
+        bool fixedFootprint = buildType != null || IsMoving;
         int width = fixedFootprint || rotated ? 1 : previewWidth;
         int depth = fixedFootprint ? 1 : rotated ? previewWidth : 1;
         highlight.Visible = StartingRegion.InPreview(tile);
         highlight.Position = new Vector3(tile.X + width * .5f, .08f, tile.Z + depth * .5f);
         highlight.Scale = new Vector3(width, 1, depth);
-        var color = MovingBuildingId != null
+        var color = IsMoving
             ? (CanConfirmMove ? new Color("#82e5a0") : new Color("#ee8475"))
             : result switch
             {

@@ -9,6 +9,10 @@ public sealed partial class SettlementSession
     public IReadOnlyList<RegionalCenterProposal> RegionalCenters=>Array.AsReadOnly(
         regionalCenters.Values.OrderBy(c=>c.Tile.Z).ThenBy(c=>c.Tile.X).ToArray());
     public bool HasRegionalCenter(SettlementTile tile)=>regionalCenters.ContainsKey(tile);
+    public RegionalCenterProposal? RegionalCenterAt(SettlementTile tile)=>regionalCenters.GetValueOrDefault(tile);
+    public bool CanRelocateRegionalCenter(SettlementTile from,SettlementTile to)=>
+        !ManagementLocked && regionalCenters.ContainsKey(from) &&
+        (from==to || CheckPlacement(to,1,1,false)==PlacementResult.Allowed);
     public int RegionalProductionBonus(ExtractionBuilding building)
     {
         if(regionalCenters.Count==0)return 0;
@@ -47,9 +51,8 @@ public sealed partial class SettlementSession
     }
     public bool TryRelocateRegionalCenter(SettlementTile from,SettlementTile to)
     {
-        if(ManagementLocked || !regionalCenters.TryGetValue(from,out var center))return false;
+        if(!CanRelocateRegionalCenter(from,to) || !regionalCenters.TryGetValue(from,out var center))return false;
         if(from==to)return true;
-        if(CheckPlacement(to,1,1,false)!=PlacementResult.Allowed)return false;
         regionalCenters.Remove(from);
         regionalCenters.Add(to,center with {Tile=to});
         return true;

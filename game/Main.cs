@@ -391,7 +391,7 @@ public partial class Main : Control
         removeRoad.Pressed+=()=>
         {
             if(!center.Visible || !removeRoad.Visible || !world.SelectedRoad || world.SelectedBuildType!=null ||
-                world.MovingBuildingId!=null || session.ManagementLocked)return;
+                world.IsMoving || session.ManagementLocked)return;
             if(world.SelectedTile is not SettlementTile tile ||
                 session.PreviewRoadRemoval(tile) is not RoadRemovalImpact impact)return;
             pendingRoad=tile;
@@ -414,7 +414,7 @@ public partial class Main : Control
         removeRegional.Pressed+=()=>
         {
             if(!center.Visible || !removeRegional.Visible || world.SelectedBuildType!=null ||
-                world.MovingBuildingId!=null || session.ManagementLocked || world.SelectedRegionalCenter is not RegionalCenterProposal selectedCenter)return;
+                world.IsMoving || session.ManagementLocked || world.SelectedRegionalCenter is not RegionalCenterProposal selectedCenter)return;
             pendingRegional=selectedCenter;regionalDialog.PopupCentered();
         };
         regionalDialog.Canceled+=()=>pendingRegional=null;
@@ -652,7 +652,7 @@ public partial class Main : Control
             _=>Tr("settlement.territory_unavailable")
         };
         bool TerritoryContext()=>world.SelectedTerritory is TerritoryPreview plot &&
-            world.MovingBuildingId==null && world.SelectedBuilding==null && !world.SelectedRoad && world.SelectedRegionalCenter==null &&
+            !world.IsMoving && world.SelectedBuilding==null && !world.SelectedRoad && world.SelectedRegionalCenter==null &&
             (!session.Territories.Owns(plot.Plot) || world.SelectedBuildType==null);
         void RefreshTerritory()
         {
@@ -706,7 +706,7 @@ public partial class Main : Control
         bool OpenDependencies()
         {
             if(!center.Visible || !dependencyButton.Visible || session.ManagementLocked ||
-                world.MovingBuildingId!=null || world.SelectedBuilding is not ExtractionBuilding facility ||
+                world.IsMoving || world.SelectedBuilding is not ExtractionBuilding facility ||
                 editingWorkshop!=facility.Id || recipeChoice.Selected<0 || recipeChoice.Selected>=recipeOptions.Count)
                 return false;
             dependencyLabel.Text=DependencyText(recipeOptions[recipeChoice.Selected]);
@@ -736,9 +736,9 @@ public partial class Main : Control
         void RefreshManagement(PowerBalance? preview=null)
         {
             var facility = world.SelectedBuilding;
-            bool moving = world.MovingBuildingId != null;
+            bool moving = world.IsMoving;
             move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
-            move.Disabled = moving ? !world.CanConfirmMove : facility == null;
+            move.Disabled = session.ManagementLocked || (moving ? !world.CanConfirmMove : facility == null && world.SelectedRegionalCenter==null);
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
@@ -1000,7 +1000,7 @@ public partial class Main : Control
         {
             var facility = world.SelectedBuilding;
             if (!center.Visible || !productionControls.Visible || session.ManagementLocked ||
-                world.MovingBuildingId != null || facility == null || facility.Id != editingWorkshop) return false;
+                world.IsMoving || facility == null || facility.Id != editingWorkshop) return false;
             var mode = (ProductionMode)productionChoice.Selected;
             long units = mode is ProductionMode.Quantity or ProductionMode.TargetInventory ? (long)productionUnits.Value : 0;
             int selectedRecipe=recipeChoice.Selected;
@@ -1021,7 +1021,7 @@ public partial class Main : Control
         upgrade.Pressed += () =>
         {
             if(!center.Visible || !upgrade.Visible || upgrade.Disabled || !showUpgradeDetails ||
-                session.ManagementLocked || world.MovingBuildingId!=null ||
+                session.ManagementLocked || world.IsMoving ||
                 world.SelectedBuilding is not ExtractionBuilding selected || selected.Id!=upgradeInstance)return;
             if(upgradeBranch.Visible && upgradeBranch.Selected==3)world.ResearchFuelSelected();
             else if(upgradeBranch.Visible && upgradeBranch.Selected==2)world.ResearchMaterialSelected();
@@ -1031,7 +1031,8 @@ public partial class Main : Control
         };
         move.Pressed += () =>
         {
-            if (world.MovingBuildingId != null)
+            if(!center.Visible || !manageRow.Visible || move.Disabled || session.ManagementLocked)return;
+            if (world.IsMoving)
             {
                 if (!world.ConfirmMove()) stats.Text = Tr("settlement.move_invalid");
             }
@@ -1044,7 +1045,8 @@ public partial class Main : Control
         cancelMove.Pressed += world.CancelMove;
         demolish.Pressed += () =>
         {
-            if (world.SelectedBuilding is not ExtractionBuilding facility) return;
+            if(!center.Visible || !manageRow.Visible || demolish.Disabled || world.IsMoving || session.ManagementLocked ||
+                world.SelectedBuilding is not ExtractionBuilding facility) return;
             pendingDemolition = facility.Id;
             var refund = session.DemolitionRefund(facility.Id);
             dialog.DialogText = string.Format(Tr("settlement.demolish_confirm"), RefundText(refund));
@@ -1114,7 +1116,7 @@ public partial class Main : Control
         // Register HQ purchase callbacks only after every control captured by
         // RefreshStock/RefreshManagement is definitely assigned.
         bool CanManageHq(int tab)=>world.SelectedManagement=="hq" &&
-            world.MovingBuildingId==null && hqTabs.IsVisibleInTree() && hqTabs.CurrentTab==tab;
+            !world.IsMoving && hqTabs.IsVisibleInTree() && hqTabs.CurrentTab==tab;
         foreach(var pair in hqRows)
         {
             var captured=pair.Key;
@@ -1203,10 +1205,10 @@ public partial class Main : Control
         void OnTileSelected(SettlementTile _,PlacementResult result)
         {
             center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
-                world.SelectedResource != null || world.CanClearSelected || world.MovingBuildingId != null || world.SelectedRoad || world.SelectedRegionalCenter!=null || TerritoryContext();
+                world.SelectedResource != null || world.CanClearSelected || world.IsMoving || world.SelectedRoad || world.SelectedRegionalCenter!=null || TerritoryContext();
             clear.Disabled = !world.CanClearSelected;
             clear.Visible = world.CanClearSelected;
-            manageRow.Visible = world.SelectedBuilding != null || world.MovingBuildingId != null;
+            manageRow.Visible = world.SelectedBuilding != null || world.SelectedRegionalCenter!=null || world.IsMoving;
             resource.Visible = world.SelectedResource != null;
             RefreshBuild();
             RefreshManagement();
@@ -1435,7 +1437,7 @@ public partial class Main : Control
         }
         bool OpenIndustryMonitor()
         {
-            if(session.ManagementLocked || !statsButton.IsVisibleInTree() || world.MovingBuildingId!=null)return false;
+            if(session.ManagementLocked || !statsButton.IsVisibleInTree() || world.IsMoving)return false;
             monitorTabs.CurrentTab=0;
             statistics.PopupCentered(new Vector2I(640,440));
             return RefreshIndustryMonitor();
@@ -3135,9 +3137,33 @@ public partial class Main : Control
                     build.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==1,"paid regional build via catalog");
                     world.SelectBuildType(null);world.InspectTile(regionalTile);
-                    RequireStagedUi(center.Visible && removeRegional.Visible && stats.Text.Contains("10%"),"regional coverage inspection");
+                    RequireStagedUi(center.Visible && removeRegional.Visible && stats.Text.Contains("10%") &&
+                        world.VisibleRegionalCoverageTiles==41 && manageRow.Visible && !move.Disabled,"regional coverage inspection");
                     world.InspectTile(new(4,3));
-                    RequireStagedUi(stats.Text.Contains("Regional bonus: +10%"),"covered extraction UI");
+                    RequireStagedUi(stats.Text.Contains("Regional bonus: +10%") && world.VisibleRegionalCoverageTiles==0,"covered extraction UI");
+                    world.InspectTile(regionalTile);
+                    string beforeMove=session.Fingerprint();
+                    move.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(world.MovingRegionalOrigin==regionalTile && cancelMove.Visible,"regional relocation starts");
+                    world.InspectTile(new(7,7));
+                    RequireStagedUi(move.Disabled && world.VisibleRegionalCoverageTiles==0,"occupied destination rejected");
+                    move.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.Fingerprint()==beforeMove && world.IsMoving,"invalid move is atomic");
+                    cancelMove.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(!world.IsMoving && session.Fingerprint()==beforeMove,"regional cancel is atomic");
+                    world.InspectTile(regionalTile);
+                    move.EmitSignal(Button.SignalName.Pressed);
+                    var destination=new SettlementTile(6,2);
+                    world.InspectTile(destination);
+                    RequireStagedUi(!move.Disabled && world.VisibleRegionalCoverageTiles>0 && session.Fingerprint()==beforeMove,"valid coverage preview is read-only");
+                    var beforeMoveStock=session.Inventory;
+                    move.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(!world.IsMoving && session.RegionalCenterAt(destination)?.Specialization==RegionalSpecialization.Extraction &&
+                        !session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==1 &&
+                        session.Inventory.Materials.Values.SequenceEqual(beforeMoveStock.Materials.Values),"free regional relocation retains specialization and visual");
+                    world.InspectTile(new(4,3));
+                    RequireStagedUi(stats.Text.Contains("Regional bonus: +10%"),"relocated coverage applies");
+                    regionalTile=destination;
                     world.InspectTile(regionalTile);
                     string regionalBefore=session.Fingerprint();
                     removeRegional.EmitSignal(Button.SignalName.Pressed);
