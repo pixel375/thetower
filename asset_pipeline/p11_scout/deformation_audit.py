@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import fcntl
+from gltf_rest_witness import rest_points,selftest
 
 HERE=Path(__file__).resolve().parent
 R2="537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851"
@@ -20,6 +21,7 @@ def canonical(d):return json.dumps(d,sort_keys=True,indent=2,allow_nan=False)+"\
 def key(d):return hashlib.sha256(canonical(d).encode()).hexdigest()
 def main():
     p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--revision",required=True);a=p.parse_args()
+    selftest()
     cache=a.cache.resolve();catalog=cache/"p11-studio-catalog/generations"/R2
     m=json.loads((catalog/"manifest.json").read_text());meta=dict(m);meta.pop("generation")
     require(m["generation"]==R2 and key(meta)==R2,"R2 manifest integrity")
@@ -45,14 +47,15 @@ def main():
             reports={}
             for label,path in [("scout-r2",source),("scout-gait",gait)]:
                 before=digest(path)
-                r=subprocess.run([str(godot),"--headless","--path",str(project),"--quit-after","600","--script","res://probe.gd"],env={**env,"P11_DEFORMATION_GLB":str(path)},capture_output=True,text=True,timeout=180)
+                witness=work/(label+"-rest.json");witness.write_text(json.dumps(rest_points(path),allow_nan=False,separators=(",",":")))
+                r=subprocess.run([str(godot),"--headless","--path",str(project),"--quit-after","600","--script","res://probe.gd"],env={**env,"P11_DEFORMATION_GLB":str(path),"P11_REST_WITNESS":str(witness)},capture_output=True,text=True,timeout=180)
                 print(label,r.stdout,r.stderr,flush=True)
                 lines=[l.removeprefix("P11_DEFORMATION_OK ") for l in r.stdout.splitlines() if l.startswith("P11_DEFORMATION_OK ")]
                 require(r.returncode==0 and len(lines)==1 and "ERROR:" not in r.stderr,"Native deformation audit failed "+label)
                 report=json.loads(lines[0]);require(report["triangles"]==6000 and set(report["clips"])=={"Idle","Move"} and all(v["samples"]==129 for v in report["clips"].values()),"Report contract")
                 require(digest(path)==before,"Original bytes changed")
                 reports[label]={"sha256":before,"report":report}
-            data={"schema":1,"revision":a.revision,"prototype_only":True,"runtime_approved":False,"visual_approval":False,"godot":version,"probe_sha256":digest(probe),"reports":reports,"scope":"CPU linear blend skin reconstruction, 129 samples per clip, rest ankle-dominant lowest 5mm vertex proxy, ground threshold 3mm, provisional bounds; not actual collision contact, visual or runtime-speed acceptance."}
+            data={"schema":1,"revision":a.revision,"prototype_only":True,"runtime_approved":False,"visual_approval":False,"godot":version,"probe_sha256":digest(probe),"raw_witness_sha256":digest(HERE/"gltf_rest_witness.py"),"reports":reports,"scope":"CPU linear blend skin reconstruction cross-checked against raw GLB world-space rest skin point cloud, 129 samples per clip, rest ankle-dominant lowest 5mm vertex proxy, ground threshold 3mm, provisional bounds; not actual collision contact, visual or runtime-speed acceptance."}
             gen=key(data);data["generation"]=gen
             dest=gens/gen;batch=work/"publication";batch.mkdir();(batch/"manifest.json").write_text(canonical(data))
             if dest.exists():require((dest/"manifest.json").read_text()==canonical(data),"Audit cache drift")

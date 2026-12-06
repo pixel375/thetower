@@ -840,3 +840,5 @@ Run 47611534079 (job 145962093584) completed with RS_BROWSER_NOT_AVAILABLE; Flat
 
 ## RS completion / P11.05c actual asset production
 RS-08b passed all 13 workflows at 60f5156; technical tooling complete for correction/review, not artistic approval. Resume actual Scout source-art QA with independent native deformed-vertex comparison of exact R2 and published gait candidate. New workflow steamos-p11-scout-deformation.yml records bounds, loop seams and provisional foot-ground diagnostic; not contact/visual/runtime acceptance. No new art purchase, main edits or existing model replacement. Pending run; see P11_ART_PIPELINE.md.
+
+P11.05c audit 47622455619 failed rest reconstruction (801mm difference to unskinned source); existing optimization passed. Correct mesh-space transform and independently check raw GLB weighted world rest point cloud both directions before any animated mesh conclusions. No asset change. Pending CI.

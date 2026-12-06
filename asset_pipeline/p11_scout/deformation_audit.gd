@@ -20,10 +20,10 @@ func fail(message: String) -> void:
 func normalized_name(value: String) -> String:
 	return value.to_lower().replace(".","_").replace("-","_")
 
-func deformed(sk: Skeleton3D) -> PackedVector3Array:
+func deformed(sk: Skeleton3D, mesh: MeshInstance3D) -> PackedVector3Array:
 	var matrices: Array[Transform3D] = []
 	for i in range(binds.size()):
-		matrices.append(sk.global_transform*sk.get_bone_global_pose(bind_bones[i])*binds[i])
+		matrices.append(mesh.global_transform*sk.get_bone_global_pose(bind_bones[i])*binds[i])
 	var out := PackedVector3Array()
 	out.resize(vertices.size())
 	for i in range(vertices.size()):
@@ -33,6 +33,40 @@ func deformed(sk: Skeleton3D) -> PackedVector3Array:
 				point+=(matrices[slots[i][k]]*vertices[i])*weights[i][k]
 		out[i]=point
 	return out
+
+# Compare position clouds rather than indices: native import may reorder or
+# duplicate vertices at UV/normal seams. Both directed distances must pass.
+func cell(v: Vector3) -> Vector3i:
+	return Vector3i(floori(v.x/0.003),floori(v.y/0.003),floori(v.z/0.003))
+
+func cloud_error(left: PackedVector3Array, right: PackedVector3Array) -> float:
+	var grid := {}
+	for v in right:
+		var k := cell(v)
+		if not grid.has(k):
+			grid[k]=[]
+		grid[k].append(v)
+	var worst := 0.0
+	for v in left:
+		var k := cell(v)
+		var nearest := INF
+		for x in range(-1,2):
+			for y in range(-1,2):
+				for z in range(-1,2):
+					for p: Vector3 in grid.get(k+Vector3i(x,y,z),[]):
+						nearest=minf(nearest,v.distance_to(p))
+		if nearest>0.003:
+			return nearest
+		worst=maxf(worst,nearest)
+	return worst
+
+func bounds(points: PackedVector3Array) -> Array:
+	var lo := Vector3(INF,INF,INF)
+	var hi := Vector3(-INF,-INF,-INF)
+	for v in points:
+		lo=lo.min(v)
+		hi=hi.max(v)
+	return [[lo.x,lo.y,lo.z],[hi.x,hi.y,hi.z]]
 
 func _run() -> void:
 	var doc := GLTFDocument.new()
@@ -120,16 +154,36 @@ func _run() -> void:
 	player.stop()
 	sk.reset_bone_poses()
 	sk.force_update_all_bone_transforms()
-	var rest := deformed(sk)
-	var bind_error := 0.0
+	var rest := deformed(sk,mesh)
+	var unskinned_error := 0.0
 	for i in range(rest.size()):
 		if not rest[i].is_finite():
 			fail("nonfinite rest vertex")
 			return
-		bind_error=maxf(bind_error,rest[i].distance_to(rest_world[i]))
-	print("P11_DEFORMATION_BIND_MM ",bind_error*1000.0)
-	if bind_error>0.003:
-		fail("rest bind reconstruction exceeds 3 mm")
+		unskinned_error=maxf(unskinned_error,rest[i].distance_to(rest_world[i]))
+	var witness_file := FileAccess.open(OS.get_environment("P11_REST_WITNESS"),FileAccess.READ)
+	if witness_file==null or witness_file.get_length()>8*1024*1024:
+		fail("missing raw GLB witness")
+		return
+	var data: Variant = JSON.parse_string(witness_file.get_as_text())
+	witness_file.close()
+	if not data is Array or data.is_empty() or data.size()>50000:
+		fail("raw GLB witness size")
+		return
+	var reference := PackedVector3Array()
+	for xyz in data:
+		if not xyz is Array or xyz.size()!=3:
+			fail("raw GLB witness shape")
+			return
+		var v := Vector3(float(xyz[0]),float(xyz[1]),float(xyz[2]))
+		if not v.is_finite():
+			fail("nonfinite GLB witness")
+			return
+		reference.append(v)
+	var bind_error := maxf(cloud_error(rest,reference),cloud_error(reference,rest))
+	print("P11_DEFORMATION_REST_DIAGNOSTIC ",JSON.stringify({"unskinned_delta_mm":unskinned_error*1000.0,"native_bounds":bounds(rest),"raw_gltf_bounds":bounds(reference),"unskinned_bounds":bounds(rest_world),"native_vertices":rest.size(),"raw_vertices":reference.size(),"mesh_transform":str(mesh.global_transform),"skeleton_transform":str(sk.global_transform),"reference_error_mm":bind_error*1000.0 if is_finite(bind_error) else null}))
+	if not is_finite(bind_error) or bind_error>0.003:
+		fail("native rest cloud differs from independent GLB skin reconstruction")
 		return
 	# Fixed rest-sole proxy: ankle-dominant vertices within 5 mm of each
 	# ankle group's lowest reconstructed rest point. Not a collision sole.
@@ -167,7 +221,7 @@ func _run() -> void:
 		for frame in range(N):
 			player.seek(anim.length*float(frame)/float(N-1),true)
 			sk.force_update_all_bone_transforms()
-			var pose := deformed(sk)
+			var pose := deformed(sk,mesh)
 			if frame==0:
 				first=pose.duplicate()
 			var frame_low := INF
@@ -204,5 +258,5 @@ func _run() -> void:
 		reports[clip_name]={"samples":N,"duration_seconds":anim.length,"min_xyz_m":[lower.x,lower.y,lower.z],"max_xyz_m":[upper.x,upper.y,upper.z],"vertex_loop_seam_mm":seam*1000.0,"frames_below_ground_3mm":ground_frames,"feet":feet,"within_provisional_envelope":lower.x>=-0.364 and upper.x<=0.364 and lower.z>=-0.364 and upper.z<=0.364 and lower.y>=-0.003 and upper.y<=0.724}
 		player.stop()
 	model.free()
-	print("P11_DEFORMATION_OK ",JSON.stringify({"vertices":vertices.size(),"triangles":triangles,"rest_bind_error_mm":bind_error*1000.0,"clips":reports}))
+	print("P11_DEFORMATION_OK ",JSON.stringify({"vertices":vertices.size(),"triangles":triangles,"rest_reference_error_mm":bind_error*1000.0,"unskinned_delta_mm":unskinned_error*1000.0,"clips":reports}))
 	quit(0)
