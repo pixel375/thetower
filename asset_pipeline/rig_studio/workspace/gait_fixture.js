@@ -148,3 +148,37 @@ for(let i=0;i<16;i++){
 originalTimingPlayback.dispose();candidateTimingPlayback.dispose()
 if(timingDrift>1e-4)throw Error('Normalized timing pose mismatch '+timingDrift)
 console.log('RS_TIMING_CORRECTION_OK duration='+timingMove.duration+' normalized_pose_drift='+timingDrift+' original_binary_preserved=true')
+
+// Actual Scout joint channel edit: compare preview against reimported exact candidate.
+const {motionOptions,adjustJointMotion,motionPreview}=await import('./joint_motion.js')
+const motionChoice=motionOptions(array,'Move').find(x=>x.path==='rotation'&&x.name==='front.L.hip')
+if(!motionChoice)throw Error('Scout motion channel missing')
+const motionPatch=adjustJointMotion(array,'Move',motionChoice.node,motionChoice.path,.5),motionSourceGlb=readGlb(motionPatch.bytes)
+const sourceBone=actual.get(motionChoice.node)
+const motionClip=motionPreview(move,sourceBone,motionPatch)
+for(const k of ['nodes','skins','meshes','materials','images','textures'])if(JSON.stringify(motionSourceGlb.json[k])!==JSON.stringify(originalSource.json[k]))throw Error('Joint motion changed '+k)
+if(!Buffer.from(originalSource.bin).equals(Buffer.from(motionSourceGlb.bin.subarray(0,originalSource.bin.length))))throw Error('Joint motion changed source binary')
+if(JSON.stringify(motionSourceGlb.json.animations.find(c=>c.name==='Idle'))!==JSON.stringify(originalSource.json.animations.find(c=>c.name==='Idle')))throw Error('Joint motion changed Idle')
+const beforeMove=originalSource.json.animations.find(c=>c.name==='Move'),afterMove=motionSourceGlb.json.animations.find(c=>c.name==='Move')
+for(const c of beforeMove.channels){
+ if(c.target.node===motionChoice.node&&c.target.path===motionChoice.path)continue
+ const after=afterMove.channels.find(x=>x.target.node===c.target.node&&x.target.path===c.target.path)
+ if(!after||JSON.stringify(afterMove.samplers[after.sampler])!==JSON.stringify(beforeMove.samplers[c.sampler]))throw Error('Joint motion changed unrelated channel')
+}
+const motionJson=motionSourceGlb.json
+delete motionJson.images;delete motionJson.textures;delete motionJson.materials;delete motionJson.samplers
+for(const mesh of motionJson.meshes??[])for(const p of mesh.primitives)delete p.material
+const motionScene=await new GLTFLoader().parseAsync(encodeGlb(motionJson,motionSourceGlb.bin),'')
+const reimported=motionScene.animations.find(c=>c.name==='Move')
+const previewPlayer=new OriginalPlayback(gltf.scene,[motionClip]),reimportPlayer=new OriginalPlayback(motionScene.scene,[reimported])
+previewPlayer.select(0);reimportPlayer.select(0)
+const previewBones=boneMap(gltf.scene),reimportBones=boneMap(motionScene.scene)
+let motionDrift=0
+for(let i=0;i<16;i++){
+ previewPlayer.seek(motionClip.duration*i/16);reimportPlayer.seek(reimported.duration*i/16)
+ gltf.scene.updateMatrixWorld(true);motionScene.scene.updateMatrixWorld(true)
+ for(const [n,b] of previewBones){const c=reimportBones.get(n);if(!c)throw Error('Joint motion bone missing');for(let k=0;k<16;k++)motionDrift=Math.max(motionDrift,Math.abs(b.matrixWorld.elements[k]-c.matrixWorld.elements[k]))}
+}
+previewPlayer.dispose();reimportPlayer.dispose()
+if(motionDrift>1e-4||!motionPatch.values.some((x,i)=>Math.abs(x-motionPatch.original[i])>1e-5))throw Error('Joint motion preview mismatch or unchanged '+motionDrift)
+console.log('RS_JOINT_MOTION_OK joint='+motionChoice.name+' preview_export_drift='+motionDrift+' unrelated_channels_preserved=true')

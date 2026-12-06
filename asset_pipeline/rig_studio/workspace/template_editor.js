@@ -6,6 +6,7 @@ import {OriginalPlayback} from './original_playback.js'
 import {ScoutGaitSession} from './scout_gait_session.js'
 import {correctPivots} from './pivot_correction.js'
 import {retimeClip,timingPreview} from './clip_timing.js'
+import {motionOptions,adjustJointMotion,motionPreview} from './joint_motion.js'
 import {profile} from './inventory.js'
 import scout from './scout.json'
 import {loadTemplates,saveTemplate,removeTemplate} from './template_library.js'
@@ -18,7 +19,7 @@ scene.add(new THREE.GridHelper(2,20,0x58737b,0x31434d))
 const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
 let renderer=null,orbit=null
 const drawing=new THREE.Group();scene.add(drawing)
-let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null,sourceBytes=null,sourceRig=null,correctedBytes=null,timing=null
+let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null,sourceBytes=null,sourceRig=null,correctedBytes=null,timing=null,motionBones=new Map(),motionSource=null,motionIndex=-2
 scene.add(new THREE.HemisphereLight(0xf8f6ef,0x45515a,2.4));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,6,4);scene.add(light)
 let points=new Map(),segments=new Map(),drag=null
 const message=s=>{$('status').textContent=s}
@@ -122,7 +123,7 @@ function disposeReference(o){
  o.traverse(n=>{if(n.isMesh){geos.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)mats.add(m)}})
  for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)textures.add(v);m.dispose()}for(const g of geos)g.dispose();for(const x of textures)x.dispose()
 }
-function removeReference(){timing=null;$('timing-status').textContent='No timing correction.';sourceBytes=null;sourceRig=null;correctedBytes=null;gait=null;$('gait-report-main').textContent='No adjusted animation yet.';playback?.dispose();playback=null;if(originalHelper){scene.remove(originalHelper);originalHelper.dispose();originalHelper=null}if(reference){scene.remove(reference);disposeReference(reference)}reference=null;referenceBounds=null;referenceName='';mode='edit';$('ref-status').textContent='No model loaded.';$('clip-preview').replaceChildren(new Option('Rest pose','-1'));updateTimeline();render()}
+function removeReference(){timing=null;motionBones.clear();motionSource=null;motionIndex=-2;$('motion-status').textContent='No joint motion correction.';$('timing-status').textContent='No timing correction.';sourceBytes=null;sourceRig=null;correctedBytes=null;gait=null;$('gait-report-main').textContent='No adjusted animation yet.';playback?.dispose();playback=null;if(originalHelper){scene.remove(originalHelper);originalHelper.dispose();originalHelper=null}if(reference){scene.remove(reference);disposeReference(reference)}reference=null;referenceBounds=null;referenceName='';mode='edit';$('ref-status').textContent='No model loaded.';$('clip-preview').replaceChildren(new Option('Rest pose','-1'));updateTimeline();render()}
 $('remove-reference').onclick=removeReference
 $('show-reference').onchange=()=>{if(reference)reference.visible=$('show-reference').checked}
 $('xray').onchange=()=>{drawing.visible=mode==='edit'&&$('xray').checked;redraw();if(originalHelper){originalHelper.visible=mode==='preview'&&$('xray').checked}}
@@ -145,7 +146,7 @@ async function openModel(f,correction=false){
   removeReference();sourceBytes=data;sourceRig=imported;if(correction)correctedBytes=data;reference=candidate;candidate=null;referenceBounds=b;referenceName=f.name;scene.add(reference);reference.visible=$('show-reference').checked
   playback=new OriginalPlayback(reference,gltf.animations);playback.speed=Number($('speed-preview').value)
   const actual=new Map();reference.traverse(o=>{const a=gltf.parser.associations.get(o);if(o.isBone&&a&&typeof a.nodes==='number')actual.set(a.nodes,o)})
-  try{gait=new ScoutGaitSession({root:reference,clips:gltf.animations,info,actual,profile:profile(scout),source:data})}catch{gait=null}
+  motionBones=actual;try{gait=new ScoutGaitSession({root:reference,clips:gltf.animations,info,actual,profile:profile(scout),source:data})}catch{gait=null}
   if(info.bones.length){history=new TemplateHistory(imported??emptyTemplate());selected=null;originalHelper=new THREE.SkeletonHelper(reference);originalHelper.material.depthTest=false;originalHelper.material.depthWrite=false;originalHelper.renderOrder=999;scene.add(originalHelper)}
   $('clip-preview').replaceChildren(new Option('Rest pose','-1'),...gltf.animations.map((c,i)=>new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))))
   const idle=gltf.animations.findIndex(c=>c.name==='Idle');lastClip=gltf.animations.length?(idle<0?0:idle):-1
@@ -218,8 +219,9 @@ function updateTimingButtons(){
  const ready=mode==='preview'&&!!sourceBytes&&!!playback&&!loadingReference
  $('timing-panel').hidden=!ready||!playback?.originalCount
  $('timing-apply').disabled=!ready||lastClip<0||lastClip>=playback.originalCount||!!gait?.preview||!!timing
- $('timing-restore').disabled=!ready||!timing
- $('timing-export').disabled=!ready||!timing
+ $('timing-restore').disabled=!ready||timing?.kind!=='timing'
+ $('timing-export').disabled=!ready||timing?.kind!=='timing'
+ updateMotionButtons(ready)
 }
 $('timing-factor').oninput=()=>{$('timing-value').textContent=$('timing-factor').value+'×'}
 $('timing-apply').onclick=()=>{
@@ -228,7 +230,7 @@ $('timing-apply').onclick=()=>{
   const index=lastClip,clip=playback.clips[index],factor=Number($('timing-factor').value)
   const result=retimeClip(sourceBytes,clip.name,factor),preview=timingPreview(clip,factor)
   if(Math.abs(result.duration-preview.duration)>.001)throw Error('Source and preview duration mismatch.')
-  timing={index,bytes:result.bytes}
+  timing={index,bytes:result.bytes,kind:'timing'}
   lastClip=playback.replacePreview(preview);rebuildTimeline();playback.select(lastClip,true)
   $('timing-status').textContent=clip.name+': '+clip.duration.toFixed(2)+' → '+preview.duration.toFixed(2)+' s. Switch timeline to original to compare.'
   message('Timing preview ready. Original clip and model unchanged.')
@@ -236,15 +238,54 @@ $('timing-apply').onclick=()=>{
  updateTimeline();updateGaitButtons()
 }
 $('timing-restore').onclick=()=>{
- if(!timing||!playback||loadingReference)return
+ if(timing?.kind!=='timing'||!playback||loadingReference)return
  const index=timing.index;timing=null;playback.clearPreview();lastClip=index;rebuildTimeline();playback.select(index,true)
  $('timing-status').textContent='No timing correction.';message('Original animation restored.');updateTimeline();updateGaitButtons()
 }
 $('timing-export').onclick=()=>{
- if(!timing||!playback||loadingReference||mode!=='preview')return
+ if(timing?.kind!=='timing'||!playback||loadingReference||mode!=='preview')return
  const url=URL.createObjectURL(new Blob([timing.bytes],{type:'model/gltf-binary'})),a=document.createElement('a')
  a.href=url;a.download=referenceName.replace(/\.glb$/i,'')+'-timing-candidate.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
  message('Timing candidate exported. Original file unchanged; review before intake.')
+}
+function updateMotionButtons(ready){
+ const original=!!playback&&lastClip>=0&&lastClip<playback.originalCount
+ $('motion-panel').hidden=!ready||!motionBones.size
+ if(motionSource!==sourceBytes||motionIndex!==lastClip){
+  motionSource=sourceBytes;motionIndex=lastClip
+  let options=[]
+  if(sourceBytes&&original)try{options=motionOptions(sourceBytes,playback.clips[lastClip].name).filter(x=>motionBones.has(x.node))}catch{}
+  $('motion-joint').replaceChildren(new Option('Choose animated joint',''),...options.map(x=>new Option(x.name+' · '+x.path,x.node+':'+x.path)))
+ }
+ $('motion-joint').disabled=!ready||!original||!!timing||!!gait?.preview
+ $('motion-apply').disabled=$('motion-joint').disabled||!$('motion-joint').value
+ $('motion-restore').disabled=!ready||timing?.kind!=='motion'
+ $('motion-export').disabled=!ready||timing?.kind!=='motion'
+}
+$('motion-joint').onchange=()=>updateTimingButtons()
+$('motion-factor').oninput=()=>{$('motion-value').textContent=$('motion-factor').value+'×'}
+$('motion-apply').onclick=()=>{
+ if($('motion-apply').disabled||!playback||!sourceBytes||loadingReference||timing||gait?.preview||mode!=='preview')return
+ try{
+  const [id,path]=$('motion-joint').value.split(':'),node=Number(id),index=lastClip,clip=playback.clips[index],factor=Number($('motion-factor').value),bone=motionBones.get(node)
+  const result=adjustJointMotion(sourceBytes,clip.name,node,path,factor),preview=motionPreview(clip,bone,result)
+  timing={index,bytes:result.bytes,kind:'motion'}
+  lastClip=playback.replacePreview(preview);rebuildTimeline();playback.select(lastClip,true)
+  $('motion-status').textContent=bone.name+' · '+path+' · '+factor.toFixed(2)+'×. Select the original clip to compare.'
+  message('Joint motion preview ready. Check movement and contacts before exporting.')
+ }catch(e){message(String(e))}
+ updateTimeline();updateGaitButtons()
+}
+$('motion-restore').onclick=()=>{
+ if(timing?.kind!=='motion'||!playback||loadingReference)return
+ const index=timing.index;timing=null;playback.clearPreview();lastClip=index;rebuildTimeline();playback.select(index,true)
+ $('motion-status').textContent='No joint motion correction.';message('Original animation restored.');updateTimeline();updateGaitButtons()
+}
+$('motion-export').onclick=()=>{
+ if(timing?.kind!=='motion'||!playback||loadingReference||mode!=='preview')return
+ const url=URL.createObjectURL(new Blob([timing.bytes],{type:'model/gltf-binary'})),a=document.createElement('a')
+ a.href=url;a.download=referenceName.replace(/\.glb$/i,'')+'-motion-candidate.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ message('Joint motion candidate exported. Native and visual review required.')
 }
 function updateTimeline(){
  updateTimingButtons()
