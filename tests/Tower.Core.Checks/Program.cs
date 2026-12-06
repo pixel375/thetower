@@ -2833,16 +2833,19 @@ try
         var witness=identity.Level==1?m06L1Victory:m06L2Victory;
         var positions=identity.Level==1?m06L1Positions:uplandsGroundPositions;
         var airSites=identity.Level==1?new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)}:uplandsAirPositions;
-        var profiles=new[]{"baseline","lower-coins","stronger-bosses","combined"};
+        var profiles=new[]{"baseline","lower-coins","stronger-bosses","combined",
+            "live-control","dense-waves","armored-waves","combined-pressure"};
         foreach(string profile in profiles)
         {
-            var plan=CombatBalanceCandidates.Build(source,profile);
+            bool pressure=profile is "live-control" or "dense-waves" or "armored-waves" or "combined-pressure";
+            var plan=pressure?CombatBalanceCandidates.BuildPressure(currentPlan,profile):CombatBalanceCandidates.Build(source,profile);
             Equal(source.OrdinaryWaveCount,plan.OrdinaryWaveCount,"M06 candidate ordinary count");
             Equal(source.Encounters.Count,plan.Encounters.Count,"M06 candidate encounter count");
             Equal(true,source.Route.Points.SequenceEqual(plan.Route.Points),"M06 candidate route preserved");
             Equal(true,source.Obstacles.SequenceEqual(plan.Obstacles),"M06 candidate obstacles preserved");
-            if(profile!="baseline")
+            if(profile is not ("baseline" or "live-control"))
                 Throws<FormatException>(()=>ExpeditionCatalog.RestorePlan(identity,plan.ContentVersion),"M06 candidate cannot restore as live content");
+            if(pressure)Equal(currentPlan.LaterSetKillCoinPercent,plan.LaterSetKillCoinPercent,"M06 pressure current coin policy");
             long maxKillCoins=0,sourceKillCoins=0;
             for(int index=0;index<source.Encounters.Count;index++)
             {
@@ -2855,12 +2858,29 @@ try
                 {
                     var a=original.Spawns[n];var b=variant.Spawns[n];
                     var old=source.Enemies[a.EnemyId];var changed=plan.Enemies[b.EnemyId];
-                    Equal(a.Tick,b.Tick,"M06 candidate schedule");
+                    bool laterOrdinary=index>=11 && !original.Final && !original.MiniBoss;
+                    bool dense=pressure && laterOrdinary && (profile is "dense-waves" or "combined-pressure");
+                    Equal(dense?a.Tick*55/100:a.Tick,b.Tick,"M06 candidate schedule");
                     Equal(old.MovementPerTick,changed.MovementPerTick,"M06 candidate movement speed");
                     Equal((int)old.Movement,(int)changed.Movement,"M06 candidate movement category");
                     Equal(old.FinalBoss,changed.FinalBoss,"M06 candidate final identity");
                     Equal(old.MiniBoss,changed.MiniBoss,"M06 candidate mini identity");
-                    if(index<11)Equal(old,changed,"M06 candidate opening unchanged");
+                    if(pressure)
+                    {
+                        if(!laterOrdinary || profile is "live-control" or "dense-waves")
+                            Equal(old,changed,"M06 pressure unchanged enemy");
+                        else
+                        {
+                            Equal((old.Health*150+99)/100,changed.Health,"M06 pressure ordinary health");
+                            Equal((old.Shield*125+99)/100,changed.Shield,"M06 pressure ordinary shield");
+                            Equal(old.Armor>0?old.Armor+1:0,changed.Armor,"M06 pressure armor");
+                            Equal(old.KillCoins,changed.KillCoins,"M06 pressure base coins unchanged");
+                            Equal(old.RegenerationPerSecond,changed.RegenerationPerSecond,"M06 pressure regeneration unchanged");
+                            Equal(old.MaximumBreachDamage,changed.MaximumBreachDamage,"M06 pressure breach unchanged");
+                        }
+                        Equal(currentPlan.BaseKillCoinsAt(index,a.EnemyId),plan.BaseKillCoinsAt(index,b.EnemyId),"M06 pressure exact income");
+                    }
+                    else if(index<11)Equal(old,changed,"M06 candidate opening unchanged");
                     else
                     {
                         bool cut=profile is "lower-coins" or "combined";
@@ -2873,8 +2893,8 @@ try
                     Equal(old,currentPlan.Enemies[a.EnemyId],"M06 live enemy stats unchanged");
                     Equal(index<11 || old.KillCoins==0?old.KillCoins:Math.Max(1,old.KillCoins*60/100),
                         currentPlan.BaseKillCoinsAt(index,a.EnemyId),"M06 live per-encounter income matches candidate");
-                    sourceKillCoins+=witness.Headquarters.KillCoins(old.KillCoins);
-                    maxKillCoins+=witness.Headquarters.KillCoins(changed.KillCoins);
+                    sourceKillCoins+=witness.Headquarters.KillCoins(pressure?currentPlan.BaseKillCoinsAt(index,a.EnemyId):old.KillCoins);
+                    maxKillCoins+=witness.Headquarters.KillCoins(plan.BaseKillCoinsAt(index,b.EnemyId));
                 }
             }
             if(profile is "lower-coins" or "combined")Equal(true,maxKillCoins<sourceKillCoins,"M06 candidate coin bound reduced");
@@ -2884,7 +2904,7 @@ try
                 headquarters:witness.Headquarters,previewRewards:true,starterCommander:true);
             var commander=identity.Level==2?new BattlefieldPoint(4500,9000):new BattlefieldPoint(4000,1500);
             Equal((int)TowerPlacementResult.Allowed,(int)simulated.TryPlaceTower(StarterCommander.Id,commander),"M06 candidate commander");
-            int ai=0,ground=0,minHp=simulated.Health;
+            int ai=0,ground=0,minHp=simulated.Health,minSampledHp=simulated.Health,peakActive=0;
             long elapsedTicks=0;
             if(identity.Level==1)
                 Equal((int)TowerPlacementResult.Allowed,(int)simulated.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airSites[ai++]),"M06 candidate initial air defense");
@@ -2900,7 +2920,19 @@ try
                         if(simulated.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
                             Equal((int)TowerUpgradeResult.Allowed,(int)simulated.TryUpgradeTower(tower.Id,branch),"M06 candidate paid upgrade");
                 Equal(true,simulated.StartWave(),"M06 candidate start encounter");
-                long ticks=simulated.AdvanceHost(TimeSpan.FromSeconds(100));
+                long ticks=0;
+                if(pressure)
+                {
+                    // Boundary HP can hide leaks followed by regeneration.
+                    // Sample at each simulation tick for exact observed minimum.
+                    for(int sample=0;sample<1000 && simulated.Phase==ExpeditionPhase.Active;sample++)
+                    {
+                        ticks+=simulated.AdvanceHost(TimeSpan.FromMilliseconds(100));
+                        minSampledHp=Math.Min(minSampledHp,simulated.Health);
+                        peakActive=Math.Max(peakActive,simulated.ActiveEnemies.Count);
+                    }
+                }
+                else ticks=simulated.AdvanceHost(TimeSpan.FromSeconds(100));
                 Equal(true,ticks>0 && simulated.Phase!=ExpeditionPhase.Active,"M06 candidate bounded encounter");
                 elapsedTicks+=ticks;minHp=Math.Min(minHp,simulated.Health);
                 long killCoins=simulated.Towers.Sum(t=>t.CoinsEarned);
@@ -2908,9 +2940,9 @@ try
                 Equal((long)BattleTowerCatalog.PreviewStartingCoins+killCoins+simulated.WaveCoinsEarned,
                     (long)simulated.Coins+simulated.Towers.Sum(t=>(long)t.InvestedCoins),"M06 candidate coin conservation");
             }
-            if(profile is "baseline" or "lower-coins")
+            if(profile is "baseline" or "lower-coins" or "live-control")
                 Equal((int)ExpeditionPhase.Completed,(int)simulated.Phase,"M06 candidate verified victory");
-            if(profile=="lower-coins")
+            if(profile is "lower-coins" or "live-control")
             {
                 if(identity.Level==1 && identity.Tier is 3 or 5)
                 {
@@ -2919,6 +2951,8 @@ try
                     Equal(earned.Health,simulated.Health,"M06 reduced candidate matches live earned health");
                 }
             }
+            if(pressure)
+                Console.WriteLine($"TOWER_M06_PRESSURE level={identity.Level} tier={identity.Tier} profile={profile} completed={simulated.CompletedEncounters} phase={simulated.Phase} ticks={elapsedTicks} hp={simulated.Health} minTickHp={minSampledHp} peakActive={peakActive} coins={simulated.Coins} invested={simulated.Towers.Sum(t=>(long)t.InvestedCoins)} kills={simulated.Towers.Sum(t=>t.Kills)} airKills={simulated.Towers.Where(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id).Sum(t=>t.Kills)}");
             Console.WriteLine($"TOWER_M06_CANDIDATE level={identity.Level} tier={identity.Tier} profile={profile} completed={simulated.CompletedEncounters} phase={simulated.Phase} ticks={elapsedTicks} hp={simulated.Health} minBoundaryHp={minHp} coins={simulated.Coins} invested={simulated.Towers.Sum(t=>(long)t.InvestedCoins)} killCoins={simulated.Towers.Sum(t=>t.CoinsEarned)} maxKillCoins={maxKillCoins} waveCoins={simulated.WaveCoinsEarned} towers={simulated.Towers.Count}");
         }
     }
