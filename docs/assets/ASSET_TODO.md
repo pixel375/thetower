@@ -713,9 +713,15 @@ P10 technical work is complete, not production-art approval. Review the full 76-
 Owner prefers starter A direction but considers P10 designs placeholders and the overall art unpolished. Owner authorized guided replacement pipeline. P10 remains technically complete and immutable, not approved art. Suspend primitive-driven roster expansion. See [P11 plan](P11_ART_PIPELINE.md) and [concept brief](P11_CONCEPT_BRIEF.md). Start small, free browser image-to-3D pilot; Codex/Blender finishing only after downloaded meshes; batch scene review before scale-up. No paid service, API spending, production release, or main merge approved.
 
 - [x] P11.00 document guided pilot.
-- [ ] P11.01 provider readiness (owner account/access).
-- [ ] P11.02 concept batch.
+- [x] P11.01 provider readiness (owner account/access; Scout GLB exported).
+- [x] P11.02 concept batch (three reference concepts; visual approval pending).
 - [ ] P11.03 provider bakeoff.
 - [ ] P11.04 Codex/Blender finishing.
 - [ ] P11.05 Studio and scene vertical slice.
 - [ ] P11.06 decision/expansion.
+
+## P11.01–04 progress — first external Scout source
+Owner confirmed Meshy Image to 3D access. Three isolated concept references generated (HQ, open-frame starter tower, hostile crimson Scout; friendly blue Scout variation rejected for hostile role). User reports HQ flagship preview impressive but export paywalled; no purchase made or authorized. User supplied actual textured Meshy 6 Scout GLB: Meshy_AI_Crimson_Iron_Prowler_20261206_texture.glb, SHA256 b032cbda4bc183e75f54330e9d729ada52312b66baaa8defe3748d2bc278f9f3, 18,879,488 bytes, 254,878 triangles, 166,300 exported vertices, single connected component after seam welding, 1 mesh/primitive/material, UVs, 3 embedded 2048x2048 base-color, metallic/roughness and normal images, no skins or clips. Model version owner-reported; license/credit usage and private/commercial rights for this specific export not verified. Keep raw file local, no production use until provenance resolved. P11.03 first source succeeded; remaining HQ/tower exports deferred pending finishing evidence. P11.04a static optimization trial: 3K/6K/12K targets independently decimated from untouched imported source, same .72 horizontal size and grounded origin, no inferred forward rotation, packed .blend and textured GLB, matched five previews for original and each candidate, exact original hash, GLB texture and UV checks, native Godot import/material checks, geometry bounds sanity, immutable local cache. Decimation may harm UVs, silhouette and surface detail; renders need bulk review, no visual approval. No attempt to fake movement on fused mesh. P11.04b after first results: inspect actual leg joint topology, choose segmentation or rigid weighting and build real Idle/Move clips, preserve runtime forward/orientation and bounds. Codex installation/auth not yet verified; optional local technical-art agent, not required for scripted CI baseline. Runner checks ONLY exact known filename in Downloads or exact hash archive; if not present, owner must supply file manually, never scan unrelated files. No gameplay, lighting or existing catalog modifications.
+
+- [ ] P11.04a static optimization and native import validation.
+- [ ] P11.04b articulation and animation pilot.
