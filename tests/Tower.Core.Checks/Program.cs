@@ -2686,7 +2686,12 @@ try
     var m06L1WonStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1t3-won.json"));
     Equal(1L,m06L1WonStore.Save(m06L1Owner,DateTimeOffset.UnixEpoch,0),"M06 L1T3 save");
     Equal(3,m06L1WonStore.Load()!.Session.HighestStarterVictory,"M06 L1T3 durable victory");
-    Equal((int)ExpeditionAccess.ContentPending,(int)m06L1Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,4)),"M06 unimplemented T4 remains unavailable");
+    var m06T4Owner=m06L1WonStore.Load()!.Session;
+    Equal((int)ExpeditionAccess.Allowed,(int)m06T4Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,4)),"M06 earned T3 unlocks authored T4");
+    Equal((int)ExpeditionAccess.PreviousVictory,(int)m06T4Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,5)),"M06 T5 cannot skip T4");
+    var m06T4Entry=m06T4Owner.BeginExpedition(new ExpeditionIdentity(1,4));
+    Equal(true,m06T4Entry!=null,"M06 T4 actual owned entry");
+    Equal(ExpeditionCatalog.TierFourVersion,m06T4Entry!.Plan.ContentVersion,"M06 T4 owned exact plan");
     Console.WriteLine("TOWER_M06_EARNED_LEVEL_VICTORIES_OK");
 
     var territoryStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"civilization.json"));
@@ -4298,7 +4303,25 @@ Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T
  Equal(true,ReferenceEquals(ExpeditionPlan.Starter,ExpeditionCatalog.Find(new(1,1))!.Plan),"M06 original T1 plan unchanged");
  Equal(true,ReferenceEquals(ExpeditionPlan.StarterTierTwo,ExpeditionCatalog.Find(new(1,2))!.Plan),"M06 original T2 plan unchanged");
  var candidateThree=ExpeditionCatalog.Find(new(1,3))!.Plan!;
+ var candidateFour=ExpeditionCatalog.Find(new(1,4))!.Plan!;
+ var candidateFive=ExpeditionCatalog.Find(new(1,5))!.Plan!;
  var candidateTwoOne=ExpeditionCatalog.Find(new(2,1))!.Plan!;
+ Equal(6,catalogEntries.Count(e=>e.ContentReady),"M06 authored catalog count");
+ Equal(ExpeditionCatalog.TierFourVersion,candidateFour.ContentVersion,"M06 L1T4 version");
+ Equal(ExpeditionCatalog.TierFiveVersion,candidateFive.ContentVersion,"M06 L1T5 version");
+ foreach(var pair in new[]{(Previous:candidateThree,Current:candidateFour),(Previous:candidateFour,Current:candidateFive)})
+ {
+     Equal(true,pair.Previous.Encounters.Take(pair.Previous.Encounters.Count-1).SequenceEqual(
+         pair.Current.Encounters.Take(pair.Previous.Encounters.Count-1)),"M06 previous nonterminal encounters retained");
+     Equal(true,pair.Current.Encounters[pair.Previous.Encounters.Count-1].MiniBoss,"M06 extension replaces earlier final with mini-boss");
+     Equal(true,pair.Current.Encounters.TakeLast(11).Take(10).All(e=>e.Spawns.GroupBy(s=>s.Tick).Any(g=>g.Count()>1)),"M06 authored overlapping later arrivals");
+     Equal(true,pair.Current.Encounters.TakeLast(11).All(e=>e.Spawns.Any(s=>s.EnemyId=="winged-scout") &&
+         e.Spawns.Any(s=>s.EnemyId=="swift-flier")),"M06 later ground and air mixes");
+     Equal(true,pair.Current.Encounters.TakeLast(11).All(e=>e.Spawns.Any(s=>pair.Current.Enemies[s.EnemyId].Movement==EnemyMovement.Ground)),"M06 later ground support");
+ }
+ Equal(true,ReferenceEquals(candidateFour,ExpeditionCatalog.RestorePlan(new(1,4),ExpeditionCatalog.TierFourVersion)),"M06 exact T4 restore");
+ Equal(true,ReferenceEquals(candidateFive,ExpeditionCatalog.RestorePlan(new(1,5),ExpeditionCatalog.TierFiveVersion)),"M06 exact T5 restore");
+ Throws<FormatException>(()=>ExpeditionCatalog.RestorePlan(new(1,5),ExpeditionCatalog.TierFourVersion),"M06 cross-tier version rejected");
  Equal(ExpeditionCatalog.TierThreeVersion,candidateThree.ContentVersion,"M06 L1T3 version");
  Equal(ExpeditionCatalog.LevelTwoVersion,candidateTwoOne.ContentVersion,"M06 L2T1 version");
  Equal(true,candidateThree.Encounters[10].MiniBoss && candidateThree.Encounters[21].MiniBoss && candidateThree.Encounters[32].Final,"M06 L1T3 exact boss positions");
@@ -4312,7 +4335,11 @@ Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T
  Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(2,1),2,noCatalogVictories),"M06 independent higher level T1");
  Equal((int)ExpeditionAccess.PreviousVictory,(int)ExpeditionCatalog.Check(new(1,3),2,noCatalogVictories),"M06 no skipped tier");
  Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(1,3),2,catalogVictories),"M06 T3 after T2");
- Equal((int)ExpeditionAccess.ContentPending,(int)ExpeditionCatalog.Check(new(1,4),2,catalogVictories),"M06 pending content not playable");
+ Equal((int)ExpeditionAccess.PreviousVictory,(int)ExpeditionCatalog.Check(new(1,4),2,catalogVictories),"M06 T4 requires T3 victory");
+ Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(1,4),1,new Dictionary<int,int>{{1,3}}),"M06 T4 unlock");
+ Equal((int)ExpeditionAccess.PreviousVictory,(int)ExpeditionCatalog.Check(new(1,5),2,new Dictionary<int,int>{{1,3}}),"M06 T5 requires T4 victory");
+ Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(1,5),1,new Dictionary<int,int>{{1,4}}),"M06 T5 unlock");
+ Equal((int)ExpeditionAccess.ContentPending,(int)ExpeditionCatalog.Check(new(2,2),2,new Dictionary<int,int>{{2,1}}),"M06 remaining pending L2 content not playable");
  Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(1,1),2,catalogVictories),"M06 replay earlier tier");
  Equal((int)ExpeditionAccess.ActiveRun,(int)ExpeditionCatalog.Check(new(2,1),2,noCatalogVictories,true),"M06 active run lock");
  Equal((int)ExpeditionAccess.CommanderAssigned,(int)ExpeditionCatalog.Check(new(2,1),2,noCatalogVictories,commanderAssigned:true),"M06 assigned commander lock");
@@ -4320,7 +4347,7 @@ Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T
  Throws<ArgumentException>(()=>ExpeditionCatalog.Check(new(1,1),2,new Dictionary<int,int>{{1,6}}),"M06 invalid level progress");
  Equal(0,noCatalogVictories.Count,"M06 pure eligibility never grants progress");
  Equal((int)ExpeditionAccess.ContentPending,(int)StarterExpeditions.Check(3,2,2,false),"M06 candidate does not activate owned T3");
- Console.WriteLine("TOWER_M06_EXPEDITION_CATALOG_OK entries=10 authored=4");
+ Console.WriteLine("TOWER_M06_EXPEDITION_CATALOG_OK entries=10 authored=6");
 
 Equal(10,ExpeditionPlan.StarterTierTwo.Encounters.SelectMany(e=>e.Spawns).Count(s=>s.EnemyId=="winged-scout"),"ten ordinary flight spawns");
 Equal(3,ExpeditionPlan.StarterTierTwo.Encounters.SelectMany(e=>e.Spawns).Count(s=>s.EnemyId=="swift-flier"),"three direct flight spawns");
