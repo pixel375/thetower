@@ -3048,6 +3048,20 @@ public partial class Main : Control
                     world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==26;
                 if(!landOk){GD.PushError("Territory successful purchase/cancel/stale selection/visual refresh smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_TERRITORY_PURCHASE_OK earned=3 spent=1 remaining=2 owned=2");
+                var outerUiPlot=new SettlementTile(2,0);
+                var outerUiPreview=session.Territories.Plots.Single(p=>p.Plot==outerUiPlot);
+                var outerUiDeposit=outerUiPreview.Deposit;
+                var outerUiSite=new SettlementTile(outerUiDeposit.Tile.X+1,outerUiDeposit.Tile.Z);
+                world.InspectTile(outerUiDeposit.Tile);
+                bool outerLocked=territoryInfo.Visible && territoryBuy.Visible && territoryBuy.Disabled &&
+                    territoryInfo.Text.Contains(pinNames[outerUiDeposit.ResourceId]) &&
+                    territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_victory"),2)) &&
+                    !territoryInfo.Text.Contains("Richness") && session.Territories.Reveal(outerUiPlot)==null &&
+                    session.CheckBuild(outerUiDeposit.ResourceId=="wood"?"lumber":"quarry",outerUiSite)==BuildResult.InvalidTerrain;
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                outerLocked &= pendingTerritory==null && session.Fingerprint()==afterPurchase;
+                if(!outerLocked){GD.PushError("Outer territory locked preview smoke failed.");GetTree().Quit(1);return;}
                 // Advance the disposable session to the next event, including
                 // full storage where InventoryChanged need not fire.
                 long toNext=SettlementEvents.IntervalSeconds-session.EventElapsedSeconds%SettlementEvents.IntervalSeconds;
@@ -3284,6 +3298,128 @@ public partial class Main : Control
                     RequireStagedUi(world.RemoveSelectedRoad(fleetB) && world.RenderedRoads==0,
                         "remove remaining isolated road");
                     GD.Print("TOWER_TRANSPORT_EVOLUTION_UI_OK");
+
+                    // The same v4 settlement has two legitimately earned
+                    // gems left. Win the authored T2 battle for the outer
+                    // purchase; do not grant XP/currency or edit a checkpoint.
+                    for(int sec=0;sec<240 && session.CheckAntiAirResearch()!=UpgradeResult.Allowed;sec++)
+                        world.AdvanceIndustrialSecond();
+                    RequireStagedUi(session.TryResearchAntiAir()==UpgradeResult.Allowed,"outer paid anti-air research");
+                    var outerUiBattle=session.BeginStarterExpedition(2)??throw new System.InvalidOperationException("Outer T2 entry refused.");
+                    RequireStagedUi(outerUiBattle.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500))==TowerPlacementResult.Allowed,
+                        "outer T2 actual air defense");
+                    int outerUiPosition=0;
+                    for(int waveIndex=0;waveIndex<22 && !outerUiBattle.IsTerminal;waveIndex++)
+                    {
+                        while(outerUiBattle.Coins>=BattleTowerCatalog.Starter.Cost && outerUiPosition<positions.Length)
+                            outerUiBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,positions[outerUiPosition++]);
+                        foreach(var tower in outerUiBattle.Towers.ToArray())
+                            for(int branch=0;branch<2;branch++)
+                                if(outerUiBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                                    outerUiBattle.TryUpgradeTower(tower.Id,branch);
+                        RequireStagedUi(outerUiBattle.StartWave(),"outer T2 authored wave");
+                        outerUiBattle.AdvanceHost(System.TimeSpan.FromSeconds(100));
+                        RequireStagedUi(session.SyncExpeditionRewards(),"outer T2 actual reward receipt");
+                    }
+                    RequireStagedUi(outerUiBattle.Phase==ExpeditionPhase.Completed &&
+                        outerUiBattle.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0) &&
+                        session.HighestStarterVictory==2 && session.Gems==6 && session.Keys==3,
+                        "outer T2 earned victory and currency");
+                    RequireStagedUi(session.FinishExpedition(),"outer T2 return");
+                    RefreshStock();RefreshProgress();
+                    world.SelectBuildType(null);world.InspectTile(outerUiDeposit.Tile);
+                    string outerUiBefore=session.Fingerprint();
+                    long outerUiXp=session.Experience,outerUiKeys=session.Keys,outerUiGold=session.Inventory.Get("gold").Quantity;
+                    RequireStagedUi(territoryBuy.Visible && !territoryBuy.Disabled &&
+                        territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_victory"),2)) &&
+                        session.Territories.Check(outerUiPlot,session.PlayerLevel,session.HighestStarterVictory,session.Gems)==TerritoryPurchaseStatus.Allowed,
+                        "earned outer purchase available");
+                    territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(territoryDialog.Visible && pendingTerritory==outerUiPlot &&
+                        territoryDialog.DialogText.Contains("No keys or collectible rewards"),"outer confirmation warning");
+                    territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);territoryDialog.Hide();
+                    territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                    RequireStagedUi(pendingTerritory==null && session.Fingerprint()==outerUiBefore,"outer cancel atomic");
+                    territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                    world.InspectTile(new(47,47));
+                    territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
+                    RequireStagedUi(pendingTerritory==null && session.Fingerprint()==outerUiBefore,"outer stale confirmation rejected");
+                    world.InspectTile(outerUiDeposit.Tile);
+                    territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                    territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
+                    var outerUiReveal=session.Territories.Reveal(outerUiPlot)??throw new System.InvalidOperationException("Outer purchase reveal missing.");
+                    RequireStagedUi(session.Gems==3 && session.Experience==outerUiXp && session.Keys==outerUiKeys &&
+                        session.Inventory.Get("gold").Quantity==outerUiGold &&
+                        world.RenderedOwnedPlots==3 && world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==27 &&
+                        session.Region.OwnsTile(outerUiSite) && !territoryBuy.Visible &&
+                        territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_owned"),outerUiReveal.RichnessPercent)) &&
+                        currencyLabel.Text==string.Format(Tr("settlement.earned_currencies"),session.Experience,session.Keys,session.Gems),
+                        "outer purchase exact debit, localized reveal and one surface rebuild");
+                    string outerUiPurchased=session.Fingerprint();
+                    territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                    world.RefreshTerritoryArt();
+                    RequireStagedUi(session.Fingerprint()==outerUiPurchased && world.BiomeSurfaceBuilds==27,"outer purchase idempotent");
+
+                    var outerUiClear=OuterWorldGeneration.Generate(session.Territories.Seed,outerUiPlot).Features
+                        .First(p=>p.Value==SettlementTerrain.Vegetation).Key;
+                    int outerUiTrees=world.RenderedVegetation;
+                    world.InspectTile(outerUiClear);
+                    RequireStagedUi(clear.Visible && !clear.Disabled,"outer clearing available");
+                    clear.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.Region.TerrainAt(outerUiClear)==SettlementTerrain.Grass &&
+                        world.RenderedVegetation==outerUiTrees-1,"outer clearing actual visual removal");
+                    string outerUiType=outerUiDeposit.ResourceId=="wood"?"lumber":"quarry";
+                    for(int sec=0;sec<240 && session.CheckBuild(outerUiType,outerUiSite)!=BuildResult.Allowed;sec++)
+                        world.AdvanceIndustrialSecond();
+                    categoryChoice.Select(0);PopulateCategory(0);buildPanel.Visible=true;
+                    catalogButtons[outerUiType].EmitSignal(Button.SignalName.Pressed);
+                    world.InspectTile(outerUiSite);
+                    RequireStagedUi(!build.Disabled,"outer paid construction available");
+                    int outerUiBuildingCount=world.RenderedExtractionBuildings;
+                    build.EmitSignal(Button.SignalName.Pressed);
+                    world.SelectBuildType(null);
+                    var outerUiBuilding=session.BuildingAt(outerUiSite)??throw new System.InvalidOperationException("Outer construction missing.");
+                    RequireStagedUi(outerUiBuilding.DepositId==outerUiDeposit.Id &&
+                        world.RenderedExtractionBuildings==outerUiBuildingCount+1,"outer native extractor deposit binding");
+
+                    // A real isolated disk save, not merely a recreated view
+                    // over the same session. Clean it up in every outcome.
+                    string outerUiDir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"tower-native-outer-"+System.Guid.NewGuid().ToString("N"));
+                    try
+                    {
+                        var outerUiStore=new SettlementSaveStore(System.IO.Path.Combine(outerUiDir,"civilization.json"));
+                        string outerUiFingerprint=session.Fingerprint();
+                        RequireStagedUi(outerUiStore.Save(session,System.DateTimeOffset.UnixEpoch,0)==1,"outer native disk save");
+                        var outerUiRestored=outerUiStore.Load()?.Session??throw new System.InvalidOperationException("Outer native restore missing.");
+                        RequireStagedUi(outerUiRestored.Fingerprint()==outerUiFingerprint &&
+                            outerUiRestored.Territories.PolicyVersion==TerritoryLedger.ExpandedWorldVersion &&
+                            outerUiRestored.Territories.Seed==123 && outerUiRestored.Territories.Reveal(outerUiPlot)==outerUiReveal,
+                            "outer restored policy, ownership and exact state");
+                        RemoveChild(world);world.QueueFree();
+                        session=outerUiRestored;
+                        world=new SettlementView{Session=session};AddChild(world);
+                        world.TileSelected+=OnTileSelected;
+                        world.InventoryChanged+=RefreshStock;
+                        world.InventoryChanged+=RefreshProgress;
+                        world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
+                        world.GamepadMenuFocus=buildToggle;
+                        RefreshStock();RefreshProgress();RefreshSettlementEvent();
+                        world.InspectTile(outerUiDeposit.Tile);
+                        RequireStagedUi(world.IsReady && world.RenderedGroundPlots==25 &&
+                            world.RenderedOwnedPlots==3 && world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==25 &&
+                            world.RenderedDeposits==30 && world.RenderedVegetation==outerUiTrees-1 &&
+                            world.RenderedExtractionBuildings==outerUiBuildingCount+1 &&
+                            territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_owned"),outerUiReveal.RichnessPercent)) &&
+                            !territoryBuy.Visible,"outer native restored surfaces, clearing and territory UI");
+                        world.InspectTile(outerUiSite);
+                        RequireStagedUi(world.SelectedBuilding?.Id==outerUiBuilding.Id &&
+                            session.Fingerprint()==outerUiFingerprint,"outer native restored extractor inspection");
+                    }
+                    finally
+                    {
+                        if(System.IO.Directory.Exists(outerUiDir))System.IO.Directory.Delete(outerUiDir,true);
+                    }
+                    GD.Print("TOWER_EXPANDED_WORLD_PURCHASE_RESTORE_OK earned=7 spent=4 remaining=3 owned=3");
                 }
                 catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
             }
