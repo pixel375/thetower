@@ -15,7 +15,12 @@ public sealed class StartingRegion
     private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
     private TerritoryLedger? territories;
     internal void SetTerritories(TerritoryLedger ledger)=>territories=ledger;
-    public bool OwnsTile(SettlementTile tile)=>InPreview(tile) && (territories?.Owns(PlotOf(tile))??Owned(tile));
+    public int PlotRadius {get;}
+    public int MinimumTile=>-PlotRadius*PlotSize;
+    public int MaximumTileExclusive=>(PlotRadius+1)*PlotSize;
+    public int MaximumPlotCount=>(2*PlotRadius+1)*(2*PlotRadius+1);
+    public bool ContainsTile(SettlementTile tile)=>tile.X>=MinimumTile && tile.X<MaximumTileExclusive && tile.Z>=MinimumTile && tile.Z<MaximumTileExclusive;
+    public bool OwnsTile(SettlementTile tile)=>ContainsTile(tile) && (territories?.Owns(PlotOf(tile))??Owned(tile));
     public IEnumerable<SettlementDeposit> OwnedDeposits=>PreviewDeposits.Where(d=>OwnsTile(d.Tile));
     public static readonly SettlementTile TowerResearchOrigin = new(4, 7);
     public static readonly SettlementTile CommandersOrigin = new(10, 7);
@@ -40,8 +45,10 @@ public sealed class StartingRegion
 
     public IReadOnlyList<SettlementDeposit> PreviewDeposits { get; }
 
-    public StartingRegion(bool specializedResources=false)
+    public StartingRegion(bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000)
     {
+        PlotRadius=expandedWorld?OuterWorldGeneration.MaximumRadius:1;
+        specializedResources|=expandedWorld;
         foreach (var deposit in Deposits) terrain.Add(deposit.Tile, SettlementTerrain.Deposit);
         for (int z = 7; z <= 8; z++)
             for (int x = 7; x <= 8; x++)
@@ -83,6 +90,13 @@ public sealed class StartingRegion
                     terrain.TryAdd(feature, i < 14 ? SettlementTerrain.Vegetation : SettlementTerrain.Rock);
                 }
             }
+        if(expandedWorld)
+            foreach(var plot in OuterWorldGeneration.Coordinates())
+            {
+                var generated=OuterWorldGeneration.Generate(worldSeed,plot);
+                preview.Add(generated.Preview.Deposit);
+                foreach(var feature in generated.Features)terrain.Add(feature.Key,feature.Value);
+            }
         PreviewDeposits = preview.AsReadOnly();
     }
 
@@ -105,7 +119,7 @@ public sealed class StartingRegion
 
     public SettlementTerrain TerrainAt(SettlementTile tile)
     {
-        if (!InPreview(tile)) throw new ArgumentOutOfRangeException(nameof(tile));
+        if (!ContainsTile(tile)) throw new ArgumentOutOfRangeException(nameof(tile));
         return terrain.TryGetValue(tile, out var kind) ? kind : SettlementTerrain.Grass;
     }
 
@@ -116,7 +130,7 @@ public sealed class StartingRegion
         if (rotated) (width, depth) = (depth, width);
         // Long arithmetic prevents wrapping invalid extreme origins into owned land.
         long endX = (long)origin.X + width - 1, endZ = (long)origin.Z + depth - 1;
-        if (!InPreview(origin) || endX >= 2 * PlotSize || endZ >= 2 * PlotSize)
+        if (!ContainsTile(origin) || endX >= MaximumTileExclusive || endZ >= MaximumTileExclusive)
             return PlacementResult.OutsidePreview;
         // Check every crossed plot, including corners; never bridge an unowned plot.
         for(int pz=FloorPlot(origin.Z);pz<=FloorPlot((int)endZ);pz++)
@@ -139,8 +153,8 @@ public sealed class StartingRegion
     public string Fingerprint() => CanonicalState.Digest(w =>
     {
         w.Id(Version); w.Count(PlotSize);
-        for (int z = -PlotSize; z < 2 * PlotSize; z++)
-            for (int x = -PlotSize; x < 2 * PlotSize; x++)
+        for (int z = MinimumTile; z < MaximumTileExclusive; z++)
+            for (int x = MinimumTile; x < MaximumTileExclusive; x++)
                 w.Int64((int)TerrainAt(new(x, z)));
         w.Count(PreviewDeposits.Count);
         foreach (var deposit in PreviewDeposits.OrderBy(d => d.Id, StringComparer.Ordinal))

@@ -33,11 +33,11 @@ public sealed partial class SettlementSession
     public const string RulesVersion = "settlement-industry-v30";
     // Historical prototype civilizations retain the original catalog.
     // The game entry switch and lock presentation follow in a later pass.
-    public SettlementSession(bool stagedIndustrialUnlocks=false,bool biomeRichness=false,bool specializedResources=false)
+    public SettlementSession(bool stagedIndustrialUnlocks=false,bool biomeRichness=false,bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000)
     {
         StagedIndustrialUnlocks=stagedIndustrialUnlocks;
-        Territories=TerritoryLedger.Create(biomeRichness:biomeRichness,specializedResources:specializedResources);
-        Region=new StartingRegion(Territories.SpecializedResources);
+        Territories=TerritoryLedger.Create(worldSeed,biomeRichness,specializedResources,expandedWorld);
+        Region=new StartingRegion(Territories.SpecializedResources,Territories.ExpandedWorld,Territories.Seed);
         Region.SetTerritories(Territories);
     }
     public bool StagedIndustrialUnlocks {get;}

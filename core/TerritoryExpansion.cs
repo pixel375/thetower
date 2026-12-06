@@ -23,7 +23,11 @@ public sealed class TerritoryLedger
     public const string Version = "territory-preview-v1";
     public const string BiomeRichnessVersion = "territory-biome-richness-v2";
     public const string SpecializedBiomeVersion = "territory-specialized-biomes-v3";
-    public bool SpecializedResources=>PolicyVersion==SpecializedBiomeVersion;
+    public const string ExpandedWorldVersion="territory-expanded-world-v4";
+    public bool ExpandedWorld=>PolicyVersion==ExpandedWorldVersion;
+    public bool SpecializedResources=>PolicyVersion==SpecializedBiomeVersion || ExpandedWorld;
+    public int PlotRadius=>ExpandedWorld?OuterWorldGeneration.MaximumRadius:1;
+    public ulong Seed=>seed;
     public string PolicyVersion {get;}
     public static readonly SettlementTile Home = new(0,0);
     private readonly IReadOnlyList<TerritoryPreview> plots;
@@ -37,8 +41,9 @@ public sealed class TerritoryLedger
         this.plots=plots; this.owned=owned; this.seed=seed;PolicyVersion=policyVersion;
     }
 
-    public static TerritoryLedger Create(ulong seed=1000,bool biomeRichness=false,bool specializedResources=false)
+    public static TerritoryLedger Create(ulong seed=1000,bool biomeRichness=false,bool specializedResources=false,bool expandedWorld=false)
     {
+        specializedResources|=expandedWorld;
         var region=new StartingRegion(specializedResources);
         var previews=region.PreviewDeposits.Where(d=>!StartingRegion.Owned(d.Tile)).Select(d=>
         {
@@ -66,9 +71,12 @@ public sealed class TerritoryLedger
             return new TerritoryPreview("plot.preview-"+index.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plot,biome,d,arid?3:frozen||special?2:1,arid?5:frozen?4:special?3:2,
                 frozen||arid||special?1:0);
-        }).OrderBy(p=>p.Plot.Z).ThenBy(p=>p.Plot.X).ToArray();
-        return new TerritoryLedger(Array.AsReadOnly(previews),new HashSet<SettlementTile>{Home},seed,
-            specializedResources?SpecializedBiomeVersion:biomeRichness?BiomeRichnessVersion:Version);
+        }).ToList();
+        if(expandedWorld)
+            previews.AddRange(OuterWorldGeneration.Coordinates().Select(p=>OuterWorldGeneration.Generate(seed,p).Preview));
+        var ordered=previews.OrderBy(p=>p.Plot.Z).ThenBy(p=>p.Plot.X).ToArray();
+        return new TerritoryLedger(Array.AsReadOnly(ordered),new HashSet<SettlementTile>{Home},seed,
+            expandedWorld?ExpandedWorldVersion:specializedResources?SpecializedBiomeVersion:biomeRichness?BiomeRichnessVersion:Version);
     }
 
     public bool Owns(SettlementTile plot)=>owned.Contains(plot);
@@ -85,17 +93,18 @@ public sealed class TerritoryLedger
     // Ownership, discovery and building/clearing operations cannot affect this.
     public BiomeBlend BiomeAtVertex(int x,int z)
     {
-        if(x< -StartingRegion.PlotSize || x>2*StartingRegion.PlotSize ||
-            z< -StartingRegion.PlotSize || z>2*StartingRegion.PlotSize)
+        int radius=PlotRadius,plotSize=StartingRegion.PlotSize;
+        if(x< -radius*plotSize || x>(radius+1)*plotSize ||
+            z< -radius*plotSize || z>(radius+1)*plotSize)
             throw new ArgumentOutOfRangeException(nameof(x));
-        static (int Lower,int Upper,int Weight) Axis(int coordinate)
+        static (int Lower,int Upper,int Weight) Axis(int coordinate,int radius)
         {
             int size=StartingRegion.PlotSize;
-            int shifted=Math.Clamp(coordinate,-size/2,size+size/2)+size/2;
-            int lower=shifted/size-1;
-            return (lower,Math.Min(1,lower+1),Math.Clamp((shifted%size-size/4)*100/(size/2),0,100));
+            int shifted=Math.Clamp(coordinate,-radius*size+size/2,radius*size+size/2)+radius*size-size/2;
+            int lower=shifted/size-radius;
+            return (lower,Math.Min(radius,lower+1),Math.Clamp((shifted%size-size/4)*100/(size/2),0,100));
         }
-        var ax=Axis(x);var az=Axis(z);
+        var ax=Axis(x,radius);var az=Axis(z,radius);
         int grass=0,wood=0,rock=0,frozen=0,arid=0;
         void Add(int px,int pz,int weight)
         {
@@ -120,10 +129,11 @@ public sealed class TerritoryLedger
     public static TerritoryLedger Restore(TerritoryCheckpoint checkpoint,int playerLevel,int highestVictory)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        if((checkpoint.Version!=Version && checkpoint.Version!=BiomeRichnessVersion && checkpoint.Version!=SpecializedBiomeVersion) || checkpoint.OwnedPlots==null ||
-            checkpoint.OwnedPlots.Length is <1 or >9 || playerLevel<1 || highestVictory<0)
+        int maxPlots=checkpoint.Version==ExpandedWorldVersion?25:9;
+        if((checkpoint.Version!=Version && checkpoint.Version!=BiomeRichnessVersion && checkpoint.Version!=SpecializedBiomeVersion && checkpoint.Version!=ExpandedWorldVersion) || checkpoint.OwnedPlots==null ||
+            checkpoint.OwnedPlots.Length<1 || checkpoint.OwnedPlots.Length>maxPlots || playerLevel<1 || highestVictory<0)
             throw new FormatException("Invalid territory checkpoint.");
-        var ledger=Create(checkpoint.Seed,checkpoint.Version==BiomeRichnessVersion,checkpoint.Version==SpecializedBiomeVersion);
+        var ledger=Create(checkpoint.Seed,checkpoint.Version==BiomeRichnessVersion,checkpoint.Version==SpecializedBiomeVersion,checkpoint.Version==ExpandedWorldVersion);
         var remaining=new HashSet<SettlementTile>(checkpoint.OwnedPlots);
         if(remaining.Count!=checkpoint.OwnedPlots.Length || !remaining.Remove(Home))
             throw new FormatException("Invalid territory ownership.");
@@ -180,7 +190,7 @@ public sealed class TerritoryLedger
         if(!Owns(plot))return null;
         var target=plots.FirstOrDefault(p=>p.Plot==plot);
         if(target==null)return null; // Starting deposits retain existing rates.
-        ulong index=(ulong)((plot.Z+1)*3+plot.X+1);
+        ulong index=OuterWorldGeneration.Contains(plot)?(ulong)(9+(plot.Z+2)*5+plot.X+2):(ulong)((plot.Z+1)*3+plot.X+1);
         var rng=new DeterministicRandom(unchecked(seed+index*0x9E3779B97F4A7C15UL));
         // The version is durable. Existing settlements preserve their
         // exact original roll; new settlements have provisional localized

@@ -698,6 +698,46 @@ foreach(ulong outerSeed in new ulong[]{0,1,1000,ulong.MaxValue})
 }
 Equal(8,specializedWorld.Plots.Count,"outer candidate does not activate expansion");
 Console.WriteLine("TOWER_M05_OUTER_WORLD_GENERATION_OK");
+// v4 explicitly opts into the expanded bounds; old worlds never acquire
+// outer plots or change their existing geometry or discovery identity.
+var outerLedger=TerritoryLedger.Create(123,expandedWorld:true);
+var outerRegion=new StartingRegion(expandedWorld:true,worldSeed:123);
+Equal(TerritoryLedger.ExpandedWorldVersion,outerLedger.PolicyVersion,"v4 policy durable");
+Equal(24,outerLedger.Plots.Count,"v4 all 24 preview plots");
+Equal(30,outerRegion.PreviewDeposits.Count,"v4 starting and preview deposits");
+Equal(25,outerRegion.MaximumPlotCount,"v4 plot bound");
+Equal(-32,outerRegion.MinimumTile,"v4 negative bound");
+Equal(48,outerRegion.MaximumTileExclusive,"v4 positive bound");
+Equal(true,specializedWorld.Plots.All(p=>outerLedger.Plots.Contains(p)),"v4 inner previews unchanged");
+Equal(true,specializedRegion.PreviewDeposits.All(d=>outerRegion.PreviewDeposits.Contains(d)),"v4 inner deposits unchanged");
+for(int vz=-16;vz<32;vz++)
+    for(int vx=-16;vx<32;vx++)
+        Equal((int)specializedRegion.TerrainAt(new(vx,vz)),(int)outerRegion.TerrainAt(new(vx,vz)),"v4 inner terrain unchanged");
+for(int vz=-32;vz<=48;vz++)
+    for(int vx=-32;vx<=48;vx++)
+    {
+        var blend=outerLedger.BiomeAtVertex(vx,vz);
+        Equal(10000,blend.Grassland+blend.Woodland+blend.RockyUplands+blend.Frozen+blend.Arid,"v4 normalized blend");
+    }
+var outerTarget=new SettlementTile(2,0);
+var outerPreview=outerLedger.Plots.Single(p=>p.Plot==outerTarget);
+Equal(OuterWorldGeneration.Generate(123,outerTarget).Preview,outerPreview,"v4 exact generated preview");
+Equal(true,outerRegion.ContainsTile(outerPreview.Deposit.Tile),"v4 includes outer deposit");
+Equal(false,specializedRegion.ContainsTile(outerPreview.Deposit.Tile),"v3 excludes outer deposit");
+Equal((int)PlacementResult.Unowned,(int)outerRegion.CheckPlacement(outerPreview.Deposit.Tile,1,1),"v4 outer initially unowned");
+Equal((int)TerritoryPurchaseStatus.NotAdjacent,(int)outerLedger.Check(outerTarget,8,2,20),"v4 cannot skip inner approach");
+var outerApproach=outerLedger.Purchase(new(1,0),8,2,20,true);
+Equal((int)TerritoryPurchaseStatus.Allowed,(int)outerApproach.Status,"v4 ledger approach");
+Equal((int)TerritoryPurchaseStatus.ExpeditionVictory,(int)outerApproach.Ledger.Check(outerTarget,8,1,19),"v4 T2 gate");
+var outerAcquisition=outerApproach.Ledger.Purchase(outerTarget,8,2,19,true);
+Equal((int)TerritoryPurchaseStatus.Allowed,(int)outerAcquisition.Status,"v4 outer ledger purchase");
+Equal(16L,outerAcquisition.GemsRemaining,"v4 outer exact debit");
+var outerReopened=TerritoryLedger.Restore(outerAcquisition.Ledger.Capture(),8,2);
+Equal(outerPreview,outerReopened.Plots.Single(p=>p.Plot==outerTarget),"v4 exact seed restoration");
+Equal(outerAcquisition.Ledger.Reveal(outerTarget)!,outerReopened.Reveal(outerTarget)!,"v4 exact richness restoration");
+Throws<FormatException>(()=>TerritoryLedger.Restore(outerAcquisition.Ledger.Capture() with {Version=TerritoryLedger.SpecializedBiomeVersion},8,2),"v3 cannot claim outer territory");
+Throws<FormatException>(()=>TerritoryLedger.Restore(outerAcquisition.Ledger.Capture() with {OwnedPlots=new[]{TerritoryLedger.Home,outerTarget}},8,2),"v4 disconnected ownership rejected");
+
 var frozenPlotV3=new SettlementTile(-1,-1);
 var aridPlotV3=new SettlementTile(-1,1);
 Equal("coal",specializedWorld.Plots.Single(x=>x.Plot==frozenPlotV3).Deposit.ResourceId,"v3 frozen coal");
@@ -2828,6 +2868,89 @@ try
     Equal(cornerGold,cornerReloaded.Inventory.Get("gold").Quantity,"v3 no passive gold");
     Equal(1L,cornerReloaded.Gems,"v3 no passive gems");
     Console.WriteLine("TOWER_M05_SPECIALIZED_BIOME_LIVE_OK");
+
+    // Fresh v4 earns its own legitimate combat progress. No edited save
+    // or pre-owned outer land is used for this live ownership witness.
+    var expansionBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123);
+    Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("lumber",new(4,3)),"v4 earned lumber");
+    Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("quarry",new(13,3)),"v4 earned quarry");
+    var expansionSeedRun=expansionBuyer.BeginStarterExpedition()!;
+    for(int wave=0;wave<2;wave++)
+    {
+        Equal(true,expansionSeedRun.StartWave(),"v4 seed wave");
+        expansionSeedRun.AdvanceHost(TimeSpan.FromSeconds(30));
+        Equal(true,expansionBuyer.SyncExpeditionRewards(),"v4 earned wave receipt");
+    }
+    expansionSeedRun.Withdraw();
+    Equal(true,expansionBuyer.FinishExpedition(),"v4 seed return");
+    for(int branch=0;branch<2;branch++)
+    {
+        expansionBuyer.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryResearchStarter(branch),"v4 paid tower research");
+    }
+    expansionBuyer.AdvanceOffline(30);
+    Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryUpgradeHeadquarters(),"v4 paid HQ2");
+    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+        HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+    {
+        expansionBuyer.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryUpgradeCombat(attribute),"v4 paid combat attribute");
+    }
+    var expansionBattle=expansionBuyer.BeginStarterExpedition()!;
+    int expansionPosition=0;
+    for(int wave=0;wave<11 && !expansionBattle.IsTerminal;wave++)
+    {
+        while(expansionBattle.Coins>=BattleTowerCatalog.Starter.Cost && expansionPosition<campaignPositions.Length)
+            expansionBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,campaignPositions[expansionPosition++]);
+        foreach(var tower in expansionBattle.Towers.ToArray())
+            for(int branch=0;branch<2;branch++)
+                if(expansionBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                    expansionBattle.TryUpgradeTower(tower.Id,branch);
+        Equal(true,expansionBattle.StartWave(),"v4 victory wave");
+        expansionBattle.AdvanceHost(TimeSpan.FromSeconds(100));
+        Equal(true,expansionBuyer.SyncExpeditionRewards(),"v4 victory receipt");
+    }
+    Equal((int)ExpeditionPhase.Completed,(int)expansionBattle.Phase,"v4 actual authored victory");
+    Equal(true,expansionBuyer.FinishExpedition(),"v4 victory return");
+    Equal(3L,expansionBuyer.Gems,"v4 earned gems");
+    expansionBuyer.AdvanceOffline(120);
+    Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryResearchAntiAir(),"v4 paid anti-air");
+    var expansionT2=PlayCampaign(2,settlement:expansionBuyer);
+    Equal((int)ExpeditionPhase.Completed,(int)expansionT2.Phase,"v4 earned T2 victory");
+    Equal(true,expansionBuyer.FinishExpedition(),"v4 T2 return");
+    Equal(7L,expansionBuyer.Gems,"v4 earned seven gems");
+    Equal(3L,expansionBuyer.Keys,"v4 earned three keys");
+    Equal(true,expansionBuyer.PlayerLevel>=5,"v4 earned expansion level");
+    var outerLivePlot=new SettlementTile(2,0);
+    var outerLiveDeposit=expansionBuyer.Territories.Plots.Single(p=>p.Plot==outerLivePlot).Deposit;
+    var outerLiveSite=new SettlementTile(outerLiveDeposit.Tile.X+1,outerLiveDeposit.Tile.Z);
+    string outerLiveType=outerLiveDeposit.ResourceId=="wood"?"lumber":"quarry";
+    Equal((int)BuildResult.InvalidTerrain,(int)expansionBuyer.CheckBuild(outerLiveType,outerLiveSite),"v4 unowned extraction rejected");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)expansionBuyer.TryPurchaseTerritory(new(1,0),true),"v4 live paid approach");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)expansionBuyer.TryPurchaseTerritory(outerLivePlot,true),"v4 live paid outer");
+    Equal(3L,expansionBuyer.Gems,"v4 exact earned gem remainder");
+    Equal(true,expansionBuyer.Region.OwnsTile(outerLiveSite),"v4 outer land usable");
+    expansionBuyer.AdvanceOffline(30);
+    Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("raw-warehouse",new(6,5)),"v4 paid storage");
+    Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild(outerLiveType,outerLiveSite),"v4 paid outer extraction");
+    Equal(outerLiveDeposit.Id,expansionBuyer.BuildingAt(outerLiveSite)!.DepositId,"v4 outer deposit binding");
+    var outerClear=OuterWorldGeneration.Generate(123,outerLivePlot).Features.First(x=>x.Value==SettlementTerrain.Vegetation).Key;
+    Equal(true,expansionBuyer.TryClear(outerClear),"v4 actual outer vegetation clearing");
+    for(int sec=0;sec<4;sec++)expansionBuyer.AdvanceOneSecond();
+    Equal(true,expansionBuyer.BuildingAt(outerLiveSite)!.LifetimeOutput>0,"v4 actual outer production");
+    var expansionStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"expanded-v4.json"));
+    Equal(1L,expansionStore.Save(expansionBuyer,DateTimeOffset.UnixEpoch,0),"v4 actual save");
+    var expansionRestored=expansionStore.Load()!.Session;
+    Equal(expansionBuyer.Fingerprint(),expansionRestored.Fingerprint(),"v4 full world restoration");
+    Equal(123UL,expansionRestored.Territories.Seed,"v4 nondefault seed durable");
+    Equal((int)SettlementTerrain.Grass,(int)expansionRestored.Region.TerrainAt(outerClear),"v4 outer clearing restored");
+    Equal(outerLiveDeposit.Id,expansionRestored.BuildingAt(outerLiveSite)!.DepositId,"v4 outer extractor restored");
+    for(int sec=0;sec<9;sec++)expansionBuyer.AdvanceOneSecond();
+    expansionRestored.AdvanceOffline(9);
+    Equal(expansionBuyer.Fingerprint(),expansionRestored.Fingerprint(),"v4 active offline parity");
+    Console.WriteLine("TOWER_M05_EXPANDED_WORLD_LIVE_OK");
+
 
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
     Equal(buyerKeys,buyer.Keys,"territory no restricted key grant");

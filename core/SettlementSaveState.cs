@@ -26,10 +26,10 @@ public sealed partial class SettlementSession
     {
         // Bank completed receipts before capturing both sides in one generation.
         SyncExpeditionRewards();
-        var original=new StartingRegion(Territories.SpecializedResources);
+        var original=new StartingRegion(Territories.SpecializedResources,Territories.ExpandedWorld,Territories.Seed);
         var cleared=new List<SettlementTile>();
-        for(int z=-StartingRegion.PlotSize;z<2*StartingRegion.PlotSize;z++)
-            for(int x=-StartingRegion.PlotSize;x<2*StartingRegion.PlotSize;x++)
+        for(int z=Region.MinimumTile;z<Region.MaximumTileExclusive;z++)
+            for(int x=Region.MinimumTile;x<Region.MaximumTileExclusive;x++)
             {
                 var tile=new SettlementTile(x,z);
                 if(Region.OwnsTile(tile) && original.TerrainAt(tile)==SettlementTerrain.Vegetation && Region.TerrainAt(tile)==SettlementTerrain.Grass)
@@ -48,7 +48,10 @@ public sealed partial class SettlementSession
     {
         ArgumentNullException.ThrowIfNull(state);
         var s=new SettlementSession(state.StagedIndustrialUnlocks,
-            specializedResources:state.Territory?.Version==TerritoryLedger.SpecializedBiomeVersion);
+            biomeRichness:state.Territory?.Version==TerritoryLedger.BiomeRichnessVersion,
+            specializedResources:state.Territory?.Version==TerritoryLedger.SpecializedBiomeVersion,
+            expandedWorld:state.Territory?.Version==TerritoryLedger.ExpandedWorldVersion,
+            worldSeed:state.Territory?.Seed??1000);
         if(state.Rules!=RulesVersion || state.RegionVersion!=StartingRegion.Version || state.InventoryVersion!=s.Inventory.Version)
             throw new NotSupportedException("Unsupported settlement content version.");
         if(state.Experience<0 || state.Keys<0 || state.Gems<0 || state.HeadquartersLevel<1 ||
@@ -59,7 +62,7 @@ public sealed partial class SettlementSession
             !state.StarterUnlocks.IsValidUnlock || state.StarterUnlocks.A>1 || state.StarterUnlocks.B>1 || state.StarterUnlocks.C>1 ||
             !state.CombatTiers.IsEligible(state.HeadquartersLevel) ||
             state.Buildings==null || state.ClearedTiles==null || state.Quantities==null ||
-            state.Buildings.Length>9*StartingRegion.PlotSize*StartingRegion.PlotSize)
+            state.Buildings.Length>s.Region.MaximumPlotCount*StartingRegion.PlotSize*StartingRegion.PlotSize)
             throw new FormatException("Invalid settlement progression.");
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>())
             if(state.CombatTiers.At(attribute)>2) throw new FormatException("Unavailable HQ combat tier.");
