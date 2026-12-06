@@ -22,6 +22,8 @@ public sealed class TerritoryLedger
 {
     public const string Version = "territory-preview-v1";
     public const string BiomeRichnessVersion = "territory-biome-richness-v2";
+    public const string SpecializedBiomeVersion = "territory-specialized-biomes-v3";
+    public bool SpecializedResources=>PolicyVersion==SpecializedBiomeVersion;
     public string PolicyVersion {get;}
     public static readonly SettlementTile Home = new(0,0);
     private readonly IReadOnlyList<TerritoryPreview> plots;
@@ -35,9 +37,9 @@ public sealed class TerritoryLedger
         this.plots=plots; this.owned=owned; this.seed=seed;PolicyVersion=policyVersion;
     }
 
-    public static TerritoryLedger Create(ulong seed=1000,bool biomeRichness=false)
+    public static TerritoryLedger Create(ulong seed=1000,bool biomeRichness=false,bool specializedResources=false)
     {
-        var region=new StartingRegion();
+        var region=new StartingRegion(specializedResources);
         var previews=region.PreviewDeposits.Where(d=>!StartingRegion.Owned(d.Tile)).Select(d=>
         {
             var plot=StartingRegion.PlotOf(d.Tile);
@@ -57,11 +59,16 @@ public sealed class TerritoryLedger
                     _=>TerritoryBiome.Grassland
                 }
             };
+            // New-world-only candidate progression. No HQ age cutoff;
+            // unusual corners require earned player progression and victory.
+            bool frozen=specializedResources && biome==TerritoryBiome.Frozen;
+            bool arid=specializedResources && biome==TerritoryBiome.Arid;
             return new TerritoryPreview("plot.preview-"+index.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                plot,biome,d,special?2:1,special?3:2,special?1:0);
+                plot,biome,d,arid?3:frozen||special?2:1,arid?5:frozen?4:special?3:2,
+                frozen||arid||special?1:0);
         }).OrderBy(p=>p.Plot.Z).ThenBy(p=>p.Plot.X).ToArray();
         return new TerritoryLedger(Array.AsReadOnly(previews),new HashSet<SettlementTile>{Home},seed,
-            biomeRichness?BiomeRichnessVersion:Version);
+            specializedResources?SpecializedBiomeVersion:biomeRichness?BiomeRichnessVersion:Version);
     }
 
     public bool Owns(SettlementTile plot)=>owned.Contains(plot);
@@ -113,10 +120,10 @@ public sealed class TerritoryLedger
     public static TerritoryLedger Restore(TerritoryCheckpoint checkpoint,int playerLevel,int highestVictory)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        if((checkpoint.Version!=Version && checkpoint.Version!=BiomeRichnessVersion) || checkpoint.OwnedPlots==null ||
+        if((checkpoint.Version!=Version && checkpoint.Version!=BiomeRichnessVersion && checkpoint.Version!=SpecializedBiomeVersion) || checkpoint.OwnedPlots==null ||
             checkpoint.OwnedPlots.Length is <1 or >9 || playerLevel<1 || highestVictory<0)
             throw new FormatException("Invalid territory checkpoint.");
-        var ledger=Create(checkpoint.Seed,checkpoint.Version==BiomeRichnessVersion);
+        var ledger=Create(checkpoint.Seed,checkpoint.Version==BiomeRichnessVersion,checkpoint.Version==SpecializedBiomeVersion);
         var remaining=new HashSet<SettlementTile>(checkpoint.OwnedPlots);
         if(remaining.Count!=checkpoint.OwnedPlots.Length || !remaining.Remove(Home))
             throw new FormatException("Invalid territory ownership.");
@@ -178,7 +185,7 @@ public sealed class TerritoryLedger
         // The version is durable. Existing settlements preserve their
         // exact original roll; new settlements have provisional localized
         // richness bands. Do not reveal an individual roll before purchase.
-        var (minimum,maximum)=PolicyVersion==BiomeRichnessVersion?target.Biome switch
+        var (minimum,maximum)=PolicyVersion!=Version?target.Biome switch
         {
             TerritoryBiome.Woodland or TerritoryBiome.RockyUplands=>(110,150),
             TerritoryBiome.Frozen or TerritoryBiome.Arid=>(120,150),

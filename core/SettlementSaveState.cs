@@ -26,7 +26,7 @@ public sealed partial class SettlementSession
     {
         // Bank completed receipts before capturing both sides in one generation.
         SyncExpeditionRewards();
-        var original=new StartingRegion();
+        var original=new StartingRegion(Territories.SpecializedResources);
         var cleared=new List<SettlementTile>();
         for(int z=-StartingRegion.PlotSize;z<2*StartingRegion.PlotSize;z++)
             for(int x=-StartingRegion.PlotSize;x<2*StartingRegion.PlotSize;x++)
@@ -47,7 +47,8 @@ public sealed partial class SettlementSession
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var s=new SettlementSession(state.StagedIndustrialUnlocks);
+        var s=new SettlementSession(state.StagedIndustrialUnlocks,
+            specializedResources:state.Territory?.Version==TerritoryLedger.SpecializedBiomeVersion);
         if(state.Rules!=RulesVersion || state.RegionVersion!=StartingRegion.Version || state.InventoryVersion!=s.Inventory.Version)
             throw new NotSupportedException("Unsupported settlement content version.");
         if(state.Experience<0 || state.Keys<0 || state.Gems<0 || state.HeadquartersLevel<1 ||

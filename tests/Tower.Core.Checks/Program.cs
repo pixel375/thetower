@@ -629,6 +629,55 @@ Equal(TerritoryLedger.BiomeRichnessVersion,newBiomeSession.Territories.Capture()
 Equal(true,newBiomeSession.Region.Deposits.All(d=>newBiomeSession.DepositRichnessPercent(d.Id)==100),"essential starting deposits unchanged");
 Equal(true,biomePolicy.Plots.All(x=>biomePolicy.Reveal(x.Plot)==null),"new policy keeps richness hidden");
 Throws<FormatException>(()=>TerritoryLedger.Restore(biomePolicy.Capture() with {Version="unknown-biome-policy"},3,1),"unknown biome policy rejected");
+// v3 corner specializations preserve all old geometry and both legacy
+// policies. Test actual ledger purchase guards and the versioned live region.
+var specializedWorld=TerritoryLedger.Create(123,specializedResources:true);
+var specializedRegion=new StartingRegion(specializedResources:true);
+Equal(TerritoryLedger.SpecializedBiomeVersion,specializedWorld.PolicyVersion,"v3 world policy");
+Equal(true,previewRegion.Deposits.SequenceEqual(specializedRegion.Deposits),"v3 all essential starting deposits unchanged");
+Equal(true,previewRegion.PreviewDeposits.Select(d=>(d.Id,d.Tile)).SequenceEqual(
+    specializedRegion.PreviewDeposits.Select(d=>(d.Id,d.Tile))),"v3 deposit identity and position preserved");
+for(int z=-16;z<32;z++)
+    for(int x=-16;x<32;x++)
+        Equal((int)previewRegion.TerrainAt(new(x,z)),(int)specializedRegion.TerrainAt(new(x,z)),"v3 original terrain preserved");
+var frozenPlotV3=new SettlementTile(-1,-1);
+var aridPlotV3=new SettlementTile(-1,1);
+Equal("coal",specializedWorld.Plots.Single(x=>x.Plot==frozenPlotV3).Deposit.ResourceId,"v3 frozen coal");
+Equal("oil",specializedWorld.Plots.Single(x=>x.Plot==aridPlotV3).Deposit.ResourceId,"v3 arid oil");
+foreach(var plot in specializedWorld.Plots.Where(x=>x.Plot!=frozenPlotV3 && x.Plot!=aridPlotV3))
+    Equal(biomePolicy.Plots.Single(x=>x.Plot==plot.Plot),plot,"v3 other plot content unchanged");
+var v3Approach=specializedWorld.Purchase(new(-1,0),2,0,10,true);
+Equal((int)TerritoryPurchaseStatus.Allowed,(int)v3Approach.Status,"v3 approach paid");
+foreach(var corner in new[]{frozenPlotV3,aridPlotV3})
+{
+    var target=v3Approach.Ledger.Plots.Single(x=>x.Plot==corner);
+    Equal((int)TerritoryPurchaseStatus.PlayerLevel,(int)v3Approach.Ledger.Check(corner,target.RequiredLevel-1,1,9),"v3 corner level gate");
+    Equal((int)TerritoryPurchaseStatus.ExpeditionVictory,(int)v3Approach.Ledger.Check(corner,target.RequiredLevel,0,9),"v3 corner victory gate");
+    Equal((int)TerritoryPurchaseStatus.InsufficientGems,(int)v3Approach.Ledger.Check(corner,target.RequiredLevel,1,target.GemCost-1),"v3 corner gem gate");
+    var purchaseV3=v3Approach.Ledger.Purchase(corner,target.RequiredLevel,1,9,true);
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)purchaseV3.Status,"v3 corner purchased");
+    Equal(9-target.GemCost,purchaseV3.GemsRemaining,"v3 exact corner cost");
+    var restoredV3=TerritoryLedger.Restore(purchaseV3.Ledger.Capture(),target.RequiredLevel,1);
+    Equal(target,restoredV3.Plots.Single(x=>x.Plot==corner),"v3 resource and progression restored");
+    Equal(true,restoredV3.Reveal(corner) is TerritoryReveal revealV3 && revealV3.RichnessPercent>=120 && revealV3.RichnessPercent<=150,
+        "v3 specialized richness retained");
+    Throws<FormatException>(()=>TerritoryLedger.Restore(purchaseV3.Ledger.Capture(),target.RequiredLevel-1,1),"v3 ineligible corner checkpoint rejected");
+}
+var v3Session=new SettlementSession(stagedIndustrialUnlocks:true,specializedResources:true);
+Equal(true,v3Session.Region.PreviewDeposits.SequenceEqual(specializedRegion.PreviewDeposits),"v3 session uses same preview as ledger");
+Equal(true,new SettlementSession(biomeRichness:true).Region.PreviewDeposits.SequenceEqual(previewRegion.PreviewDeposits),"v2 live preview remains original");
+string v3SaveDir=Path.Combine(Path.GetTempPath(),"tower-biome-v3-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var v3Store=new SettlementSaveStore(Path.Combine(v3SaveDir,"settlement.json"));
+    Equal((int)BuildResult.Allowed,(int)v3Session.TryBuild("lumber",new(4,3)),"v3 actual starting extractor");
+    Equal(1L,v3Store.Save(v3Session,DateTimeOffset.UnixEpoch,0),"v3 save");
+    var reopenedV3=v3Store.Load()!.Session;
+    Equal(v3Session.Fingerprint(),reopenedV3.Fingerprint(),"v3 full world restore");
+    Equal(TerritoryLedger.SpecializedBiomeVersion,reopenedV3.Territories.PolicyVersion,"v3 restored policy");
+    Equal(true,reopenedV3.Region.PreviewDeposits.SequenceEqual(specializedRegion.PreviewDeposits),"v3 restored region exact resource types");
+}
+finally{if(Directory.Exists(v3SaveDir))Directory.Delete(v3SaveDir,true);}
 var eastPlot=new SettlementTile(1,0);
 var specialPlot=new SettlementTile(1,1);
 Equal((int)TerritoryPurchaseStatus.UnknownPlot,(int)territory.Check(new(int.MaxValue,int.MinValue),9,9,100),"territory invalid coordinates rejected");

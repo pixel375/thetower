@@ -40,7 +40,7 @@ public sealed class StartingRegion
 
     public IReadOnlyList<SettlementDeposit> PreviewDeposits { get; }
 
-    public StartingRegion()
+    public StartingRegion(bool specializedResources=false)
     {
         foreach (var deposit in Deposits) terrain.Add(deposit.Tile, SettlementTerrain.Deposit);
         for (int z = 7; z <= 8; z++)
@@ -67,6 +67,13 @@ public sealed class StartingRegion
                 var tile = new SettlementTile(ox + 3 + (int)rng.NextBelow(10), oz + 3 + (int)rng.NextBelow(10));
                 // Preserve all neighboring preview identities and RNG calls from v3.
                 string resource = Deposits[(int)rng.NextBelow(4UL)].ResourceId;
+                // Versioned resource specialization only. Preserve the
+                // original RNG calls, identities, positions and terrain.
+                if(specializedResources)
+                {
+                    if(px==-1 && pz==-1)resource="coal";
+                    if(px==-1 && pz==1)resource="oil";
+                }
                 var deposit = new SettlementDeposit("deposit.preview-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), resource, tile);
                 preview.Add(deposit);
                 terrain.Add(tile, SettlementTerrain.Deposit);

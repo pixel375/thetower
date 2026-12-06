@@ -33,10 +33,11 @@ public sealed partial class SettlementSession
     public const string RulesVersion = "settlement-industry-v30";
     // Historical prototype civilizations retain the original catalog.
     // The game entry switch and lock presentation follow in a later pass.
-    public SettlementSession(bool stagedIndustrialUnlocks=false,bool biomeRichness=false)
+    public SettlementSession(bool stagedIndustrialUnlocks=false,bool biomeRichness=false,bool specializedResources=false)
     {
         StagedIndustrialUnlocks=stagedIndustrialUnlocks;
-        Territories=TerritoryLedger.Create(biomeRichness:biomeRichness);
+        Territories=TerritoryLedger.Create(biomeRichness:biomeRichness,specializedResources:specializedResources);
+        Region=new StartingRegion(Territories.SpecializedResources);
         Region.SetTerritories(Territories);
     }
     public bool StagedIndustrialUnlocks {get;}
@@ -59,7 +60,7 @@ public sealed partial class SettlementSession
     // Initial six protected resource deposits plus one per acquired preview plot.
     public int ExtractionLimit=>StartingExtractionLimit+Territories.OwnedPlots.Count-1;
     public const int StartingDepositLimit = 1;
-    public StartingRegion Region { get; } = new();
+    public StartingRegion Region { get; }
     public TerritoryLedger Territories { get; private set; }
 
     // Until trusted online discovery exists, local purchases always require the

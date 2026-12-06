@@ -77,7 +77,7 @@ public partial class Main : Control
         // Ordinary new saves (including disposable persistence QA) use
         // staged progression. The extensive prototype smoke fixture retains
         // its original unrestricted catalog; loaded saves retain their policy.
-        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,biomeRichness:!smoke);
+        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,specializedResources:!smoke);
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
@@ -2928,7 +2928,7 @@ public partial class Main : Control
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
             {
-                var landBuyer=new SettlementSession(stagedIndustrialUnlocks:true,biomeRichness:true);
+                var landBuyer=new SettlementSession(stagedIndustrialUnlocks:true,specializedResources:true);
                 bool landOk=landBuyer.TryBuild("lumber",new(4,3))==BuildResult.Allowed &&
                     landBuyer.TryBuild("quarry",new(13,3))==BuildResult.Allowed;
                 var seedBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory seed expedition refused.");
@@ -2986,9 +2986,11 @@ public partial class Main : Control
                 RefreshStock();RefreshProgress();RefreshSettlementEvent();
                 string beforeBiomeInspection=session.Fingerprint();
                 world.InspectTile(new(-8,-8));
-                landOk &= center.Visible && territoryInfo.Text.Contains("Frozen uplands") && territoryBuy.Disabled;
+                landOk &= center.Visible && territoryInfo.Text.Contains("Frozen uplands") && territoryInfo.Text.Contains(pinNames["coal"]) &&
+                    territoryBuy.Disabled && session.Territories.Plots.Single(p=>p.Plot==new SettlementTile(-1,-1)).RequiredLevel==4;
                 world.InspectTile(new(-8,24));
-                landOk &= center.Visible && territoryInfo.Text.Contains("Arid plains") && territoryBuy.Disabled &&
+                landOk &= center.Visible && territoryInfo.Text.Contains("Arid plains") && territoryInfo.Text.Contains(pinNames["oil"]) &&
+                    territoryBuy.Disabled && session.Territories.Plots.Single(p=>p.Plot==new SettlementTile(-1,1)).RequiredLevel==5 &&
                     session.Fingerprint()==beforeBiomeInspection && world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==9;
                 world.InspectTile(new(16,5));
                 var beforePurchase=session.Fingerprint();
@@ -3006,7 +3008,7 @@ public partial class Main : Control
                 world.InspectTile(new(16,5));
                 territoryBuy.EmitSignal(Button.SignalName.Pressed);
                 territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
-                landOk &= session.Territories.PolicyVersion==TerritoryLedger.BiomeRichnessVersion &&
+                landOk &= session.Territories.PolicyVersion==TerritoryLedger.SpecializedBiomeVersion &&
                     session.Territories.Reveal(new(1,0)) is TerritoryReveal nativeBiomeReveal &&
                     nativeBiomeReveal.RichnessPercent>=110 && nativeBiomeReveal.RichnessPercent<=150 &&
                     territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_owned"),nativeBiomeReveal.RichnessPercent)) &&
