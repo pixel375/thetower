@@ -27,5 +27,5 @@ jobs:
           set -euo pipefail
           source "$HOME/Applications/TowerToolchain/environment.sh"
           ulimit -c 0 || true
-          python3 asset_pipeline/rig_studio/mechanical_rigs/build_library.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/rs-mechanical-library.log"
-          grep -F 'RS_MECHANICAL_LIBRARY_READY' "$RUNNER_TEMP/rs-mechanical-library.log"
+          python3 asset_pipeline/rig_studio/mechanical_rigs/build_library.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" --animated | tee "$RUNNER_TEMP/rs-mechanical-library.log"
+          grep -F 'RS_ANIMATION_LIBRARY_READY' "$RUNNER_TEMP/rs-mechanical-library.log"

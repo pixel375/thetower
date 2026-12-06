@@ -50,7 +50,7 @@ def layout(family):
 def to_blender(v):
     return Vector((v[0],-v[2],v[1]))
 
-def build(family,out,scale):
+def build(family,out,scale,animated=False):
     offsets=layout(family["id"])
     joints=family["joints"]
     names={j["name"] for j in joints}
@@ -104,13 +104,20 @@ def build(family,out,scale):
         if (b.parent.name if b.parent else None)!=j["parent"] or (b.head_local-world[j["name"]]).length>1e-5:raise RuntimeError("Bone mismatch "+j["name"])
     for v in mesh.vertices:
         if len(v.groups)!=1 or abs(v.groups[0].weight-1)>1e-6 or proxy.vertex_groups[v.groups[0].group].name!=joints[v.index//8]["name"]:raise RuntimeError("Rigid proxy weight mismatch")
+    if animated:
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("tower_animation_recipes",HERE/"animation_recipes.py")
+        recipes=importlib.util.module_from_spec(spec);spec.loader.exec_module(recipes)
+        recipes.author(rig,family,scale)
     stem=out/family["id"]
     bpy.ops.wm.save_as_mainfile(filepath=str(stem)+".blend")
-    bpy.ops.export_scene.gltf(filepath=str(stem)+".glb",export_format='GLB',use_selection=True,export_animations=False,export_yup=True)
+    opts=dict(filepath=str(stem)+".glb",export_format='GLB',use_selection=True,export_animations=animated,export_yup=True)
+    if animated:opts.update(export_animation_mode='NLA_TRACKS',export_force_sampling=True,export_optimize_animation_size=False)
+    if 'FINISHED' not in bpy.ops.export_scene.gltf(**opts):raise RuntimeError("GLB export failed")
     print("RS_TEMPLATE_GENERATED",family["id"],"bones="+str(len(joints)),flush=True)
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--family",default="all");p.add_argument("--output",type=Path,required=True);p.add_argument("--scale",type=float,default=1)
+    p=argparse.ArgumentParser();p.add_argument("--family",default="all");p.add_argument("--output",type=Path,required=True);p.add_argument("--scale",type=float,default=1);p.add_argument("--animated",action="store_true")
     args=p.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     if tuple(bpy.app.version)!=(4,5,1):raise RuntimeError("Expected Blender 4.5.1")
     if not math.isfinite(args.scale) or not .05<=args.scale<=20:raise ValueError("Scale must be 0.05–20")
@@ -119,6 +126,6 @@ def main():
     if not selected:raise ValueError("Unknown family")
     out=args.output.resolve()
     out.mkdir(parents=True,exist_ok=False)
-    for f in selected:build(f,out,args.scale)
+    for f in selected:build(f,out,args.scale,args.animated)
 
 if __name__=="__main__":main()
