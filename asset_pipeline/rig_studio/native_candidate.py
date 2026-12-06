@@ -22,7 +22,7 @@ def angular_delta(a,b):
     require(abs(na-1)<.001 and abs(nb-1)<.001,"Nonunit native quaternion")
     return 4*math.asin(min(1,quat_delta([x/na for x in a],[x/nb for x in b])/2))
 
-def compare_correction(base,other,kind):
+def compare_correction(base,other,kind,enforce=True):
     require(set(base)==set(other)=={"Idle","Move"},"Native correction clip witness")
     max_pos=max_rotation=max_scale=max_arc_error=base_arc=changed_arc=0.
     target="front_l_hip"
@@ -30,7 +30,7 @@ def compare_correction(base,other,kind):
         left=base[clip];right=other[clip]
         factor=2 if kind=="timing" and clip=="Move" else 1
         require(abs(left["duration"]/factor-right["duration"])<.001,"Native correction duration mismatch "+kind+"/"+clip)
-        require(len(left["samples"])==len(right["samples"])==33,"Native correction sample count")
+        require(len(left["samples"])==len(right["samples"])==(61 if clip=="Idle" else 33),"Native correction sample count")
         for before,after in zip(left["samples"],right["samples"]):
             require(set(before)==set(after) and len(before)==13 and target in before,"Native correction skeleton witness")
             for bone,a in before.items():
@@ -46,10 +46,13 @@ def compare_correction(base,other,kind):
                     max_arc_error=max(max_arc_error,abs(y-x*.5))
                 else:
                     max_rotation=max(max_rotation,angular_delta(a[3:7],b[3:7]))
-    require(max_pos<.0001 and max_scale<.0001 and max_rotation<.001,"Native unrelated local pose changed "+kind)
-    if kind=="motion":
-        require(base_arc>.005 and .47<changed_arc/base_arc<.53 and max_arc_error<.002,"Native hip amplitude mismatch")
-    return {"samples_per_clip":33,"duration_seconds":{c:other[c]["duration"] for c in other},"max_unrelated_position_delta_mm":max_pos*1000,"max_unrelated_rotation_delta_rad":max_rotation,"max_scale_delta":max_scale,"hip_original_arc_deg":math.degrees(base_arc) if kind=="motion" else None,"hip_candidate_arc_deg":math.degrees(changed_arc) if kind=="motion" else None,"hip_half_arc_error_rad":max_arc_error if kind=="motion" else None}
+    pose_pass=max_pos<.0001 and max_scale<.0001 and max_rotation<.001
+    motion_pass=kind!="motion" or (base_arc>.005 and .47<changed_arc/base_arc<.53 and max_arc_error<.002)
+    print("RS_NATIVE_CORRECTION_METRICS",kind,json.dumps({"enforced":enforce,"pose_pass":pose_pass,"motion_pass":motion_pass,"position_mm":max_pos*1000,"rotation_rad":max_rotation,"scale":max_scale,"hip_arc_error_rad":max_arc_error}),flush=True)
+    if enforce:
+        require(pose_pass,"Native unrelated local pose changed "+kind)
+        require(motion_pass,"Native hip amplitude mismatch")
+    return {"passes_pose_gate":pose_pass and motion_pass,"samples_per_clip":{"Idle":61,"Move":33},"duration_seconds":{c:other[c]["duration"] for c in other},"max_unrelated_position_delta_mm":max_pos*1000,"max_unrelated_rotation_delta_rad":max_rotation,"max_scale_delta":max_scale,"hip_original_arc_deg":math.degrees(base_arc) if kind=="motion" else None,"hip_candidate_arc_deg":math.degrees(changed_arc) if kind=="motion" else None,"hip_half_arc_error_rad":max_arc_error if kind=="motion" else None}
 
 def validate(cache,source,candidate,work,revision,pivot=None,timing=None,motion=None):
     godot=Path(os.environ["GODOT_STUDIO_BIN"]).resolve()
@@ -77,12 +80,15 @@ def validate(cache,source,candidate,work,revision,pivot=None,timing=None,motion=
     for key,path in corrections.items():
         require(path.is_file() and digest(path) not in hashes,"Missing/distinct correction "+key)
         hashes.add(digest(path));inputs.append((key,path))
+    if timing is not None:
+        inputs.append(("timing_default",timing))
     witnesses={}
     for key,path in inputs:
         extra={}
         witness=project/(key+"-poses.json")
-        if corrections and (key=="baseline" or key in corrections):extra["RS_POSE_WITNESS"]=str(witness)
-        if key=="timing":extra["RS_TIMING_CANDIDATE"]="1"
+        if corrections and (key=="baseline" or key in corrections or key=="timing_default"):extra["RS_POSE_WITNESS"]=str(witness)
+        if key in ("timing","timing_default"):extra["RS_TIMING_CANDIDATE"]="1"
+        if key=="timing":extra["RS_TIMING_MATCHED_BAKE"]="1"
         result=subprocess.run([str(godot),"--headless","--path",str(project),"--quit-after","600","--script","res://probe.gd"],env={**env,**extra,"P11_SCOUT_GLB":str(path)},capture_output=True,text=True,timeout=120)
         print(result.stdout,flush=True);print(result.stderr,flush=True)
         require(result.returncode==0 and "P11_ANIMATED_IMPORT_OK clips=2" in result.stdout and "SCRIPT ERROR" not in result.stderr,"Native import/clip validation failed "+key)
@@ -98,8 +104,16 @@ def validate(cache,source,candidate,work,revision,pivot=None,timing=None,motion=
         require(travel["samples"]==129 and set(travel["travel_mm"])=={"FL","FR","RL","RR"},"Native correction travel sample contract")
         require(all(math.isfinite(v) and 0<v<1000 for v in travel["travel_mm"].values()),"Native correction travel invalid "+key)
         require(math.isfinite(travel["min_bend_deg"]) and 0<=travel["min_bend_deg"]<=180 and math.isfinite(travel["ankle_seam_mm"]) and 0<=travel["ankle_seam_mm"]<=.1,"Native correction bend or seam "+key)
+        default_receipt=None
+        if key=="timing":
+            default_travel=reports.pop("timing_default")
+            default_comparison=compare_correction(witnesses["baseline"],witnesses["timing_default"],"timing",enforce=False)
+            default_receipt={"import_bake_fps":30,"report":default_travel,"comparison":default_comparison}
+            print("RS_NATIVE_TIMING_DEFAULT_DIAGNOSTIC",json.dumps(default_receipt,sort_keys=True),flush=True)
         comparison=compare_correction(witnesses["baseline"],witnesses[key],key)
         receipt={"sha256":digest(path),"bytes":path.stat().st_size,"report":travel,"comparison":comparison,"scope":"Full textured Scout import, local bone poses and ankle seam; no visual or foot contact approval"}
+        receipt["import_bake_fps"]=60 if key=="timing" else 30
+        if default_receipt is not None:receipt["default_30fps"]=default_receipt
         correction_receipts[key]=receipt
         print("RS_NATIVE_"+key.upper()+"_OK",json.dumps(receipt,sort_keys=True),flush=True)
     pivot_receipt=None

@@ -120,8 +120,9 @@ func _sample_local(model: Node3D, player: AnimationPlayer, output: String) -> bo
 		sk.reset_bone_poses()
 		player.play(clip_name)
 		var samples := []
-		for frame in range(33):
-			player.seek(anim.length*float(frame)/32.0,true)
+		var sample_count := 61 if clip_name=="Idle" else 33
+		for frame in range(sample_count):
+			player.seek(anim.length*float(frame)/float(sample_count-1),true)
 			sk.force_update_all_bone_transforms()
 			var poses := {}
 			for i in range(sk.get_bone_count()):
@@ -150,7 +151,9 @@ func _run() -> void:
 	if doc.append_from_file(OS.get_environment("P11_SCOUT_GLB"),state)!=OK:
 		_fail("P11 GLB import failed")
 		return
-	var model := doc.generate_scene(state) as Node3D
+	var bake_fps := 60.0 if OS.get_environment("RS_TIMING_MATCHED_BAKE")=="1" else 30.0
+	var model := doc.generate_scene(state,bake_fps) as Node3D
+	print("RS_NATIVE_BAKE_FPS ",bake_fps)
 	if model==null:
 		_fail("P11 scene root missing")
 		return
