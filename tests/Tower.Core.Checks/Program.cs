@@ -633,13 +633,18 @@ Throws<FormatException>(()=>TerritoryLedger.Restore(biomePolicy.Capture() with {
 // policies. Test actual ledger purchase guards and the versioned live region.
 var specializedWorld=TerritoryLedger.Create(123,specializedResources:true);
 var specializedRegion=new StartingRegion(specializedResources:true);
+// The earlier previewRegion fixture deliberately cleared (1,5). Compare
+// pristine generation against pristine generation, not that mutated world.
+var pristineLegacyRegion=new StartingRegion();
+Equal((int)SettlementTerrain.Grass,(int)previewRegion.TerrainAt(new(1,5)),"earlier clearing fixture remains mutated");
+Equal((int)SettlementTerrain.Vegetation,(int)pristineLegacyRegion.TerrainAt(new(1,5)),"v3 baseline is pristine");
 Equal(TerritoryLedger.SpecializedBiomeVersion,specializedWorld.PolicyVersion,"v3 world policy");
 Equal(true,previewRegion.Deposits.SequenceEqual(specializedRegion.Deposits),"v3 all essential starting deposits unchanged");
 Equal(true,previewRegion.PreviewDeposits.Select(d=>(d.Id,d.Tile)).SequenceEqual(
     specializedRegion.PreviewDeposits.Select(d=>(d.Id,d.Tile))),"v3 deposit identity and position preserved");
 for(int z=-16;z<32;z++)
     for(int x=-16;x<32;x++)
-        Equal((int)previewRegion.TerrainAt(new(x,z)),(int)specializedRegion.TerrainAt(new(x,z)),"v3 original terrain preserved");
+        Equal((int)pristineLegacyRegion.TerrainAt(new(x,z)),(int)specializedRegion.TerrainAt(new(x,z)),$"v3 original terrain preserved at ({x},{z})");
 var frozenPlotV3=new SettlementTile(-1,-1);
 var aridPlotV3=new SettlementTile(-1,1);
 Equal("coal",specializedWorld.Plots.Single(x=>x.Plot==frozenPlotV3).Deposit.ResourceId,"v3 frozen coal");
@@ -671,10 +676,13 @@ try
 {
     var v3Store=new SettlementSaveStore(Path.Combine(v3SaveDir,"settlement.json"));
     Equal((int)BuildResult.Allowed,(int)v3Session.TryBuild("lumber",new(4,3)),"v3 actual starting extractor");
+    Equal(true,v3Session.TryClear(new(1,5)),"v3 actual vegetation clearing");
     Equal(1L,v3Store.Save(v3Session,DateTimeOffset.UnixEpoch,0),"v3 save");
     var reopenedV3=v3Store.Load()!.Session;
     Equal(v3Session.Fingerprint(),reopenedV3.Fingerprint(),"v3 full world restore");
     Equal(TerritoryLedger.SpecializedBiomeVersion,reopenedV3.Territories.PolicyVersion,"v3 restored policy");
+    Equal((int)SettlementTerrain.Grass,(int)reopenedV3.Region.TerrainAt(new(1,5)),"v3 restored clearing");
+    Equal((int)SettlementTerrain.Vegetation,(int)reopenedV3.Region.TerrainAt(new(2,5)),"v3 uncleared neighbor preserved");
     Equal(true,reopenedV3.Region.PreviewDeposits.SequenceEqual(specializedRegion.PreviewDeposits),"v3 restored region exact resource types");
 }
 finally{if(Directory.Exists(v3SaveDir))Directory.Delete(v3SaveDir,true);}
