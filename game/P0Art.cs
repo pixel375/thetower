@@ -255,15 +255,51 @@ internal static class P0Art
         // hidden below it, and at least 70% of a qualifying plinth remains.
         return fittedThickness>0?Math.Min(.09f,.03f+fittedThickness*.30f):0f;
     }
+    private const string ScoutPreviewPath="res://p11_playtest/scout.glb";
+    private static PackedScene? scoutPreviewScene;
+    private static bool scoutPreviewChecked;
+    private static bool scoutPreviewReported;
     public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false,bool emphasizeHeight=false,bool recessFoundation=false)
+    {
+        if(!expansion && group=="enemy" && id=="scout")
+        {
+            if(!scoutPreviewChecked)
+            {
+                scoutPreviewChecked=true;
+                if(ResourceLoader.Exists(ScoutPreviewPath)) scoutPreviewScene=GD.Load<PackedScene>(ScoutPreviewPath);
+            }
+            if(scoutPreviewScene!=null)
+            {
+                var preview=AttachCore(parent,group,id,position,width,height,depth,yaw,expansion,emphasizeHeight,recessFoundation,scoutPreviewScene);
+                if(preview!=null)
+                {
+                    if(!scoutPreviewReported){scoutPreviewReported=true;GD.Print("P11_SCOUT_PLAYTEST_ATTACHED candidate=gait preview_only=true");}
+                    return preview;
+                }
+                // Invalid overlay must not remove the normal enemy artwork.
+                scoutPreviewScene=null;
+            }
+        }
+        return AttachCore(parent,group,id,position,width,height,depth,yaw,expansion,emphasizeHeight,recessFoundation,null);
+    }
+    private static P0Visual? AttachCore(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth,float yaw,bool expansion,bool emphasizeHeight,bool recessFoundation,PackedScene? scoutPreview)
     {
         string key=group+"/"+id;
         Node3D? model=null;Node3D? pivot=null;
         try
         {
-            if((expansion?ExpansionArt.Scene(group,id):Scene(group,id)) is not PackedScene scene)
+            if((scoutPreview??(expansion?ExpansionArt.Scene(group,id):Scene(group,id))) is not PackedScene scene)
             {if(!expansion)Miss(key);return null;}
             model=scene.Instantiate<Node3D>();
+            if(scoutPreview!=null)
+            {
+                var animated=Walk(model).OfType<AnimationPlayer>().ToArray();
+                if(animated.Length!=1 || !animated[0].HasAnimation("Idle") || !animated[0].HasAnimation("Move") ||
+                    Walk(model).OfType<Skeleton3D>().Count()!=1 || !Walk(model).OfType<MeshInstance3D>().Any(m=>m.Skin!=null))
+                    throw new FormatException("Invalid Scout preview rig or clips");
+                // Local candidate only. Ensure authored loops repeat in the real game.
+                foreach(string name in new[]{"Idle","Move"}) animated[0].GetAnimation(name).LoopMode=Animation.LoopModeEnum.Linear;
+            }
             var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
             var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
             if(!Bounds(model,Transform3D.Identity,ref lo,ref hi)) throw new FormatException("No mesh");
@@ -337,7 +373,7 @@ internal static class P0Art
         {
             GD.PushWarning("P0_ART "+key+": "+ex.Message);
             if(pivot!=null) pivot.QueueFree();else if(model!=null) model.Free();
-            if(!expansion)Miss(key);return null;
+            if(!expansion && scoutPreview==null)Miss(key);return null;
         }
     }
     private static bool VerifyStructureFitRoster()

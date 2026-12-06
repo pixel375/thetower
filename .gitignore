@@ -32,3 +32,7 @@ obj/
 # Locally generated proposal-only P1/P2 models and icons.
 /game/expansion_assets/
 /.expansion-stage-*/
+
+# Local-only audited P11 Scout preview, never checked into Git.
+/game/p11_playtest/
+/.p11-stage-*/

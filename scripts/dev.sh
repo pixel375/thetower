@@ -36,7 +36,12 @@ if [[ "$mode" == playtest-smoke || ( "$mode" == run && -n "${TOWER_TEMPLATE_ROOT
 editor/import/use_multiple_threads = false
 EOF
     echo "Building native playtest with isolated editor settings..."
-    bash "$root/scripts/dev.sh" export
+    # Desktop run may use the local audited Scout; ordinary exports default off.
+    if [[ "$mode" == run ]]; then
+      TOWER_P11_SCOUT="${TOWER_P11_SCOUT:-auto}" bash "$root/scripts/dev.sh" export
+    else
+      bash "$root/scripts/dev.sh" export
+    fi
   )
   binary="$root/dist/linux/TheTower.x86_64"
   test -x "$binary"
@@ -46,6 +51,9 @@ EOF
     printf '%s\n' "$output"
     ((status == 0))
     grep -q TOWER_BOOTSTRAP_SMOKE_OK <<< "$output"
+    if [[ "${TOWER_P11_SCOUT:-off}" == required ]]; then
+      grep -q P11_SCOUT_PLAYTEST_ATTACHED <<< "$output"
+    fi
     echo TOWER_STEAMOS_PLAYTEST_NATIVE_OK
     exit 0
   fi
@@ -59,6 +67,7 @@ fi
 ulimit -c 0 || true
 import_status=0
 python3 "$root/scripts/stage-p0-assets.py"
+python3 "$root/scripts/stage-p11-scout.py"
 if [[ "${TOWER_P0_MODE:-auto}" == off ]]; then
   TOWER_EXPANSION_MODE=off python3 "$root/scripts/stage-expansion-assets.py"
 else

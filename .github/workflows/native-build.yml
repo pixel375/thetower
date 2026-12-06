@@ -242,6 +242,10 @@ jobs:
           if [[ "${{ runner.environment }}" == self-hosted ]]; then
             source "$HOME/Applications/TowerToolchain/environment.sh"
             bash scripts/dev.sh playtest-smoke
+            # Exercise exact local candidate in native export, then restore a
+            # normal export so persistence/recovery and artifact checks stay clean.
+            TOWER_P11_SCOUT=required bash scripts/dev.sh playtest-smoke
+            TOWER_P11_SCOUT=off bash scripts/dev.sh export
           fi
           log="$RUNNER_TEMP/tower-export.log"
           native_qa export-smoke "$log" --smoke-test
