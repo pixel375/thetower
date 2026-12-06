@@ -2928,7 +2928,7 @@ public partial class Main : Control
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
             {
-                var landBuyer=new SettlementSession(stagedIndustrialUnlocks:true,specializedResources:true);
+                var landBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123);
                 bool landOk=landBuyer.TryBuild("lumber",new(4,3))==BuildResult.Allowed &&
                     landBuyer.TryBuild("quarry",new(13,3))==BuildResult.Allowed;
                 var seedBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory seed expedition refused.");
@@ -2985,17 +2985,43 @@ public partial class Main : Control
                 world.GamepadMenuFocus=buildToggle;
                 RefreshStock();RefreshProgress();RefreshSettlementEvent();
                 string beforeBiomeInspection=session.Fingerprint();
+                // Use the existing earned native fixture to avoid adding a
+                // second expanded scene or an extra large asset allocation.
+                var expectedTrees=0;
+                for(int z=session.Region.MinimumTile;z<session.Region.MaximumTileExclusive;z++)
+                    for(int x=session.Region.MinimumTile;x<session.Region.MaximumTileExclusive;x++)
+                        if(session.Region.TerrainAt(new(x,z))==SettlementTerrain.Vegetation)expectedTrees++;
+                bool expandedViewOk=world.IsReady && world.RenderedGroundPlots==25 && world.RenderedBiomeSurfaces==25 &&
+                    world.BiomeSurfaceBuilds==25 && world.RenderedDeposits==30 && world.RenderedVegetation==expectedTrees;
+                world.PanCameraTo(new Vector3(-1000,0,1000));
+                expandedViewOk &= world.CameraFocus==new Vector3(-24,0,40);
+                world.PanCameraTo(new Vector3(1000,0,-1000));
+                expandedViewOk &= world.CameraFocus==new Vector3(40,0,-24);
+                world.SetCameraZoom(1000);expandedViewOk &= world.CameraZoom==76f;
+                world.SetCameraZoom(1);expandedViewOk &= world.CameraZoom==8f;
+                world.ResetCamera();expandedViewOk &= world.CameraFocus==new Vector3(8,0,8) && world.CameraZoom==24f;
+                foreach(var corner in new[]{new SettlementTile(-32,-32),new SettlementTile(47,-32),
+                    new SettlementTile(-32,47),new SettlementTile(47,47)})
+                    expandedViewOk &= world.InspectTile(corner)==PlacementResult.Unowned && world.SelectionOutlineVisible &&
+                        world.SelectedTerritory?.Plot==StartingRegion.PlotOf(corner);
+                expandedViewOk &= world.InspectTile(new(48,47))==PlacementResult.OutsidePreview &&
+                    !world.SelectionOutlineVisible && world.SelectedTerritory==null;
+                expandedViewOk &= world.InspectTile(new(-33,-32))==PlacementResult.OutsidePreview &&
+                    !world.SelectionOutlineVisible && world.SelectedTerritory==null;
+                expandedViewOk &= session.Fingerprint()==beforeBiomeInspection;
+                if(!expandedViewOk){GD.PushError("Expanded settlement surface/deposit/camera/boundary smoke failed.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_EXPANDED_WORLD_VIEW_OK plots=25 deposits=30");
                 world.InspectTile(new(-8,-8));
                 landOk &= center.Visible && territoryInfo.Text.Contains("Frozen uplands") && territoryInfo.Text.Contains(pinNames["coal"]) &&
                     territoryBuy.Disabled && session.Territories.Plots.Single(p=>p.Plot==new SettlementTile(-1,-1)).RequiredLevel==4;
                 world.InspectTile(new(-8,24));
                 landOk &= center.Visible && territoryInfo.Text.Contains("Arid plains") && territoryInfo.Text.Contains(pinNames["oil"]) &&
                     territoryBuy.Disabled && session.Territories.Plots.Single(p=>p.Plot==new SettlementTile(-1,1)).RequiredLevel==5 &&
-                    session.Fingerprint()==beforeBiomeInspection && world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==9;
+                    session.Fingerprint()==beforeBiomeInspection && world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==25;
                 world.InspectTile(new(16,5));
                 var beforePurchase=session.Fingerprint();
                 landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1 &&
-                    world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==9;
+                    world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==25;
                 territoryBuy.EmitSignal(Button.SignalName.Pressed);
                 landOk &= territoryDialog.Visible && territoryDialog.DialogText.Contains("No keys or collectible rewards") && pendingTerritory==new SettlementTile(1,0);
                 territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);territoryDialog.Hide();
@@ -3008,7 +3034,7 @@ public partial class Main : Control
                 world.InspectTile(new(16,5));
                 territoryBuy.EmitSignal(Button.SignalName.Pressed);
                 territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
-                landOk &= session.Territories.PolicyVersion==TerritoryLedger.SpecializedBiomeVersion &&
+                landOk &= session.Territories.PolicyVersion==TerritoryLedger.ExpandedWorldVersion &&
                     session.Territories.Reveal(new(1,0)) is TerritoryReveal nativeBiomeReveal &&
                     nativeBiomeReveal.RichnessPercent>=110 && nativeBiomeReveal.RichnessPercent<=150 &&
                     territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_owned"),nativeBiomeReveal.RichnessPercent)) &&
@@ -3019,7 +3045,7 @@ public partial class Main : Control
                 territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
                 world.RefreshTerritoryArt();world.RefreshTerritoryArt();
                 landOk &= session.Fingerprint()==afterPurchase && world.RenderedOwnedPlots==2 &&
-                    world.RenderedBiomeSurfaces==9 && world.BiomeSurfaceBuilds==10;
+                    world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==26;
                 if(!landOk){GD.PushError("Territory successful purchase/cancel/stale selection/visual refresh smoke failed.");GetTree().Quit(1);return;}
                 GD.Print("TOWER_TERRITORY_PURCHASE_OK earned=3 spent=1 remaining=2 owned=2");
                 // Advance the disposable session to the next event, including

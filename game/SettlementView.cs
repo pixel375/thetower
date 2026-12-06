@@ -12,12 +12,17 @@ public partial class SettlementView : Node3D
     public SettlementSession Session { get; set; } = new();
     private StartingRegion region => Session.Region;
     public SettlementTile? SelectedTile => selected;
-    public TerritoryPreview? SelectedTerritory=>selected is SettlementTile tile && StartingRegion.InPreview(tile)
+    public TerritoryPreview? SelectedTerritory=>selected is SettlementTile tile && region.ContainsTile(tile)
         ? Session.Territories.Plots.FirstOrDefault(p=>p.Plot==StartingRegion.PlotOf(tile)) : null;
     private readonly Dictionary<SettlementTile,MeshInstance3D> plotGround=new();
     private readonly Dictionary<SettlementTile,(MeshInstance3D Node,bool Owned)> biomeSurfaces=new();
     private readonly StandardMaterial3D biomeSurfaceMaterial=new() {VertexColorUseAsAlbedo=true,Roughness=.9f};
     public int RenderedBiomeSurfaces=>biomeSurfaces.Count;
+    public int RenderedGroundPlots=>plotGround.Count;
+    internal bool SelectionOutlineVisible=>outline.Visible;
+    internal Vector3 CameraFocus=>focus;
+    internal float CameraZoom=>camera.Size;
+    private float MaximumCameraZoom=>44f+(region.PlotRadius-1)*2*StartingRegion.PlotSize;
     public int BiomeSurfaceBuilds {get;private set;}
     private readonly HashSet<SettlementTile> griddedPlots=new();
     public int RenderedOwnedPlots=>griddedPlots.Count;
@@ -598,15 +603,15 @@ public partial class SettlementView : Node3D
     {
         daylight=WorldLighting.CreateSun(-35f);
         AddChild(daylight);
-        for(int z=-1;z<=1;z++)
-            for(int x=-1;x<=1;x++)
+        for(int z=-region.PlotRadius;z<=region.PlotRadius;z++)
+            for(int x=-region.PlotRadius;x<=region.PlotRadius;x++)
             {
                 int ox=x*StartingRegion.PlotSize,oz=z*StartingRegion.PlotSize;
                 plotGround.Add(new(x,z),Box(new Vector3(ox+8,-.18f,oz+8),new Vector3(15.94f,.3f,15.94f),new Color("#465b48")));
             }
         RefreshTerritoryArt();
-        for (int z = -StartingRegion.PlotSize; z < 2 * StartingRegion.PlotSize; z++)
-            for (int x = -StartingRegion.PlotSize; x < 2 * StartingRegion.PlotSize; x++)
+        for (int z = region.MinimumTile; z < region.MaximumTileExclusive; z++)
+            for (int x = region.MinimumTile; x < region.MaximumTileExclusive; x++)
             {
                 var pos = new Vector3(x + .5f, 0, z + .5f);
                 switch (region.TerrainAt(new(x, z)))
@@ -710,6 +715,17 @@ public partial class SettlementView : Node3D
         PositionCamera();
     }
 
+    // Same bounded camera path for keyboard, controller and mouse drag.
+    // Keep the historical center margins and zoom exactly for nine-plot saves.
+    internal void PanCameraTo(Vector3 target)
+    {
+        float margin=StartingRegion.PlotSize/2f;
+        focus=new Vector3(Math.Clamp(target.X,region.MinimumTile+margin,region.MaximumTileExclusive-margin),0,
+            Math.Clamp(target.Z,region.MinimumTile+margin,region.MaximumTileExclusive-margin));
+        PositionCamera();
+    }
+    internal void SetCameraZoom(float requested)=>camera.Size=Math.Clamp(requested,8f,MaximumCameraZoom);
+
     private void PositionCamera()
     {
         camera.Position = focus + new Vector3(16, 25, 22);
@@ -742,14 +758,12 @@ public partial class SettlementView : Node3D
         if(keyboard.LengthSquared()>1) keyboard=keyboard.Normalized();
         var axis=keyboard+CameraGamepad.Pan();
         if(axis.LengthSquared()>1) axis=axis.Normalized();
-        camera.Size=Math.Clamp(camera.Size*CameraGamepad.ZoomFactor(delta),8f,44f);
+        SetCameraZoom(camera.Size*CameraGamepad.ZoomFactor(delta));
         if(axis==Vector2.Zero) return;
         var right = camera.GlobalTransform.Basis.X; right.Y = 0;
         var back = camera.GlobalTransform.Basis.Z; back.Y = 0;
         var move = right.Normalized() * axis.X + back.Normalized() * axis.Y;
-        focus += move * (float)delta * camera.Size * .65f;
-        focus.X = Math.Clamp(focus.X, -8f, 24f); focus.Z = Math.Clamp(focus.Z, -8f, 24f);
-        PositionCamera();
+        PanCameraTo(focus + move * (float)delta * camera.Size * .65f);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -763,16 +777,14 @@ public partial class SettlementView : Node3D
             var right = camera.GlobalTransform.Basis.X; right.Y = 0;
             var back = camera.GlobalTransform.Basis.Z; back.Y = 0;
             float scale = camera.Size / Math.Max(1f, GetViewport().GetVisibleRect().Size.Y);
-            focus -= (right.Normalized() * motion.Relative.X + back.Normalized() * motion.Relative.Y) * scale;
-            focus.X = Math.Clamp(focus.X, -8f, 24f); focus.Z = Math.Clamp(focus.Z, -8f, 24f);
-            PositionCamera();
+            PanCameraTo(focus - (right.Normalized() * motion.Relative.X + back.Normalized() * motion.Relative.Y) * scale);
             GetViewport().SetInputAsHandled();
             return;
         }
         if (@event is not InputEventMouseButton mouse || !mouse.Pressed) return;
         if (mouse.ButtonIndex == MouseButton.WheelUp || mouse.ButtonIndex == MouseButton.WheelDown)
         {
-            camera.Size = Math.Clamp(camera.Size * (mouse.ButtonIndex == MouseButton.WheelUp ? .88f : 1.14f), 8f, 44f);
+            SetCameraZoom(camera.Size * (mouse.ButtonIndex == MouseButton.WheelUp ? .88f : 1.14f));
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -817,7 +829,7 @@ public partial class SettlementView : Node3D
         bool fixedFootprint = buildType != null || IsMoving;
         int width = fixedFootprint || rotated ? 1 : previewWidth;
         int depth = fixedFootprint ? 1 : rotated ? previewWidth : 1;
-        highlight.Visible = StartingRegion.InPreview(tile);
+        highlight.Visible = region.ContainsTile(tile);
         highlight.Position = new Vector3(tile.X + width * .5f, .08f, tile.Z + depth * .5f);
         highlight.Scale = new Vector3(width, 1, depth);
         var color = IsMoving
@@ -828,10 +840,10 @@ public partial class SettlementView : Node3D
                 PlacementResult.NeedsClearing => new Color("#efc45b"),
                 _ => new Color("#ee8475")
             };
-        highlight.Visible = StartingRegion.InPreview(tile) && result == PlacementResult.Allowed;
+        highlight.Visible = region.ContainsTile(tile) && result == PlacementResult.Allowed;
         var material=Material(color);
         if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
-        outline.Visible = StartingRegion.InPreview(tile);
+        outline.Visible = region.ContainsTile(tile);
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
         outline.Scale = new Vector3(width, 1, depth);
         foreach(var edge in outlineEdges)
