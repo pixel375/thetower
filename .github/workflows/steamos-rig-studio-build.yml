@@ -1,0 +1,31 @@
+name: SteamOS Rig Studio local Mesh2Motion baseline
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/rig_studio/build_local.py'
+      - 'asset_pipeline/rig_studio/launch_local.py'
+      - '.github/workflows/steamos-rig-studio-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-rig-studio-build
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify isolated static localhost baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/rig_studio/build_local.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/rs-local-build.log"
+          grep -F 'RS_LOCAL_BUILD_READY' "$RUNNER_TEMP/rs-local-build.log"
