@@ -2535,7 +2535,23 @@ try
     var m06Restored=m06ActiveStore.Load()!.Session;
     Equal(2,m06Restored.OwnedExpeditionLevel,"M06 restored exact level");
     Equal(1,m06Restored.OwnedExpeditionTier,"M06 restored exact tier");
-    Equal(m06Run.Fingerprint(),m06Restored.OwnedExpedition!.Fingerprint(),"M06 exact active combat state");
+    var m06RestoredRun=m06Restored.OwnedExpedition!;
+    Equal(m06Run.Plan.ContentVersion,m06RestoredRun.Plan.ContentVersion,"M06 restored content version");
+    Equal(m06Run.EncounterTick,m06RestoredRun.EncounterTick,"M06 exact active tick");
+    Equal(true,m06Run.Towers.SequenceEqual(m06RestoredRun.Towers),"M06 exact active towers");
+    Equal(true,m06Run.ActiveEnemies.SequenceEqual(m06RestoredRun.ActiveEnemies),"M06 exact active enemies");
+    // Compare the entire serialized owned checkpoint, including private
+    // reducer fields, receipts and fractional tick carry, via a second save.
+    System.Text.Json.Nodes.JsonNode ReadM06OwnedCheckpoint(string path)
+    {
+        var envelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        var payload=System.Text.Json.Nodes.JsonNode.Parse(Convert.FromBase64String(envelope["Payload"]!.GetValue<string>()))!.AsObject();
+        return payload["State"]!["Expedition"]!;
+    }
+    var m06ResavedPath=Path.Combine(territorySaveDir,"m06-resaved.json");
+    Equal(1L,new SettlementSaveStore(m06ResavedPath).Save(m06Restored,DateTimeOffset.UnixEpoch,0),"M06 resave restored active run");
+    Equal(true,System.Text.Json.Nodes.JsonNode.DeepEquals(ReadM06OwnedCheckpoint(m06ActivePath),
+        ReadM06OwnedCheckpoint(m06ResavedPath)),"M06 exact entire owned combat checkpoint");
     Equal(m06Owner.Fingerprint(),m06Restored.Fingerprint(),"M06 exact settlement restore");
     var m06Forged=new SettlementSaveStore(HistoricalSave(m06ActivePath,Path.Combine(territorySaveDir,"m06-forged26.json"),26,retainFutureFlags:true));
     Throws<InvalidDataException>(()=>m06Forged.Load(),"M06 legacy schema cannot claim L2");
