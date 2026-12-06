@@ -645,6 +645,59 @@ Equal(true,previewRegion.PreviewDeposits.Select(d=>(d.Id,d.Tile)).SequenceEqual(
 for(int z=-16;z<32;z++)
     for(int x=-16;x<32;x++)
         Equal((int)pristineLegacyRegion.TerrainAt(new(x,z)),(int)specializedRegion.TerrainAt(new(x,z)),$"v3 original terrain preserved at ({x},{z})");
+// Candidate next world ring: pure coordinate-addressed generation, not live
+// authority. Inner v1-v3 policy/geometry remains untouched.
+var outerCoordinates=OuterWorldGeneration.Coordinates();
+Equal(16,outerCoordinates.Count,"outer ring sixteen additional plots");
+Equal(16,outerCoordinates.Distinct().Count(),"outer coordinates unique");
+Equal(false,OuterWorldGeneration.Contains(new(1,1)),"outer excludes authored world");
+Equal(false,OuterWorldGeneration.Contains(new(int.MinValue,int.MaxValue)),"outer rejects extreme coordinate safely");
+Throws<ArgumentOutOfRangeException>(()=>OuterWorldGeneration.Generate(0,new(0,0)),"outer cannot overwrite home");
+Throws<ArgumentOutOfRangeException>(()=>OuterWorldGeneration.Generate(0,new(3,0)),"outer bounded expansion");
+var outerBaseline=outerCoordinates.ToDictionary(p=>p,p=>OuterWorldGeneration.Fingerprint(OuterWorldGeneration.Generate(1000,p)));
+Equal(16,outerBaseline.Values.Distinct().Count(),"outer coordinate identity distinct");
+Equal(true,outerCoordinates.Reverse().All(p=>outerBaseline[p]==OuterWorldGeneration.Fingerprint(OuterWorldGeneration.Generate(1000,p))),
+    "outer generation independent of exploration order");
+Equal(true,outerCoordinates.Any(p=>outerBaseline[p]!=OuterWorldGeneration.Fingerprint(OuterWorldGeneration.Generate(1001,p))),
+    "outer seed changes generated content");
+foreach(ulong outerSeed in new ulong[]{0,1,1000,ulong.MaxValue})
+{
+    var generated=outerCoordinates.Select(p=>OuterWorldGeneration.Generate(outerSeed,p)).ToArray();
+    Equal(16,generated.Select(p=>p.Preview.Id).Distinct().Count(),"outer stable plot identities");
+    Equal(16,generated.Select(p=>p.Preview.Deposit.Id).Distinct().Count(),"outer stable deposit identities");
+    Equal(5,generated.Select(p=>p.Preview.Biome).Distinct().Count(),"outer five climate profiles");
+    foreach(var item in generated)
+    {
+        var p=item.Preview;
+        var d=p.Deposit;
+        Equal(true,StableId.IsValid(p.Id) && StableId.IsValid(d.Id),"outer stable keys valid");
+        Equal(true,specializedWorld.Plots.All(i=>i.Id!=p.Id && i.Deposit.Id!=d.Id),"outer inner identity namespace separate");
+        Equal(p.Plot,StartingRegion.PlotOf(d.Tile),"outer deposit contained in plot");
+        Equal(false,StartingRegion.InPreview(d.Tile),"outer does not overlap authored terrain");
+        Equal((int)SettlementTerrain.Deposit,(int)item.Features[d.Tile],"outer protected deposit");
+        Equal(1,item.Features.Count(x=>x.Value==SettlementTerrain.Deposit),"outer single deposit");
+        Equal(true,item.Features.Keys.All(t=>StartingRegion.PlotOf(t)==p.Plot),"outer features confined to plot");
+        foreach(var t in new[]{new SettlementTile(d.Tile.X+1,d.Tile.Z),new SettlementTile(d.Tile.X-1,d.Tile.Z),
+            new SettlementTile(d.Tile.X,d.Tile.Z+1),new SettlementTile(d.Tile.X,d.Tile.Z-1)})
+        {
+            Equal(p.Plot,StartingRegion.PlotOf(t),"outer guaranteed access in same plot");
+            Equal(false,item.Features.ContainsKey(t),"outer guaranteed grass extraction access");
+        }
+        Equal(true,p.Biome switch
+        {
+            TerritoryBiome.Frozen=>d.ResourceId is "coal" or "iron",
+            TerritoryBiome.Arid=>d.ResourceId is "oil" or "stone",
+            TerritoryBiome.Woodland=>d.ResourceId is "wood" or "stone",
+            TerritoryBiome.RockyUplands=>d.ResourceId is "iron" or "stone" or "copper",
+            _=>d.ResourceId is "wood" or "stone" or "copper" or "iron"
+        },"outer specialized resource distribution");
+        Equal(2,p.RequiredVictory,"outer candidate T2 requirement");
+        Equal(true,p.RequiredLevel>=6 && p.GemCost>=3,"outer candidate progression");
+        Equal(p.Id,OuterWorldGeneration.Generate(1000,p.Plot).Preview.Id,"outer identity independent of seed");
+    }
+}
+Equal(8,specializedWorld.Plots.Count,"outer candidate does not activate expansion");
+Console.WriteLine("TOWER_M05_OUTER_WORLD_GENERATION_OK");
 var frozenPlotV3=new SettlementTile(-1,-1);
 var aridPlotV3=new SettlementTile(-1,1);
 Equal("coal",specializedWorld.Plots.Single(x=>x.Plot==frozenPlotV3).Deposit.ResourceId,"v3 frozen coal");
