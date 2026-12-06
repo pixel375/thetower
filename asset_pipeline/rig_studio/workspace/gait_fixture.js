@@ -5,6 +5,7 @@ import {preset,fitTemplate,templateBounds} from './template_fit.js'
 import {Box3,Vector3} from 'three'
 import {OriginalPlayback} from './original_playback.js'
 import {ScoutGaitSession} from './scout_gait_session.js'
+import {correctPivots} from './pivot_correction.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
@@ -91,3 +92,23 @@ const dragged=moveJointWorld(template,leaf.id,new Vector3().setFromMatrixPositio
 for(const j of template.joints){if(j.id!==leaf.id&&draggedWorld.get(j.id).elements.some((v,i)=>Math.abs(v-rest.get(j.id).elements[i])>1e-6))throw Error('Drag moved unrelated point')}
 if(new Vector3().setFromMatrixPosition(draggedWorld.get(leaf.id)).distanceTo(new Vector3().setFromMatrixPosition(rest.get(leaf.id)).add(new Vector3(.01,.02,0)))>1e-6)throw Error('Scout point drag wrong world position')
 console.log('RS_DIRECT_POINT_FIXTURE_OK one_point_moved=true others_preserved=true')
+
+const corrected=correctPivots(array,dragged),correctedGLB=readGlb(corrected.bytes),sourceGLB=readGlb(array)
+if(!Buffer.from(sourceGLB.bin).equals(Buffer.from(correctedGLB.bin.subarray(0,sourceGLB.bin.length))))throw Error('Pivot correction changed source binary')
+for(const k of ['meshes','materials','images','textures'])if(JSON.stringify(sourceGLB.json[k])!==JSON.stringify(correctedGLB.json[k]))throw Error('Pivot correction changed '+k)
+const correctedJson=correctedGLB.json
+delete correctedJson.images;delete correctedJson.textures;delete correctedJson.materials;delete correctedJson.samplers
+for(const mesh of correctedJson.meshes??[])for(const p of mesh.primitives)delete p.material
+const correctedScene=await new GLTFLoader().parseAsync(encodeGlb(correctedJson,correctedGLB.bin),'')
+const oldMeshes=[],newMeshes=[]
+gltf.scene.updateMatrixWorld(true);correctedScene.scene.updateMatrixWorld(true)
+gltf.scene.traverse(o=>{if(o.isSkinnedMesh)oldMeshes.push(o)})
+correctedScene.scene.traverse(o=>{if(o.isSkinnedMesh)newMeshes.push(o)})
+if(oldMeshes.length!==newMeshes.length||!oldMeshes.length)throw Error('Corrected skin missing')
+let maxRest=0
+for(let i=0;i<oldMeshes.length;i++){const a=oldMeshes[i],b=newMeshes[i];if(a.geometry.attributes.position.count!==b.geometry.attributes.position.count)throw Error('Corrected geometry count');for(let k=0;k<a.geometry.attributes.position.count;k++){const p=a.getVertexPosition(k,new Vector3()).applyMatrix4(a.matrixWorld),q=b.getVertexPosition(k,new Vector3()).applyMatrix4(b.matrixWorld);maxRest=Math.max(maxRest,p.distanceTo(q))}}
+if(maxRest>.0001)throw Error('Corrected rest mesh drift '+maxRest)
+const correctedTemplate=fromGlb(corrected.bytes,'Corrected'),correctedWorld=worldMatrices(correctedTemplate)
+for(const j of dragged.joints)if(new Vector3().setFromMatrixPosition(correctedWorld.get(j.id)).distanceTo(new Vector3().setFromMatrixPosition(draggedWorld.get(j.id)))>1e-5)throw Error('Corrected pivot mismatch')
+if(correctedScene.animations.map(c=>c.name).join(',')!==gltf.animations.map(c=>c.name).join(','))throw Error('Corrected clips missing')
+console.log('RS_PIVOT_CORRECTION_OK changed='+corrected.changed+' translated='+corrected.translated+' rest_mesh_drift_mm='+(maxRest*1000).toFixed(6)+' clips_preserved=true')

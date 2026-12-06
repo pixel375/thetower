@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory} from './inventory.js'
 import {OriginalPlayback} from './original_playback.js'
 import {ScoutGaitSession} from './scout_gait_session.js'
+import {correctPivots} from './pivot_correction.js'
 import {profile} from './inventory.js'
 import scout from './scout.json'
 import {loadTemplates,saveTemplate,removeTemplate} from './template_library.js'
@@ -16,7 +17,7 @@ scene.add(new THREE.GridHelper(2,20,0x58737b,0x31434d))
 const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
 let renderer=null,orbit=null
 const drawing=new THREE.Group();scene.add(drawing)
-let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null
+let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null,sourceBytes=null,sourceRig=null,correctedBytes=null
 scene.add(new THREE.HemisphereLight(0xf8f6ef,0x45515a,2.4));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,6,4);scene.add(light)
 let points=new Map(),segments=new Map(),drag=null
 const message=s=>{$('status').textContent=s}
@@ -42,7 +43,7 @@ function updateDragGeometry(template){
 function fit(){if(!orbit)return;const b=new THREE.Box3().setFromObject(drawing);if(referenceBounds&&$('show-reference').checked)b.union(referenceBounds);if(b.isEmpty())return;const center=b.getCenter(new THREE.Vector3()),size=Math.max(.1,b.getSize(new THREE.Vector3()).length());orbit.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(1,.8,1.2).normalize().multiplyScalar(size*1.8));camera.near=Math.max(.0001,size/500);camera.far=Math.max(50,size*100);camera.updateProjectionMatrix();orbit.update()}
 function render(){
  const preview=mode==='preview';drawing.visible=!preview&&$('xray').checked;if(originalHelper)originalHelper.visible=preview&&$('xray').checked
- $('editing-controls').hidden=preview;$('preview-info').hidden=!preview;$('template-tools').hidden=preview;$('mode-edit').disabled=!preview;$('mode-preview').disabled=preview||!reference;$('timeline').hidden=!preview;$('gait-panel-main').hidden=!preview||!gait;updateGaitButtons();$('undo').disabled=preview||!history.past.length;$('redo').disabled=preview||!history.future.length
+ $('editing-controls').hidden=preview;$('preview-info').hidden=!preview;$('template-tools').hidden=preview;$('mode-edit').disabled=!preview;$('mode-preview').disabled=preview||!reference;$('timeline').hidden=!preview;$('gait-panel-main').hidden=!preview||!gait;updateGaitButtons();$('apply-rig').disabled=!sourceRig||loadingReference||!history.past.length;$('save-corrected').hidden=!correctedBytes;$('apply-rig').hidden=!sourceRig;$('undo').disabled=preview||!history.past.length;$('redo').disabled=preview||!history.future.length
  if(!current())selected=t().joints[0]?.id??null
  $('fit-rig').disabled=!referenceBounds||t().joints.length<2||loadingReference;$('transform-rig').disabled=!t().joints.length;$('remove-reference').disabled=!reference||loadingReference;$('rig-name').value=t().name;$('count').textContent='('+t().joints.length+')'
  const panel=$('bones');panel.replaceChildren();const groups=new Map()
@@ -120,11 +121,11 @@ function disposeReference(o){
  o.traverse(n=>{if(n.isMesh){geos.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)mats.add(m)}})
  for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)textures.add(v);m.dispose()}for(const g of geos)g.dispose();for(const x of textures)x.dispose()
 }
-function removeReference(){gait=null;$('gait-report-main').textContent='No adjusted animation yet.';playback?.dispose();playback=null;if(originalHelper){scene.remove(originalHelper);originalHelper.dispose();originalHelper=null}if(reference){scene.remove(reference);disposeReference(reference)}reference=null;referenceBounds=null;referenceName='';mode='edit';$('ref-status').textContent='No model loaded.';$('clip-preview').replaceChildren(new Option('Rest pose','-1'));updateTimeline();render()}
+function removeReference(){sourceBytes=null;sourceRig=null;correctedBytes=null;gait=null;$('gait-report-main').textContent='No adjusted animation yet.';playback?.dispose();playback=null;if(originalHelper){scene.remove(originalHelper);originalHelper.dispose();originalHelper=null}if(reference){scene.remove(reference);disposeReference(reference)}reference=null;referenceBounds=null;referenceName='';mode='edit';$('ref-status').textContent='No model loaded.';$('clip-preview').replaceChildren(new Option('Rest pose','-1'));updateTimeline();render()}
 $('remove-reference').onclick=removeReference
 $('show-reference').onchange=()=>{if(reference)reference.visible=$('show-reference').checked}
 $('xray').onchange=()=>{drawing.visible=mode==='edit'&&$('xray').checked;redraw();if(originalHelper){originalHelper.visible=mode==='preview'&&$('xray').checked}}
-async function openModel(f){
+async function openModel(f,correction=false){
  const input=$('ref-glb');if(!f||loadingReference||drag)return
  loadingReference=true;input.disabled=true;render();let candidate=null
  try{
@@ -134,13 +135,13 @@ async function openModel(f){
   if(!info.meshCount)throw Error('GLB contains no mesh.')
   let imported=null,templateWarning=''
   if(info.bones.length){try{imported=fromGlb(data,f.name.slice(0,128))}catch(e){templateWarning=' · template unavailable: '+e}}
-  if(info.bones.length&&t().joints.length&&!confirm('Open model and replace the editable skeleton draft? Save your current rig first if needed.'))return
+  if(!correction&&info.bones.length&&t().joints.length&&!confirm('Open model and replace the editable skeleton draft? Save your current rig first if needed.'))return
   const gltf=await new GLTFLoader().parseAsync(data,'');candidate=gltf.scene
   let meshes=0,vertices=0;candidate.traverse(o=>{if(o.isMesh){meshes++;vertices+=o.geometry.attributes.position?.count??0}if(o.isCamera||o.isLight)throw Error('Reference must not contain cameras or lights.')})
   if(!meshes||vertices>250000)throw Error('Reference limit: 250,000 vertices.')
   candidate.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(candidate,true)
   if(b.isEmpty()||![...b.min.toArray(),...b.max.toArray()].every(Number.isFinite)||b.getSize(new THREE.Vector3()).length()>100)throw Error('Invalid reference bounds.')
-  removeReference();reference=candidate;candidate=null;referenceBounds=b;referenceName=f.name;scene.add(reference);reference.visible=$('show-reference').checked
+  removeReference();sourceBytes=data;sourceRig=imported;if(correction)correctedBytes=data;reference=candidate;candidate=null;referenceBounds=b;referenceName=f.name;scene.add(reference);reference.visible=$('show-reference').checked
   playback=new OriginalPlayback(reference,gltf.animations);playback.speed=Number($('speed-preview').value)
   const actual=new Map();reference.traverse(o=>{const a=gltf.parser.associations.get(o);if(o.isBone&&a&&typeof a.nodes==='number')actual.set(a.nodes,o)})
   try{gait=new ScoutGaitSession({root:reference,clips:gltf.animations,info,actual,profile:profile(scout),source:data})}catch{gait=null}
@@ -153,6 +154,19 @@ async function openModel(f){
  finally{loadingReference=false;input.disabled=false;input.value='';render()}
 }
 $('ref-glb').onchange=()=>openModel($('ref-glb').files?.[0]);
+$('apply-rig').onclick=async()=>{
+ if(!sourceBytes||!sourceRig||loadingReference||drag)return
+ try{
+  const result=correctPivots(sourceBytes,t())
+  const name=referenceName.replace(/(?:-pivot-candidate)?\.glb$/i,'')+'-pivot-candidate.glb'
+  await openModel(new File([result.bytes],name,{type:'model/gltf-binary'}),true)
+  if(correctedBytes)message('Corrected candidate loaded. Preview animation and export GLB. Original file unchanged.')
+ }catch(e){message(String(e))}
+}
+$('save-corrected').onclick=()=>{
+ if(!correctedBytes)return
+ const url=URL.createObjectURL(new Blob([correctedBytes],{type:'model/gltf-binary'})),a=document.createElement('a');a.href=url;a.download=referenceName;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
 view.addEventListener('dragover',e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy'});
 view.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer?.files?.[0];if(f&&/\.glb$/i.test(f.name))openModel(f);else message('Drop a GLB model file.')});
 $('preset-load').onclick=()=>{if(!t().joints.length||confirm('Replace current template with starting preset?'))replace(preset($('preset').value))}
@@ -212,7 +226,7 @@ function setMode(next){
  updateTimeline();render()
 }
 $('mode-preview').onclick=()=>setMode('preview')
-$('mode-edit').onclick=()=>{setMode('edit');message('Drag a point to place it. Drag empty space to orbit. Rig edits are not bound to the model yet.')}
+$('mode-edit').onclick=()=>{setMode('edit');message('Drag a point to place it. Drag empty space to orbit. For existing rigs, Apply correction updates the pivots.')}
 $('clip-preview').onchange=()=>{lastClip=Number($('clip-preview').value);playback?.select(lastClip,true);updateTimeline()}
 $('play-preview').onclick=()=>{if(playback?.action){playback.playing=!playback.playing;updateTimeline()}}
 $('time-preview').oninput=()=>{playback?.seek($('time-preview').value);updateTimeline()}
