@@ -25,15 +25,18 @@ public partial class ExpeditionView : Control
         if(IsInsideTree()) throw new InvalidOperationException("Configure before entering scene tree.");
         Run=new ExpeditionRun(plan, selectedLoadout: towerId==null?null:new[]{towerId});
     }
-    public void ConfigureOwnedRun(ExpeditionRun run,int tier=1)
+    public void ConfigureOwnedRun(ExpeditionRun run,int tier=1,int level=1)
     {
         if(IsInsideTree() || !run.RewardPreviewEnabled) throw new InvalidOperationException("Invalid owned expedition.");
         Run=run;
         connected=true;
         connectedTier=tier;
+        connectedLevel=level;
     }
     private bool connected;
     private int connectedTier=1;
+    private int connectedLevel=1;
+    public string ExpeditionIdentityText=>string.Format(Tr("expedition.connected_tier"),connectedLevel,connectedTier);
     public event Action? ProgressChanged;
     public Func<bool>? CheckpointBoundary { get; set; }
     public event Action? ReturnRequested;
@@ -268,7 +271,7 @@ public partial class ExpeditionView : Control
         sideScroll.AddChild(rows);
         var navigation = new VBoxContainer();
         sideLayout.AddChild(navigation);
-        rows.AddChild(new Label { Text = connected?string.Format(Tr("expedition.connected_tier"),connectedTier):Tr("expedition.preview_title") });
+        rows.AddChild(new Label { Text = connected?ExpeditionIdentityText:Tr("expedition.preview_title") });
         generalNotice = new Label { Text = connected?Tr("expedition.connected_notice"):Tr("expedition.preview_notice"), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250,0) };
         rows.AddChild(generalNotice);
         status = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -744,7 +747,7 @@ public partial class ExpeditionView : Control
         resultTitle.Text=won?Tr("expedition.victory_title"):
             Run.Phase==ExpeditionPhase.Failed?Tr("expedition.defeat_title"):Tr("expedition.withdrawn");
         resultTitle.AddThemeColorOverride("font_color",new Color(won?"#dfc479":Run.Phase==ExpeditionPhase.Failed?"#e6a398":"#c7d7d8"));
-        resultSubtitle.Text=won?Tr("expedition.victory_detail"):Tr("expedition.ended_detail");
+        resultSubtitle.Text=(connected?ExpeditionIdentityText+"\n":"")+(won?Tr("expedition.victory_detail"):Tr("expedition.ended_detail"));
         resultStats.Text=string.Format(Tr("expedition.result_stats"),Run.CompletedEncounters,Run.Plan.Encounters.Count,Run.Health,Run.MaximumHealth);
         string Line(string name,PreviewRewards reward)=>string.Format(
             connected?Tr("expedition.gold_reward_line"):Tr("expedition.reward_line"),name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);

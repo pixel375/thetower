@@ -15,9 +15,9 @@ public static class DiagnosticReportWriter
     }
 
     public static void WritePlaytest(string directory,bool consent,SettlementSession session,
-        ExpeditionRun? lastRun=null,int lastTier=0,double framesPerSecond=0)
+        ExpeditionRun? lastRun=null,int lastTier=0,double framesPerSecond=0,int lastLevel=1)
     {
-        WriteJson(directory,PlaytestDiagnostics.Create(consent,session,lastRun,lastTier,framesPerSecond));
+        WriteJson(directory,PlaytestDiagnostics.Create(consent,session,lastRun,lastTier,framesPerSecond,lastLevel));
     }
 
     private static void WriteJson(string directory,string json)

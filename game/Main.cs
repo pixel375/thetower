@@ -1257,6 +1257,7 @@ public partial class Main : Control
         column.AddChild(reportStatus);
         ExpeditionRun? lastDiagnosticRun=null;
         int lastDiagnosticTier=0;
+        int lastDiagnosticLevel=1;
         System.Action<bool>? expeditionReportStatus=null;
         void ExportPlaytestReport()
         {
@@ -1264,7 +1265,7 @@ public partial class Main : Control
             {
                 // Pressing this disclosed, local-only action is explicit consent.
                 Tower.Core.DiagnosticReportWriter.WritePlaytest(ProjectSettings.GlobalizePath("user://"),true,
-                    session,lastDiagnosticRun,lastDiagnosticTier,Engine.GetFramesPerSecond());
+                    session,lastDiagnosticRun,lastDiagnosticTier,Engine.GetFramesPerSecond(),lastDiagnosticLevel);
                 reportStatus.Text = Tr("bootstrap.diagnostics_saved");
                 if(session.OwnedExpedition!=null)
                     expeditionReportStatus?.Invoke(true);
@@ -1537,7 +1538,8 @@ public partial class Main : Control
         var expeditionOptions=new VBoxContainer();
         expeditionEntry.AddChild(expeditionOptions);
         var expeditionTier=new OptionButton();
-        for(int tier=1;tier<=5;tier++) expeditionTier.AddItem($"L1T{tier}");
+        var expeditionEntries=ExpeditionCatalog.Entries.ToArray();
+        foreach(var entry in expeditionEntries) expeditionTier.AddItem($"L{entry.Identity.Level}T{entry.Identity.Tier}");
         expeditionTier.Select(0);
         expeditionOptions.AddChild(expeditionTier);
         var expeditionAccess=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
@@ -1547,24 +1549,24 @@ public partial class Main : Control
         expeditionOptions.AddChild(expeditionButton);
         void RefreshExpeditionAccess()
         {
-            int tier=expeditionTier.Selected+1;
-            var gate=session.CheckExpeditionAccess(tier);
+            var entry=expeditionEntries[expeditionTier.Selected];
+            var identity=entry.Identity;
+            var gate=session.CheckExpeditionAccess(identity);
             expeditionButton.Disabled=gate!=ExpeditionAccess.Allowed;
             expeditionAccess.Text=gate switch
             {
-                ExpeditionAccess.Allowed=>string.Format(tier<=session.HighestStarterVictory?Tr("expedition.access_replay"):Tr("expedition.access_ready"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
+                ExpeditionAccess.Allowed=>string.Format(identity.Tier<=session.HighestExpeditionVictory(identity.Level)?Tr("expedition.access_replay"):Tr("expedition.access_ready"),entry.RequiredHeadquartersLevel,session.HeadquartersLevel),
                 ExpeditionAccess.CommanderAssigned=>Tr("expedition.commander_assigned"),
-                ExpeditionAccess.PreviousVictory=>string.Format(Tr("expedition.access_previous"),tier-1),
-                ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),StarterExpeditions.RequiredHeadquartersLevel,session.HeadquartersLevel),
+                ExpeditionAccess.PreviousVictory=>string.Format(Tr("expedition.access_previous"),identity.Level,identity.Tier-1),
+                ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),entry.RequiredHeadquartersLevel,session.HeadquartersLevel),
                 _=>Tr("expedition.access_pending")
             };
             // Describe authored content independently of entry eligibility.
             // Unavailable future tiers have no invented wave or reward data.
-            expeditionIntel.Visible=tier is 1 or 2;
+            expeditionIntel.Visible=entry.ContentReady;
             expeditionIntel.Text="";
-            if(expeditionIntel.Visible)
+            if(entry.Plan is { } plan)
             {
-                var plan=StarterExpeditions.Plan(tier);
                 int miniBosses=plan.Encounters.Count(e=>e.MiniBoss);
                 expeditionIntel.Text=miniBosses==0
                     ?string.Format(Tr("expedition.intel_standard"),plan.OrdinaryWaveCount)
@@ -1604,10 +1606,12 @@ public partial class Main : Control
         {
             if(expedition==null || !expedition.Run.IsTerminal) return;
             int finishedTier=session.OwnedExpeditionTier;
+            int finishedLevel=session.OwnedExpeditionLevel;
             if(!session.FinishExpedition()) return;
             var closing = expedition;
             lastDiagnosticRun=closing.Run;
             lastDiagnosticTier=finishedTier;
+            lastDiagnosticLevel=finishedLevel;
             expedition = null;
             closing.Visible = false;
             closing.SetProcess(false);
@@ -1632,7 +1636,7 @@ public partial class Main : Control
         void OpenExpedition()
         {
             if (expedition != null) return;
-            var owned=session.BeginStarterExpedition(expeditionTier.Selected+1);
+            var owned=session.BeginExpedition(expeditionEntries[expeditionTier.Selected].Identity);
             if(owned==null) return;
             owned.SetAuto(autoPreference);
             ShowOwnedExpedition(owned);
@@ -1651,7 +1655,7 @@ public partial class Main : Control
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
             world.SetWorldInteraction(false);
             expedition = new ExpeditionView();
-            expedition.ConfigureOwnedRun(owned,session.OwnedExpeditionTier);
+            expedition.ConfigureOwnedRun(owned,session.OwnedExpeditionTier,session.OwnedExpeditionLevel);
             expedition.ProgressChanged += SyncOwnedRewards;
             expedition.CheckpointBoundary=SaveWaveBoundary;
             expedition.ReturnRequested += CloseExpedition;
@@ -1679,7 +1683,10 @@ public partial class Main : Control
         {
             if(session.OwnedExpedition is { } restoredRun)
             {
-                expeditionTier.Select(session.OwnedExpeditionTier-1);
+                int restoredSelection=System.Array.FindIndex(expeditionEntries,e=>e.Identity==new ExpeditionIdentity(session.OwnedExpeditionLevel,session.OwnedExpeditionTier));
+                if(restoredSelection<0) throw new System.InvalidOperationException("Restored expedition missing from catalog.");
+                expeditionTier.Select(restoredSelection);
+                RefreshExpeditionAccess();
                 // Require explicit resume of an active wave after reopening.
                 if(restoredRun.Phase==ExpeditionPhase.Active) restoredRun.SetSpeed(0);
                 ShowOwnedExpedition(restoredRun);
@@ -2126,10 +2133,28 @@ public partial class Main : Control
                 GD.PushError("Locked expedition entry bypass smoke failed.");GetTree().Quit(1);return;
             }
             expeditionTier.Select(2);RefreshExpeditionAccess();
-            if(!expeditionButton.Disabled || expeditionIntel.Visible || expeditionIntel.Text!="")
+            if(!expeditionButton.Disabled || !expeditionIntel.Visible ||
+                !expeditionIntel.Text.Contains(string.Format(Tr("expedition.intel_mixed"),30,2)) ||
+                !expeditionAccess.Text.Contains("L1T2"))
             {
-                GD.PushError("Unavailable expedition intelligence smoke failed.");GetTree().Quit(1);return;
+                GD.PushError("Authored locked tier intelligence smoke failed.");GetTree().Quit(1);return;
             }
+            if(expeditionTier.ItemCount!=10)
+            {
+                GD.PushError("Expedition catalog selection count smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionTier.Select(5);RefreshExpeditionAccess();
+            if(!expeditionButton.Disabled || expeditionIntel.Text!=string.Format(Tr("expedition.intel_standard"),10) ||
+                expeditionAccess.Text!=string.Format(Tr("expedition.access_hq"),2,session.HeadquartersLevel))
+            {
+                GD.PushError("Higher-level HQ gate smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            if(expedition!=null || session.ManagementLocked)
+            {
+                GD.PushError("Higher-level locked entry bypass smoke failed.");GetTree().Quit(1);return;
+            }
+            GD.Print("TOWER_M06_NATIVE_CATALOG_OK entries=10");
             expeditionTier.Select(0);RefreshExpeditionAccess();
             if(expeditionButton.Disabled || !expeditionIntel.Visible ||
                 expeditionIntel.Text!=string.Format(Tr("expedition.intel_standard"),10))

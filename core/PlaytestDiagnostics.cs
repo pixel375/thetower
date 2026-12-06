@@ -7,12 +7,13 @@ namespace Tower.Core;
 public static class PlaytestDiagnostics
 {
     public static string Create(bool consent, SettlementSession session, ExpeditionRun? lastRun=null,
-        int lastTier=0, double framesPerSecond=0)
+        int lastTier=0, double framesPerSecond=0,int lastLevel=1)
     {
         if(!consent) throw new InvalidOperationException("Explicit diagnostic consent required.");
         ArgumentNullException.ThrowIfNull(session);
         var run=session.OwnedExpedition??lastRun;
         int tier=session.OwnedExpedition!=null?session.OwnedExpeditionTier:lastTier;
+        int level=session.OwnedExpedition!=null?session.OwnedExpeditionLevel:lastLevel;
         return JsonSerializer.Serialize(new
         {
             schemaVersion=2,
@@ -38,7 +39,7 @@ public static class PlaytestDiagnostics
             expedition=run==null?null:new
             {
                 scope=session.OwnedExpedition!=null?"current":"last-this-session",
-                tier,contentVersion=run.Plan.ContentVersion,phase=run.Phase.ToString(),
+                level,tier,contentVersion=run.Plan.ContentVersion,phase=run.Phase.ToString(),
                 encounterIndex=run.EncounterIndex,encounterTick=run.EncounterTick,
                 completedEncounters=run.CompletedEncounters,health=run.Health,maxHealth=run.MaximumHealth,
                 coins=run.Coins,speed=run.Speed,auto=run.Auto,activeEnemies=run.ActiveEnemies.Count,
