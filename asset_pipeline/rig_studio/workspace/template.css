@@ -2,3 +2,5 @@ aside label{display:block;font-size:12px;margin:8px 0}aside input:not([type=file
 aside input[type=checkbox]{width:auto!important;vertical-align:middle;margin:0 4px 0 0!important}#fit-rig,#transform-rig,#preset-load{width:100%;margin:4px 0}#ref-status{font-size:12px}
 
 [hidden]{display:none!important}#save-rig,#new{width:100%;margin:4px 0}details{padding:8px 0;color:#b5c4ce}summary{cursor:pointer;font-size:12px}#mode-preview,#mode-edit{font-weight:600}#preview-info p{font-size:13px}
+
+#gait-panel-main{border-top:1px solid #53616d;margin-top:16px}#gait-panel-main input[type=range]{padding:0;accent-color:#7ad5bf}#gait-panel-main output{float:right}#gait-report-main{font:11px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}

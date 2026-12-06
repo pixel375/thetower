@@ -4,6 +4,7 @@ import {fromGlb,validateTemplate,worldMatrices,reparent} from './template_core.j
 import {preset,fitTemplate,templateBounds} from './template_fit.js'
 import {Box3,Vector3} from 'three'
 import {OriginalPlayback} from './original_playback.js'
+import {ScoutGaitSession} from './scout_gait_session.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
@@ -77,3 +78,11 @@ const originalPlayback=new OriginalPlayback(gltf.scene,gltf.animations),moveInde
 const restPosition=ankle.getWorldPosition(new Vector3());originalPlayback.select(moveIndex);const p0=ankle.getWorldPosition(new Vector3());originalPlayback.seek(move.duration/2);if(ankle.getWorldPosition(new Vector3()).distanceTo(p0)<.001)throw Error('Main model playback did not animate Scout')
 originalPlayback.select(-1);if(ankle.getWorldPosition(new Vector3()).distanceTo(restPosition)>.0001)throw Error('Main model edit mode failed to restore rest')
 originalPlayback.dispose();console.log('RS_MODEL_FIRST_PLAYBACK_OK clips=Idle,Move rest_restored=true')
+
+const integrated=new ScoutGaitSession({root:gltf.scene,clips:gltf.animations,info,actual,profile:profile(JSON.parse(readFileSync(process.argv[3],'utf8'))),source:array})
+const mainPlayback=new OriginalPlayback(gltf.scene,gltf.animations),mainPreview=integrated.bake({factor:1.5,lower:3,bend:10,fit:true})
+if(!mainPreview.quality.pass||mainPreview.factor!==fitted.factor)throw Error('Integrated gait fit mismatch')
+const previewIndex=mainPlayback.replacePreview(mainPreview.clip);mainPlayback.select(previewIndex,true);mainPlayback.seek(.5);mainPlayback.select(-1)
+if(!Buffer.from(integrated.export()).equals(Buffer.from(exported)))throw Error('Integrated export differs from validated path')
+mainPlayback.clearPreview();integrated.discard();if(mainPlayback.clips.length!==2||integrated.preview!==null)throw Error('Integrated discard failed')
+mainPlayback.dispose();console.log('RS_INTEGRATED_GAIT_OK clips=2 candidate_export_identical=true discard_restored=true')
