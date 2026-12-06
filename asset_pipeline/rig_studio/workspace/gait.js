@@ -48,7 +48,8 @@ export function solveLeg(hip,knee,foot,target,minBendDeg=10){
 function snapshotTree(root){const map=new Map();root.traverse(o=>map.set(o,[o.position.clone(),o.quaternion.clone(),o.scale.clone()]));return map}
 function resetTree(root,map){for(const [o,[p,q,s]] of map){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s)}root.updateMatrixWorld(true)}
 function spans(values){return values.map(v=>({min:Math.min(...v),max:Math.max(...v)}))}
-export function bakeGait(root,source,rig,factor,lowerMm,minBendDeg=10){
+export function bakeGait(root,source,rig,factor,lowerMm,minBendDeg=10,liftFactor=1){
+  assert(Number.isFinite(liftFactor)&&liftFactor>=1&&liftFactor<=4,'Invalid swing lift multiplier.')
   assert(Number.isFinite(minBendDeg)&&minBendDeg>=5&&minBendDeg<=30,'Minimum knee bend must be 5–30 degrees.')
   assert(source?.name==='Move'&&Number.isFinite(source.duration)&&source.duration>0&&source.duration<=10,'Select an authored Move clip (up to 10 seconds).')
   assert(Number.isFinite(factor)&&factor>=.5&&factor<=3&&Number.isFinite(lowerMm)&&lowerMm>=0&&lowerMm<=20,'Invalid gait controls.')
@@ -61,16 +62,16 @@ export function bakeGait(root,source,rig,factor,lowerMm,minBendDeg=10){
   // PropertyMixer cannot skip writing an unchanged track against a manually reset pose.
   const sample=t=>{action.stop();resetTree(root,before);action.reset().play();action.time=t;mixer.update(0);root.updateMatrixWorld(true)}
   const measure=()=>rig.legs.map(l=>wp(l.foot).sub(wp(body)).dot(axis))
-  const base=rig.legs.map(()=>[]),adjusted=rig.legs.map(()=>[]),values=new Map(changed.map(o=>[o,[]])),bodyValues=[]
+  const heights=rig.legs.map(()=>[]),base=rig.legs.map(()=>[]),adjusted=rig.legs.map(()=>[]),values=new Map(changed.map(o=>[o,[]])),bodyValues=[]
   let clamps=0,minBend=180,minAnkle=Infinity,maxTargetError=0
   try{
-    for(const t of times){sample(t);measure().forEach((x,i)=>base[i].push(x))}
-    const ranges=spans(base),centers=ranges.map(r=>(r.min+r.max)/2)
+    for(const t of times){sample(t);measure().forEach((x,i)=>base[i].push(x));rig.legs.forEach((l,i)=>heights[i].push(wp(l.foot).dot(up)))}
+    const ranges=spans(base),centers=ranges.map(r=>(r.min+r.max)/2),floors=heights.map(v=>Math.min(...v))
     for(const t of times){
       sample(t)
-      const original=measure(),targets=rig.legs.map((l,i)=>wp(l.foot).addScaledVector(axis,(factor-1)*(original[i]-centers[i])))
+      const original=measure(),targets=rig.legs.map((l,i)=>wp(l.foot).addScaledVector(axis,(factor-1)*(original[i]-centers[i])).addScaledVector(up,(liftFactor-1)*Math.max(0,wp(l.foot).dot(up)-floors[i])))
       if(lowerMm){const world=wp(body).addScaledVector(up,-lowerMm*.001);body.position.copy(body.parent?body.parent.worldToLocal(world):world);root.updateMatrixWorld(true)}
-      if(factor!==1||lowerMm)for(let i=0;i<rig.legs.length;i++){const l=rig.legs[i],result=solveLeg(l.hip,l.knee,l.foot,targets[i],minBendDeg);if(result.clamped)clamps++;minBend=Math.min(minBend,result.bend);maxTargetError=Math.max(maxTargetError,result.targetError)}
+      if(factor!==1||lowerMm||liftFactor!==1)for(let i=0;i<rig.legs.length;i++){const l=rig.legs[i],result=solveLeg(l.hip,l.knee,l.foot,targets[i],minBendDeg);if(result.clamped)clamps++;minBend=Math.min(minBend,result.bend);maxTargetError=Math.max(maxTargetError,result.targetError)}
       measure().forEach((x,i)=>adjusted[i].push(x))
       for(const l of rig.legs)minAnkle=Math.min(minAnkle,wp(l.foot).dot(up))
       for(const o of changed){const v=values.get(o),q=o.quaternion.clone();if(v.length){const prev=new Quaternion().fromArray(v,v.length-4);if(prev.dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w)}v.push(...q.toArray())}
@@ -83,6 +84,6 @@ export function bakeGait(root,source,rig,factor,lowerMm,minBendDeg=10){
     for(const o of changed)kept.push(new QuaternionKeyframeTrack(o.uuid+'.quaternion',times,values.get(o)))
     if(lowerMm)kept.push(new VectorKeyframeTrack(body.uuid+'.position',times,bodyValues))
     const result=spans(adjusted)
-    return {clip:new AnimationClip('Move (gait preview)',source.duration,kept),stats:{samples:times.length,clamps,requestedFactor:factor,requestedMinBendDeg:minBendDeg,maxTargetErrorMm:maxTargetError*1000,minBend:factor===1&&!lowerMm?null:minBend,minAnkleMm:minAnkle*1000,legs:rig.legs.map((l,i)=>({id:l.id,baselineMm:(ranges[i].max-ranges[i].min)*1000,requestedMm:(ranges[i].max-ranges[i].min)*1000*factor,achievedMm:(result[i].max-result[i].min)*1000}))}}
+    return {clip:new AnimationClip('Move (gait preview)',source.duration,kept),stats:{samples:times.length,clamps,requestedFactor:factor,requestedLiftFactor:liftFactor,requestedMinBendDeg:minBendDeg,maxTargetErrorMm:maxTargetError*1000,minBend:factor===1&&!lowerMm?null:minBend,minAnkleMm:minAnkle*1000,legs:rig.legs.map((l,i)=>({id:l.id,baselineMm:(ranges[i].max-ranges[i].min)*1000,requestedMm:(ranges[i].max-ranges[i].min)*1000*factor,achievedMm:(result[i].max-result[i].min)*1000}))}}
   }finally{action.stop();mixer.uncacheRoot(root);resetTree(root,before)}
 }

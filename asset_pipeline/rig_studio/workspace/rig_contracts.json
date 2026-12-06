@@ -78,15 +78,15 @@
         }
       ],
       "required_clips": [
-        "Idle",
         "Move"
       ],
       "optional_clips": [
+        "Idle",
         "Attack",
         "Death"
       ],
       "procedural_controls": [],
-      "notes": "Scout R2 names and topology; ankle is not a measured sole contact. New geometry requires refit and independent motion validation."
+      "notes": "Scout R2 names and topology; ankle is not a measured sole contact. New geometry requires refit and independent motion validation. Moving enemies require Move only; Idle optional for non-enemy reuse or legacy assets."
     },
     {
       "id": "biped",
@@ -151,15 +151,15 @@
         }
       ],
       "required_clips": [
-        "Idle",
         "Move"
       ],
       "optional_clips": [
+        "Idle",
         "Attack",
         "Death"
       ],
       "procedural_controls": [],
-      "notes": "Matches current starting preset; no universal humanoid retarget guarantee."
+      "notes": "Matches current starting preset; no universal humanoid retarget guarantee. Moving enemies require Move only; Idle optional for non-enemy reuse or legacy assets."
     },
     {
       "id": "multiped",
@@ -244,15 +244,15 @@
         }
       ],
       "required_clips": [
-        "Idle",
         "Move"
       ],
       "optional_clips": [
+        "Idle",
         "Attack",
         "Death"
       ],
       "procedural_controls": [],
-      "notes": "Six-legged starting contract only; more legs require a named variant."
+      "notes": "Six-legged starting contract only; more legs require a named variant. Moving enemies require Move only; Idle optional for non-enemy reuse or legacy assets."
     },
     {
       "id": "wheels",
@@ -281,10 +281,10 @@
         }
       ],
       "required_clips": [
-        "Idle",
         "Move"
       ],
       "optional_clips": [
+        "Idle",
         "Attack",
         "Death"
       ],
@@ -292,7 +292,7 @@
         "wheel spin",
         "steering (if authored as separate pivots)"
       ],
-      "notes": "Matches existing simple preset. Avoid combining runtime wheel rotation with baked rotation on the same axes."
+      "notes": "Matches existing simple preset. Avoid combining runtime wheel rotation with baked rotation on the same axes. Moving enemies require Move only; Idle optional for non-enemy reuse or legacy assets."
     },
     {
       "id": "tracked",
@@ -313,17 +313,17 @@
         }
       ],
       "required_clips": [
-        "Idle",
         "Move"
       ],
       "optional_clips": [
+        "Idle",
         "Attack",
         "Death"
       ],
       "procedural_controls": [
         "track travel or UV scrolling"
       ],
-      "notes": "Track links are not prescribed; shader-driven tracks may need a different variant."
+      "notes": "Track links are not prescribed; shader-driven tracks may need a different variant. Moving enemies require Move only; Idle optional for non-enemy reuse or legacy assets."
     },
     {
       "id": "flying",
@@ -344,10 +344,10 @@
         }
       ],
       "required_clips": [
-        "Idle",
         "Move"
       ],
       "optional_clips": [
+        "Idle",
         "Attack",
         "Death"
       ],
@@ -355,7 +355,7 @@
         "flight trajectory",
         "propulsion spin if applicable"
       ],
-      "notes": "Twin-propulsion variant, not a universal flying skeleton."
+      "notes": "Twin-propulsion variant, not a universal flying skeleton. Moving enemies require Move only; Idle optional for non-enemy reuse or legacy assets."
     },
     {
       "id": "turret",

@@ -1,0 +1,38 @@
+name: SteamOS P11 Scout visual gait revision
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p11_scout/visual_gait.*'
+      - '.github/workflows/steamos-p11-scout-visual-gait.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p11-scout-visual-gait
+  cancel-in-progress: false
+jobs:
+  gait:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.11.0'
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+      - name: Generate and independently audit stronger actual Scout gait
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_dir="$(dirname "$(command -v node)")"
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export PATH="$node_dir:$PATH"
+          ulimit -c 0 || true
+          python3 asset_pipeline/p11_scout/visual_gait.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p11-visual-gait.log"
+          grep -F P11_SCOUT_VISUAL_GAIT_READY "$RUNNER_TEMP/p11-visual-gait.log"

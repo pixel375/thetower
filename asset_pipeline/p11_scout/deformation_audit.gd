@@ -201,7 +201,8 @@ func _run() -> void:
 				chosen.append(i)
 		foot_vertices[leg]=chosen
 	var reports := {}
-	for clip_name in ["Idle","Move"]:
+	var clip_names := ["Move"] if OS.get_environment("P11_MOVE_ONLY")=="1" else ["Idle","Move"]
+	for clip_name in clip_names:
 		if not player.has_animation(clip_name):
 			fail("missing clip")
 			return
