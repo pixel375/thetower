@@ -2512,6 +2512,44 @@ Equal(7L,campaign.Gems,"replay withdrawal no gem");
 string territorySaveDir=Path.Combine(Path.GetTempPath(),"tower-territory-"+Guid.NewGuid().ToString("N"));
 try
 {
+    // Clone legitimately earned L1 progression before exercising new core
+    // entry. The main M05 fixture must remain unchanged.
+    var m06Base=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-base.json"));
+    Equal(1L,m06Base.Save(campaign,DateTimeOffset.UnixEpoch,0),"M06 earned baseline save");
+    var m06Owner=m06Base.Load()!.Session;
+    Equal(2,m06Owner.HighestExpeditionVictory(1),"M06 legacy level one progress");
+    Equal(0,m06Owner.HighestExpeditionVictory(2),"M06 no inferred level two victory");
+    Equal((int)ExpeditionAccess.Allowed,(int)m06Owner.CheckExpeditionAccess(new ExpeditionIdentity(2,1)),"M06 independent L2T1 core access");
+    Equal((int)ExpeditionAccess.Allowed,(int)m06Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,3)),"M06 earned L1T3 core access");
+    var m06Run=m06Owner.BeginExpedition(new(2,1))!;
+    Equal(2,m06Owner.OwnedExpeditionLevel,"M06 owned level identity");
+    Equal(1,m06Owner.OwnedExpeditionTier,"M06 owned tier identity");
+    Equal(ExpeditionCatalog.LevelTwoVersion,m06Run.Plan.ContentVersion,"M06 exact L2 authored route");
+    Equal((int)ExpeditionAccess.ActiveRun,(int)m06Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,3)),"M06 single owned run");
+    Equal(true,m06Run.TryPlaceTower(BattleTowerCatalog.Starter.Id,new(2000,9000))==TowerPlacementResult.Allowed,"M06 L2 legal tower");
+    Equal(true,m06Run.StartWave(),"M06 L2 actual start");
+    m06Run.AdvanceHost(TimeSpan.FromMilliseconds(1375));
+    var m06ActivePath=Path.Combine(territorySaveDir,"m06-active.json");
+    var m06ActiveStore=new SettlementSaveStore(m06ActivePath);
+    Equal(1L,m06ActiveStore.Save(m06Owner,DateTimeOffset.UnixEpoch,0),"M06 owned L2 checkpoint");
+    var m06Restored=m06ActiveStore.Load()!.Session;
+    Equal(2,m06Restored.OwnedExpeditionLevel,"M06 restored exact level");
+    Equal(1,m06Restored.OwnedExpeditionTier,"M06 restored exact tier");
+    Equal(m06Run.Fingerprint(),m06Restored.OwnedExpedition!.Fingerprint(),"M06 exact active combat state");
+    Equal(m06Owner.Fingerprint(),m06Restored.Fingerprint(),"M06 exact settlement restore");
+    var m06Forged=new SettlementSaveStore(HistoricalSave(m06ActivePath,Path.Combine(territorySaveDir,"m06-forged26.json"),26,retainFutureFlags:true));
+    Throws<InvalidDataException>(()=>m06Forged.Load(),"M06 legacy schema cannot claim L2");
+    m06Restored.OwnedExpedition!.Withdraw();
+    Equal(true,m06Restored.FinishExpedition(),"M06 L2 withdrawal");
+    Equal(0,m06Restored.OwnedExpeditionLevel,"M06 cleared owned level");
+    Equal(2,m06Restored.HighestExpeditionVictory(1),"M06 L2 withdrawal retains L1");
+    Equal(0,m06Restored.HighestExpeditionVictory(2),"M06 withdrawal no L2 victory");
+    Equal(7L,m06Restored.Gems,"M06 incomplete wave grants no gems");
+    var m06Legacy=new SettlementSaveStore(HistoricalSave(Path.Combine(territorySaveDir,"m06-base.json"),Path.Combine(territorySaveDir,"m06-legacy26.json"),26)).Load()!.Session;
+    Equal(campaign.Fingerprint(),m06Legacy.Fingerprint(),"M06 schema26 exact migration");
+    Equal(2,m06Legacy.HighestExpeditionVictory(1),"M06 migrated L1 progress");
+    Equal(0,m06Legacy.HighestExpeditionVictory(2),"M06 migrated no higher progress");
+    Console.WriteLine("TOWER_M06_LEVEL_TIER_PERSISTENCE_OK");
     var territoryStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"civilization.json"));
     Equal(1L,territoryStore.Save(campaign,DateTimeOffset.UnixEpoch,0),"territory earned campaign base");
     var buyer=territoryStore.Load()!.Session;
@@ -3211,6 +3249,15 @@ string HistoricalSave(string source,string destination,int schema,bool legacyT2=
         if(schema<4) state.Remove("SlowingUnlocked");
         if(schema<5) state.Remove("AntiAirUnlocked");
         if(schema<6) state.Remove("ManufacturingCredits");
+    }
+    if(schema<27)
+    {
+        state["Rules"]="settlement-industry-v30";
+        if(!retainFutureFlags)
+        {
+            state.Remove("HigherExpeditionVictories");
+            if(state["Expedition"] is System.Text.Json.Nodes.JsonObject owned)owned.Remove("Level");
+        }
     }
     if(schema<26)
     {

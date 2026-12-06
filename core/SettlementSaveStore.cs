@@ -11,7 +11,7 @@ public sealed record LoadedSettlement(long Revision,DateTimeOffset AnchorUtc,Set
 /// is corruption detection, not authentication or server-side ownership proof.</summary>
 public sealed class SettlementSaveStore
 {
-    private const int Schema=26;
+    private const int Schema=27;
     private const int MaxBytes=1_048_576;
     private static readonly JsonSerializerOptions Json=new()
     {
@@ -55,7 +55,7 @@ public sealed class SettlementSaveStore
             if(!string.Equals(digest,envelope.Sha256,StringComparison.Ordinal)) return null;
             var payload=JsonSerializer.Deserialize<Payload>(envelope.Payload,Json);
             if(payload==null || payload.State==null || payload.Revision<1 || payload.AnchorUtc.Offset!=TimeSpan.Zero) return null;
-            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23 or 24 or 25 or Schema)) throw new NotSupportedException("Unsupported save schema.");
+            if(payload.Schema is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23 or 24 or 25 or 26 or Schema)) throw new NotSupportedException("Unsupported save schema.");
             if(payload.Schema==2 && payload.State.BallistaUnlocked) return null;
             if(payload.Schema<4 && payload.State.SlowingUnlocked) return null;
             if(payload.Schema<5 && (payload.State.AntiAirUnlocked || payload.State.Expedition?.Run?.ContentVersion==ExpeditionPlan.AirVersion)) return null;
@@ -213,6 +213,13 @@ public sealed class SettlementSaveStore
             {
                 if(state.Rules!="settlement-industry-v29" || state.Buildings==null ||
                     state.Buildings.Any(b=>b==null || b.ExtractionBonusSubCarry!=0 || b.TransportCarry is <0 or >90 || b.TransportCarry%10!=0))return null;
+                state=state with {Rules="settlement-industry-v30"};
+            }
+            if(payload.Schema<27)
+            {
+                if(state.Rules!="settlement-industry-v30" || state.HighestStarterVictory is <0 or >2 ||
+                    state.HigherExpeditionVictories==null || state.HigherExpeditionVictories.Count!=0 ||
+                    (state.Expedition is { } legacy && (legacy.Level!=1 || legacy.Tier is <1 or >2)))return null;
                 state=state with {Rules=SettlementSession.RulesVersion};
             }
             var session=SettlementSession.RestoreSaveState(state);

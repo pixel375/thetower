@@ -92,6 +92,14 @@ public static class ExpeditionCatalog
     public static IReadOnlyList<ExpeditionCatalogEntry> Entries {get;}=Build();
     public static ExpeditionCatalogEntry? Find(ExpeditionIdentity id)=>Entries.FirstOrDefault(e=>e.Identity==id);
 
+    public static ExpeditionPlan RestorePlan(ExpeditionIdentity id,string version)
+    {
+        if(id.Level==1 && id.Tier is 1 or 2)return StarterExpeditions.RestorePlan(id.Tier,version);
+        var plan=Find(id)?.Plan;
+        if(plan==null || plan.ContentVersion!=version)throw new FormatException("Invalid expedition identity or content version.");
+        return plan;
+    }
+
     /// <summary>Pure candidate eligibility. Highest completed normal tier
     /// is per expedition level. No player level argument or preceding-level
     /// victory prerequisite. Never mutates progress or opens a live run.</summary>

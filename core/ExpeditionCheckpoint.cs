@@ -1,6 +1,9 @@
 namespace Tower.Core;
 
-public sealed record OwnedExpeditionCheckpoint(int Tier,int SettledWaveCount,bool SettledVictory,ExpeditionCheckpoint Run);
+public sealed record OwnedExpeditionCheckpoint(int Tier,int SettledWaveCount,bool SettledVictory,ExpeditionCheckpoint Run)
+{
+    public int Level {get;init;}=1;
+}
 public sealed record ExpeditionCheckpoint(string ContentVersion,ExpeditionPhase Phase,int Health,int EncounterIndex,
     int EncounterTick,int Spawned,int CompletedEncounters,int DamageFreeTicks,int RegenerationTicks,
     int Speed,bool Auto,int Coins,long NextTowerId,long NextEnemyId,long FractionalUnits,

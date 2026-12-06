@@ -30,7 +30,7 @@ public enum BuildResult { Allowed, NoSelection, InvalidTerrain, Occupied, NoElig
 /// All ordinary construction and extraction mutate the same inventory and occupancy state.</summary>
 public sealed partial class SettlementSession
 {
-    public const string RulesVersion = "settlement-industry-v30";
+    public const string RulesVersion = "settlement-industry-v31";
     // Historical prototype civilizations retain the original catalog.
     // The game entry switch and lock presentation follow in a later pass.
     public SettlementSession(bool stagedIndustrialUnlocks=false,bool biomeRichness=false,bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000)
@@ -100,7 +100,19 @@ public sealed partial class SettlementSession
         return ids.ToArray();
     }
     public int HighestStarterVictory { get; private set; }
+    private readonly Dictionary<int,int> higherExpeditionVictories=new();
+    public int HighestExpeditionVictory(int level)=>level==1?HighestStarterVictory:higherExpeditionVictories.GetValueOrDefault(level);
+    public IReadOnlyDictionary<int,int> ExpeditionVictories
+    {
+        get
+        {
+            var progress=new Dictionary<int,int>(higherExpeditionVictories);
+            if(HighestStarterVictory>0)progress.Add(1,HighestStarterVictory);
+            return new System.Collections.ObjectModel.ReadOnlyDictionary<int,int>(progress);
+        }
+    }
     public bool StarterVictory => HighestStarterVictory>=1;
+    public int OwnedExpeditionLevel { get; private set; }
     public int OwnedExpeditionTier { get; private set; }
     public ExpeditionRun? OwnedExpedition { get; private set; }
     private int settledWaveCount;
@@ -123,12 +135,28 @@ public sealed partial class SettlementSession
     public ExpeditionRun? BeginStarterExpedition(int tier=1)
     {
         if(CheckExpeditionAccess(tier)!=ExpeditionAccess.Allowed) return null;
-        var run=new ExpeditionRun(StarterExpeditions.Plan(tier),selectedLoadout:OwnedTowerLoadout(),
+        return BeginOwnedExpedition(new(1,tier),StarterExpeditions.Plan(tier));
+    }
+
+    // Core-only candidate entry until native selection and results are updated.
+    public ExpeditionAccess CheckExpeditionAccess(ExpeditionIdentity identity)=>
+        ExpeditionCatalog.Check(identity,HeadquartersLevel,ExpeditionVictories,ManagementLocked,starterMiningAssigned);
+
+    public ExpeditionRun? BeginExpedition(ExpeditionIdentity identity)
+    {
+        if(CheckExpeditionAccess(identity)!=ExpeditionAccess.Allowed)return null;
+        return BeginOwnedExpedition(identity,ExpeditionCatalog.Find(identity)!.Plan!);
+    }
+
+    private ExpeditionRun BeginOwnedExpedition(ExpeditionIdentity identity,ExpeditionPlan plan)
+    {
+        var run=new ExpeditionRun(plan,selectedLoadout:OwnedTowerLoadout(),
             permanentTierSnapshot:new Dictionary<string,TowerTiers>{[BattleTowerCatalog.Starter.Id]=StarterUnlocks},
             headquarters:CaptureCombatHeadquarters(),previewRewards:true,starterCommander:true);
         settledWaveCount=0;
         settledVictory=false;
-        OwnedExpeditionTier=tier;
+        OwnedExpeditionLevel=identity.Level;
+        OwnedExpeditionTier=identity.Tier;
         OwnedExpedition=run;
         return run;
     }
@@ -150,7 +178,12 @@ public sealed partial class SettlementSession
         Inventory=inventory;
         Experience=xp;Keys=keys;Gems=gems;
         settledWaveCount=run.WaveReceipts.Count;
-        if(victory){settledVictory=true;HighestStarterVictory=Math.Max(HighestStarterVictory,OwnedExpeditionTier);}
+        if(victory)
+        {
+            settledVictory=true;
+            if(OwnedExpeditionLevel==1)HighestStarterVictory=Math.Max(HighestStarterVictory,OwnedExpeditionTier);
+            else higherExpeditionVictories[OwnedExpeditionLevel]=Math.Max(HighestExpeditionVictory(OwnedExpeditionLevel),OwnedExpeditionTier);
+        }
         return true;
     }
 
@@ -159,6 +192,7 @@ public sealed partial class SettlementSession
         if(OwnedExpedition==null || !OwnedExpedition.IsTerminal) return false;
         SyncExpeditionRewards();
         OwnedExpedition=null;
+        OwnedExpeditionLevel=0;
         OwnedExpeditionTier=0;
         settledWaveCount=0;settledVictory=false;
         return true;
@@ -710,6 +744,8 @@ public sealed partial class SettlementSession
         w.Count(manufacturingCredits.Count);
         foreach(var pair in manufacturingCredits.OrderBy(x=>x.Key)){w.Int64(pair.Key);w.Int64(pair.Value);}
         w.Int64(Experience); w.Int64(Keys); w.Int64(Gems); w.Int64(HighestStarterVictory);
+        w.Count(higherExpeditionVictories.Count);
+        foreach(var pair in higherExpeditionVictories.OrderBy(x=>x.Key)){w.Int64(pair.Key);w.Int64(pair.Value);}
         var territory=Territories.Capture();
         w.Id(territory.Version);w.UInt64(territory.Seed);w.Count(territory.OwnedPlots.Length);
         foreach(var plot in territory.OwnedPlots){w.Int64(plot.X);w.Int64(plot.Z);}

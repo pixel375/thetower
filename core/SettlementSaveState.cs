@@ -7,6 +7,7 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     long NextId,long LastWorkshopServed,ExtractionBuilding[] Buildings,SettlementTile[] ClearedTiles,
     Dictionary<string,long> Quantities,OwnedExpeditionCheckpoint? Expedition)
 {
+    public Dictionary<int,int> HigherExpeditionVictories {get;init;}=new();
     public bool StagedIndustrialUnlocks {get;init;}
     public bool BallistaUnlocked { get; init; }
     public bool SlowingUnlocked { get; init; }
@@ -39,7 +40,7 @@ public sealed partial class SettlementSession
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
-            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint())) {StagedIndustrialUnlocks=StagedIndustrialUnlocks,BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
+            OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint()){Level=OwnedExpeditionLevel}) {HigherExpeditionVictories=higherExpeditionVictories.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),StagedIndustrialUnlocks=StagedIndustrialUnlocks,BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
                 PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray(),RegionalCenters=RegionalCenters.ToArray()};
     }
@@ -56,7 +57,7 @@ public sealed partial class SettlementSession
             throw new NotSupportedException("Unsupported settlement content version.");
         if(state.Experience<0 || state.Keys<0 || state.Gems<0 || state.HeadquartersLevel<1 ||
             state.HeadquartersLevel>Math.Min(int.MaxValue,1+state.Experience/10) ||
-            state.HighestStarterVictory is <0 or >2 || state.StarterMiningSeconds<0 ||
+            state.HighestStarterVictory is <0 or >ExpeditionCatalog.TiersPerLevel || state.HigherExpeditionVictories==null || state.StarterMiningSeconds<0 ||
             state.StarterMiningSeconds>=StarterCommander.MiningExtraWorkInterval || state.NextId<1 ||
             state.LastWorkshopServed<0 || state.LastWorkshopServed>=state.NextId ||
             !state.StarterUnlocks.IsValidUnlock || state.StarterUnlocks.A>1 || state.StarterUnlocks.B>1 || state.StarterUnlocks.C>1 ||
@@ -64,6 +65,12 @@ public sealed partial class SettlementSession
             state.Buildings==null || state.ClearedTiles==null || state.Quantities==null ||
             state.Buildings.Length>s.Region.MaximumPlotCount*StartingRegion.PlotSize*StartingRegion.PlotSize)
             throw new FormatException("Invalid settlement progression.");
+        bool ValidProgress(int level,int tier)=>tier>0 && Enumerable.Range(1,tier).All(t=>
+            ExpeditionCatalog.Find(new(level,t)) is {ContentReady:true} entry && state.HeadquartersLevel>=entry.RequiredHeadquartersLevel);
+        if((state.HighestStarterVictory>0 && !ValidProgress(1,state.HighestStarterVictory)) ||
+            state.HigherExpeditionVictories.Count>ExpeditionCatalog.Entries.Count/ExpeditionCatalog.TiersPerLevel-1 ||
+            state.HigherExpeditionVictories.Any(p=>p.Key<=1 || p.Value is <1 or >ExpeditionCatalog.TiersPerLevel || !ValidProgress(p.Key,p.Value)))
+            throw new FormatException("Invalid level-tier victory ledger.");
         foreach(var attribute in Enum.GetValues<HeadquartersAttribute>())
             if(state.CombatTiers.At(attribute)>2) throw new FormatException("Unavailable HQ combat tier.");
         _=HeadquartersCombatSnapshot.Capture(state.HeadquartersLevel,state.CombatTiers);
@@ -158,6 +165,7 @@ public sealed partial class SettlementSession
 
         s.HeadquartersLevel=state.HeadquartersLevel;s.CombatTiers=state.CombatTiers;
         s.StarterUnlocks=state.StarterUnlocks;s.HighestStarterVictory=state.HighestStarterVictory;
+        foreach(var pair in state.HigherExpeditionVictories)s.higherExpeditionVictories.Add(pair.Key,pair.Value);
         s.BallistaUnlocked=state.BallistaUnlocked;s.SlowingUnlocked=state.SlowingUnlocked;s.AntiAirUnlocked=state.AntiAirUnlocked;
         s.starterMiningAssigned=state.StarterMiningAssigned;s.starterMiningSeconds=state.StarterMiningSeconds;
         s.nextId=state.NextId;s.lastWorkshopServed=state.LastWorkshopServed;
@@ -203,19 +211,20 @@ public sealed partial class SettlementSession
         s.poweredCursor=state.PoweredCursor;
         if(state.Expedition is { } owned)
         {
-            if(state.StarterMiningAssigned || owned.Tier is <1 or >2 ||
-                owned.Tier>state.HighestStarterVictory+1 || owned.Run==null)
+            var identity=new ExpeditionIdentity(owned.Level,owned.Tier);
+            if(state.StarterMiningAssigned || owned.Run==null ||
+                s.CheckExpeditionAccess(identity)!=ExpeditionAccess.Allowed)
                 throw new FormatException("Invalid owned expedition.");
-            var restored=ExpeditionRun.RestoreCheckpoint(StarterExpeditions.RestorePlan(owned.Tier,owned.Run.ContentVersion),
+            var restored=ExpeditionRun.RestoreCheckpoint(ExpeditionCatalog.RestorePlan(identity,owned.Run.ContentVersion),
                 s.CaptureCombatHeadquarters(),s.StarterUnlocks,owned.Run,s.OwnedTowerLoadout());
             bool victory=restored.Phase==ExpeditionPhase.Completed;
             var total=restored.BankedRewards+restored.CompletionRewards;
             if(owned.SettledWaveCount!=restored.WaveReceipts.Count || owned.SettledVictory!=victory ||
-                (victory && state.HighestStarterVictory<owned.Tier) ||
+                (victory && s.HighestExpeditionVictory(owned.Level)<owned.Tier) ||
                 state.Experience<total.Xp || state.Keys<total.Keys || state.Gems<total.Gems ||
                 s.Inventory.Get("gold").Quantity<total.Resources)
                 throw new FormatException("Inconsistent owned reward settlement.");
-            s.OwnedExpedition=restored;s.OwnedExpeditionTier=owned.Tier;
+            s.OwnedExpedition=restored;s.OwnedExpeditionLevel=owned.Level;s.OwnedExpeditionTier=owned.Tier;
             s.settledWaveCount=owned.SettledWaveCount;s.settledVictory=owned.SettledVictory;
         }
         return s;
