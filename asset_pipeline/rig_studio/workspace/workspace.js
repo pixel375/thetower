@@ -3,6 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {inventory,profile,match} from './inventory.js'
 import scout from './scout.json'
+import {PoseSession} from './pose.js'
+import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {loadLibrary,saveLibrary,deriveProfile,editRoles} from './profile_library.js'
 const $=id=>document.getElementById(id),modelInput=$('model'),clip=$('clip'),time=$('time'),play=$('play')
 let storage=null;try{storage=window.localStorage}catch{}
@@ -29,23 +31,58 @@ function newProfile(){try{const id='rig-'+Date.now().toString(36);showDraft(deri
 let info=null,model=null,helper=null,mixer=null,action=null,clips=[],playing=false,selected=null
 const actual=new Map(),scene=new THREE.Scene();scene.background=new THREE.Color(0x17212a)
 const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
-let renderer=null,orbit=null
+let renderer=null,orbit=null,transform=null,pose=null,dragBefore=null
+function poseButtons(){
+  const enabled=!!pose&&actual.has(selected)
+  for(const id of ['pose-apply','pose-reset-joint','pose-translate','pose-rotate'])$(id).disabled=!enabled
+  $('pose-enter').disabled=!!pose||!actual.size
+  $('pose-exit').disabled=!pose
+  $('pose-reset-all').disabled=!pose
+  $('pose-undo').disabled=!pose?.undoStack.length
+  $('pose-redo').disabled=!pose?.redoStack.length
+  $('pose-panel').hidden=!pose
+  if(transform){if(enabled&&$('skeleton').checked)transform.attach(actual.get(selected));else transform.detach()}
+}
+function zeroOffsets(){for(const id of ['tx','ty','tz','rx','ry','rz'])$(id).value='0'}
+function enterPose(){
+  if(pose||!actual.size)return
+  // Rest preview only: stop animation before capturing baseline. Bind matrices untouched.
+  clip.value='-1';changeClip()
+  pose=new PoseSession(actual);clip.disabled=true;play.disabled=true;time.disabled=true
+  zeroOffsets();poseButtons();message('Pose preview mode · source and authored clips unchanged.')
+}
+function exitPose(silent=false){
+  if(!pose)return
+  pose.reset();pose=null;dragBefore=null;clip.disabled=false
+  transform?.detach();zeroOffsets();poseButtons();joint()
+  if(!silent)message('Pose preview discarded. Select a clip to resume animation.')
+}
+function chooseJoint(index){selected=index;zeroOffsets();hierarchy();joint();poseButtons()}
+function applyPose(){
+  try{
+    if(!pose||!actual.has(selected))return
+    const values=['tx','ty','tz','rx','ry','rz'].map(id=>{const s=$(id).value.trim();if(!s)throw Error('Enter all six offsets.');return Number(s)})
+    pose.offset(selected,values.slice(0,3),values.slice(3));joint();poseButtons()
+    message('Temporary joint pose applied.')
+  }catch(e){message(String(e))}
+}
+
 const marker=new THREE.Mesh(new THREE.SphereGeometry(.012,12,8),new THREE.MeshBasicMaterial({color:0xffc866,depthTest:false,depthWrite:false}));marker.visible=false;marker.renderOrder=1000;scene.add(marker)
 scene.add(new THREE.HemisphereLight(0xf8f6ef,0x45515a,2.4));const sun=new THREE.DirectionalLight(0xffffff,3);sun.position.set(3,6,4);scene.add(sun);scene.add(new THREE.GridHelper(10,40,0x58737b,0x31434d))
-try{renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.append(renderer.domElement);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;camera.position.set(2,2,3);orbit.update();new ResizeObserver(()=>{const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe(view)}catch(e){renderer=null;orbit=null;$('status').textContent='WebGL unavailable; metadata inspection still works.'}
+try{renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.append(renderer.domElement);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;camera.position.set(2,2,3);orbit.update();transform=new TransformControls(camera,renderer.domElement);transform.setSize(.75);transform.setSpace('local');scene.add(transform.getHelper());transform.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value;if(e.value&&pose&&actual.has(selected)){const b=actual.get(selected);dragBefore={id:selected,position:b.position.clone(),quaternion:b.quaternion.clone(),scale:b.scale.clone()}}else if(!e.value&&dragBefore){const old=dragBefore;dragBefore=null;const b=actual.get(old.id);if(pose&&b){const after={position:b.position.toArray(),quaternion:b.quaternion.toArray(),scale:b.scale.toArray()};b.position.copy(old.position);b.quaternion.copy(old.quaternion);b.scale.copy(old.scale);pose.apply(old.id,after);zeroOffsets();joint();poseButtons()}}});new ResizeObserver(()=>{const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe(view)}catch(e){renderer=null;orbit=null;$('status').textContent='WebGL unavailable; metadata inspection still works.'}
 function profiles(){const s=$('profiles');s.replaceChildren(...library.map(p=>new Option(p.display_name,p.id)));updateLibraryUI()}
 function hierarchy(){const panel=$('bones');panel.replaceChildren();if(!info)return;const result=match(info,library.find(p=>p.id===$('profiles').value)??library[0]);$('match').textContent=result.matched+'/'+result.total+' unique role names matched. '+(result.missing.length?'Missing: '+result.missing.join(', '):'Name match only.')+(result.missingClips.length?' Missing clips: '+result.missingClips.join(', '):'')
 const byParent=new Map();for(const b of info.bones){const a=byParent.get(b.parent)??[];a.push(b);byParent.set(b.parent,a)}
-function add(parent,depth){for(const b of byParent.get(parent)??[]){const button=document.createElement('button');button.textContent=b.name+(result.roles.has(b.name)?' · '+result.roles.get(b.name):'');button.style.paddingLeft=(6+depth*11)+'px';button.setAttribute('aria-pressed',String(selected===b.index));button.onclick=()=>{selected=b.index;hierarchy();joint()};panel.append(button);add(b.index,depth+1)}}add(null,0);if(!info.bones.length)panel.textContent='No skin joints.'}
+function add(parent,depth){for(const b of byParent.get(parent)??[]){const button=document.createElement('button');button.textContent=b.name+(result.roles.has(b.name)?' · '+result.roles.get(b.name):'');button.style.paddingLeft=(6+depth*11)+'px';button.setAttribute('aria-pressed',String(selected===b.index));button.onclick=()=>chooseJoint(b.index);panel.append(button);add(b.index,depth+1)}}add(null,0);if(!info.bones.length)panel.textContent='No skin joints.'}
 function joint(){const b=info?.bones.find(x=>x.index===selected);if(!b){$('joint').textContent='Select a bone in the hierarchy.';marker.visible=false;return}const node=actual.get(b.index);$('joint').textContent=b.name+'\nNode '+b.index+'\nRest: '+JSON.stringify(b.rest,null,2)+(node?'\nLocal XYZ: '+node.position.toArray().map(x=>x.toFixed(4)).join(', ')+'\nQuaternion: '+node.quaternion.toArray().map(x=>x.toFixed(3)).join(', '):'');marker.visible=!!node&&$('skeleton').checked}
 function fit(){if(!model||!orbit)return;model.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model);if(b.isEmpty())return;const c=b.getCenter(new THREE.Vector3()),s=Math.max(.02,b.getSize(new THREE.Vector3()).length());orbit.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(1,.8,1.2).normalize().multiplyScalar(s*1.8));camera.near=Math.max(.0001,s/500);camera.far=Math.max(50,s*100);camera.updateProjectionMatrix();orbit.update();marker.scale.setScalar(s*.9)}
-function cleanup(){mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);mixer=null;action=null;playing=false;if(helper){scene.remove(helper);helper.dispose();helper=null}if(model){scene.remove(model);const mats=new Set(),geos=new Set(),tex=new Set();model.traverse(o=>{if(o.isMesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m)}});for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)tex.add(v);m.dispose()}for(const t of tex)t.dispose();for(const g of geos)g.dispose()}model=null;actual.clear();clips=[];selected=null;info=null;marker.visible=false;clip.replaceChildren(new Option('Rest pose','-1'));play.disabled=true;time.disabled=true;play.textContent='Play';time.value='0';$('clock').textContent='0.00 s';$('bones').replaceChildren();joint()}
-function changeClip(){mixer?.stopAllAction();action=null;playing=false;play.textContent='Play';const c=clips[Number(clip.value)];play.disabled=!c||!mixer;time.disabled=!c||!mixer;time.value='0';$('clock').textContent='0.00 s';if(c&&mixer){action=mixer.clipAction(c);action.reset().setLoop(THREE.LoopRepeat,Infinity).play();mixer.update(0);time.max=String(c.duration)}}
-async function load(file){modelInput.disabled=true;cleanup();$('status').textContent='Inspecting '+file.name+'…';try{if(file.size>32*1024*1024)throw Error('Maximum GLB size is 32 MiB.');const data=await file.arrayBuffer();info=inventory(data);$('summary').textContent=info.kind+' · '+info.bones.length+' joints · '+info.meshCount+' meshes · '+info.clips.length+' clips';hierarchy();if(!renderer){$('status').textContent='Metadata loaded. WebGL unavailable.';return}const gltf=await new GLTFLoader().parseAsync(data,'');model=gltf.scene;scene.add(model);model.traverse(o=>{if(o.isBone){const a=gltf.parser.associations.get(o);if(a&&typeof a.nodes==='number')actual.set(a.nodes,o)}if(o.isMesh)o.visible=$('mesh').checked});if(info.bones.length){helper=new THREE.SkeletonHelper(model);helper.material.depthTest=false;helper.material.depthWrite=false;helper.renderOrder=999;helper.visible=$('skeleton').checked;scene.add(helper)}clips=gltf.animations;mixer=new THREE.AnimationMixer(model);clips.forEach((c,i)=>clip.add(new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))));if(clips.length){const i=clips.findIndex(c=>c.name==='Idle');clip.value=String(i<0?0:i);changeClip()}fit();$('status').textContent='Loaded locally · '+actual.size+' mapped joint objects.'}catch(e){cleanup();$('summary').textContent='No model loaded.';$('match').textContent='Load a model to compare.';$('status').textContent=String(e)}finally{modelInput.disabled=false;modelInput.value=''}}
+function cleanup(){exitPose(true);mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);mixer=null;action=null;playing=false;if(helper){scene.remove(helper);helper.dispose();helper=null}if(model){scene.remove(model);const mats=new Set(),geos=new Set(),tex=new Set();model.traverse(o=>{if(o.isMesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m)}});for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)tex.add(v);m.dispose()}for(const t of tex)t.dispose();for(const g of geos)g.dispose()}model=null;actual.clear();clips=[];selected=null;info=null;marker.visible=false;clip.replaceChildren(new Option('Rest pose','-1'));play.disabled=true;time.disabled=true;play.textContent='Play';time.value='0';$('clock').textContent='0.00 s';$('bones').replaceChildren();joint();poseButtons()}
+function changeClip(){if(pose)return;mixer?.stopAllAction();action=null;playing=false;play.textContent='Play';const c=clips[Number(clip.value)];play.disabled=!c||!mixer;time.disabled=!c||!mixer;time.value='0';$('clock').textContent='0.00 s';if(c&&mixer){action=mixer.clipAction(c);action.reset().setLoop(THREE.LoopRepeat,Infinity).play();mixer.update(0);time.max=String(c.duration)}}
+async function load(file){modelInput.disabled=true;cleanup();$('status').textContent='Inspecting '+file.name+'…';try{if(file.size>32*1024*1024)throw Error('Maximum GLB size is 32 MiB.');const data=await file.arrayBuffer();info=inventory(data);$('summary').textContent=info.kind+' · '+info.bones.length+' joints · '+info.meshCount+' meshes · '+info.clips.length+' clips';hierarchy();if(!renderer){$('status').textContent='Metadata loaded. WebGL unavailable.';return}const gltf=await new GLTFLoader().parseAsync(data,'');model=gltf.scene;scene.add(model);model.traverse(o=>{if(o.isBone){const a=gltf.parser.associations.get(o);if(a&&typeof a.nodes==='number')actual.set(a.nodes,o)}if(o.isMesh)o.visible=$('mesh').checked});if(info.bones.length){helper=new THREE.SkeletonHelper(model);helper.material.depthTest=false;helper.material.depthWrite=false;helper.renderOrder=999;helper.visible=$('skeleton').checked;scene.add(helper)}clips=gltf.animations;mixer=new THREE.AnimationMixer(model);clips.forEach((c,i)=>clip.add(new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))));if(clips.length){const i=clips.findIndex(c=>c.name==='Idle');clip.value=String(i<0?0:i);changeClip()}fit();poseButtons();$('status').textContent='Loaded locally · '+actual.size+' mapped joint objects.'}catch(e){cleanup();$('summary').textContent='No model loaded.';$('match').textContent='Load a model to compare.';$('status').textContent=String(e)}finally{modelInput.disabled=false;modelInput.value=''}}
 modelInput.onchange=()=>{const f=modelInput.files?.[0];if(f)void load(f)}
 $('profile-file').onchange=async e=>{const input=e.target;try{const f=input.files?.[0];if(!f)return;if(f.size>128*1024)throw Error('Profile exceeds 128 KiB.');const p=profile(JSON.parse(await f.text()));if(library.some(x=>x.id===p.id))throw Error('Profile ID already exists.');persist([...library,p]);choose(p.id);message('Profile imported and saved locally.')}catch(e){$('status').textContent=String(e)}finally{input.value=''}}
 $('profiles').onchange=()=>{updateLibraryUI();hierarchy()};clip.onchange=changeClip;play.onclick=()=>{if(action){playing=!playing;play.textContent=playing?'Pause':'Play'}};time.oninput=()=>{if(action&&mixer){playing=false;play.textContent='Play';action.time=Math.min(Number(time.value),Math.max(0,action.getClip().duration-.00001));mixer.update(0);$('clock').textContent=action.time.toFixed(2)+' s';joint()}}
-$('fit').onclick=fit;$('skeleton').onchange=()=>{if(helper)helper.visible=$('skeleton').checked;joint()};$('mesh').onchange=()=>model?.traverse(o=>{if(o.isMesh)o.visible=$('mesh').checked})
+$('fit').onclick=fit;$('skeleton').onchange=()=>{if(helper)helper.visible=$('skeleton').checked;joint();poseButtons()};$('mesh').onchange=()=>model?.traverse(o=>{if(o.isMesh)o.visible=$('mesh').checked})
 $('derive-profile').onclick=newProfile
 $('edit-profile').onclick=()=>{const p=selectedProfile();if(p.id!==builtinId)showDraft(p,true)}
 $('add-role').onclick=()=>{if($('role-rows').children.length<512)addDraftRow()}
@@ -62,7 +99,13 @@ $('save-profile').onclick=()=>{try{
 }catch(e){message(String(e))}}
 $('remove-profile').onclick=()=>{const p=selectedProfile();if(p.id===builtinId||!window.confirm('Remove '+p.display_name+' from this browser library?'))return;try{persist(library.filter(x=>x.id!==p.id));choose(builtinId);message('Custom profile removed. Source model unchanged.')}catch(e){message(String(e))}}
 $('export-profile').onclick=()=>{const p=selectedProfile(),url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=p.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-profiles();if(saved.warning)message(saved.warning)
+$('pose-enter').onclick=enterPose;$('pose-exit').onclick=()=>exitPose();$('pose-apply').onclick=applyPose
+$('pose-translate').onclick=()=>transform?.setMode('translate');$('pose-rotate').onclick=()=>transform?.setMode('rotate')
+$('pose-reset-joint').onclick=()=>{if(pose&&actual.has(selected)){pose.resetJoint(selected);zeroOffsets();joint();poseButtons()}}
+$('pose-reset-all').onclick=()=>{pose?.reset();zeroOffsets();joint();poseButtons()}
+$('pose-undo').onclick=()=>{pose?.undo();zeroOffsets();joint();poseButtons()}
+$('pose-redo').onclick=()=>{pose?.redo();zeroOffsets();joint();poseButtons()}
+profiles();poseButtons();if(saved.warning)message(saved.warning)
 let last=performance.now(),lastJoint=0
 function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;if(playing&&action&&mixer){mixer.update(dt*Number($('speed').value));time.value=String(action.time);$('clock').textContent=action.time.toFixed(2)+' s'}if(selected!==null&&marker.visible)actual.get(selected)?.getWorldPosition(marker.position);if(now-lastJoint>150&&selected!==null){joint();lastJoint=now}orbit?.update();renderer?.render(scene,camera)}
 requestAnimationFrame(tick)
