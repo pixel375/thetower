@@ -2349,9 +2349,10 @@ var campaignPositions=new BattlefieldPoint[]{
     new(22000,8500),new(10000,13500),new(4500,1500),new(2000,1500),
     new(6000,1500),new(6500,6500)
 };
-ExpeditionRun PlayCampaign(int tier,int stopBefore=-1)
+ExpeditionRun PlayCampaign(int tier,int stopBefore=-1,SettlementSession? settlement=null)
 {
-    var run=campaign.BeginStarterExpedition(tier)!;
+    var owner=settlement??campaign;
+    var run=owner.BeginStarterExpedition(tier)!;
     int nextPosition=0;
     if(tier==2) Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500)),"campaign air defense");
     while(!run.IsTerminal && run.EncounterIndex!=stopBefore)
@@ -2372,10 +2373,10 @@ ExpeditionRun PlayCampaign(int tier,int stopBefore=-1)
         Equal(true,run.StartWave(),"campaign authored wave starts");
         long ticks=run.AdvanceHost(TimeSpan.FromSeconds(100));
         Equal(true,run.Phase!=ExpeditionPhase.Active,"campaign wave resolves within bound");
-        campaign.SyncExpeditionRewards();
+        owner.SyncExpeditionRewards();
         if(stopBefore<0)
             Console.WriteLine($"TOWER_BALANCE_CAMPAIGN tier={tier} encounter={encounter+1} ticks={ticks} healthBefore={healthBefore} healthAfter={run.Health} coinsBefore={coinsBefore} coinsAfter={run.Coins} towers={run.Towers.Count} kills={run.Towers.Sum(t=>t.Kills)-killsBefore} bankGold={run.BankedRewards.Resources} bankXp={run.BankedRewards.Xp} phase={run.Phase}");
-        Equal(false,campaign.SyncExpeditionRewards(),"campaign wave settlement idempotent");
+        Equal(false,owner.SyncExpeditionRewards(),"campaign wave settlement idempotent");
     }
     return run;
 }
@@ -2646,6 +2647,135 @@ try
     Equal(climateGold,climateRestored.Inventory.Get("gold").Quantity,"v2 no passive gold");
     Equal(0L,climateRestored.Gems,"v2 no passive gems");
     Console.WriteLine("TOWER_M05_BIOME_RICHNESS_LIVE_OK");
+
+    // A genuinely new v3 civilization earns both authored victories and
+    // enough gems for all three western purchases without checkpoint editing.
+    var cornerBuyer=new SettlementSession(stagedIndustrialUnlocks:true,specializedResources:true);
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("lumber",new(4,3)),"v3 earned lumber");
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("quarry",new(13,3)),"v3 earned quarry");
+    var cornerSeedRun=cornerBuyer.BeginStarterExpedition()!;
+    for(int wave=0;wave<2;wave++)
+    {
+        Equal(true,cornerSeedRun.StartWave(),"v3 seed wave");
+        cornerSeedRun.AdvanceHost(TimeSpan.FromSeconds(30));
+        Equal(true,cornerBuyer.SyncExpeditionRewards(),"v3 earned wave receipt");
+    }
+    cornerSeedRun.Withdraw();
+    Equal(true,cornerBuyer.FinishExpedition(),"v3 seed return");
+    for(int branch=0;branch<2;branch++)
+    {
+        cornerBuyer.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)cornerBuyer.TryResearchStarter(branch),"v3 paid tower research");
+    }
+    cornerBuyer.AdvanceOffline(30);
+    Equal((int)UpgradeResult.Allowed,(int)cornerBuyer.TryUpgradeHeadquarters(),"v3 paid HQ2");
+    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+        HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+    {
+        cornerBuyer.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)cornerBuyer.TryUpgradeCombat(attribute),"v3 paid combat attribute");
+    }
+    var cornerBattle=cornerBuyer.BeginStarterExpedition()!;
+    int cornerPosition=0;
+    for(int wave=0;wave<11 && !cornerBattle.IsTerminal;wave++)
+    {
+        while(cornerBattle.Coins>=BattleTowerCatalog.Starter.Cost && cornerPosition<campaignPositions.Length)
+            cornerBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,campaignPositions[cornerPosition++]);
+        foreach(var tower in cornerBattle.Towers.ToArray())
+            for(int branch=0;branch<2;branch++)
+                if(cornerBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                    cornerBattle.TryUpgradeTower(tower.Id,branch);
+        Equal(true,cornerBattle.StartWave(),"v3 victory wave");
+        cornerBattle.AdvanceHost(TimeSpan.FromSeconds(100));
+        Equal(true,cornerBuyer.SyncExpeditionRewards(),"v3 victory receipt");
+    }
+    Equal((int)ExpeditionPhase.Completed,(int)cornerBattle.Phase,"v3 actual authored victory");
+    Equal(true,cornerBuyer.FinishExpedition(),"v3 victory return");
+    Equal(3L,cornerBuyer.Gems,"v3 earned gems");
+    cornerBuyer.AdvanceOffline(120);
+    Equal((int)UpgradeResult.Allowed,(int)cornerBuyer.TryResearchAntiAir(),"v3 paid anti-air");
+    var cornerT2=PlayCampaign(2,settlement:cornerBuyer);
+    Equal((int)ExpeditionPhase.Completed,(int)cornerT2.Phase,"v3 earned T2 victory");
+    Equal(true,cornerBuyer.FinishExpedition(),"v3 T2 return");
+    Equal(7L,cornerBuyer.Gems,"v3 earned seven gems");
+    Equal(3L,cornerBuyer.Keys,"v3 earned three keys");
+    Equal(true,cornerBuyer.PlayerLevel>=5,"v3 earned corner level");
+    long cornerXp=cornerBuyer.Experience,cornerKeys=cornerBuyer.Keys,cornerGold=cornerBuyer.Inventory.Get("gold").Quantity;
+    Equal(true,cornerBuyer.Territories.Reveal(frozenPlotV3)==null && cornerBuyer.Territories.Reveal(aridPlotV3)==null,"v3 hidden corner richness");
+    Equal((int)TerritoryPurchaseStatus.NotAdjacent,(int)cornerBuyer.TryPurchaseTerritory(frozenPlotV3,true),"v3 live diagonal purchase rejected");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)cornerBuyer.TryPurchaseTerritory(new(-1,0),true),"v3 paid west approach");
+    Equal(6L,cornerBuyer.Gems,"v3 approach exact debit");
+    Equal((int)TerritoryPurchaseStatus.OfflineWarningRequired,(int)cornerBuyer.TryPurchaseTerritory(frozenPlotV3),"v3 offline acknowledgement required");
+    Equal(6L,cornerBuyer.Gems,"v3 declined purchase no debit");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)cornerBuyer.TryPurchaseTerritory(frozenPlotV3,true),"v3 paid frozen");
+    Equal(4L,cornerBuyer.Gems,"v3 frozen exact debit");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)cornerBuyer.TryPurchaseTerritory(aridPlotV3,true),"v3 paid arid");
+    Equal(1L,cornerBuyer.Gems,"v3 arid exact debit");
+    Equal(4,cornerBuyer.Territories.OwnedPlots.Count,"v3 exact owned plots");
+    var coalDepositV3=cornerBuyer.Territories.Plots.Single(p=>p.Plot==frozenPlotV3).Deposit;
+    var oilDepositV3=cornerBuyer.Territories.Plots.Single(p=>p.Plot==aridPlotV3).Deposit;
+    Equal("coal",coalDepositV3.ResourceId,"v3 owned coal");
+    Equal("oil",oilDepositV3.ResourceId,"v3 owned oil");
+    SettlementTile CornerSite(SettlementDeposit deposit)
+    {
+        var site=new[]{new SettlementTile(deposit.Tile.X+1,deposit.Tile.Z),new SettlementTile(deposit.Tile.X-1,deposit.Tile.Z),
+            new SettlementTile(deposit.Tile.X,deposit.Tile.Z+1),new SettlementTile(deposit.Tile.X,deposit.Tile.Z-1)}
+            .First(t=>cornerBuyer.Region.OwnsTile(t) && cornerBuyer.Region.TerrainAt(t)==SettlementTerrain.Grass);
+        return site;
+    }
+    var coalSiteV3=CornerSite(coalDepositV3);
+    var oilSiteV3=CornerSite(oilDepositV3);
+    Equal((int)BuildResult.HeadquartersUnlock,(int)cornerBuyer.CheckBuild("oil-pump",oilSiteV3),"v3 oil gated at HQ2");
+    cornerBuyer.AdvanceOffline(30);
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("raw-warehouse",new(6,5)),"v3 paid warehouse");
+    cornerBuyer.AdvanceOffline(60);
+    Equal((int)UpgradeResult.Allowed,(int)cornerBuyer.TryUpgradeHeadquarters(),"v3 paid HQ3");
+    cornerBuyer.AdvanceOffline(30);
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("stone-processing-plant",new(6,6)),"v3 paid oil prerequisite");
+    cornerBuyer.AdvanceOffline(60);
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("liquid-storage-tank",new(5,5)),"v3 paid liquid storage");
+    cornerBuyer.AdvanceOffline(30);
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("oil-pump",oilSiteV3),"v3 paid specialized oil pump");
+    Equal((int)BuildResult.Allowed,(int)cornerBuyer.TryBuild("coal-mine",coalSiteV3),"v3 paid specialized coal mine");
+    Equal(coalDepositV3.Id,cornerBuyer.BuildingAt(coalSiteV3)!.DepositId,"v3 exact coal binding");
+    Equal(oilDepositV3.Id,cornerBuyer.BuildingAt(oilSiteV3)!.DepositId,"v3 exact oil binding");
+    int coalRateV3=cornerBuyer.DepositRichnessPercent(coalDepositV3.Id),oilRateV3=cornerBuyer.DepositRichnessPercent(oilDepositV3.Id);
+    Equal(true,coalRateV3 is >=120 and <=150 && oilRateV3 is >=120 and <=150,"v3 corner richness range");
+    Equal(0L,cornerBuyer.Inventory.Get("coal").Quantity,"v3 no coal grant");
+    Equal(0L,cornerBuyer.Inventory.Get("oil").Quantity,"v3 no oil grant");
+    Equal(false,cornerBuyer.EventWindow.Active,"v3 production outside event");
+    var cornerStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"biome-v3-live.json"));
+    void CheckCornerOutput(int seconds)
+    {
+        foreach(var sample in new[]{(Site:coalSiteV3,Resource:"coal",Rate:coalRateV3,Interval:5),(Site:oilSiteV3,Resource:"oil",Rate:oilRateV3,Interval:6)})
+        {
+            int scaled=seconds/sample.Interval*sample.Rate;
+            Equal((long)(scaled/100),cornerBuyer.Inventory.Get(sample.Resource).Quantity,"v3 exact "+sample.Resource+" output");
+            Equal(scaled%100,cornerBuyer.BuildingAt(sample.Site)!.RichnessCarry,"v3 exact "+sample.Resource+" carry");
+        }
+    }
+    for(int sec=0;sec<12;sec++)cornerBuyer.AdvanceOneSecond();
+    CheckCornerOutput(12);
+    Equal(1L,cornerStore.Save(cornerBuyer,DateTimeOffset.UnixEpoch,0),"v3 fractional production save");
+    var cornerReloaded=cornerStore.Load()!.Session;
+    Equal(cornerBuyer.Fingerprint(),cornerReloaded.Fingerprint(),"v3 live checkpoint exact");
+    Equal(TerritoryLedger.SpecializedBiomeVersion,cornerReloaded.Territories.PolicyVersion,"v3 live policy restored");
+    Equal(cornerBuyer.Territories.Reveal(frozenPlotV3)!,cornerReloaded.Territories.Reveal(frozenPlotV3)!,"v3 frozen reveal restored");
+    Equal(cornerBuyer.Territories.Reveal(aridPlotV3)!,cornerReloaded.Territories.Reveal(aridPlotV3)!,"v3 arid reveal restored");
+    for(int sec=0;sec<18;sec++)cornerBuyer.AdvanceOneSecond();
+    cornerReloaded.AdvanceOffline(7);
+    Equal(2L,cornerStore.Save(cornerReloaded,DateTimeOffset.UnixEpoch.AddSeconds(7),1),"v3 split offline save");
+    cornerReloaded=cornerStore.Load()!.Session;
+    cornerReloaded.AdvanceOffline(11);
+    CheckCornerOutput(30);
+    Equal(cornerBuyer.Fingerprint(),cornerReloaded.Fingerprint(),"v3 active versus split offline restart parity");
+    Equal(cornerXp,cornerReloaded.Experience,"v3 no passive XP");
+    Equal(cornerKeys,cornerReloaded.Keys,"v3 no passive keys");
+    Equal(cornerGold,cornerReloaded.Inventory.Get("gold").Quantity,"v3 no passive gold");
+    Equal(1L,cornerReloaded.Gems,"v3 no passive gems");
+    Console.WriteLine("TOWER_M05_SPECIALIZED_BIOME_LIVE_OK");
+
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
     Equal(buyerKeys,buyer.Keys,"territory no restricted key grant");
     Equal(buyerGold,buyer.Inventory.Get("gold").Quantity,"territory no unearned gold");
