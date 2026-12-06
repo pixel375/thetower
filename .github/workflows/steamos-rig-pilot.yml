@@ -1,0 +1,38 @@
+name: SteamOS Rig Studio end-to-end mechanical pilot
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/rig_studio/pilot/**'
+      - '.github/workflows/steamos-rig-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-rig-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.11.0'
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+      - name: Build and validate isolated mechanical pilot
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_dir="$(dirname "$(command -v node)")"
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export PATH="$node_dir:$PATH"
+          ulimit -c 0 || true
+          python3 asset_pipeline/rig_studio/pilot/run.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/rs-pilot.log"
+          grep -F RS_PRODUCTION_PILOT_READY "$RUNNER_TEMP/rs-pilot.log"
