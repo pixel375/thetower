@@ -61,6 +61,10 @@ jobs:
           if python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family quadruped --model "$scout" --name correction --origin rig-studio; then exit 1; fi
           cmp "$work/prior.json" "$TOWER_BUILD_CACHE/rig-candidate-inbox/index.json"
           smoke 1
+          python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family quadruped --model "$scout" --name scout-60fps-test --origin codex --bake-fps 60
+          python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family quadruped --model "$scout" --name scout-120fps-test --origin codex --bake-fps 120
+          smoke 3
           printf x >> "$(find "$TOWER_BUILD_CACHE/rig-candidate-inbox/generations" -name model.glb -print -quit)"
           smoke 0
-          echo RS_INBOX_SMOKE_OK accepted=1 rejected=2 tamper_hidden=true idempotent=true
+          grep -F "RS_INBOX_REJECTED model size" "$work/smoke.log"
+          echo RS_INBOX_SMOKE_OK accepted=3 rejected=2 tamper_hidden=true idempotent=true bake_rates=30,60,120
