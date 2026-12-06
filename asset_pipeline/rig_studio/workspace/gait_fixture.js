@@ -1,6 +1,8 @@
 // Geometry/skin/animation-only GLB for Node fixture; production source bytes unchanged.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {fromGlb,validateTemplate,worldMatrices,reparent} from './template_core.js'
+import {preset,fitTemplate,templateBounds} from './template_fit.js'
+import {Box3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
@@ -65,3 +67,7 @@ for(const j of template.joints){const o=actual.get(Number(j.id.slice(1)));if(!o|
 const leaf=template.joints.find(j=>j.parent!==null&&!template.joints.some(k=>k.parent===j.id)),moved=reparent(template,leaf.id,null)
 if(worldMatrices(moved).get(leaf.id).elements.some((v,i)=>Math.abs(v-rest.get(leaf.id).elements[i])>1e-5))throw Error('Template reparent drift')
 console.log('RS_TEMPLATE_FIXTURE_OK joints=13 rest_world_match=true reparent_preserved=true')
+
+const referenceBounds=new Box3().setFromObject(gltf.scene,true),starting=preset('quadruped'),fit=fitTemplate(starting,referenceBounds,.85),fittedBounds=templateBounds(fit.template)
+if(!referenceBounds.containsBox(fittedBounds)||fit.template.joints.length!==13)throw Error('Reference fit outside actual Scout bounds')
+console.log('RS_TEMPLATE_FIT_FIXTURE_OK joints=13 scale='+fit.factor.toFixed(6)+' bounds_contained=true')
