@@ -2604,26 +2604,27 @@ try
     };
     // All placement, coin spending and damage use the normal owned reducer.
     // The route-specific position lists are test strategy, not gameplay AI.
-    ExpeditionRun WinM06(SettlementSession owner,ExpeditionIdentity identity,BattlefieldPoint[] positions)
+    ExpeditionRun WinM06(SettlementSession owner,ExpeditionIdentity identity,BattlefieldPoint[] positions,BattlefieldPoint[]? routeAirPositions=null)
     {
         long gold=owner.Inventory.Get("gold").Quantity,xp=owner.Experience,keys=owner.Keys,gems=owner.Gems;
         int previous=owner.HighestExpeditionVictory(identity.Level);
         var run=owner.BeginExpedition(identity)??throw new InvalidOperationException("M06 candidate entry refused.");
         var commanderPosition=identity.Level==2?new BattlefieldPoint(4500,9000):new BattlefieldPoint(4000,1500);
         Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(StarterCommander.Id,commanderPosition),"M06 free commander actual placement");
-        var airPositions=new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)};
+        var airPositions=routeAirPositions??new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)};
         int airIndex=0,next=0;
         bool air=run.Plan.Enemies.Values.Any(e=>e.Movement!=EnemyMovement.Ground);
-        if(air)
+        if(air && identity.Level==1)
         {
             Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airPositions[airIndex++]),"M06 first actual air defense");
         }
         while(!run.IsTerminal)
         {
             int encounter=run.EncounterIndex;
-            // Install additional air coverage before the denser third set,
-            // once early ordinary encounters have funded it.
-            if(air && encounter>=6)
+            // Uplands open with ten ground-only waves: invest in ground
+            // defense first, then use earned battle coins for anti-air.
+            // Keep the already verified L1 strategy unchanged.
+            if(air && encounter>=(identity.Level==2?8:6))
                 while(airIndex<airPositions.Length && run.Coins>=BattleTowerCatalog.AntiAir.Cost)
                     Equal((int)TowerPlacementResult.Allowed,(int)run.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airPositions[airIndex++]),"M06 additional paid air defense");
             while(run.Coins>=BattleTowerCatalog.Starter.Cost && next<positions.Length)
@@ -2672,9 +2673,59 @@ try
     var m06L2Next=m06PostWinStore.Load()!.Session;
     Equal((int)ExpeditionAccess.Allowed,(int)m06L2Next.CheckExpeditionAccess(new ExpeditionIdentity(2,2)),"M06 earned L2T1 unlocks L2T2");
     Equal((int)ExpeditionAccess.PreviousVictory,(int)m06L2Next.CheckExpeditionAccess(new ExpeditionIdentity(2,3)),"M06 L2T3 cannot skip T2");
-    var m06L2NextRun=m06L2Next.BeginExpedition(new ExpeditionIdentity(2,2));
-    Equal(true,m06L2NextRun!=null,"M06 actual uplands T2 entry");
-    Equal(ExpeditionCatalog.LevelTwoTierTwoVersion,m06L2NextRun!.Plan.ContentVersion,"M06 owned uplands exact T2 plan");
+    Equal(false,m06L2Next.AntiAirUnlocked,"M06 uplands air research not granted");
+    m06L2Next.AdvanceOffline(120);
+    long airGold=m06L2Next.Inventory.Get("gold").Quantity,airXp=m06L2Next.Experience;
+    Equal((int)UpgradeResult.Allowed,(int)m06L2Next.TryResearchAntiAir(),"M06 uplands paid anti-air research");
+    Equal(airGold-20,m06L2Next.Inventory.Get("gold").Quantity,"M06 uplands exact air research gold");
+    Equal(airXp+SettlementSession.StarterResearchXp,m06L2Next.Experience,"M06 uplands exact air research XP");
+    // Reserve aerial sites along both the bent ground route and direct flight
+    // line. Keep the proven opening ground positions and extend the defense
+    // only with additional legal placements as coins permit.
+    var uplandsAirPositions=new BattlefieldPoint[]{
+        new(3000,13000),new(10000,8000),new(14000,8000),new(21000,14000),
+        new(8000,7000),new(17000,12000),new(23000,8000)
+    };
+    var uplandsGroundPositions=m06L2Positions.Concat(new BattlefieldPoint[]{
+        new(3000,9500),new(8000,10000),new(8500,5500),new(11000,2500),
+        new(13000,2500),new(14000,5500),new(18000,8000),new(20000,8000),
+        new(23000,12000),new(12000,5500),new(1000,9500),new(19000,12500)
+    }).Where(p=>uplandsAirPositions.All(q=>
+    {
+        var a=BattleTowerCatalog.Snap(p);
+        var b=BattleTowerCatalog.Snap(q);
+        return Math.Abs(a.X-b.X)>=1100 || Math.Abs(a.Z-b.Z)>=1100;
+    })).ToArray();
+    var uplandsOwner=m06L2Next;
+    for(int tier=2;tier<=5;tier++)
+    {
+        Equal((int)ExpeditionAccess.Allowed,(int)uplandsOwner.CheckExpeditionAccess(new ExpeditionIdentity(2,tier)),"M06 earned uplands next tier");
+        if(tier<5)
+            Equal((int)ExpeditionAccess.PreviousVictory,(int)uplandsOwner.CheckExpeditionAccess(new ExpeditionIdentity(2,tier+1)),"M06 uplands no skipped tier");
+        var won=WinM06(uplandsOwner,new(2,tier),uplandsGroundPositions,uplandsAirPositions);
+        Equal(ExpeditionCatalog.Find(new(2,tier))!.Plan!.ContentVersion,won.Plan.ContentVersion,"M06 owned uplands exact plan");
+        Equal(true,won.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"M06 uplands actual flying kills");
+        Equal(0,uplandsOwner.HighestStarterVictory,"M06 uplands cannot grant L1 victory");
+        var wonStore=new SettlementSaveStore(Path.Combine(territorySaveDir,$"m06-l2t{tier}-won.json"));
+        Equal(1L,wonStore.Save(uplandsOwner,DateTimeOffset.UnixEpoch,0),"M06 save terminal uplands tier");
+        var restored=wonStore.Load()!.Session;
+        Equal(2,restored.OwnedExpeditionLevel,"M06 restored uplands level");
+        Equal(tier,restored.OwnedExpeditionTier,"M06 restored uplands tier");
+        Equal((int)ExpeditionPhase.Completed,(int)restored.OwnedExpedition!.Phase,"M06 restored uplands completion");
+        Equal(uplandsOwner.Fingerprint(),restored.Fingerprint(),"M06 uplands terminal exact ledger restore");
+        Equal(false,restored.SyncExpeditionRewards(),"M06 uplands restored rewards cannot duplicate");
+        Equal(true,restored.FinishExpedition(),"M06 uplands restored return");
+        Equal(tier,restored.HighestExpeditionVictory(2),"M06 durable uplands earned victory");
+        Equal(0,restored.HighestStarterVictory,"M06 durable independent uplands progress");
+        uplandsOwner=restored;
+    }
+    Equal((int)ExpeditionAccess.PreviousVictory,(int)uplandsOwner.CheckExpeditionAccess(new ExpeditionIdentity(1,2)),"M06 full L2 cannot unlock L1T2");
+    for(int tier=1;tier<=5;tier++)
+        Equal((int)ExpeditionAccess.Allowed,(int)uplandsOwner.CheckExpeditionAccess(new ExpeditionIdentity(2,tier)),"M06 completed uplands replay availability");
+    var uplandsCompleteStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l2-complete.json"));
+    Equal(1L,uplandsCompleteStore.Save(uplandsOwner,DateTimeOffset.UnixEpoch,0),"M06 save returned full uplands campaign");
+    Equal(uplandsOwner.Fingerprint(),uplandsCompleteStore.Load()!.Session.Fingerprint(),"M06 full uplands returned ledger exact disk restore");
+    Console.WriteLine("TOWER_M06_L2_FULL_CAMPAIGN_OK");
 
     // The independently cloned earned L1T2 settlement can now attempt L1T3.
     // Keep additional air positions reserved from the ordinary placement list.
