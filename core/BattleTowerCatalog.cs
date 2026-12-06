@@ -19,11 +19,14 @@ public static class BattleTowerCatalog
 
     // Explicit test/preview catalog entry; not a permanent unlock or starter loadout grant.
     public static BattleTowerDefinition DualPurpose { get; } = new("preview-dual",550,40,true,true);
+    // Candidate indirect fire: ground-only, slow single-target physical shot.
+    // No splash, unlock, owned loadout entitlement or final art in this pass.
+    public static BattleTowerDefinition MortarPreview { get; } = new("preview-mortar",550,75,Indirect:true);
     public static BattleTowerDefinition BurnPreview { get; } = new("preview-burn",550,30,Effect:StatusKind.Burn);
     public static BattleTowerDefinition PoisonPreview { get; } = new("preview-poison",550,30,Effect:StatusKind.Poison);
     public static BattleTowerDefinition SlowPreview { get; } = new("preview-slow",550,30,Effect:StatusKind.Slow);
     public static BattleTowerDefinition? Find(string id) => id == Starter.Id ? Starter : id == Ballista.Id ? Ballista : id == Slowing.Id ? Slowing : id == AntiAir.Id ? AntiAir : id == Commander.Id ? Commander : id == DualPurpose.Id ? DualPurpose :
-        id == BurnPreview.Id ? BurnPreview : id == PoisonPreview.Id ? PoisonPreview : id == SlowPreview.Id ? SlowPreview : null;
+        id == BurnPreview.Id ? BurnPreview : id == PoisonPreview.Id ? PoisonPreview : id == SlowPreview.Id ? SlowPreview : id == MortarPreview.Id ? MortarPreview : null;
 
     // Integer coordinates and axis-aligned square footprints; touching edges is legal.
     internal static bool Overlaps(BattlefieldPoint a, int halfA, BattlefieldPoint b, int halfB)

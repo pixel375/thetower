@@ -1824,6 +1824,41 @@ Equal(true,TowerCombat.SelectTarget(obstaclePlan.Route,new(3000,6300),3600,Targe
 Equal(1L,TowerCombat.SelectTarget(obstaclePlan.Route,new(3000,6300),3600,TargetPriority.First,[behindEnemy],obstaclePlan,BattleTowerCatalog.Starter with {Indirect=true})!.Id,"indirect bypass seam");
 Throws<ArgumentException>(()=>new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.Starter.Enemies.Values,obstacleWaves,[new(new(3000,3000),500,2000)]),"obstacle on path rejected");
 
+// M06.02 indirect-fire candidate: actual paid shots, not just target-selection
+// seam. It can bypass terrain for attacks, never for placement or air targeting.
+var mortarDef=BattleTowerCatalog.MortarPreview;
+Equal(mortarDef,BattleTowerCatalog.Find(mortarDef.Id)!,"mortar catalog identity");
+Equal(new TowerCombatStats(10,12,4800),TowerCombat.Stats(default,towerTypeId:mortarDef.Id),"mortar candidate stats");
+Equal((int)TowerPlacementResult.NotInLoadout,(int)new ExpeditionRun(obstaclePlan).CheckPlacement(mortarDef.Id,new(3000,6300)),"mortar absent from starter loadout");
+var mortarRun=new ExpeditionRun(obstaclePlan,selectedLoadout:new[]{mortarDef.Id},previewRewards:true);
+Equal((int)TowerPlacementResult.PathOrObstacle,(int)mortarRun.CheckPlacement(mortarDef.Id,new(3000,4800)),"mortar cannot build on obstacle");
+Equal((int)TowerPlacementResult.Allowed,(int)mortarRun.TryPlaceTower(mortarDef.Id,new(3000,6300)),"mortar paid placement");
+Equal(120-mortarDef.Cost,mortarRun.Coins,"mortar exact payment");
+Equal((int)TowerUpgradeResult.NotUnlocked,(int)mortarRun.CheckTowerUpgrade(mortarRun.Towers[0].Id,0),"mortar no implicit upgrade");
+Equal(true,mortarRun.StartWave(),"mortar actual wave start");
+Equal(1L,mortarRun.AdvanceHost(TimeSpan.FromMilliseconds(100)),"mortar first shot tick");
+Equal(10L,mortarRun.Towers[0].DamageDealt,"mortar hits through obstacle");
+Equal(2,mortarRun.ActiveEnemies[0].Health,"mortar exact remaining health");
+Equal(12,mortarRun.Towers[0].CooldownTicks,"mortar slower cadence");
+Equal(0L,mortarRun.Towers[0].Kills,"mortar no premature kill");
+Equal(120-mortarDef.Cost,mortarRun.Coins,"mortar no premature income");
+Equal(11L,mortarRun.AdvanceHost(TimeSpan.FromMilliseconds(1100)),"mortar cooldown advances");
+Equal(10L,mortarRun.Towers[0].DamageDealt,"mortar cannot shoot before cooldown");
+Equal(1L,mortarRun.AdvanceHost(TimeSpan.FromMilliseconds(100)),"mortar second shot tick");
+Equal(12L,mortarRun.Towers[0].DamageDealt,"mortar exact attributed damage");
+Equal(1L,mortarRun.Towers[0].Kills,"mortar real kill");
+Equal(2L,mortarRun.Towers[0].CoinsEarned,"mortar earned coins once");
+Equal(120-mortarDef.Cost+2,mortarRun.Coins,"mortar coin conservation");
+Equal((int)ExpeditionPhase.Preparation,(int)mortarRun.Phase,"mortar wave completed");
+Equal(true,TowerCombat.SelectTarget(obstaclePlan.Route,new(3000,6300),4800,TargetPriority.First,[behindEnemy],obstaclePlan,BattleTowerCatalog.Starter)==null,"direct blocked at same nominal range");
+var mortarAirRun=new ExpeditionRun(airPlan,selectedLoadout:new[]{mortarDef.Id});
+Equal((int)TowerPlacementResult.Allowed,(int)mortarAirRun.TryPlaceTower(mortarDef.Id,new(2000,4500)),"mortar air fixture placement");
+Equal(true,mortarAirRun.StartWave(),"mortar air fixture start");
+mortarAirRun.AdvanceHost(TimeSpan.FromMilliseconds(100));
+Equal(0L,mortarAirRun.Towers[0].DamageDealt,"mortar cannot target either flying category");
+Console.WriteLine("TOWER_M06_MORTAR_INDIRECT_OK");
+
+
 // Bounded status effects and real tick application.
 var statusBase=default(EnemyEffects).Apply(StatusKind.Burn,1,2,30);
 Equal(30,statusBase.Burn.RemainingTicks,"burn duration");
@@ -2834,16 +2869,17 @@ try
         var positions=identity.Level==1?m06L1Positions:uplandsGroundPositions;
         var airSites=identity.Level==1?new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)}:uplandsAirPositions;
         var profiles=new[]{"baseline","lower-coins","stronger-bosses","combined",
-            "live-control","dense-waves","armored-waves","combined-pressure"};
+            "live-control","dense-waves","armored-waves","combined-pressure","mortar-mix"};
         foreach(string profile in profiles)
         {
-            bool pressure=profile is "live-control" or "dense-waves" or "armored-waves" or "combined-pressure";
-            var plan=pressure?CombatBalanceCandidates.BuildPressure(currentPlan,profile):CombatBalanceCandidates.Build(source,profile);
+            bool mortarMix=profile=="mortar-mix";
+            bool pressure=mortarMix || profile is "live-control" or "dense-waves" or "armored-waves" or "combined-pressure";
+            var plan=mortarMix?currentPlan:pressure?CombatBalanceCandidates.BuildPressure(currentPlan,profile):CombatBalanceCandidates.Build(source,profile);
             Equal(source.OrdinaryWaveCount,plan.OrdinaryWaveCount,"M06 candidate ordinary count");
             Equal(source.Encounters.Count,plan.Encounters.Count,"M06 candidate encounter count");
             Equal(true,source.Route.Points.SequenceEqual(plan.Route.Points),"M06 candidate route preserved");
             Equal(true,source.Obstacles.SequenceEqual(plan.Obstacles),"M06 candidate obstacles preserved");
-            if(profile is not ("baseline" or "live-control"))
+            if(profile is not ("baseline" or "live-control" or "mortar-mix"))
                 Throws<FormatException>(()=>ExpeditionCatalog.RestorePlan(identity,plan.ContentVersion),"M06 candidate cannot restore as live content");
             if(pressure)Equal(currentPlan.LaterSetKillCoinPercent,plan.LaterSetKillCoinPercent,"M06 pressure current coin policy");
             long maxKillCoins=0,sourceKillCoins=0;
@@ -2867,7 +2903,7 @@ try
                     Equal(old.MiniBoss,changed.MiniBoss,"M06 candidate mini identity");
                     if(pressure)
                     {
-                        if(!laterOrdinary || profile is "live-control" or "dense-waves")
+                        if(!laterOrdinary || profile is "live-control" or "dense-waves" or "mortar-mix")
                             Equal(old,changed,"M06 pressure unchanged enemy");
                         else
                         {
@@ -2899,7 +2935,9 @@ try
             }
             if(profile is "lower-coins" or "combined")Equal(true,maxKillCoins<sourceKillCoins,"M06 candidate coin bound reduced");
             else Equal(sourceKillCoins,maxKillCoins,"M06 candidate boss-only coin bound unchanged");
-            var simulated=new ExpeditionRun(plan,selectedLoadout:new[]{BattleTowerCatalog.Starter.Id,BattleTowerCatalog.AntiAir.Id},
+            var loadout=mortarMix?new[]{BattleTowerCatalog.Starter.Id,BattleTowerCatalog.AntiAir.Id,BattleTowerCatalog.MortarPreview.Id}
+                :new[]{BattleTowerCatalog.Starter.Id,BattleTowerCatalog.AntiAir.Id};
+            var simulated=new ExpeditionRun(plan,selectedLoadout:loadout,
                 permanentTierSnapshot:new Dictionary<string,TowerTiers>{{BattleTowerCatalog.Starter.Id,witness.UnlockedTiers(BattleTowerCatalog.Starter.Id)}},
                 headquarters:witness.Headquarters,previewRewards:true,starterCommander:true);
             var commander=identity.Level==2?new BattlefieldPoint(4500,9000):new BattlefieldPoint(4000,1500);
@@ -2913,8 +2951,15 @@ try
                 if(simulated.EncounterIndex>=(identity.Level==2?8:6))
                     while(ai<airSites.Length && simulated.Coins>=BattleTowerCatalog.AntiAir.Cost)
                         Equal((int)TowerPlacementResult.Allowed,(int)simulated.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airSites[ai++]),"M06 candidate paid air defense");
-                while(simulated.Coins>=BattleTowerCatalog.Starter.Cost && ground<positions.Length)
-                    simulated.TryPlaceTower(BattleTowerCatalog.Starter.Id,positions[ground++]);
+                while(ground<positions.Length)
+                {
+                    // Hold route sites and anti-air strategy constant, but
+                    // every third ground position after the opening three
+                    // uses the more expensive indirect-fire candidate.
+                    var type=mortarMix && ground>=3 && ground%3==0?BattleTowerCatalog.MortarPreview:BattleTowerCatalog.Starter;
+                    if(simulated.Coins<type.Cost)break;
+                    simulated.TryPlaceTower(type.Id,positions[ground++]);
+                }
                 foreach(var tower in simulated.Towers.ToArray())
                     for(int branch=0;branch<2;branch++)
                         if(simulated.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
@@ -2950,6 +2995,11 @@ try
                     Equal(earned.Coins,simulated.Coins,"M06 reduced candidate matches live earned coins");
                     Equal(earned.Health,simulated.Health,"M06 reduced candidate matches live earned health");
                 }
+            }
+            if(mortarMix)
+            {
+                var mortars=simulated.Towers.Where(t=>t.TypeId==BattleTowerCatalog.MortarPreview.Id).ToArray();
+                Console.WriteLine($"TOWER_M06_MORTAR_MATRIX level={identity.Level} tier={identity.Tier} phase={simulated.Phase} completed={simulated.CompletedEncounters} ticks={elapsedTicks} hp={simulated.Health} minTickHp={minSampledHp} coins={simulated.Coins} mortars={mortars.Length} mortarKills={mortars.Sum(t=>t.Kills)} mortarDamage={mortars.Sum(t=>t.DamageDealt)} mortarInvestment={mortars.Sum(t=>(long)t.InvestedCoins)}");
             }
             if(pressure)
                 Console.WriteLine($"TOWER_M06_PRESSURE level={identity.Level} tier={identity.Tier} profile={profile} completed={simulated.CompletedEncounters} phase={simulated.Phase} ticks={elapsedTicks} hp={simulated.Health} minTickHp={minSampledHp} peakActive={peakActive} coins={simulated.Coins} invested={simulated.Towers.Sum(t=>(long)t.InvestedCoins)} kills={simulated.Towers.Sum(t=>t.Kills)} airKills={simulated.Towers.Where(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id).Sum(t=>t.Kills)}");

@@ -13,9 +13,10 @@ public static class TowerCombat
     public static TowerCombatStats Stats(TowerTiers tiers, HeadquartersCombatSnapshot? headquarters = null,string? towerTypeId=null)
     {
         if (!tiers.IsValidDeployment) throw new ArgumentException("Invalid deployment.");
-        int baseDamage=(towerTypeId==BattleTowerCatalog.Ballista.Id?8:towerTypeId==BattleTowerCatalog.Slowing.Id?2:towerTypeId==BattleTowerCatalog.AntiAir.Id?6:4)+2*tiers.A+(towerTypeId==StarterCommander.Id?StarterCommander.CombatDamageBonus:0), baseInterval=8-tiers.B;
+        bool mortar=towerTypeId==BattleTowerCatalog.MortarPreview.Id;
+        int baseDamage=(mortar?10:towerTypeId==BattleTowerCatalog.Ballista.Id?8:towerTypeId==BattleTowerCatalog.Slowing.Id?2:towerTypeId==BattleTowerCatalog.AntiAir.Id?6:4)+2*tiers.A+(towerTypeId==StarterCommander.Id?StarterCommander.CombatDamageBonus:0), baseInterval=(mortar?12:8)-tiers.B;
         return new(headquarters==null?baseDamage:HeadquartersCombatSnapshot.ApplyAdditivePercent(baseDamage,headquarters.DamageBonusPercent),
-            headquarters==null?baseInterval:headquarters.AttackInterval(baseInterval),(towerTypeId==BattleTowerCatalog.Ballista.Id||towerTypeId==BattleTowerCatalog.AntiAir.Id?4800:3600)+400*tiers.C);
+            headquarters==null?baseInterval:headquarters.AttackInterval(baseInterval),(mortar||towerTypeId==BattleTowerCatalog.Ballista.Id||towerTypeId==BattleTowerCatalog.AntiAir.Id?4800:3600)+400*tiers.C);
     }
 
     public static long SquaredDistance(BattlefieldPoint a, BattlefieldPoint b)
