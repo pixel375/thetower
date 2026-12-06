@@ -3,7 +3,29 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {inventory,profile,match} from './inventory.js'
 import scout from './scout.json'
-const $=id=>document.getElementById(id),library=[profile(scout)],modelInput=$('model'),clip=$('clip'),time=$('time'),play=$('play')
+import {loadLibrary,saveLibrary,deriveProfile,editRoles} from './profile_library.js'
+const $=id=>document.getElementById(id),modelInput=$('model'),clip=$('clip'),time=$('time'),play=$('play')
+let storage=null;try{storage=window.localStorage}catch{}
+const saved=loadLibrary(storage,scout),library=saved.items
+const builtinId=scout.id
+let draft=null
+function message(s){$('status').textContent=s}
+function persist(next){saveLibrary(storage,next,builtinId);library.splice(0,library.length,...next)}
+function selectedProfile(){return library.find(p=>p.id===$('profiles').value)??library[0]}
+function updateLibraryUI(){const p=selectedProfile();$('remove-profile').disabled=p.id===builtinId;$('edit-profile').disabled=p.id===builtinId}
+function choose(id){profiles();$('profiles').value=id;updateLibraryUI();hierarchy()}
+function addDraftRow(role='',bone=''){
+  const row=document.createElement('div');row.className='role-row'
+  const a=document.createElement('input'),b=document.createElement('input'),remove=document.createElement('button')
+  a.placeholder='Role';a.setAttribute('aria-label','Role');a.value=role;a.maxLength=128
+  b.placeholder='Joint name';b.setAttribute('aria-label','Joint name');b.value=bone;b.maxLength=256
+  remove.textContent='×';remove.setAttribute('aria-label','Remove role');remove.onclick=()=>row.remove()
+  row.append(a,b,remove);$('role-rows').append(row)
+}
+function showDraft(p,editing){draft={p,editing};$('profile-editor').hidden=false;$('profile-id').value=p.id;$('profile-id').readOnly=editing;$('profile-name').value=p.display_name;$('profile-clips').value=p.required_clips.join(', ');$('role-rows').replaceChildren();Object.entries(p.role_bones).forEach(([k,v])=>addDraftRow(k,v));$('profile-id').focus()}
+function closeDraft(){draft=null;$('profile-editor').hidden=true}
+function newProfile(){try{const id='rig-'+Date.now().toString(36);showDraft(deriveProfile(info,id,'Custom rig'),false)}catch(e){message(String(e))}}
+
 let info=null,model=null,helper=null,mixer=null,action=null,clips=[],playing=false,selected=null
 const actual=new Map(),scene=new THREE.Scene();scene.background=new THREE.Color(0x17212a)
 const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
@@ -11,7 +33,7 @@ let renderer=null,orbit=null
 const marker=new THREE.Mesh(new THREE.SphereGeometry(.012,12,8),new THREE.MeshBasicMaterial({color:0xffc866,depthTest:false,depthWrite:false}));marker.visible=false;marker.renderOrder=1000;scene.add(marker)
 scene.add(new THREE.HemisphereLight(0xf8f6ef,0x45515a,2.4));const sun=new THREE.DirectionalLight(0xffffff,3);sun.position.set(3,6,4);scene.add(sun);scene.add(new THREE.GridHelper(10,40,0x58737b,0x31434d))
 try{renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.append(renderer.domElement);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;camera.position.set(2,2,3);orbit.update();new ResizeObserver(()=>{const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe(view)}catch(e){renderer=null;orbit=null;$('status').textContent='WebGL unavailable; metadata inspection still works.'}
-function profiles(){const s=$('profiles');s.replaceChildren(...library.map(p=>new Option(p.display_name,p.id)))}
+function profiles(){const s=$('profiles');s.replaceChildren(...library.map(p=>new Option(p.display_name,p.id)));updateLibraryUI()}
 function hierarchy(){const panel=$('bones');panel.replaceChildren();if(!info)return;const result=match(info,library.find(p=>p.id===$('profiles').value)??library[0]);$('match').textContent=result.matched+'/'+result.total+' unique role names matched. '+(result.missing.length?'Missing: '+result.missing.join(', '):'Name match only.')+(result.missingClips.length?' Missing clips: '+result.missingClips.join(', '):'')
 const byParent=new Map();for(const b of info.bones){const a=byParent.get(b.parent)??[];a.push(b);byParent.set(b.parent,a)}
 function add(parent,depth){for(const b of byParent.get(parent)??[]){const button=document.createElement('button');button.textContent=b.name+(result.roles.has(b.name)?' · '+result.roles.get(b.name):'');button.style.paddingLeft=(6+depth*11)+'px';button.setAttribute('aria-pressed',String(selected===b.index));button.onclick=()=>{selected=b.index;hierarchy();joint()};panel.append(button);add(b.index,depth+1)}}add(null,0);if(!info.bones.length)panel.textContent='No skin joints.'}
@@ -21,9 +43,26 @@ function cleanup(){mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);mix
 function changeClip(){mixer?.stopAllAction();action=null;playing=false;play.textContent='Play';const c=clips[Number(clip.value)];play.disabled=!c||!mixer;time.disabled=!c||!mixer;time.value='0';$('clock').textContent='0.00 s';if(c&&mixer){action=mixer.clipAction(c);action.reset().setLoop(THREE.LoopRepeat,Infinity).play();mixer.update(0);time.max=String(c.duration)}}
 async function load(file){modelInput.disabled=true;cleanup();$('status').textContent='Inspecting '+file.name+'…';try{if(file.size>32*1024*1024)throw Error('Maximum GLB size is 32 MiB.');const data=await file.arrayBuffer();info=inventory(data);$('summary').textContent=info.kind+' · '+info.bones.length+' joints · '+info.meshCount+' meshes · '+info.clips.length+' clips';hierarchy();if(!renderer){$('status').textContent='Metadata loaded. WebGL unavailable.';return}const gltf=await new GLTFLoader().parseAsync(data,'');model=gltf.scene;scene.add(model);model.traverse(o=>{if(o.isBone){const a=gltf.parser.associations.get(o);if(a&&typeof a.nodes==='number')actual.set(a.nodes,o)}if(o.isMesh)o.visible=$('mesh').checked});if(info.bones.length){helper=new THREE.SkeletonHelper(model);helper.material.depthTest=false;helper.material.depthWrite=false;helper.renderOrder=999;helper.visible=$('skeleton').checked;scene.add(helper)}clips=gltf.animations;mixer=new THREE.AnimationMixer(model);clips.forEach((c,i)=>clip.add(new Option(c.name+' · '+c.duration.toFixed(2)+' s',String(i))));if(clips.length){const i=clips.findIndex(c=>c.name==='Idle');clip.value=String(i<0?0:i);changeClip()}fit();$('status').textContent='Loaded locally · '+actual.size+' mapped joint objects.'}catch(e){cleanup();$('summary').textContent='No model loaded.';$('match').textContent='Load a model to compare.';$('status').textContent=String(e)}finally{modelInput.disabled=false;modelInput.value=''}}
 modelInput.onchange=()=>{const f=modelInput.files?.[0];if(f)void load(f)}
-$('profile-file').onchange=async e=>{const input=e.target;try{const f=input.files?.[0];if(!f)return;if(f.size>128*1024)throw Error('Profile exceeds 128 KiB.');const p=profile(JSON.parse(await f.text()));if(library.some(x=>x.id===p.id))throw Error('Profile ID already exists.');library.push(p);profiles();$('profiles').value=p.id;hierarchy();$('status').textContent='Profile imported for this session.'}catch(e){$('status').textContent=String(e)}finally{input.value=''}}
-$('profiles').onchange=hierarchy;clip.onchange=changeClip;play.onclick=()=>{if(action){playing=!playing;play.textContent=playing?'Pause':'Play'}};time.oninput=()=>{if(action&&mixer){playing=false;play.textContent='Play';action.time=Math.min(Number(time.value),Math.max(0,action.getClip().duration-.00001));mixer.update(0);$('clock').textContent=action.time.toFixed(2)+' s';joint()}}
+$('profile-file').onchange=async e=>{const input=e.target;try{const f=input.files?.[0];if(!f)return;if(f.size>128*1024)throw Error('Profile exceeds 128 KiB.');const p=profile(JSON.parse(await f.text()));if(library.some(x=>x.id===p.id))throw Error('Profile ID already exists.');persist([...library,p]);choose(p.id);message('Profile imported and saved locally.')}catch(e){$('status').textContent=String(e)}finally{input.value=''}}
+$('profiles').onchange=()=>{updateLibraryUI();hierarchy()};clip.onchange=changeClip;play.onclick=()=>{if(action){playing=!playing;play.textContent=playing?'Pause':'Play'}};time.oninput=()=>{if(action&&mixer){playing=false;play.textContent='Play';action.time=Math.min(Number(time.value),Math.max(0,action.getClip().duration-.00001));mixer.update(0);$('clock').textContent=action.time.toFixed(2)+' s';joint()}}
 $('fit').onclick=fit;$('skeleton').onchange=()=>{if(helper)helper.visible=$('skeleton').checked;joint()};$('mesh').onchange=()=>model?.traverse(o=>{if(o.isMesh)o.visible=$('mesh').checked})
-profiles();let last=performance.now(),lastJoint=0
+$('derive-profile').onclick=newProfile
+$('edit-profile').onclick=()=>{const p=selectedProfile();if(p.id!==builtinId)showDraft(p,true)}
+$('add-role').onclick=()=>{if($('role-rows').children.length<512)addDraftRow()}
+$('cancel-profile').onclick=closeDraft
+$('save-profile').onclick=()=>{try{
+  if(!draft)return
+  const id=$('profile-id').value.trim(),name=$('profile-name').value.trim()
+  if(!name)throw Error('Display name required.')
+  if(id===builtinId||(!draft.editing&&library.some(p=>p.id===id)))throw Error('Profile ID already exists.')
+  const entries=Array.from($('role-rows').children).map(row=>Array.from(row.querySelectorAll('input')).map(input=>input.value.trim()))
+  const p=editRoles({...draft.p,id,display_name:name},entries,$('profile-clips').value.split(',').map(x=>x.trim()).filter(Boolean))
+  const next=draft.editing?library.map(old=>old.id===draft.p.id?p:old):[...library,p]
+  persist(next);closeDraft();choose(p.id);message('Custom profile saved locally.')
+}catch(e){message(String(e))}}
+$('remove-profile').onclick=()=>{const p=selectedProfile();if(p.id===builtinId||!window.confirm('Remove '+p.display_name+' from this browser library?'))return;try{persist(library.filter(x=>x.id!==p.id));choose(builtinId);message('Custom profile removed. Source model unchanged.')}catch(e){message(String(e))}}
+$('export-profile').onclick=()=>{const p=selectedProfile(),url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=p.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+profiles();if(saved.warning)message(saved.warning)
+let last=performance.now(),lastJoint=0
 function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;if(playing&&action&&mixer){mixer.update(dt*Number($('speed').value));time.value=String(action.time);$('clock').textContent=action.time.toFixed(2)+' s'}if(selected!==null&&marker.visible)actual.get(selected)?.getWorldPosition(marker.position);if(now-lastJoint>150&&selected!==null){joint();lastJoint=now}orbit?.update();renderer?.render(scene,camera)}
 requestAnimationFrame(tick)
