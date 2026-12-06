@@ -72,7 +72,7 @@ def main():
     node=shutil.which("node");npm=shutil.which("npm")
     require(node and npm,"RS_NODE_REQUIRED: Node.js 24 with npm must be available on runner PATH; no system install attempted")
     nv=subprocess.check_output([node,"--version"],text=True,timeout=15).strip()
-    require(re.fullmatch(r"v24\.\d+\.\d+",nv),"RS_NODE_REQUIRED: expected Node.js 24.x, found "+nv)
+    require(nv=="v"+PIN["node"],"RS_NODE_REQUIRED: expected exact upstream Node.js "+PIN["node"]+", found "+nv)
     # npm version query in a sanitized environment as well.
     path=os.pathsep.join(dict.fromkeys([str(Path(node).parent),str(Path(npm).parent),"/usr/bin","/bin"]))
     root=cache/"rig-studio-build";gens=root/"generations";gens.mkdir(parents=True,exist_ok=True)
