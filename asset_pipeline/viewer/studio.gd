@@ -2,6 +2,10 @@ extends Control
 
 const Concepts = preload("res://concepts.gd")
 const P8Batch = preload("res://p8_batch.gd")
+const P11Catalog = preload("res://p11_catalog.gd")
+var p11_mode := true
+var p11_rows: Array = []
+var p11_status := "No validated P11 assets installed"
 var p8_start := -1
 var p8_rows: Array = []
 var active_p8 := false
@@ -141,6 +145,7 @@ var busy := false
 
 func _ready() -> void:
 	Engine.max_fps = 60
+	p11_mode = not ("--legacy-catalog" in OS.get_cmdline_user_args() or "--studio-smoke" in OS.get_cmdline_user_args())
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MODEL_DIR))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR))
 	var theme_local := Theme.new()
@@ -161,12 +166,13 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.32")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.40")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
 	_button(header,"Export report",_export_report)
-	_button(header,"Performance lab",func(): get_tree().change_scene_to_file("res://Performance.tscn"))
+	var performance := _button(header,"Performance lab",func(): get_tree().change_scene_to_file("res://Performance.tscn"))
+	performance.visible = not p11_mode
 	_button(header,"Quit",func(): get_tree().quit())
 	var main := HBoxContainer.new()
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -180,27 +186,30 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_scroll.add_child(left)
-	_label(left,"CATALOG")
+	_label(left,"P11 / NEW ART" if p11_mode else "ARCHIVE / LEGACY CATALOG")
 	source = _option(left,"Source",["Built-in concepts"])
 	_button(left,"Refresh models",_refresh_files)
 	var batch_nav := HBoxContainer.new()
 	left.add_child(batch_nav)
 	p8_previous = _button(batch_nav,"Batch previous",func(): _step_p8(-1))
 	p8_next = _button(batch_nav,"Batch next",func(): _step_p8(1))
+	var legacy_controls := VBoxContainer.new()
+	left.add_child(legacy_controls)
+	legacy_controls.visible = not p11_mode
 	search_box = LineEdit.new()
 	search_box.placeholder_text = "Filter asset families"
-	left.add_child(search_box)
-	family = _option(left,"Asset family",Concepts.FAMILIES)
+	legacy_controls.add_child(search_box)
+	family = _option(legacy_controls,"Asset family",Concepts.FAMILIES)
 	for i in range(Concepts.FAMILIES.size()):
 		family_ids.append(i)
 	search_box.text_changed.connect(_filter_families)
-	style = _option(left,"Style A / primary",Concepts.STYLES)
-	technology = _option(left,"Technology vocabulary",Concepts.TECH)
-	lod = _option(left,"Geometry detail",["LOD 0 · full","LOD 1 · reduced","LOD 2 · simplified"])
-	comparison = _check(left,"Compare variants",false)
-	compare_previous = _check(left,"Compare with original V1",false)
-	compare_style = _option(left,"Style B / comparison",Concepts.STYLES,1)
-	stress = _option(left,"Visual stress scene",["Single model","25 concepts","100 concepts"])
+	style = _option(legacy_controls,"Style A / primary",Concepts.STYLES)
+	technology = _option(legacy_controls,"Technology vocabulary",Concepts.TECH)
+	lod = _option(legacy_controls,"Geometry detail",["LOD 0 · full","LOD 1 · reduced","LOD 2 · simplified"])
+	comparison = _check(legacy_controls,"Compare variants",false)
+	compare_previous = _check(legacy_controls,"Compare with original V1",false)
+	compare_style = _option(legacy_controls,"Style B / comparison",Concepts.STYLES,1)
+	stress = _option(legacy_controls,"Visual stress scene",["Single model","25 concepts","100 concepts"])
 	var center := HBoxContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -239,7 +248,10 @@ func _ready() -> void:
 	right.add_child(rotate_row)
 	_button(rotate_row,"Rotate L",func(): _rotate(-15.0))
 	_button(rotate_row,"Rotate R",func(): _rotate(15.0))
-	action = _option(right,"Action",["Idle"])
+	var legacy_action := VBoxContainer.new()
+	right.add_child(legacy_action)
+	legacy_action.visible = not p11_mode
+	action = _option(legacy_action,"Action",["Idle"])
 	var action_row := HBoxContainer.new()
 	right.add_child(action_row)
 	_button(action_row,"Replay",_replay_action)
@@ -273,8 +285,13 @@ func _ready() -> void:
 	speed.item_selected.connect(func(_index): _apply_clips())
 	clip.item_selected.connect(func(_index): _apply_clips())
 	_refresh_files()
-	family.grab_focus()
-	if "--studio-smoke" in OS.get_cmdline_user_args():
+	if p11_mode:
+		source.grab_focus()
+	else:
+		family.grab_focus()
+	if "--studio-p11-smoke" in OS.get_cmdline_user_args():
+		call_deferred("_p11_smoke")
+	elif "--studio-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke")
 
 func _label(parent: Node, value: String) -> Label:
@@ -358,8 +375,21 @@ func _make_view(parent: Node) -> Dictionary:
 func _refresh_files() -> void:
 	var selected := "" if source.selected <= 0 else source.get_item_text(source.selected)
 	source.clear()
-	source.add_item("Built-in diagnostics")
 	local_paths.clear()
+	if p11_mode:
+		source.add_item("No model selected")
+		p11_rows = P11Catalog.load_batch()
+		p11_status = "P11 candidate assets: %d (review only)" % p11_rows.size() if not p11_rows.is_empty() else "No validated P11 assets installed"
+		for row in p11_rows:
+			local_paths.append(row["path"])
+			source.add_item(row["title"])
+		source.select(1 if not p11_rows.is_empty() else 0)
+		for i in range(1,source.item_count):
+			if source.get_item_text(i)==selected:
+				source.select(i)
+		_rebuild()
+		return
+	source.add_item("Built-in diagnostics")
 	catalog_count = 0
 	catalog_status = "Legacy concepts retired"
 	_read_reference_catalog()
@@ -440,6 +470,12 @@ func _p10_previous_index() -> int:
 	return -1
 
 func _step_p8(direction: int) -> void:
+	if p11_mode:
+		if not p11_rows.is_empty():
+			var offset := source.selected-1
+			source.select(1+(posmod(offset+direction,p11_rows.size()) if offset>=0 else (0 if direction>0 else p11_rows.size()-1)))
+			_rebuild()
+		return
 	var use_p10 := active_p10 or (not active_p8 and p10_start>0)
 	var start := p10_start if use_p10 else p8_start
 	var rows: Array = p10_rows if use_p10 else p8_rows
@@ -1726,6 +1762,10 @@ func _rebuild() -> void:
 	if rebuilding:
 		return
 	rebuilding = true
+	if p11_mode:
+		_rebuild_p11()
+		rebuilding = false
+		return
 	imported = source.selected > 0
 	var now_p8 := p8_start>0 and source.selected>=p8_start and source.selected<p8_start+p8_rows.size()
 	var p8_pair := now_p8 and source.selected<p8_start+2
@@ -1876,11 +1916,92 @@ func _rebuild() -> void:
 	clip.disabled = active_extraction or not imported or clip.item_count <= 1
 	_update_actions()
 	_apply_clips()
-	if active_p8 or active_p10:
+	if p11_mode or active_p8 or active_p10:
 		_fit_model()
 	_update_cameras()
 	_update_info()
 	rebuilding = false
+
+func _rebuild_p11() -> void:
+	imported = source.selected > 0 and source.selected <= p11_rows.size()
+	error_text = ""
+	time = 0.0
+	pane_b.hide()
+	view_b.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_clear(view_a)
+	_clear(view_b)
+	p8_previous.disabled = p11_rows.size()<2
+	p8_next.disabled = p11_rows.size()<2
+	clip.clear()
+	clip.add_item("None / rest pose")
+	caption_a.text = "No P11 model selected"
+	if imported:
+		var row: Dictionary = p11_rows[source.selected-1]
+		var model := _load_glb(row["path"])
+		if model != null:
+			view_a.root.add_child(model)
+			_collect(view_a,model)
+			caption_a.text = row["title"]
+			var names: Array[String] = []
+			for player in view_a.players:
+				for anim in player.get_animation_list():
+					if anim!="RESET" and not names.has(anim):
+						names.append(anim)
+			names.sort()
+			var expected: Array = row["clips"].duplicate()
+			expected.sort()
+			if names!=expected:
+				error_text = "Imported clip roster differs from validated catalog."
+				_clear(view_a)
+			else:
+				for anim in names:
+					clip.add_item(anim)
+				if not names.is_empty():
+					clip.select(names.find("Idle")+1 if names.has("Idle") else 1)
+	clip.disabled = clip.item_count<=1
+	animation_hint.text = "Authored clips • candidate review only" if imported else "Waiting for validated P11 asset intake. Legacy models are hidden."
+	_apply_clips()
+	_fit_model()
+	_update_cameras()
+	_update_info()
+
+func _p11_smoke() -> void:
+	var expect := OS.get_environment("P11_EXPECT_COUNT").to_int()
+	if not p11_mode or source.item_count!=expect+1 or p11_rows.size()!=expect or not p8_rows.is_empty() or not p10_rows.is_empty() or p8_start!=-1 or p10_start!=-1:
+		push_error("P11 default catalog isolation failed")
+		get_tree().quit(1)
+		return
+	if expect==0:
+		if view_a.stats.meshes!=0 or imported or not clip.disabled or pane_b.visible:
+			push_error("P11 empty state shows legacy assets")
+			get_tree().quit(1)
+			return
+	else:
+		for i in range(1,source.item_count):
+			source.select(i)
+			_rebuild()
+			if view_a.stats.meshes<1 or not error_text.is_empty() or pane_b.visible:
+				push_error("P11 asset preview failed")
+				get_tree().quit(1)
+				return
+			for j in range(1,clip.item_count):
+				clip.select(j)
+				_apply_clips()
+				for player in view_a.players:
+					if player.has_animation(clip.get_item_text(j)) and player.current_animation!=clip.get_item_text(j):
+						push_error("P11 clip selection failed")
+						get_tree().quit(1)
+						return
+				_replay_action()
+				_toggle_pause()
+				_toggle_pause()
+		_refresh_files()
+		if not imported or view_a.stats.meshes<1:
+			push_error("P11 refresh failed")
+			get_tree().quit(1)
+			return
+	print("STUDIO_P11_OK count=",expect," legacy_hidden=true")
+	get_tree().quit(0)
 
 func _build_concepts(view: Dictionary, candidate: int) -> void:
 	var maker := Concepts.new()
@@ -1945,12 +2066,12 @@ func _update_cameras() -> void:
 	for view in [view_a,view_b]:
 		var camera: Camera3D = view.camera
 		var target := Vector3(0,0.65 if active_mixed else (0.13 if active_projectile else 0.23 if active_collectible else 0.30 if active_biome else 0.40 if active_infrastructure else 1.25 if active_civilization_hq else 0.64 if active_civilization else 0.72 if active_boss else 0.43 if active_ground_enemy or active_air_enemy else 0.25 if active_deposit else 0.4 if active_environment else (0.46 if active_extraction else (0.64 if active_reference or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_tower_expansion else 1.1))),0)
-		if (active_p8 or active_p10) and view.stats.bounds != null:
+		if (p11_mode or active_p8 or active_p10) and view.stats.bounds != null:
 			var bounds: AABB = view.stats.bounds
 			target = bounds.get_center()
 		var pitch := deg_to_rad(elevation)
 		var azimuth := deg_to_rad(yaw)
-		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if active_p10 or active_p8 or active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 1.0))*65.0
+		camera.position = target + Vector3(sin(azimuth)*cos(pitch),sin(pitch),cos(azimuth)*cos(pitch)*(-1.0 if p11_mode or active_p10 or active_p8 or active_reference or active_extraction or active_landmark or active_environment or active_mixed or active_evolution or active_civic or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_boss or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 1.0))*65.0
 		camera.look_at(target,Vector3.UP)
 		camera.current = true
 		camera.size = size
@@ -1964,7 +2085,7 @@ func _update_cameras() -> void:
 		view.floor.position.y = -0.075 if active_mixed or active_environment else -0.06
 
 func _set_zoom(value: float) -> void:
-	zoom = clampf(value,2.0,24.0)
+	zoom = clampf(value,0.25 if p11_mode else 2.0,24.0)
 	_update_cameras()
 
 func _reset_camera() -> void:
@@ -1972,7 +2093,7 @@ func _reset_camera() -> void:
 	elevation = 60.0
 	camera_angle.select(1)
 	orbit.set_pressed_no_signal(false)
-	if active_p8 or active_p10:
+	if p11_mode or active_p8 or active_p10:
 		_fit_model()
 		return
 	_set_zoom(10.5 if active_mixed else (4.6 if active_landmark or active_civic or active_boss or active_civilization_hq else (2.4 if active_reference or active_extraction or active_environment or active_evolution or active_combat or active_playtest or active_settlement_expansion or active_deposit or active_tower_expansion or active_ground_enemy or active_air_enemy or active_civilization or active_infrastructure or active_biome or active_collectible or active_projectile else 6.5)))
@@ -1997,7 +2118,7 @@ func _fit_model() -> void:
 	if view_a.stats.bounds != null:
 		var bounds: AABB = view_a.stats.bounds
 		var scale := maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
-		if (active_p8 or active_p10) and pane_b.visible and view_b.stats.bounds != null:
+		if (p11_mode or active_p8 or active_p10) and pane_b.visible and view_b.stats.bounds != null:
 			var other: AABB = view_b.stats.bounds
 			scale = maxf(scale,maxf(other.size.x,maxf(other.size.y,other.size.z)))
 		if not imported and stress.selected > 0:
@@ -2075,7 +2196,7 @@ func _add_effect(view: Dictionary, actor: Node3D) -> void:
 	view.effects.append(marker)
 
 func _pose_concepts() -> void:
-	if imported or action == null or action.selected < 0:
+	if p11_mode or imported or action == null or action.selected < 0:
 		return
 	var mode := action.get_item_text(action.selected)
 	var phase := fposmod(time,1.6)/1.6
@@ -2179,6 +2300,9 @@ func _update_info() -> void:
 	if pane_b.visible:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
+	if p11_mode:
+		status.text = error_text if not error_text.is_empty() else p11_status+"  |  No live game integration"
+		return
 	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status + "  |  " + evolution_status + "  |  " + civic_status + "  |  " + combat_status + "  |  " + playtest_status + "  |  " + p8_status + "  |  " + p10_status)
 
 func _export_report() -> void:

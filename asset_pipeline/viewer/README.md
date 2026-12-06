@@ -93,3 +93,6 @@ After the P10 Studio validation passes, the existing launcher updates the viewer
 
 ## v0.32 — full P10 settlement and combat batch
 After native validation succeeds, reopen the existing launcher to access all 38 revised P10 models plus all 38 P8 originals. Source contains settlement HQ/management, extraction, processing, storage and power candidates alongside combat/environment/units. Batch previous/next cycles the full selected revision; Compare variants matches P10 to P8 by stable ID (starter A/B and optional prior comparison unchanged). The entire P10 batch requires all seven exact immutable catalogs; P8 and other catalog views remain available if the new batch is invalid. No individual game launches or approval prompts required. Actual visual quality and FPS remain unverified.
+
+## v0.40 — P11 only by default
+Normal launch displays validated P11 entries; older models and diagnostics hidden, not deleted. Explicit archive mode: `bash asset_pipeline/viewer/run.sh archive`. Imported clip selector, replay, pause and speed. Empty catalog shows no placeholder; refresh after intake. Native validation pending.

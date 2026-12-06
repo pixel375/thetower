@@ -728,3 +728,9 @@ Owner confirmed Meshy Image to 3D access. Three isolated concept references gene
 
 ## P11.04a verified completion and local Codex handoff
 Run 47594874026 succeeded, job 145909401739. Exact static generation 7949bb6deec423f486ce09c830c775b229f2a876584463505cf6a52626302166; original 254878 triangles, optimized 3000/6000/12000 triangles exactly; all three native Godot geometry/material imports passed; no reported errors. Source bounds about .504 x .720 x .539m in Blender Z-up; 3K minimum Z -.00251m, 6K .000276m, 12K -.000033m; rest pose only. Embedded PBR maps retained; actual appearance, UV artifacts, articulation and frame rates unverified. Owner confirms source in Downloads and local Codex running. Next P11.04b local task documented in asset_pipeline/p11_scout/CODEX_TASK.md; owner pastes task to local Codex, work isolated outside Git, no push or gameplay changes. No requirement to install any other tool or generate more assets yet. Provider rights remain unverified for release.
+
+## P11.04b report and P11.05a Studio reset
+Owner supplied Codex report: 6000 triangle Scout, four articulated legs, 30fps Idle 2s / Move 1.07s, three PBR maps reportedly byte-identical, local sampled deformation within bounds and no ground penetration, scaled 97%, raised blue visor treated as forward. Hinge distortion and foot slip at speed remain unverified. DNS blocked fresh fetch; used cached fc0683c. Actual files need independent runner intake. Default Studio v0.40 reads only validated P11 manifest, no legacy scans or fallback primitives. Archive mode explicit; old models retained. Imported clip playback, pause/replay/speed and camera. Provisional reusable rig profiles in asset_pipeline/p11_rigs; actual armature/action library follows visual Scout review. No game changes or purchase.
+
+- [ ] P11.05a P11-only Studio and animated Scout intake validation.
+- [ ] P11.05b Scout visual/gait review and actual reusable armature/action template.

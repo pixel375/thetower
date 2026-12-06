@@ -30,6 +30,7 @@ fi
 case "$mode" in
   run) exec "$bin" --path "$here" --fullscreen ;;
   window) exec "$bin" --path "$here" ;;
+  archive) exec "$bin" --path "$here" -- --legacy-catalog ;;
   smoke) exec "$bin" --headless --path "$here" -- --studio-smoke ;;
-  *) echo "Usage: bash run.sh [run|window|update|smoke]"; exit 2 ;;
+  *) echo "Usage: bash run.sh [run|window|update|smoke|archive]"; exit 2 ;;
 esac

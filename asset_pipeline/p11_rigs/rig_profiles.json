@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "status": "provisional reusable specifications, not finished Blender rigs",
+  "coordinate_system": {
+    "authoring": "Blender Z up",
+    "runtime": "Godot Y up, forward -Z",
+    "fps": 30,
+    "root_motion": false
+  },
+  "profiles": {
+    "quadruped": {
+      "sockets": [
+        "selection_anchor",
+        "effect_anchor",
+        "motion_pivot"
+      ],
+      "bones": [
+        "body",
+        "hip_FL",
+        "knee_FL",
+        "foot_FL",
+        "hip_FR",
+        "knee_FR",
+        "foot_FR",
+        "hip_RL",
+        "knee_RL",
+        "foot_RL",
+        "hip_RR",
+        "knee_RR",
+        "foot_RR"
+      ],
+      "clips": {
+        "Idle": {
+          "loop": true,
+          "frames": 60
+        },
+        "Move": {
+          "loop": true,
+          "frames": 32
+        }
+      },
+      "gait": {
+        "type": "alternating diagonal trot",
+        "phase_offsets": {
+          "FL": 0,
+          "RR": 0,
+          "FR": 0.5,
+          "RL": 0.5
+        },
+        "stance_fraction": 0.6,
+        "foot_path": "stance: translate backward at world movement speed; swing: lift and return; solve IK on actual pivots"
+      },
+      "scout_bounds": {
+        "xz_abs": 0.364,
+        "y_min": -0.003,
+        "y_max": 0.724
+      }
+    },
+    "tower": {
+      "sockets": [
+        "selection_anchor",
+        "aim_pivot",
+        "recoil_slide",
+        "muzzle_01"
+      ],
+      "clips": {
+        "Idle": {
+          "loop": true
+        },
+        "Attack": {
+          "loop": false
+        }
+      },
+      "constraints": "Fixed base; aim yaw runtime-controlled, weapon rotates; recoil only on moving assembly."
+    },
+    "commander": {
+      "sockets": [
+        "selection_anchor",
+        "aim_pivot",
+        "recoil_slide",
+        "muzzle_01"
+      ],
+      "clips": {
+        "Idle": {
+          "loop": true
+        },
+        "Attack": {
+          "loop": false
+        }
+      },
+      "constraints": "Fixed support/base where applicable; aim on weapon only."
+    },
+    "ground_mobile": {
+      "sockets": [
+        "selection_anchor",
+        "motion_pivot",
+        "effect_anchor"
+      ],
+      "clips": {
+        "Idle": {
+          "loop": true
+        },
+        "Move": {
+          "loop": true
+        }
+      },
+      "constraints": "Separate biped/wheeled/tracked retarget maps."
+    },
+    "flying": {
+      "sockets": [
+        "selection_anchor",
+        "motion_pivot",
+        "effect_anchor"
+      ],
+      "clips": {
+        "Idle": {
+          "loop": true
+        },
+        "Move": {
+          "loop": true
+        }
+      },
+      "constraints": "Articulate wings/rotors; no root drift; clearance from ground."
+    },
+    "industry": {
+      "clips": {
+        "Idle": {
+          "loop": true
+        },
+        "Work": {
+          "loop": true
+        },
+        "Blocked": {
+          "loop": true
+        }
+      },
+      "constraints": "Stationary chassis, real hinges/shafts."
+    },
+    "landmark": {
+      "clips": {
+        "Idle": {
+          "loop": true
+        }
+      },
+      "constraints": "Stationary structure, optional flag/beacon motion."
+    },
+    "static_prop": {
+      "clips": {},
+      "constraints": "No fabricated animation."
+    }
+  },
+  "acceptance": [
+    "Actual source topology, local joint axes and bind transforms; model-specific mapping.",
+    "Rigid mechanical parts or near-rigid weights with narrow blends at real joints.",
+    "Sample deformed geometry, ground contact, loop seams, texture fidelity, foot sliding at gameplay speed.",
+    "Retain editable source, mapping, export, renders and provenance."
+  ]
+}
