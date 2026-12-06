@@ -10,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+from native_library import godot_version, validate as validate_native
 
 HERE=Path(__file__).resolve().parent
 CONTRACTS=HERE.parent/"workspace/rig_contracts.json"
@@ -104,6 +105,9 @@ def main():
     contracts=json.loads(CONTRACTS.read_text());families=contracts["families"]
     require(len(families)==10 and len({f["id"] for f in families})==10,"Expected ten families")
     fp={"schema":1,"blender":version,"contracts_sha256":digest(CONTRACTS),"generator_sha256":digest(HERE/"generate.py"),"validator_sha256":digest(Path(__file__)),"scale":1,"animated":a.animated,"recipes_sha256":digest(HERE/"animation_recipes.py") if a.animated else None}
+    if a.animated:
+        godot,version_godot=godot_version()
+        fp.update({"godot":version_godot,"native_wrapper_sha256":digest(HERE/"native_library.py"),"native_probe_sha256":digest(HERE/"native_library_probe.gd")})
     key=hashlib.sha256(canonical(fp).encode()).hexdigest()
     root=a.cache.resolve()/("rig-animation-library" if a.animated else "rig-template-library");gens=root/"generations";gens.mkdir(parents=True,exist_ok=True);dest=gens/key
     with (root/"build.lock").open("a") as lock:
@@ -121,11 +125,16 @@ def main():
                     name=f["id"];blend=out/(name+".blend")
                     require(blend.stat().st_size>1024,"Missing Blender source")
                     reports[name]=verify_glb(out/(name+".glb"),f,a.animated)
-                manifest={"schema":1,"generation":key,"revision":a.revision,"fingerprint":fp,"prototype_only":True,"draft_clips_present":a.animated,"animation_ready":False,"game_approved":False,"reports":reports,"files":inventory(out)}
+                native_reports=validate_native(godot,out,families,work) if a.animated else None
+                manifest={"schema":1,"generation":key,"revision":a.revision,"fingerprint":fp,"prototype_only":True,"draft_clips_present":a.animated,"animation_ready":False,"game_approved":False,"reports":reports,"native_reports":native_reports,"files":inventory(out)}
                 (out/"manifest.json").write_text(canonical(manifest));os.rename(out,dest)
         manifest=json.loads((dest/"manifest.json").read_text())
         require(manifest["generation"]==key and manifest["fingerprint"]==fp and manifest["files"]==inventory(dest),"Template generation integrity")
         for f in families:require(verify_glb(dest/(f["id"]+".glb"),f,a.animated)==manifest["reports"][f["id"]],"Template report drift")
+        if a.animated:
+            require(set(manifest["native_reports"])=={f["id"] for f in families},"Missing native family reports")
+            for f in families:
+                require(set(manifest["native_reports"][f["id"]]["clips"])==set(f["required_clips"]),"Missing native clip reports")
         fd,tmp=tempfile.mkstemp(prefix=".current-",dir=root)
         with os.fdopen(fd,"w") as file:file.write(canonical({"schema":1,"generation":key,"manifest_sha256":digest(dest/"manifest.json")}))
         os.replace(tmp,root/"current.json")
