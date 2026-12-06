@@ -1,0 +1,39 @@
+name: Create local Tower asset folders
+on:
+  push:
+    branches: [local/setup-asset-folders]
+    paths:
+      - '.github/workflows/local-asset-folders.yml'
+permissions: {}
+jobs:
+  folders:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/local/setup-asset-folders'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 2
+    steps:
+      - name: Create requested folders without touching existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -un)" = deck
+          test "$HOME" = /home/deck
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path.home() / "Downloads" / "The Tower Assets"
+          groups = {
+              "Settlement": ["Headquarters", "Resource Extraction", "Resource Processing", "Manufacturing", "Storage", "Energy", "Research", "Decorations"],
+              "Expeditions": ["Towers", "Enemies", "Commanders", "Environment", "Projectiles"],
+              "Shared": ["Resources", "Items", "Icons", "Effects"],
+          }
+          paths = [root.parent, root]
+          for group, names in groups.items():
+              paths.append(root / group)
+              paths.extend(root / group / name for name in names)
+          for p in paths:
+              if p.is_symlink() or (p.exists() and not p.is_dir()):
+                  raise RuntimeError("Refusing to modify non-directory or symlink: " + str(p))
+          for p in paths:
+              p.mkdir(exist_ok=True)
+          assert all(p.is_dir() and not p.is_symlink() for p in paths)
+          print("TOWER_ASSET_FOLDERS_OK", root, "category_folders=3 subfolders=17")
+          PY
