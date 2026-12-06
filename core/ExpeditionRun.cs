@@ -49,6 +49,8 @@ public sealed partial class ExpeditionRun
     private bool finalBossDefeated;
     private long nextEnemyId = 1;
     private SimulationTicks clock = new(TicksPerSecond);
+    // Presentation only: exact accumulator remainder, not saved gameplay state.
+    public double RenderTickFraction => clock.FractionalUnits/(double)TimeSpan.TicksPerSecond;
     private readonly List<ExpeditionEnemy> active = new();
     public IReadOnlyList<ExpeditionEnemy> ActiveEnemies => active.AsReadOnly();
 
@@ -237,7 +239,7 @@ public sealed partial class ExpeditionRun
         if(!IsTerminal) Speed = speed;
     }
 
-    public long AdvanceHost(TimeSpan elapsed,Func<bool>? checkpointBoundary=null)
+    public long AdvanceHost(TimeSpan elapsed,Func<bool>? checkpointBoundary=null,Action? beforeTick=null)
     {
         if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
         if (Phase != ExpeditionPhase.Active || Speed == 0) return 0;
@@ -248,6 +250,8 @@ public sealed partial class ExpeditionRun
         while (executed < budget && Phase == ExpeditionPhase.Active)
         {
             int before=CompletedEncounters;
+            // Optional read-only presentation observer, before each actual tick.
+            beforeTick?.Invoke();
             AdvanceTick();
             executed++;
             // The host can durably commit the exact transition before another

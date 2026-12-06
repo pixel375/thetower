@@ -2298,7 +2298,19 @@ public partial class Main : Control
                 return;
             }
             battlefield.SetSpeed(4);
-            if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 4 ||
+            int authoritativeDistance=battlefield.Run.ActiveEnemies[0].Distance;
+            // Half of a simulation tick at 4x: position must move while combat
+            // distance remains identical. Pause freezes the fractional pose.
+            if(battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(12.5))!=0 ||
+                battlefield.Run.ActiveEnemies[0].Distance!=authoritativeDistance ||
+                Math.Abs(battlefield.EnemyPosition(visualId).DistanceTo(initialPosition)-authoritativeDistance/2000f)>.001f)
+            {GD.PushError("Enemy render interpolation between ticks failed.");GetTree().Quit(1);return;}
+            Vector3 halfway=battlefield.EnemyPosition(visualId);
+            battlefield.SetSpeed(0);
+            if(battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100))!=0 || battlefield.EnemyPosition(visualId)!=halfway)
+            {GD.PushError("Enemy render interpolation pause failed.");GetTree().Quit(1);return;}
+            battlefield.SetSpeed(4);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(87.5)) != 4 ||
                 battlefield.EnemyPosition(visualId) == initialPosition ||
                 session.Fingerprint() != beforePreview)
             {
@@ -2306,6 +2318,18 @@ public partial class Main : Control
                 GetTree().Quit(1);
                 return;
             }
+            // Exercise actual render route sampling at and around a corner,
+            // and diagonal direct flight at fractional distance.
+            var cornerBefore=ExpeditionView.RenderRoutePose(BattlefieldRoute.Starter,EnemyMovement.Ground,7999.5);
+            var cornerAfter=ExpeditionView.RenderRoutePose(BattlefieldRoute.Starter,EnemyMovement.Ground,8000.5);
+            var air=ExpeditionView.RenderRoutePose(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying,
+                BattlefieldGeometry.TravelLength(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying)*.5);
+            if(cornerBefore.Position.DistanceTo(new Vector3(7.9995f,0,3))>.0001f ||
+                cornerAfter.Position.DistanceTo(new Vector3(8,0,3.0005f))>.0001f ||
+                cornerBefore.Heading.Dot(Vector3.Right)<.999f || cornerAfter.Heading.Dot(Vector3.Back)<.999f ||
+                air.Position.DistanceTo(new Vector3(12,2.5f,5))>.0001f)
+            {GD.PushError("Enemy path interpolation corner or direct flight failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ENEMY_RENDER_INTERPOLATION_OK");
             battlefield.SetSpeed(0);
             if (battlefield.PlaceTower(new BattlefieldPoint(3200,6000)) != TowerPlacementResult.Allowed ||
                 battlefield.RenderedTowers != 1 || battlefield.CoinText != "Coins 90" ||

@@ -134,6 +134,7 @@ public partial class ExpeditionView : Control
     private BattlefieldPoint? cursorPoint;
     private readonly Dictionary<long, Node3D> towerNodes = new();
     private readonly Dictionary<long,P0Visual> towerArt=new(),enemyArt=new();
+    private readonly Dictionary<long,int> previousEnemyDistances=new();
     private readonly Dictionary<long,Label3D> towerStars=new();
     public int TowerStarCount(long id)=>towerStars.TryGetValue(id,out var label)&&label.Visible?label.Text.Length:0;
     public bool VerifyTowerAim(long id)=>towerArt.TryGetValue(id,out var art)&&art.VerifyStationaryAim();
@@ -494,6 +495,7 @@ public partial class ExpeditionView : Control
         UpdateCameraFraming();
         BuildResultsOverlay();
         SyncEnemies();
+        RenderEnemyPositions();
         auto.SetPressedNoSignal(Run.Auto);
         if(Run.Speed!=0) resumeSpeed=Run.Speed;
         RefreshHud();
@@ -787,10 +789,13 @@ public partial class ExpeditionView : Control
 
     public long AdvancePreview(TimeSpan elapsed)
     {
-        long ticks = Run.AdvanceHost(elapsed,CheckpointBoundary);
+        long ticks = Run.AdvanceHost(elapsed,CheckpointBoundary,CaptureEnemyPositions);
+        if (ticks != 0) SyncEnemies();
+        // Recompute even on frames without a simulation tick. The last two
+        // actual distances are interpolated; never extrapolate future combat.
+        RenderEnemyPositions();
         if (ticks != 0)
         {
-            SyncEnemies();
             ShowShots();
             ShowDamageNumbers();
             ProgressChanged?.Invoke();
@@ -1150,6 +1155,51 @@ public partial class ExpeditionView : Control
     };
     private static Vector3 ToWorld(BattlefieldPoint point)=>new(point.X/1000f,0,point.Z/1000f);
 
+    private void CaptureEnemyPositions()
+    {
+        // Called before EACH executed tick, so even a multi-tick frame retains
+        // the exact preceding state, including slows and newly spawned enemies.
+        capturedEnemyTick=true;
+        previousEnemyDistances.Clear();
+        foreach(var enemy in Run.ActiveEnemies)
+            previousEnemyDistances[enemy.Id]=enemy.Distance;
+    }
+
+    internal static (Vector3 Position,Vector3 Heading) RenderRoutePose(BattlefieldRoute route,EnemyMovement movement,double distance)
+    {
+        int length=BattlefieldGeometry.TravelLength(route,movement);
+        distance=Math.Clamp(distance,0,length);
+        if(movement==EnemyMovement.AdvancedFlying)
+        {
+            Vector3 start=ToWorld(route.Points[0]),end=ToWorld(route.Points[^1]);
+            return (start.Lerp(end,length>0?(float)(distance/length):1f)+Vector3.Up*2.5f,end-start);
+        }
+        // Interpolate path DISTANCE, not endpoints of a tick that can straddle
+        // a 90-degree turn. A one-mm interval never cuts an orthogonal corner.
+        int floor=(int)Math.Floor(distance),ceil=Math.Min(length,floor+1);
+        Vector3 a=ToWorld(route.PositionAt(floor)),b=ToWorld(route.PositionAt(ceil));
+        Vector3 heading=ceil>floor?b-a:a-ToWorld(route.PositionAt(Math.Max(0,floor-1)));
+        // Aim expects a meaningful vector, not a potentially rounded 1mm delta.
+        return (a.Lerp(b,(float)(distance-floor))+(movement==EnemyMovement.Ground?Vector3.Zero:Vector3.Up*2.5f),heading.Normalized());
+    }
+
+    private bool capturedEnemyTick;
+    private void RenderEnemyPositions()
+    {
+        double fraction=Math.Clamp(Run.RenderTickFraction,0,1);
+        foreach(var enemy in Run.ActiveEnemies)
+        {
+            if(!enemies.TryGetValue(enemy.Id,out var visual))continue;
+            // Restored enemies are initially placed exactly at their saved
+            // distance. Spawned enemies begin at zero on the preceding tick.
+            int prior=previousEnemyDistances.TryGetValue(enemy.Id,out int previous)?previous:capturedEnemyTick?0:enemy.Distance;
+            double distance=prior+(enemy.Distance-prior)*fraction;
+            var pose=RenderRoutePose(Run.Plan.Route,Run.Plan.Enemies[enemy.TypeId].Movement,distance);
+            visual.Root.Position=pose.Position;
+            if(enemyArt.TryGetValue(enemy.Id,out var model))model.Aim(pose.Heading);
+        }
+    }
+
     private void SyncEnemies()
     {
         var live = new HashSet<long>(Run.ActiveEnemies.Select(e=>e.Id));
@@ -1196,14 +1246,6 @@ public partial class ExpeditionView : Control
                     Box(root,new(0,size*.5f+.06f,0),new(size+.12f,.2f,size+.12f),new Color("#7b858b"));
                 visual=(root,bar,shieldBar);
                 enemies.Add(enemy.Id,visual);
-            }
-            visual.Root.Position=ToWorld(BattlefieldGeometry.PositionAt(Run.Plan.Route,def.Movement,enemy.Distance)) +
-                new Vector3(0,def.Movement==EnemyMovement.Ground?0:2.5f,0);
-            if(enemyArt.TryGetValue(enemy.Id,out var enemyModel))
-            {
-                var ahead=ToWorld(BattlefieldGeometry.PositionAt(Run.Plan.Route,def.Movement,
-                    Math.Min(BattlefieldGeometry.TravelLength(Run.Plan.Route,def.Movement),enemy.Distance+def.MovementPerTick)));
-                enemyModel.Aim(ahead-new Vector3(visual.Root.Position.X,0,visual.Root.Position.Z));
             }
             visual.HealthBar.Scale=new Vector3((float)enemy.Health/def.Health,1,1);
             UpdateEffectMarker(enemy.Id,visual.Root,StatusKind.Burn,enemy.Effects.Burn.Active,-.30f,new Color("#f29843"));
