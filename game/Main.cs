@@ -2303,7 +2303,7 @@ public partial class Main : Control
             // distance remains identical. Pause freezes the fractional pose.
             if(battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(12.5))!=0 ||
                 battlefield.Run.ActiveEnemies[0].Distance!=authoritativeDistance ||
-                Math.Abs(battlefield.EnemyPosition(visualId).DistanceTo(initialPosition)-authoritativeDistance/2000f)>.001f)
+                System.Math.Abs(battlefield.EnemyPosition(visualId).DistanceTo(initialPosition)-authoritativeDistance/2000f)>.001f)
             {GD.PushError("Enemy render interpolation between ticks failed.");GetTree().Quit(1);return;}
             Vector3 halfway=battlefield.EnemyPosition(visualId);
             battlefield.SetSpeed(0);
