@@ -13,6 +13,34 @@ from gltf_rest_witness import rest_points,selftest
 HERE=Path(__file__).resolve().parent
 R2="537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851"
 GAIT="b25e75ef6819ea361a55312067320e7f988deaf1ec8da2d7f6f9e1be9b9bf4bb"
+# Reviewed, read-only gameplay snapshot, not dynamically inferred balance.
+GAMEPLAY={"revision":"cdd2ed9f23043656493311807151d07bc3b286e9","ticks_per_second":10,"world_units_per_distance_unit":0.001,"scout_movement_per_tick":{"starter":450,"level_two":350},"nominal_visual_width_and_height":0.72,"game_speed_multiplier":1,"forward_assumption":"-Z; semantic facing not visually verified","source_paths":["core/BattlefieldRoute.cs:164-166","core/ExpeditionCatalog.cs:94","core/ExpeditionRun.cs:12,399-405","game/ExpeditionView.cs:1147,1169-1174,1196-1202","game/P0Art.cs:176,273-274,526-527"]}
+def speed_diagnostic(report):
+    # Estimate uniform fit using the reconstructed rest AABB, not animated
+    # envelope. Imported runtime uses unskinned mesh AABB; same dimensions
+    # for the observed 180-degree yaw, but no actual game integration.
+    lo,hi=report["rest_bounds_m"]
+    size=[b-a for a,b in zip(lo,hi)]
+    require(all(v>0 for v in size),"Rest fit dimensions")
+    nominal=GAMEPLAY["nominal_visual_width_and_height"]
+    scale=min(nominal/max(size[0],size[2]),nominal/size[1])
+    feet=report["clips"]["Move"]["feet"]
+    cases={}
+    for name,step in GAMEPLAY["scout_movement_per_tick"].items():
+        speed=step*GAMEPLAY["ticks_per_second"]*GAMEPLAY["world_units_per_distance_unit"]
+        rows={}
+        for leg,foot in feet.items():
+            signed=foot["mean_signed_z_speed_mps"]
+            absolute=foot["mean_abs_z_speed_mps"]
+            require(signed is not None and absolute is not None and foot["ground_intervals"]>0,"Ground proxy has no intervals")
+            fitted=signed*scale
+            # Assuming heading -Z on a straight route, +Z local stance
+            # motion cancels forward world movement. Negative worsens slip.
+            residual=abs(speed-fitted)
+            rows[leg]={"fitted_mean_signed_stance_z_mps":fitted,"fitted_mean_abs_stance_z_mps":absolute*scale,"mean_net_z_residual_mps":residual,"mean_residual_fraction":residual/speed,"ground_proxy_seconds":foot["ground_proxy_seconds"],"direction_independent_min_residual_mps":max(0,speed-absolute*scale),"minimum_mean_residual_fraction":max(0,speed-absolute*scale)/speed}
+        cases[name]={"world_speed_mps":speed,"feet":rows}
+    return {"snapshot":GAMEPLAY,"estimated_uniform_fit":scale,"cases":cases,"scope":"Diagnostic straight-route mean net stance motion; not instantaneous slip, collision, visual facing, game-render interpolation or slowdown validation. Do not compensate by blindly retiming."}
+
 def require(ok,msg):
     if not ok:raise RuntimeError(msg)
 def digest(p):
@@ -54,7 +82,9 @@ def main():
                 require(r.returncode==0 and len(lines)==1 and "ERROR:" not in r.stderr,"Native deformation audit failed "+label)
                 report=json.loads(lines[0]);require(report["triangles"]==6000 and set(report["clips"])=={"Idle","Move"} and all(v["samples"]==129 for v in report["clips"].values()),"Report contract")
                 require(digest(path)==before,"Original bytes changed")
-                reports[label]={"sha256":before,"report":report}
+                diagnostic=speed_diagnostic(report)
+                print("P11_SCOUT_SPEED_DIAGNOSTIC",label,json.dumps(diagnostic,sort_keys=True),flush=True)
+                reports[label]={"sha256":before,"report":report,"speed_diagnostic":diagnostic}
             data={"schema":1,"revision":a.revision,"prototype_only":True,"runtime_approved":False,"visual_approval":False,"godot":version,"probe_sha256":digest(probe),"raw_witness_sha256":digest(HERE/"gltf_rest_witness.py"),"reports":reports,"scope":"CPU linear blend skin reconstruction cross-checked against raw GLB world-space rest skin point cloud, 129 samples per clip, rest ankle-dominant lowest 5mm vertex proxy, ground threshold 3mm, provisional bounds; not actual collision contact, visual or runtime-speed acceptance."}
             gen=key(data);data["generation"]=gen
             dest=gens/gen;batch=work/"publication";batch.mkdir();(batch/"manifest.json").write_text(canonical(data))

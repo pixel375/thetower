@@ -216,8 +216,9 @@ func _run() -> void:
 		var seam := 0.0
 		var ground_frames := 0
 		var feet := {}
+		var prior_feet := {}
 		for leg in LEGS:
-			feet[leg]={"sole_proxy_vertices":foot_vertices[leg].size(),"min_y_mm":INF,"max_y_mm":-INF,"near_ground_frames":0,"min_z_mm":INF,"max_z_mm":-INF}
+			feet[leg]={"sole_proxy_vertices":foot_vertices[leg].size(),"min_y_mm":INF,"max_y_mm":-INF,"near_ground_frames":0,"min_z_mm":INF,"max_z_mm":-INF,"ground_intervals":0,"ground_z_delta_m":0.0,"ground_abs_z_delta_m":0.0,"ground_xz_distance_m":0.0,"ground_first_rest_z_mm":0.0}
 		for frame in range(N):
 			player.seek(anim.length*float(frame)/float(N-1),true)
 			sk.force_update_all_bone_transforms()
@@ -250,13 +251,29 @@ func _run() -> void:
 				row["max_y_mm"]=maxf(row["max_y_mm"],y*1000.0)
 				row["min_z_mm"]=minf(row["min_z_mm"],center.z*1000.0)
 				row["max_z_mm"]=maxf(row["max_z_mm"],center.z*1000.0)
-				if absf(y)<=0.003:
+				var near_ground := absf(y)<=0.003
+				if near_ground:
 					row["near_ground_frames"]+=1
+				if frame==0:
+					row["ground_first_rest_z_mm"]=center.z*1000.0
+				if frame>0 and near_ground and prior_feet[leg]["near_ground"]:
+					var previous: Vector3 = prior_feet[leg]["center"]
+					var step := center-previous
+					row["ground_intervals"]+=1
+					row["ground_z_delta_m"]+=step.z
+					row["ground_abs_z_delta_m"]+=absf(step.z)
+					row["ground_xz_distance_m"]+=Vector2(step.x,step.z).length()
+				prior_feet[leg]={"center":center,"near_ground":near_ground}
 		for leg in LEGS:
 			var row: Dictionary = feet[leg]
 			row["fore_aft_range_mm"]=float(row["max_z_mm"])-float(row["min_z_mm"])
+			var contact_time := anim.length*float(row["ground_intervals"])/float(N-1)
+			row["ground_proxy_seconds"]=contact_time
+			row["mean_signed_z_speed_mps"]=float(row["ground_z_delta_m"])/contact_time if contact_time>0.0 else null
+			row["mean_abs_z_speed_mps"]=float(row["ground_abs_z_delta_m"])/contact_time if contact_time>0.0 else null
+			row["mean_horizontal_speed_mps"]=float(row["ground_xz_distance_m"])/contact_time if contact_time>0.0 else null
 		reports[clip_name]={"samples":N,"duration_seconds":anim.length,"min_xyz_m":[lower.x,lower.y,lower.z],"max_xyz_m":[upper.x,upper.y,upper.z],"vertex_loop_seam_mm":seam*1000.0,"frames_below_ground_3mm":ground_frames,"feet":feet,"within_provisional_envelope":lower.x>=-0.364 and upper.x<=0.364 and lower.z>=-0.364 and upper.z<=0.364 and lower.y>=-0.003 and upper.y<=0.724}
 		player.stop()
 	model.free()
-	print("P11_DEFORMATION_OK ",JSON.stringify({"vertices":vertices.size(),"triangles":triangles,"rest_reference_error_mm":bind_error*1000.0,"unskinned_delta_mm":unskinned_error*1000.0,"clips":reports}))
+	print("P11_DEFORMATION_OK ",JSON.stringify({"vertices":vertices.size(),"triangles":triangles,"rest_reference_error_mm":bind_error*1000.0,"unskinned_delta_mm":unskinned_error*1000.0,"rest_bounds_m":bounds(rest),"clips":reports}))
 	quit(0)
