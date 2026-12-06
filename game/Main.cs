@@ -77,7 +77,7 @@ public partial class Main : Control
         // Ordinary new saves (including disposable persistence QA) use
         // staged progression. The extensive prototype smoke fixture retains
         // its original unrestricted catalog; loaded saves retain their policy.
-        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke);
+        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,biomeRichness:!smoke);
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);

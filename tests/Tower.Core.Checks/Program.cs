@@ -600,6 +600,35 @@ foreach(var plot in territory.Plots)
     Equal(true,previewRegion.PreviewDeposits.Contains(plot.Deposit),"territory reuses existing deposits");
     Equal(true,territory.Reveal(plot.Plot)==null,"territory hidden richness before purchase");
 }
+// Versioned richness changes no public deposits, gates or starting stock.
+var biomePolicy=TerritoryLedger.Create(123,biomeRichness:true);
+Equal(TerritoryLedger.BiomeRichnessVersion,biomePolicy.Capture().Version,"new biome richness policy durable");
+Equal(true,territory.Plots.SequenceEqual(biomePolicy.Plots),"biome richness preserves public layout and gates");
+Equal(TerritoryLedger.Version,territory.Capture().Version,"legacy policy remains unchanged");
+foreach(ulong sampleSeed in new ulong[]{0,1,123,1000,ulong.MaxValue})
+{
+    var legacy=TerritoryLedger.Create(sampleSeed);
+    var specialized=TerritoryLedger.Create(sampleSeed,biomeRichness:true);
+    var allPlots=specialized.Plots.Select(x=>x.Plot).Append(TerritoryLedger.Home).ToArray();
+    legacy=TerritoryLedger.Restore(legacy.Capture() with {OwnedPlots=allPlots},3,1);
+    specialized=TerritoryLedger.Restore(specialized.Capture() with {OwnedPlots=allPlots},3,1);
+    foreach(var plot in specialized.Plots)
+    {
+        var reveal=specialized.Reveal(plot.Plot)??throw new InvalidOperationException("Biome richness missing");
+        var old=legacy.Reveal(plot.Plot)??throw new InvalidOperationException("Legacy richness missing");
+        int min=plot.Biome is TerritoryBiome.Frozen or TerritoryBiome.Arid?120:
+            plot.Biome is TerritoryBiome.Woodland or TerritoryBiome.RockyUplands?110:100;
+        int max=plot.Biome==TerritoryBiome.Grassland?130:150;
+        Equal(true,reveal.RichnessPercent>=min && reveal.RichnessPercent<=max,"specialized richness range");
+        Equal(old.OpportunityId,reveal.OpportunityId,"biome opportunity identity preserved");
+        Equal(reveal,TerritoryLedger.Restore(specialized.Capture(),3,1).Reveal(plot.Plot)!,"biome richness deterministic restore");
+    }
+}
+var newBiomeSession=new SettlementSession(stagedIndustrialUnlocks:true,biomeRichness:true);
+Equal(TerritoryLedger.BiomeRichnessVersion,newBiomeSession.Territories.Capture().Version,"new settlement policy opt-in");
+Equal(true,newBiomeSession.Region.Deposits.All(d=>newBiomeSession.DepositRichnessPercent(d.Id)==100),"essential starting deposits unchanged");
+Equal(true,biomePolicy.Plots.All(x=>biomePolicy.Reveal(x.Plot)==null),"new policy keeps richness hidden");
+Throws<FormatException>(()=>TerritoryLedger.Restore(biomePolicy.Capture() with {Version="unknown-biome-policy"},3,1),"unknown biome policy rejected");
 var eastPlot=new SettlementTile(1,0);
 var specialPlot=new SettlementTile(1,1);
 Equal((int)TerritoryPurchaseStatus.UnknownPlot,(int)territory.Check(new(int.MaxValue,int.MinValue),9,9,100),"territory invalid coordinates rejected");

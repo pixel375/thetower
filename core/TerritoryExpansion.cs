@@ -21,6 +21,8 @@ public sealed record TerritoryPurchase(TerritoryPurchaseStatus Status, Territory
 public sealed class TerritoryLedger
 {
     public const string Version = "territory-preview-v1";
+    public const string BiomeRichnessVersion = "territory-biome-richness-v2";
+    public string PolicyVersion {get;}
     public static readonly SettlementTile Home = new(0,0);
     private readonly IReadOnlyList<TerritoryPreview> plots;
     private readonly HashSet<SettlementTile> owned;
@@ -28,12 +30,12 @@ public sealed class TerritoryLedger
     public IReadOnlyList<TerritoryPreview> Plots => plots;
     public IReadOnlyList<SettlementTile> OwnedPlots => Array.AsReadOnly(owned.OrderBy(p=>p.Z).ThenBy(p=>p.X).ToArray());
 
-    private TerritoryLedger(IReadOnlyList<TerritoryPreview> plots, HashSet<SettlementTile> owned, ulong seed)
+    private TerritoryLedger(IReadOnlyList<TerritoryPreview> plots, HashSet<SettlementTile> owned, ulong seed,string policyVersion)
     {
-        this.plots=plots; this.owned=owned; this.seed=seed;
+        this.plots=plots; this.owned=owned; this.seed=seed;PolicyVersion=policyVersion;
     }
 
-    public static TerritoryLedger Create(ulong seed=1000)
+    public static TerritoryLedger Create(ulong seed=1000,bool biomeRichness=false)
     {
         var region=new StartingRegion();
         var previews=region.PreviewDeposits.Where(d=>!StartingRegion.Owned(d.Tile)).Select(d=>
@@ -58,7 +60,8 @@ public sealed class TerritoryLedger
             return new TerritoryPreview("plot.preview-"+index.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plot,biome,d,special?2:1,special?3:2,special?1:0);
         }).OrderBy(p=>p.Plot.Z).ThenBy(p=>p.Plot.X).ToArray();
-        return new TerritoryLedger(Array.AsReadOnly(previews),new HashSet<SettlementTile>{Home},seed);
+        return new TerritoryLedger(Array.AsReadOnly(previews),new HashSet<SettlementTile>{Home},seed,
+            biomeRichness?BiomeRichnessVersion:Version);
     }
 
     public bool Owns(SettlementTile plot)=>owned.Contains(plot);
@@ -105,15 +108,15 @@ public sealed class TerritoryLedger
         return new(grass,wood,rock,frozen,arid);
     }
 
-    public TerritoryCheckpoint Capture()=>new(Version,seed,OwnedPlots.ToArray());
+    public TerritoryCheckpoint Capture()=>new(PolicyVersion,seed,OwnedPlots.ToArray());
 
     public static TerritoryLedger Restore(TerritoryCheckpoint checkpoint,int playerLevel,int highestVictory)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        if(checkpoint.Version!=Version || checkpoint.OwnedPlots==null ||
+        if((checkpoint.Version!=Version && checkpoint.Version!=BiomeRichnessVersion) || checkpoint.OwnedPlots==null ||
             checkpoint.OwnedPlots.Length is <1 or >9 || playerLevel<1 || highestVictory<0)
             throw new FormatException("Invalid territory checkpoint.");
-        var ledger=Create(checkpoint.Seed);
+        var ledger=Create(checkpoint.Seed,checkpoint.Version==BiomeRichnessVersion);
         var remaining=new HashSet<SettlementTile>(checkpoint.OwnedPlots);
         if(remaining.Count!=checkpoint.OwnedPlots.Length || !remaining.Remove(Home))
             throw new FormatException("Invalid territory ownership.");
@@ -160,7 +163,7 @@ public sealed class TerritoryLedger
         if(status!=TerritoryPurchaseStatus.Allowed)return new(status,this,gems);
         var target=plots.Single(p=>p.Plot==plot);
         var next=new HashSet<SettlementTile>(owned){plot};
-        return new(status,new TerritoryLedger(plots,next,seed),gems-target.GemCost);
+        return new(status,new TerritoryLedger(plots,next,seed,PolicyVersion),gems-target.GemCost);
     }
 
     // Ordinary resource type/location is visible in the preview. Richness is
@@ -172,6 +175,15 @@ public sealed class TerritoryLedger
         if(target==null)return null; // Starting deposits retain existing rates.
         ulong index=(ulong)((plot.Z+1)*3+plot.X+1);
         var rng=new DeterministicRandom(unchecked(seed+index*0x9E3779B97F4A7C15UL));
-        return new("discovery."+target.Id,100+(int)rng.NextBelow(51));
+        // The version is durable. Existing settlements preserve their
+        // exact original roll; new settlements have provisional localized
+        // richness bands. Do not reveal an individual roll before purchase.
+        var (minimum,maximum)=PolicyVersion==BiomeRichnessVersion?target.Biome switch
+        {
+            TerritoryBiome.Woodland or TerritoryBiome.RockyUplands=>(110,150),
+            TerritoryBiome.Frozen or TerritoryBiome.Arid=>(120,150),
+            _=>(100,130)
+        }:(100,150);
+        return new("discovery."+target.Id,minimum+(int)rng.NextBelow((ulong)(maximum-minimum+1)));
     }
 }

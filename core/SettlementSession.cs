@@ -33,9 +33,11 @@ public sealed partial class SettlementSession
     public const string RulesVersion = "settlement-industry-v30";
     // Historical prototype civilizations retain the original catalog.
     // The game entry switch and lock presentation follow in a later pass.
-    public SettlementSession(bool stagedIndustrialUnlocks=false)
+    public SettlementSession(bool stagedIndustrialUnlocks=false,bool biomeRichness=false)
     {
         StagedIndustrialUnlocks=stagedIndustrialUnlocks;
+        Territories=TerritoryLedger.Create(biomeRichness:biomeRichness);
+        Region.SetTerritories(Territories);
     }
     public bool StagedIndustrialUnlocks {get;}
     public int MinimumBuildingHeadquartersLevel(string typeId)
@@ -58,7 +60,7 @@ public sealed partial class SettlementSession
     public int ExtractionLimit=>StartingExtractionLimit+Territories.OwnedPlots.Count-1;
     public const int StartingDepositLimit = 1;
     public StartingRegion Region { get; } = new();
-    public TerritoryLedger Territories { get; private set; } = TerritoryLedger.Create();
+    public TerritoryLedger Territories { get; private set; }
 
     // Until trusted online discovery exists, local purchases always require the
     // offline warning acknowledgement. No restricted rewards or XP are issued.
