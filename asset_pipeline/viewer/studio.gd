@@ -7,6 +7,8 @@ const RigCorrections = preload("res://rig_corrections.gd")
 const CandidateInbox = preload("res://candidate_inbox.gd")
 const CandidateSubmit = preload("res://candidate_submit.gd")
 var submit_dialog: CandidateSubmit
+var pilot_mode := false
+var pilot_toggle: Button
 var candidate_mode := false
 var candidate_toggle: Button
 var rig_correction_mode := false
@@ -156,6 +158,7 @@ func _ready() -> void:
 	p11_mode = not ("--legacy-catalog" in OS.get_cmdline_user_args() or "--studio-smoke" in OS.get_cmdline_user_args())
 	rig_correction_mode = "--studio-rig-smoke" in OS.get_cmdline_user_args()
 	candidate_mode = "--studio-candidate-smoke" in OS.get_cmdline_user_args()
+	pilot_mode = "--studio-pilot-smoke" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MODEL_DIR))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR))
 	var theme_local := Theme.new()
@@ -176,7 +179,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.43")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.44")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -203,12 +206,15 @@ func _ready() -> void:
 	correction_toggle.visible = p11_mode
 	candidate_toggle = _button(left,"Candidate inbox",_toggle_candidate_inbox)
 	candidate_toggle.visible = p11_mode
+	pilot_toggle = _button(left,"Technical pilot",_toggle_pilot)
+	pilot_toggle.visible = false
 	var submit_button := _button(left,"Submit candidate…",_open_candidate_submission)
 	submit_button.visible = p11_mode
 	submit_dialog = CandidateSubmit.new()
 	add_child(submit_dialog)
 	submit_dialog.submitted.connect(func():
 		candidate_mode=true
+		pilot_mode=false
 		rig_correction_mode=false
 		_refresh_files())
 	var batch_nav := HBoxContainer.new()
@@ -313,7 +319,7 @@ func _ready() -> void:
 		family.grab_focus()
 	if "--studio-submit-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_submit_smoke")
-	elif "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args() or "--studio-candidate-smoke" in OS.get_cmdline_user_args():
+	elif "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args() or "--studio-candidate-smoke" in OS.get_cmdline_user_args() or "--studio-pilot-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_p11_smoke")
 	elif "--studio-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke")
@@ -398,6 +404,7 @@ func _make_view(parent: Node) -> Dictionary:
 
 func _toggle_rig_corrections() -> void:
 	rig_correction_mode = not rig_correction_mode
+	pilot_mode = false
 	candidate_mode = false
 	_refresh_files()
 
@@ -406,6 +413,13 @@ func _open_candidate_submission() -> void:
 
 func _toggle_candidate_inbox() -> void:
 	candidate_mode = not candidate_mode
+	pilot_mode = false
+	rig_correction_mode = false
+	_refresh_files()
+
+func _toggle_pilot() -> void:
+	pilot_mode = not pilot_mode
+	candidate_mode = not pilot_mode
 	rig_correction_mode = false
 	_refresh_files()
 
@@ -420,11 +434,17 @@ func _refresh_files() -> void:
 			p11_rows = RigCorrections.load_batch(p11_rows)
 		elif candidate_mode:
 			p11_rows = CandidateInbox.load_batch()
+		elif pilot_mode:
+			p11_rows = CandidateInbox.load_pilot()
+		pilot_toggle.visible = candidate_mode or pilot_mode
+		pilot_toggle.text = "Back to candidate inbox" if pilot_mode else "Technical pilot"
 		candidate_toggle.text = "Back to P11 models" if candidate_mode else "Candidate inbox"
 		correction_toggle.text = "Back to P11 models" if rig_correction_mode else "Rig corrections"
 		p11_status = "P11 candidate assets: %d (review only)" % p11_rows.size() if not p11_rows.is_empty() else "No validated P11 assets installed"
 		if candidate_mode:
 			p11_status = "Candidate inbox: %d (review only)" % p11_rows.size()
+		elif pilot_mode:
+			p11_status = "Technical pilot: %d (not production art)" % p11_rows.size()
 		for row in p11_rows:
 			local_paths.append(row["path"])
 			source.add_item(row["title"])
@@ -2060,6 +2080,22 @@ func _p11_smoke() -> void:
 					push_error("Rig comparison Move missing")
 					get_tree().quit(1)
 					return
+			if pilot_mode:
+				var row: Dictionary = p11_rows[i-1]
+				var receipt: Dictionary = row["validation"]
+				var expected_attack := float(receipt["native"]["clips"]["Attack"]["duration_seconds"])
+				var found_attack := false
+				for player in view_a.players:
+					if player.has_animation("Attack"):
+						found_attack=true
+						if absf(player.get_animation("Attack").length-expected_attack)>0.001:
+							push_error("Pilot attack duration mismatch")
+							get_tree().quit(1)
+							return
+				if not found_attack or not receipt.has("pilot_comparison"):
+					push_error("Pilot receipt or Attack missing")
+					get_tree().quit(1)
+					return
 			for j in range(1,clip.item_count):
 				clip.select(j)
 				_apply_clips()
@@ -2377,12 +2413,22 @@ func _update_info() -> void:
 		info.text += "\n\nCOMPARISON\n"+_summary(view_b)
 	info.text += "\n\nFPS: %d\nFrame avg: %.1f ms\nZoom: %.1f m" % [Engine.get_frames_per_second(),1000.0/maxf(1,Engine.get_frames_per_second()),zoom]
 	if p11_mode:
+		if (candidate_mode or pilot_mode) and source.selected>0 and source.selected<=p11_rows.size():
+			var row: Dictionary = p11_rows[source.selected-1]
+			var receipt: Dictionary = row["validation"]
+			info.text += "\n\nVALIDATED PREVIEW\n%s / %d FPS\n%s" % [String(receipt.get("family","")),int(row["bake_fps"]),String(receipt["sha256"]).left(12)]
+			for name in row["clips"]:
+				info.text += "\n%s: %.3f s" % [name,float(receipt["native"]["clips"][name]["duration_seconds"])]
 		status.text = error_text if not error_text.is_empty() else p11_status+"  |  No live game integration"
 		return
 	status.text = error_text if not error_text.is_empty() else (("GLB preview • no game integration" if imported else "EXPLORATORY 3D CONCEPTS • not approved art") + "  |  " + catalog_status + "  |  " + reference_status + "  |  " + extraction_status + "  |  " + landmark_status + "  |  " + environment_status + "  |  " + evolution_status + "  |  " + civic_status + "  |  " + combat_status + "  |  " + playtest_status + "  |  " + p8_status + "  |  " + p10_status)
 
 func _export_report() -> void:
 	var data := {"schema":1,"kind":"asset-studio-preview","source":source.get_item_text(source.selected),"family":_family_id(),"action":action.get_item_text(action.selected),"lighting":lighting.selected,"style":style.selected,"comparison":compare_style.selected if pane_b.visible else -1,"tech_vocabulary":technology.selected,"lod":lod.selected,"stress":stress.selected,"camera":{"zoom":zoom,"yaw":yaw,"elevation":elevation},"fps":Engine.get_frames_per_second(),"primary":_summary(view_a),"secondary":_summary(view_b) if pane_b.visible else "","engine":Engine.get_version_info().get("string","unknown"),"error":error_text}
+	if p11_mode and (candidate_mode or pilot_mode) and source.selected>0 and source.selected<=p11_rows.size():
+		var row: Dictionary = p11_rows[source.selected-1]
+		data["validation"]=row["validation"]
+		data["family"]=row["validation"]["family"]
 	var path := REPORT_DIR.path_join("report_%s.json" % str(Time.get_ticks_msec()))
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	if file == null:

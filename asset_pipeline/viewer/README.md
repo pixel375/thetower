@@ -111,3 +111,6 @@ Select Candidate inbox on the left to review explicitly validated local GLBs. Se
 
 ## RS-07c — Desktop submission
 Asset Studio v0.43: Submit candidate → choose exported GLB → choose rig family → Validate and add. For a correction choose its original GLB too; bridge hashes it automatically. Use appropriate import bake rate (tested 2x Scout uses 60 FPS). Existing Node 24 must be on PATH or in the installed runner cache; no install attempted. Candidate inbox refreshes automatically after success. Browser remains read-only; save GLB from Rig Studio then select it in Asset Studio. No game integration or visual approval.
+
+## v0.44 — Technical pilot and review receipts
+Open Candidate inbox, then Technical pilot to inspect the independently validated turret and its 2× Attack correction. Back to candidate inbox restores your own submissions. The pilot is not production art. Candidate/pilot inspector displays family, import FPS, abbreviated SHA and native clip durations. Export report includes the verified validation receipt and pilot metrics where available. Existing catalogs are unchanged. If a pilot file or receipt fails integrity, no pilot models are shown.
