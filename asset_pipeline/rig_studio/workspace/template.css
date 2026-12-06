@@ -1,0 +1,1 @@
+aside label{display:block;font-size:12px;margin:8px 0}aside input:not([type=file]){width:100%;min-width:0;background:#18242d;color:inherit;border:1px solid #52616c;border-radius:4px;padding:6px;margin-top:4px;font:inherit}aside #rename,aside #reparent,aside #apply{width:100%;margin:4px 0}#count{color:#9bd9cb}#edit[hidden]{display:none}

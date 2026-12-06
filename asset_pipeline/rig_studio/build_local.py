@@ -48,7 +48,7 @@ def patch(src):
     s=cfg.read_text()
     s=exact(s,"host: true,","host: '127.0.0.1',")
     s=exact(s,"open: !is_code_sandbox","open: false")
-    s=exact(s,"main: resolve(__dirname, 'src/index.html'),","main: resolve(__dirname, 'src/index.html'),\n          tower: resolve(__dirname, 'src/tower/workspace.html'),")
+    s=exact(s,"main: resolve(__dirname, 'src/index.html'),","main: resolve(__dirname, 'src/index.html'),\n          tower: resolve(__dirname, 'src/tower/workspace.html'),\n          template: resolve(__dirname, 'src/tower/template.html'),")
     cfg.write_text(s)
     for path in ("src/create.html","src/index.html"):
         p=src/path;s=p.read_text()
@@ -126,7 +126,7 @@ def main():
                 native_receipt=validate_native_candidate(cache,scout,candidate,work,a.revision)
                 subprocess.run([node,"node_modules/vite/bin/vite.js","build"],cwd=src,env=env,check=True,timeout=240)
                 dist=src/"dist"
-                require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html")),"Missing build pages")
+                require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html","tower/template.html")),"Missing build pages")
                 require("The Tower Rig Studio - Create" in (dist/"create.html").read_text(),"Brand patch absent")
                 for f in PIN["license_files"]:shutil.copyfile(src/f,dist/f)
                 (dist/"TOWER-LOCAL-NOTICE.txt").write_text("The Tower Rig Studio — local Mesh2Motion baseline. Upstream "+PIN["commit"]+". See LICENSE-MIT.MD and LICENSE-CC0.MD. Third-party sample assets have individual licenses/attributions; do not redistribute this exploratory bundle as a product. Custom workspace includes experimental pose and gait editing; candidate export remains preview-only.\n")

@@ -100,5 +100,5 @@ Normal launch displays validated P11 entries; older models and diagnostics hidde
 ### P11 Scout revisions
 After successful revision 2 intake, Source lists revision 2 first and the preserved revision 1 comparison second. Use Source or Batch previous/next to compare and select Idle/Move. No procedural models or live game integration.
 
-### RS-03g Scout gait candidate comparison (pending validation)
-After successful comparison workflow, reopen or refresh Asset Studio. Source lists R2, Rig Studio gait candidate, R1. Use Move and Batch previous/next at the same camera angle/speed. No simultaneous pane comparison, no game activation. All candidates are provisional. Report visible foot sliding, hinge deformation and perceived movement range.
+### RS-03g Scout gait candidate comparison (validated)
+Comparison workflow 47606585032 passed; reopen or refresh Asset Studio. Source lists R2, Rig Studio gait candidate, R1. Use Move and Batch previous/next at the same camera angle/speed. No simultaneous pane comparison, no game activation. All candidates are provisional. Report visible foot sliding, hinge deformation and perceived movement range.
