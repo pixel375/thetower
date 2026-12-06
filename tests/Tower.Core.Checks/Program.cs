@@ -2689,9 +2689,42 @@ try
     var m06T4Owner=m06L1WonStore.Load()!.Session;
     Equal((int)ExpeditionAccess.Allowed,(int)m06T4Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,4)),"M06 earned T3 unlocks authored T4");
     Equal((int)ExpeditionAccess.PreviousVictory,(int)m06T4Owner.CheckExpeditionAccess(new ExpeditionIdentity(1,5)),"M06 T5 cannot skip T4");
-    var m06T4Entry=m06T4Owner.BeginExpedition(new ExpeditionIdentity(1,4));
-    Equal(true,m06T4Entry!=null,"M06 T4 actual owned entry");
-    Equal(ExpeditionCatalog.TierFourVersion,m06T4Entry!.Plan.ContentVersion,"M06 T4 owned exact plan");
+    // Progression must be earned through ordinary owned combat, then carried
+    // through actual saves. Neither a synthetic victory nor an injected ledger
+    // is permitted to grant access to the last two tiers.
+    var m06T4Victory=WinM06(m06T4Owner,new(1,4),m06L1Positions);
+    Equal(ExpeditionCatalog.TierFourVersion,m06T4Victory.Plan.ContentVersion,"M06 T4 owned exact plan");
+    Equal(true,m06T4Victory.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"M06 T4 actual flying kills");
+    var m06T4Store=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1t4-won.json"));
+    Equal(1L,m06T4Store.Save(m06T4Owner,DateTimeOffset.UnixEpoch,0),"M06 save terminal T4");
+    var m06T4Won=m06T4Store.Load()!.Session;
+    Equal(4,m06T4Won.OwnedExpeditionTier,"M06 T4 terminal identity restored");
+    Equal((int)ExpeditionPhase.Completed,(int)m06T4Won.OwnedExpedition!.Phase,"M06 T4 terminal phase restored");
+    Equal(false,m06T4Won.SyncExpeditionRewards(),"M06 T4 reopened receipts cannot duplicate");
+    Equal(true,m06T4Won.FinishExpedition(),"M06 T4 restored return");
+    Equal(4,m06T4Won.HighestStarterVictory,"M06 T4 durable earned victory");
+    Equal((int)ExpeditionAccess.Allowed,(int)m06T4Won.CheckExpeditionAccess(new ExpeditionIdentity(1,5)),"M06 earned T4 unlocks T5");
+    var m06T5Victory=WinM06(m06T4Won,new(1,5),m06L1Positions);
+    Equal(ExpeditionCatalog.TierFiveVersion,m06T5Victory.Plan.ContentVersion,"M06 T5 owned exact plan");
+    Equal(true,m06T5Victory.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"M06 T5 actual flying kills");
+    Equal(0,m06T4Won.HighestExpeditionVictory(2),"M06 L1 campaign never grants L2");
+    var m06T5Store=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1t5-won.json"));
+    Equal(1L,m06T5Store.Save(m06T4Won,DateTimeOffset.UnixEpoch,0),"M06 save terminal T5");
+    var m06T5Won=m06T5Store.Load()!.Session;
+    Equal(5,m06T5Won.OwnedExpeditionTier,"M06 T5 terminal identity restored");
+    Equal((int)ExpeditionPhase.Completed,(int)m06T5Won.OwnedExpedition!.Phase,"M06 T5 terminal phase restored");
+    Equal(m06T4Won.Fingerprint(),m06T5Won.Fingerprint(),"M06 T5 terminal ledger exact disk restore");
+    Equal(false,m06T5Won.SyncExpeditionRewards(),"M06 T5 reopened receipts cannot duplicate");
+    Equal(true,m06T5Won.FinishExpedition(),"M06 T5 restored return");
+    Equal(5,m06T5Won.HighestStarterVictory,"M06 T5 highest L1 victory durable");
+    Equal(0,m06T5Won.HighestExpeditionVictory(2),"M06 complete L1 never grants L2");
+    Equal((int)ExpeditionAccess.Unknown,(int)m06T5Won.CheckExpeditionAccess(new ExpeditionIdentity(1,6)),"M06 no sixth tier");
+    for(int tier=1;tier<=5;tier++)
+        Equal((int)ExpeditionAccess.Allowed,(int)m06T5Won.CheckExpeditionAccess(new ExpeditionIdentity(1,tier)),"M06 completed tier replay available");
+    var m06L1CompleteStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1-complete.json"));
+    Equal(1L,m06L1CompleteStore.Save(m06T5Won,DateTimeOffset.UnixEpoch,0),"M06 save returned full L1 campaign");
+    Equal(m06T5Won.Fingerprint(),m06L1CompleteStore.Load()!.Session.Fingerprint(),"M06 full L1 returned ledger exact disk restore");
+    Console.WriteLine("TOWER_M06_L1_FULL_CAMPAIGN_OK");
     Console.WriteLine("TOWER_M06_EARNED_LEVEL_VICTORIES_OK");
 
     var territoryStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"civilization.json"));
