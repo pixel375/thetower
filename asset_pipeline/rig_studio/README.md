@@ -1,5 +1,5 @@
 # Rig Studio local baseline
-RS-04b verified; RS-04c stable launcher pending. No public service. The app is a derivative of Mesh2Motion and this is the upstream feature baseline, not the finished custom editor.
+RS-04c verified; RS-04d model-first UX pending. No public service. The app is a derivative of Mesh2Motion and this is the upstream feature baseline, not the finished custom editor.
 
 On Steam Deck in Desktop Mode after successful workflow:
 ```bash
@@ -54,3 +54,6 @@ source "$HOME/Applications/TowerToolchain/environment.sh"
 python3 "$TOWER_BUILD_CACHE/rig-studio-build/start.py"
 ```
 Use --check to print selected generation or --port 8766 if needed. Stop prior server first.
+
+## RS-04c verified / RS-04d model-first UX correction
+Run 47609165294 (job 145954616369) passed 183 tests, template HTTP 200, stable launcher check, generation f5c51d3ed5ec4843a6b3ef6418f886c33a83c06b0304fd4ee849af823d7a4db9 (1352 files), regression 47609165289 success. User confirmed template opens but confused by JSON, rig-only import, missing mesh and animation. RS-04d makes / and /tower/template.html model-first, single Open GLB for rigged/unrigged, original textured scene with actual skeleton overlay and authored Idle/Move clips, autoplay Idle/first clip on rigged load, play/pause/scrub/speed, Edit skeleton stops clips/restores source rest and displays editable draft on reference mesh. Save/load named local reusable rigs (32 maximum, 1 MiB limit, explicit overwrite/remove), JSON and legacy draft tools collapsed under Advanced backup; separate optional semantic mapping in advanced animation workspace. Existing pose/gait/export tools remain in linked advanced workspace, must reopen same GLB there for now; no claim fully merged. Template editing does not modify actual bound skeleton/weights/clips, binding remains pending; user reported real UX issue, prioritized this ahead of binding. Added three unit tests and actual Scout playback/rest restoration fixture; HTTP smoke checks new home and timeline. Browser actual rendering still requires owner test; same Node warnings. No gameplay/Asset Studio changes. Pending native workflow. Next unify advanced gait tools with model-first session and implement mechanical binding, avoiding extra JSON-facing steps.

@@ -1,2 +1,4 @@
 aside label{display:block;font-size:12px;margin:8px 0}aside input:not([type=file]){width:100%;min-width:0;background:#18242d;color:inherit;border:1px solid #52616c;border-radius:4px;padding:6px;margin-top:4px;font:inherit}aside #rename,aside #reparent,aside #apply{width:100%;margin:4px 0}#count{color:#9bd9cb}#edit[hidden]{display:none}
 aside input[type=checkbox]{width:auto!important;vertical-align:middle;margin:0 4px 0 0!important}#fit-rig,#transform-rig,#preset-load{width:100%;margin:4px 0}#ref-status{font-size:12px}
+
+[hidden]{display:none!important}#save-rig,#new{width:100%;margin:4px 0}details{padding:8px 0;color:#b5c4ce}summary{cursor:pointer;font-size:12px}#mode-preview,#mode-edit{font-weight:600}#preview-info p{font-size:13px}

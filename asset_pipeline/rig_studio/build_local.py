@@ -58,7 +58,7 @@ def patch(src):
             s=exact(s,'alt="Mesh2Motion logo"','alt="Mesh2Motion (upstream foundation)"')
         else:
             s=exact(s,"Explore - Mesh2Motion","The Tower Rig Studio - Explore")
-        s=exact(s,"</body>",'<nav style="position:fixed;right:12px;bottom:12px;z-index:1000;display:flex;gap:12px;padding:8px;background:#213b44;border-radius:4px"><a style="color:white" href="/tower/workspace.html">Custom rig workspace</a><a style="color:white" href="/tower/template.html">Skeleton templates</a></nav></body>')
+        s=exact(s,"</body>",'<nav style="position:fixed;right:12px;bottom:12px;z-index:1000;display:flex;gap:12px;padding:8px;background:#213b44;border-radius:4px"><a style="color:white" href="/tower/workspace.html">Advanced animation / gait</a><a style="color:white" href="/tower/template.html">Main Rig Studio</a></nav></body>')
         p.write_text(s)
     tower=src/"src"/"tower";tower.mkdir()
     for file in sorted((HERE/"workspace").iterdir()):

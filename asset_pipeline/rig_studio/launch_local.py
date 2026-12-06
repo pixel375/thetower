@@ -43,7 +43,7 @@ def server(files,port):
             if url.scheme or url.netloc:
                 self.send_error(400);return
             name=unquote(url.path).lstrip("/")
-            if not name:name="create.html"
+            if not name:name="tower/template.html"
             elif name.endswith("/"):name+="index.html"
             if name not in files:
                 self.send_error(404);return
@@ -64,9 +64,9 @@ def smoke(files):
             for path in ("/","/assets/manifest.json","/retarget/","/composer/","/LICENSE-MIT.MD","/tower/workspace.html","/tower/template.html","/tower/build-info.json"):
                 c.request("GET",path);r=c.getresponse();content=r.read()
                 assert r.status==200 and content and r.getheader("Content-Security-Policy")==CSP,(path,r.status)
-                if path=="/":assert b"The Tower Rig Studio - Create" in content
+                if path=="/":assert b"Open GLB (rigged or unrigged)" in content
                 if path=="/tower/workspace.html":assert b"Custom workspace" in content
-                if path=="/tower/template.html":assert b"Skeleton templates" in content
+                if path=="/tower/template.html":assert b"Open GLB (rigged or unrigged)" in content and b"clip-preview" in content
                 if path=="/tower/build-info.json":assert json.loads(content)["generation"]==json.loads((BASE/"manifest.json").read_text())["generation"]
             for path in ("/../manifest.json","/%2e%2e/manifest.json","/not-present"):
                 c.request("GET",path);r=c.getresponse();r.read();assert r.status==404
@@ -88,7 +88,7 @@ def main():
         meta=json.loads((BASE/"manifest.json").read_text())
         print("Running generation:",meta["generation"],"revision:",meta["revision"],flush=True)
         print(f"Home: http://127.0.0.1:{srv.server_port}/",flush=True)
-        print(f"Skeleton templates: http://127.0.0.1:{srv.server_port}/tower/template.html",flush=True)
+        print(f"Advanced animation / gait: http://127.0.0.1:{srv.server_port}/tower/workspace.html",flush=True)
         print(f"Build identity: http://127.0.0.1:{srv.server_port}/tower/build-info.json",flush=True)
         print("Ctrl+C stops Rig Studio. Restart using start.py after a new build.",flush=True)
         try:srv.serve_forever()

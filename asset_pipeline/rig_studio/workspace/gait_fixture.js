@@ -2,7 +2,8 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {fromGlb,validateTemplate,worldMatrices,reparent} from './template_core.js'
 import {preset,fitTemplate,templateBounds} from './template_fit.js'
-import {Box3} from 'three'
+import {Box3,Vector3} from 'three'
+import {OriginalPlayback} from './original_playback.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
@@ -71,3 +72,8 @@ console.log('RS_TEMPLATE_FIXTURE_OK joints=13 rest_world_match=true reparent_pre
 const referenceBounds=new Box3().setFromObject(gltf.scene,true),starting=preset('quadruped'),fit=fitTemplate(starting,referenceBounds,.85),fittedBounds=templateBounds(fit.template)
 if(!referenceBounds.containsBox(fittedBounds)||fit.template.joints.length!==13)throw Error('Reference fit outside actual Scout bounds')
 console.log('RS_TEMPLATE_FIT_FIXTURE_OK joints=13 scale='+fit.factor.toFixed(6)+' bounds_contained=true')
+
+const originalPlayback=new OriginalPlayback(gltf.scene,gltf.animations),moveIndex=gltf.animations.findIndex(c=>c.name==='Move'),ankle=rig.legs[0].foot
+const restPosition=ankle.getWorldPosition(new Vector3());originalPlayback.select(moveIndex);const p0=ankle.getWorldPosition(new Vector3());originalPlayback.seek(move.duration/2);if(ankle.getWorldPosition(new Vector3()).distanceTo(p0)<.001)throw Error('Main model playback did not animate Scout')
+originalPlayback.select(-1);if(ankle.getWorldPosition(new Vector3()).distanceTo(restPosition)>.0001)throw Error('Main model edit mode failed to restore rest')
+originalPlayback.dispose();console.log('RS_MODEL_FIRST_PLAYBACK_OK clips=Idle,Move rest_restored=true')
