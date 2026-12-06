@@ -3995,6 +3995,21 @@ Equal(550000,roadBlackout.Operations[0].Remainder,"road cannot create work in bl
 var roadFull=IndustrialPoweredTick.Plan(admissionStock,new[]{roadPowered with {Remainder=550000}},40,Array.Empty<FuelGenerator>());
 Equal(1,roadFull.Operations[0].Progress,"powered road whole work");
 Equal(650000,roadFull.Operations[0].Remainder,"powered road preserves fractional work");
+// With both bonuses the largest admitted increment is four whole work.
+// Completion is atomic, so overflow belongs to the next batch rather
+// than widening the valid range of stored pre-completion progress.
+var combinedPowered=roadPowered with {RegionalBonusPercent=10,NominalWork=3,Progress=9,Remainder=900000};
+var combinedFull=IndustrialPoweredTick.Plan(admissionStock,new[]{combinedPowered},40,Array.Empty<FuelGenerator>());
+Equal(true,combinedFull.Operations[0].Completed,"combined regional and road powered completion");
+Equal(3,combinedFull.Operations[0].Progress,"combined excess work retained in next batch");
+Equal(500000,combinedFull.Operations[0].Remainder,"combined excess fractional work exact");
+Equal(1L,combinedFull.ProjectedInventory.Get("copper-ingot").Quantity,"combined bonus credits one batch");
+var combinedBlackout=IndustrialPoweredTick.Plan(admissionStock,new[]{combinedPowered},0,Array.Empty<FuelGenerator>());
+Equal(false,combinedBlackout.Operations[0].Completed,"regional bonus cannot bypass blackout");
+Equal(9,combinedBlackout.Operations[0].Progress,"combined blackout freezes progress");
+Equal(900000,combinedBlackout.Operations[0].Remainder,"combined blackout preserves carry");
+Throws<ArgumentException>(()=>IndustrialPoweredTick.Plan(admissionStock,
+    new[]{combinedPowered with {Progress=13,Remainder=0}},40,Array.Empty<FuelGenerator>()),"combined bonuses cannot legalize invalid stored work");
 var resumedCopper=poweredCopper with {Progress=halfTick.Operations[0].Progress,Remainder=halfTick.Operations[0].Remainder};
 var resumedIron=poweredIron with {Progress=halfTick.Operations[1].Progress,Remainder=halfTick.Operations[1].Remainder};
 var blackoutTick=IndustrialPoweredTick.Plan(halfTick.ProjectedInventory,new[]{resumedCopper,resumedIron},0,

@@ -111,7 +111,7 @@ public sealed partial class SettlementSession
                     throw new FormatException("Invalid manufacturing recipe selection.");
                 bool validOrder=SettlementManufacturing.ValidOrder(b.Mode,b.OrderUnits) ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0 && b.ElapsedSeconds==0);
-                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>recipe.Work+3 ||
+                if(b.DepositId!="" || !validOrder || b.ElapsedSeconds>recipe.Work+(recipe.RequiredPower==0?3:2) ||
                     (b.ManufacturingTransportCarry!=0 && (recipe.RequiredPower!=0 || b.Mode==ProductionMode.Paused ||
                     (b.Mode==ProductionMode.Quantity && b.OrderUnits==0))))
                     throw new FormatException("Invalid saved workshop.");

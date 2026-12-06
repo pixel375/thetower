@@ -44,7 +44,7 @@ public static class IndustrialPoweredTick
                 (row.Candidate.RequiredPower==0 && (row.RoadBonusPercent!=0 || row.RegionalBonusPercent!=0)) ||
                 row.Candidate.Batch.Recipe.Work<row.NominalWork ||
                 row.Candidate.RequiredPower<0 || row.Progress<0 ||
-                (long)row.Progress>(long)row.Candidate.Batch.Recipe.Work+3 ||
+                (long)row.Progress>(long)row.Candidate.Batch.Recipe.Work+2 ||
                 (row.Progress>=row.Candidate.Batch.Recipe.Work && row.Remainder!=0) ||
                 row.Remainder<0 || row.Remainder>=SettlementPower.FullEfficiency ||
                 (row.Candidate.RequiredPower==0 && row.Remainder!=0) ||
