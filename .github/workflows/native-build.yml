@@ -247,7 +247,7 @@ jobs:
           native_qa export-smoke "$log" --smoke-test
           grep -q TOWER_BOOTSTRAP_SMOKE_OK "$log"
           qa_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          for phase in seed resume recover; do
+          for phase in seed resume recover uplands-seed uplands-resume uplands-recover; do
             log="$RUNNER_TEMP/tower-persistence-$phase.log"
             native_qa "$phase" "$log" --persistence-qa="$phase" --persistence-id="$qa_id"
             grep -q "TOWER_PERSISTENCE_${phase^^}_OK" "$log"
@@ -267,7 +267,7 @@ jobs:
           if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'Export smoke test timed out.' }
           if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or -not (Select-String -Path $log -Pattern 'TOWER_BOOTSTRAP_SMOKE_OK' -Quiet)) { throw 'Export smoke test failed.' }
           $qaId = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          foreach ($phase in @('seed','resume','recover')) {
+          foreach ($phase in @('seed','resume','recover','uplands-seed','uplands-resume','uplands-recover')) {
             $log = Join-Path $env:RUNNER_TEMP "tower-persistence-$phase.log"
             $process = Start-Process (Resolve-Path 'dist/windows/TheTower.exe').Path -ArgumentList "--headless --log-file `"$log`" --quit-after 120 -- --persistence-qa=$phase --persistence-id=$qaId" -PassThru
             if (-not $process.WaitForExit(30000)) { $process.Kill(); throw "Persistence QA $phase timed out." }

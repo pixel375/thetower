@@ -58,7 +58,7 @@ public partial class Main : Control
         bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
         string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
         string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
-        if(qaMode!=null && (smoke || DisplayServer.GetName()!="headless" || qaMode is not ("seed" or "resume" or "recover" or "crash-seed" or "crash-resume") ||
+        if(qaMode!=null && (smoke || DisplayServer.GetName()!="headless" || qaMode is not ("seed" or "resume" or "recover" or "crash-seed" or "crash-resume" or "uplands-seed" or "uplands-resume" or "uplands-recover") ||
             string.IsNullOrEmpty(qaId) || qaId.Length>64 || !qaId.All(c=>char.IsAsciiLetterOrDigit(c)||c=='-')))
         {
             GD.PushError("Invalid persistence QA arguments.");GetTree().Quit(1);return;
@@ -82,7 +82,7 @@ public partial class Main : Control
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
-        var startupObserved=qaMode switch {"seed" or "crash-seed"=>qaEpoch,"resume" or "crash-resume"=>qaEpoch.AddHours(8),"recover"=>qaEpoch.AddHours(9),_=>System.DateTimeOffset.UtcNow};
+        var startupObserved=qaMode switch {"seed" or "crash-seed"=>qaEpoch,"resume" or "crash-resume"=>qaEpoch.AddHours(8),"recover" or "uplands-seed"=>qaEpoch.AddHours(9),"uplands-resume"=>qaEpoch.AddHours(10),"uplands-recover"=>qaEpoch.AddHours(11),_=>System.DateTimeOffset.UtcNow};
         var saveAnchor=startupObserved;
         OfflineProductionReport? offlineReport=null;
         bool recovered=false;
@@ -93,7 +93,7 @@ public partial class Main : Control
                 string savePath=ProjectSettings.GlobalizePath(qaMode==null?"user://civilization-v2.json":$"user://qa-persistence-{qaId}.json");
                 if(qaMode is ("seed" or "crash-seed") && (System.IO.File.Exists(savePath)||System.IO.File.Exists(savePath+".bak")))
                     throw new System.InvalidOperationException("QA seed requires a fresh file.");
-                if(qaMode=="recover")
+                if(qaMode is "recover" or "uplands-recover")
                 {
                     if(!System.IO.File.Exists(savePath+".bak")) throw new System.InvalidOperationException("QA backup missing.");
                     System.IO.File.WriteAllText(savePath,"corrupt QA primary");
@@ -102,7 +102,7 @@ public partial class Main : Control
                 saveStore=new SettlementSaveStore(savePath);
                 var loaded=saveStore.Load();
                 QaTrace("load-complete");
-                if(qaMode is ("resume" or "recover" or "crash-resume") && loaded==null) throw new System.InvalidOperationException("QA save missing.");
+                if(qaMode is ("resume" or "recover" or "crash-resume" or "uplands-seed" or "uplands-resume" or "uplands-recover") && loaded==null) throw new System.InvalidOperationException("QA save missing.");
                 if(loaded!=null)
                 {
                     session=loaded.Session;saveRevision=loaded.Revision;recovered=loaded.RecoveredFromBackup;
@@ -1806,6 +1806,89 @@ public partial class Main : Control
                     seeded.ActivateSaveExitControl();
                     QaTrace("seed-save-exit-requested");
                     return;
+                }
+                // Continue the real seed/resume/recover file. It has earned
+                // two ordinary L1 waves, not a granted HQ or any victory.
+                if(qaMode=="uplands-seed")
+                {
+                    Require(!recovered && !session.ManagementLocked && session.HighestStarterVictory==0 &&
+                        session.HighestExpeditionVictory(2)==0 && session.Experience==10 &&
+                        session.Inventory.Get("gold").Quantity==40,"uplands earned returned baseline");
+                    for(int branch=0;branch<2;branch++)
+                    {
+                        for(int sec=0;sec<30;sec++)world.AdvanceIndustrialSecond();
+                        Require(session.TryResearchStarter(branch)==UpgradeResult.Allowed,"uplands paid starter research");
+                    }
+                    for(int sec=0;sec<30;sec++)world.AdvanceIndustrialSecond();
+                    Require(session.TryUpgradeHeadquarters()==UpgradeResult.Allowed && session.HeadquartersLevel==2,"uplands paid HQ2");
+                    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+                        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+                        HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+                    {
+                        for(int sec=0;sec<30;sec++)world.AdvanceIndustrialSecond();
+                        Require(session.TryUpgradeCombat(attribute)==UpgradeResult.Allowed,"uplands paid combat upgrade");
+                    }
+                    RefreshStock();RefreshProgress();
+                    expeditionTier.Select(5);RefreshExpeditionAccess();
+                    Require(!expeditionButton.Disabled && session.HighestStarterVictory==0,"uplands independent native entry");
+                    expeditionButton.EmitSignal(Button.SignalName.Pressed);
+                    var uplandsSeed=expedition??throw new System.InvalidOperationException("Uplands seed entry refused.");
+                    uplandsSeed.SetAutoControl(false);
+                    Require(uplandsSeed.ExpeditionIdentityText=="Expedition L2T1" &&
+                        uplandsSeed.Run.Plan.ContentVersion==ExpeditionCatalog.LevelTwoVersion &&
+                        uplandsSeed.PlaceTower(new(4500,9000),StarterCommander.Id)==TowerPlacementResult.Allowed,"uplands commander and identity");
+                    foreach(var site in new BattlefieldPoint[]{new(2000,9000),new(4500,6500),new(7500,5500),new(8000,2500)})
+                        Require(uplandsSeed.PlaceTower(site)==TowerPlacementResult.Allowed,"uplands paid tower");
+                    Require(uplandsSeed.StartWave(),"uplands first wave");
+                    uplandsSeed.AdvancePreview(System.TimeSpan.FromSeconds(100));
+                    Require(uplandsSeed.Run.CompletedEncounters==1 && session.Experience==25 &&
+                        session.Inventory.Get("gold").Quantity==41 && !session.SyncExpeditionRewards(),"uplands first bank exact");
+                    Require(uplandsSeed.StartWave(),"uplands second wave");
+                    uplandsSeed.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
+                    Require(uplandsSeed.Run.EncounterTick==13 && uplandsSeed.Run.Phase==ExpeditionPhase.Active &&
+                        uplandsSeed.RenderedEnemies>0 && uplandsSeed.RenderedTowers==5,"uplands active checkpoint");
+                    uplandsSeed.SetAutoControl(true);
+                    uplandsSeed.ActivateSaveExitControl();return;
+                }
+                if(qaMode=="uplands-resume")
+                {
+                    Require(!recovered && offlineReport is {ElapsedSeconds:>0} && session.HeadquartersLevel==2 &&
+                        session.HighestStarterVictory==0 && session.HighestExpeditionVictory(2)==0,"uplands restart independent progress");
+                    var uplandsResume=expedition??throw new System.InvalidOperationException("Uplands restored battlefield missing.");
+                    Require(expeditionTier.Selected==5 && uplandsResume.ExpeditionIdentityText=="Expedition L2T1" &&
+                        session.OwnedExpeditionLevel==2 && session.OwnedExpeditionTier==1 &&
+                        uplandsResume.Run.Plan.ContentVersion==ExpeditionCatalog.LevelTwoVersion &&
+                        uplandsResume.Run.CompletedEncounters==1 && uplandsResume.Run.EncounterTick==13 &&
+                        uplandsResume.Run.Speed==0 && uplandsResume.Run.Phase==ExpeditionPhase.Active &&
+                        uplandsResume.Run.Auto && autoPreference && uplandsResume.RenderedTowers==5 &&
+                        uplandsResume.RenderedEnemies==uplandsResume.Run.ActiveEnemies.Count &&
+                        uplandsResume.RenderedEnemies>0 && !world.WorldInteractionEnabled,"uplands exact paused native restore");
+                    Require(session.Experience==25 && session.Inventory.Get("gold").Quantity==41 &&
+                        !session.SyncExpeditionRewards() && uplandsResume.AdvancePreview(System.TimeSpan.FromSeconds(1))==0,
+                        "uplands frozen checkpoint no duplicated bank");
+                    uplandsResume.SetAutoControl(false);uplandsResume.SetSpeed(1);
+                    uplandsResume.AdvancePreview(System.TimeSpan.FromSeconds(100));
+                    Require(uplandsResume.Run.CompletedEncounters==2 && session.Experience==30 &&
+                        session.Inventory.Get("gold").Quantity==62,"uplands resumed bank exact");
+                    uplandsResume.ActivateReturnControl();uplandsResume.ConfirmWithdrawalControl();
+                    Require(uplandsResume.ResultsVisible && uplandsResume.ResultsSubtitle.Contains("L2T1"),"uplands restored withdrawal identity");
+                    uplandsResume.ActivateReturnControl();
+                    Require(!session.ManagementLocked && expedition==null && world.WorldInteractionEnabled &&
+                        session.HighestExpeditionVictory(2)==0 && session.HighestStarterVictory==0 &&
+                        session.Keys==0 && session.Gems==0,"uplands restored return without victory grants");
+                    SafeExit();return;
+                }
+                if(qaMode=="uplands-recover")
+                {
+                    Require(recovered && !session.ManagementLocked && expedition==null && session.HeadquartersLevel==2 &&
+                        session.Experience==30 && session.Inventory.Get("gold").Quantity==62 &&
+                        session.HighestStarterVictory==0 && session.HighestExpeditionVictory(2)==0 &&
+                        session.Keys==0 && session.Gems==0 && !autoPreference,"uplands backup preserves returned bank and HQ");
+                    expeditionTier.Select(5);RefreshExpeditionAccess();
+                    Require(!expeditionButton.Disabled,"uplands backup replay available");
+                    expeditionTier.Select(6);RefreshExpeditionAccess();
+                    Require(expeditionButton.Disabled && expeditionAccess.Text.Contains("L2T1"),"uplands backup next tier still locked");
+                    SafeExit();return;
                 }
                 if(qaMode=="crash-resume")
                 {
