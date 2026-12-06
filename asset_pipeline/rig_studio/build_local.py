@@ -120,6 +120,7 @@ def main():
                 scout=cache/"p11-studio-catalog"/"generations"/"537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851"/"models"/"scout-r2.glb"
                 require(scout.is_file(),"Missing validated local Scout fixture")
                 subprocess.run([node,"src/tower/fixture.js",str(scout),"src/tower/scout.json"],cwd=src,env=env,check=True,timeout=30)
+                subprocess.run([node,"src/tower/gait_fixture.js",str(scout),"src/tower/scout.json"],cwd=src,env=env,check=True,timeout=60)
                 subprocess.run([node,"node_modules/vite/bin/vite.js","build"],cwd=src,env=env,check=True,timeout=240)
                 dist=src/"dist"
                 require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html")),"Missing build pages")
