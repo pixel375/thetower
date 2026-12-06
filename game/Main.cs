@@ -241,9 +241,9 @@ public partial class Main : Control
         column.AddChild(selection);
         var footprint = new CheckButton { Text = Tr("settlement.large_footprint") };
         column.AddChild(footprint);
-        footprint.Toggled += world.SetFootprint;
+        footprint.Toggled += large => world.SetFootprint(large);
         var rotate = new Button { Text = Tr("settlement.rotate") };
-        rotate.Pressed += world.RotateFootprint;
+        rotate.Pressed += () => world.RotateFootprint();
         column.AddChild(rotate);
         var clear = new Button { Text = Tr("settlement.clear_preview"), Disabled = true };
         clear.Pressed += () => world.ClearSelectedVegetation();
@@ -1042,7 +1042,9 @@ public partial class Main : Control
                 RefreshManagement();
             }
         };
-        cancelMove.Pressed += world.CancelMove;
+        // Resolve the current view when pressed, not the original view
+        // that may have been detached during settlement replacement.
+        cancelMove.Pressed += () => world.CancelMove();
         demolish.Pressed += () =>
         {
             if(!center.Visible || !manageRow.Visible || demolish.Disabled || world.IsMoving || session.ManagementLocked ||
@@ -1242,7 +1244,7 @@ public partial class Main : Control
         }
         world.TileSelected += OnTileSelected;
         var reset = new Button { Text = Tr("settlement.reset_camera") };
-        reset.Pressed += world.ResetCamera;
+        reset.Pressed += () => world.ResetCamera();
         column.AddChild(reset);
         var privacy = new Label { Text = Tr("bootstrap.diagnostics_info"), HorizontalAlignment = HorizontalAlignment.Center };
         column.AddChild(privacy);
@@ -3156,7 +3158,9 @@ public partial class Main : Control
                     move.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(session.Fingerprint()==beforeMove && world.IsMoving,"invalid move is atomic");
                     cancelMove.EmitSignal(Button.SignalName.Pressed);
-                    RequireStagedUi(!world.IsMoving && session.Fingerprint()==beforeMove,"regional cancel is atomic");
+                    RequireStagedUi(!world.IsMoving && world.MovingRegionalOrigin==null && !cancelMove.Visible &&
+                        world.VisibleRegionalCoverageTiles==0,"regional cancel clears current world move and preview");
+                    RequireStagedUi(session.Fingerprint()==beforeMove,"regional cancel preserves settlement fingerprint");
                     world.InspectTile(regionalTile);
                     move.EmitSignal(Button.SignalName.Pressed);
                     var destination=new SettlementTile(6,2);
