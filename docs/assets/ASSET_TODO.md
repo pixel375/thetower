@@ -734,3 +734,5 @@ Owner supplied Codex report: 6000 triangle Scout, four articulated legs, 30fps I
 
 - [ ] P11.05a P11-only Studio and animated Scout intake validation.
 - [ ] P11.05b Scout visual/gait review and actual reusable armature/action template.
+
+P11 animated intake workflow: scoped discovery only inside owner-authorized ~/Applications/Tower-P11/scout-rig; select unique exact 6000 triangle GLB with Idle/Move and identical three PBR image byte hashes vs verified static generation. If absent/ambiguous, fail with actionable path; no scan elsewhere. Native import, actual motion transforms and loop seam (not independent skinned vertex bounds or foot sliding). Publish immutable hashed P11 candidate catalog. Validate empty/no fallback and real model playback in v0.40, keep archive smoke. Local Codex report remains unverified until run green. No gameplay integration. Rig/animation specifications are preliminary, not working .blend templates. Review forward, hinge deformation and foot contact before deriving actual reusable rig.

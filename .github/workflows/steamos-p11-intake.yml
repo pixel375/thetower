@@ -1,0 +1,43 @@
+name: SteamOS P11 animated Scout intake and Studio
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p11_intake/**'
+      - 'asset_pipeline/viewer/p11_catalog.gd'
+      - '.github/workflows/steamos-p11-intake.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p11-intake
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify clean empty Studio and actual local animated candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          work="$(mktemp -d "$RUNNER_TEMP/p11-studio.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$work/empty"
+          export TOWER_BUILD_CACHE
+          timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          TOWER_BUILD_CACHE="$work/empty" P11_EXPECT_COUNT=0 timeout 60 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-p11-smoke 2>&1 | tee "$work/empty.log"
+          grep -F 'STUDIO_P11_OK count=0 legacy_hidden=true' "$work/empty.log"
+          python3 asset_pipeline/p11_intake/intake.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$work/intake.log"
+          grep -F 'P11_SCOUT_INTAKE_READY count=1' "$work/intake.log"
+          P11_EXPECT_COUNT=1 timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-p11-smoke 2>&1 | tee "$work/studio.log"
+          grep -F 'STUDIO_P11_OK count=1 legacy_hidden=true' "$work/studio.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' "$work/empty.log" "$work/studio.log"; then exit 1; fi
