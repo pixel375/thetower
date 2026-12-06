@@ -2793,6 +2793,103 @@ try
     Console.WriteLine("TOWER_M06_L1_FULL_CAMPAIGN_OK");
     Console.WriteLine("TOWER_M06_EARNED_LEVEL_VICTORIES_OK");
 
+    // Compare candidate content against the same actual campaign strategy,
+    // using captured earned HQ/research values without owning or issuing rewards.
+    foreach(var candidateEntry in ExpeditionCatalog.Entries.Where(e=>
+        e.Identity.Level==1?e.Identity.Tier>=3:e.Identity.Tier>=2))
+    {
+        var identity=candidateEntry.Identity;
+        var source=candidateEntry.Plan!;
+        var witness=identity.Level==1?m06L1Victory:m06L2Victory;
+        var positions=identity.Level==1?m06L1Positions:uplandsGroundPositions;
+        var airSites=identity.Level==1?new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)}:uplandsAirPositions;
+        var profiles=new[]{"baseline","lower-coins","stronger-bosses","combined"};
+        foreach(string profile in profiles)
+        {
+            var plan=CombatBalanceCandidates.Build(source,profile);
+            Equal(source.OrdinaryWaveCount,plan.OrdinaryWaveCount,"M06 candidate ordinary count");
+            Equal(source.Encounters.Count,plan.Encounters.Count,"M06 candidate encounter count");
+            Equal(true,source.Route.Points.SequenceEqual(plan.Route.Points),"M06 candidate route preserved");
+            Equal(true,source.Obstacles.SequenceEqual(plan.Obstacles),"M06 candidate obstacles preserved");
+            if(profile!="baseline")
+                Throws<FormatException>(()=>ExpeditionCatalog.RestorePlan(identity,plan.ContentVersion),"M06 candidate cannot restore as live content");
+            long maxKillCoins=0,sourceKillCoins=0;
+            for(int index=0;index<source.Encounters.Count;index++)
+            {
+                var original=source.Encounters[index];var variant=plan.Encounters[index];
+                Equal(original.Final,variant.Final,"M06 candidate final flag");
+                Equal(original.MiniBoss,variant.MiniBoss,"M06 candidate mini flag");
+                Equal(original.CompletionCoins,variant.CompletionCoins,"M06 candidate wave income preserved");
+                Equal(original.Spawns.Count,variant.Spawns.Count,"M06 candidate spawn count");
+                for(int n=0;n<original.Spawns.Count;n++)
+                {
+                    var a=original.Spawns[n];var b=variant.Spawns[n];
+                    var old=source.Enemies[a.EnemyId];var changed=plan.Enemies[b.EnemyId];
+                    Equal(a.Tick,b.Tick,"M06 candidate schedule");
+                    Equal(old.MovementPerTick,changed.MovementPerTick,"M06 candidate movement speed");
+                    Equal((int)old.Movement,(int)changed.Movement,"M06 candidate movement category");
+                    Equal(old.FinalBoss,changed.FinalBoss,"M06 candidate final identity");
+                    Equal(old.MiniBoss,changed.MiniBoss,"M06 candidate mini identity");
+                    if(index<11)Equal(old,changed,"M06 candidate opening unchanged");
+                    else
+                    {
+                        bool cut=profile is "lower-coins" or "combined";
+                        bool stronger=old.IsBoss && (profile is "stronger-bosses" or "combined");
+                        Equal(cut && old.KillCoins>0?Math.Max(1,old.KillCoins*60/100):old.KillCoins,changed.KillCoins,"M06 candidate coin curve");
+                        Equal(stronger?(old.Health*150+99)/100:old.Health,changed.Health,"M06 candidate boss health");
+                        Equal(stronger?(old.Shield*125+99)/100:old.Shield,changed.Shield,"M06 candidate boss shield");
+                    }
+                    sourceKillCoins+=witness.Headquarters.KillCoins(old.KillCoins);
+                    maxKillCoins+=witness.Headquarters.KillCoins(changed.KillCoins);
+                }
+            }
+            if(profile is "lower-coins" or "combined")Equal(true,maxKillCoins<sourceKillCoins,"M06 candidate coin bound reduced");
+            else Equal(sourceKillCoins,maxKillCoins,"M06 candidate boss-only coin bound unchanged");
+            var simulated=new ExpeditionRun(plan,selectedLoadout:new[]{BattleTowerCatalog.Starter.Id,BattleTowerCatalog.AntiAir.Id},
+                permanentTierSnapshot:new Dictionary<string,TowerTiers>{{BattleTowerCatalog.Starter.Id,witness.UnlockedTiers(BattleTowerCatalog.Starter.Id)}},
+                headquarters:witness.Headquarters,previewRewards:true,starterCommander:true);
+            var commander=identity.Level==2?new BattlefieldPoint(4500,9000):new BattlefieldPoint(4000,1500);
+            Equal((int)TowerPlacementResult.Allowed,(int)simulated.TryPlaceTower(StarterCommander.Id,commander),"M06 candidate commander");
+            int ai=0,ground=0,minHp=simulated.Health;
+            long elapsedTicks=0;
+            if(identity.Level==1)
+                Equal((int)TowerPlacementResult.Allowed,(int)simulated.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airSites[ai++]),"M06 candidate initial air defense");
+            while(!simulated.IsTerminal)
+            {
+                if(simulated.EncounterIndex>=(identity.Level==2?8:6))
+                    while(ai<airSites.Length && simulated.Coins>=BattleTowerCatalog.AntiAir.Cost)
+                        Equal((int)TowerPlacementResult.Allowed,(int)simulated.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,airSites[ai++]),"M06 candidate paid air defense");
+                while(simulated.Coins>=BattleTowerCatalog.Starter.Cost && ground<positions.Length)
+                    simulated.TryPlaceTower(BattleTowerCatalog.Starter.Id,positions[ground++]);
+                foreach(var tower in simulated.Towers.ToArray())
+                    for(int branch=0;branch<2;branch++)
+                        if(simulated.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                            Equal((int)TowerUpgradeResult.Allowed,(int)simulated.TryUpgradeTower(tower.Id,branch),"M06 candidate paid upgrade");
+                Equal(true,simulated.StartWave(),"M06 candidate start encounter");
+                long ticks=simulated.AdvanceHost(TimeSpan.FromSeconds(100));
+                Equal(true,ticks>0 && simulated.Phase!=ExpeditionPhase.Active,"M06 candidate bounded encounter");
+                elapsedTicks+=ticks;minHp=Math.Min(minHp,simulated.Health);
+                long killCoins=simulated.Towers.Sum(t=>t.CoinsEarned);
+                Equal(true,killCoins<=maxKillCoins,"M06 candidate income bound");
+                Equal((long)BattleTowerCatalog.PreviewStartingCoins+killCoins+simulated.WaveCoinsEarned,
+                    (long)simulated.Coins+simulated.Towers.Sum(t=>(long)t.InvestedCoins),"M06 candidate coin conservation");
+            }
+            if(profile=="baseline")
+            {
+                Equal((int)ExpeditionPhase.Completed,(int)simulated.Phase,"M06 candidate baseline victory");
+                if(identity.Level==1 && identity.Tier is 3 or 5)
+                {
+                    var earned=identity.Tier==3?m06L1Victory:m06T5Victory;
+                    Equal(earned.Coins,simulated.Coins,"M06 candidate baseline matches earned coins");
+                    Equal(earned.Health,simulated.Health,"M06 candidate baseline matches earned health");
+                }
+            }
+            Console.WriteLine($"TOWER_M06_CANDIDATE level={identity.Level} tier={identity.Tier} profile={profile} completed={simulated.CompletedEncounters} phase={simulated.Phase} ticks={elapsedTicks} hp={simulated.Health} minBoundaryHp={minHp} coins={simulated.Coins} invested={simulated.Towers.Sum(t=>(long)t.InvestedCoins)} killCoins={simulated.Towers.Sum(t=>t.CoinsEarned)} maxKillCoins={maxKillCoins} waveCoins={simulated.WaveCoinsEarned} towers={simulated.Towers.Count}");
+        }
+    }
+    Console.WriteLine("TOWER_M06_CANDIDATE_MATRIX_OK");
+
+
     var territoryStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"civilization.json"));
     Equal(1L,territoryStore.Save(campaign,DateTimeOffset.UnixEpoch,0),"territory earned campaign base");
     var buyer=territoryStore.Load()!.Session;
