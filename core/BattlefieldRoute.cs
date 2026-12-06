@@ -96,12 +96,26 @@ public sealed class ExpeditionPlan
     public IReadOnlyList<ExpeditionEncounter> Encounters { get; }
     public IReadOnlyList<BattlefieldObstacle> Obstacles { get; }
     public int OrdinaryWaveCount => Encounters.Count(e=>!e.Final && !e.MiniBoss);
+    public int LaterSetKillCoinPercent { get; }
+
+    // Keep enemy identity, visuals and statistics independent of encounter
+    // income. The first ten waves and first boss retain original income.
+    private static int ScaleKillCoins(int value,int encounterIndex,int percent)=>
+        value==0 || encounterIndex<11?value:Math.Max(1,(int)((long)value*percent/100));
+    public int BaseKillCoinsAt(int encounterIndex,string enemyId)
+    {
+        if(encounterIndex<0 || encounterIndex>=Encounters.Count)throw new ArgumentOutOfRangeException(nameof(encounterIndex));
+        return ScaleKillCoins(Enemies[enemyId].KillCoins,encounterIndex,LaterSetKillCoinPercent);
+    }
 
     public ExpeditionPlan(BattlefieldRoute route, IEnumerable<ExpeditionEnemyDefinition> enemies,
-        IEnumerable<ExpeditionEncounter> encounters, IEnumerable<BattlefieldObstacle>? obstacles = null,string contentVersion=Version)
+        IEnumerable<ExpeditionEncounter> encounters, IEnumerable<BattlefieldObstacle>? obstacles = null,string contentVersion=Version,
+        int laterSetKillCoinPercent=100)
     {
         Route = route ?? throw new ArgumentNullException(nameof(route));
         ContentVersion=contentVersion;
+        if(laterSetKillCoinPercent is <1 or >100)throw new ArgumentOutOfRangeException(nameof(laterSetKillCoinPercent));
+        LaterSetKillCoinPercent=laterSetKillCoinPercent;
         var solids = (obstacles ?? Array.Empty<BattlefieldObstacle>()).ToArray();
         foreach(var o in solids)
             if(o.HalfWidth is <=0 or >4000 || o.Height is <=0 or >10000 ||
@@ -136,7 +150,7 @@ public sealed class ExpeditionPlan
             foreach (var spawn in wave.Spawns)
             {
                 if (!map.TryGetValue(spawn.EnemyId, out var definition)) throw new ArgumentException("Unknown enemy.");
-                maximumRunCoins += definition.KillCoins;
+                maximumRunCoins += ScaleKillCoins(definition.KillCoins,i,LaterSetKillCoinPercent);
                 if (maximumRunCoins > int.MaxValue)
                     throw new ArgumentException("Encounter kill rewards exceed run coin capacity.", nameof(encounters));
                 if (definition.FinalBoss) bosses++; else if(definition.MiniBoss) miniBosses++; else ordinary++;

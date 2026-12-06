@@ -198,15 +198,26 @@ public static class ExpeditionCatalog
             }
         return entries.AsReadOnly();
     }
-    public static IReadOnlyList<ExpeditionCatalogEntry> Entries {get;}=Build();
+    // Preserve original authored versions for active saves. Only new entry
+    // selects the provisional economy revision; no change to reward receipts.
+    private static readonly IReadOnlyList<ExpeditionCatalogEntry> LegacyEntries=Build();
+    public const string EconomyRevisionSuffix="-economy-v2";
+    public static IReadOnlyList<ExpeditionCatalogEntry> Entries {get;}=Array.AsReadOnly(LegacyEntries.Select(entry=>
+    {
+        if(entry.Plan is not { } plan || (entry.Identity.Level==1?entry.Identity.Tier<3:entry.Identity.Tier<2))return entry;
+        return entry with {Plan=new ExpeditionPlan(plan.Route,plan.Enemies.Values,plan.Encounters,plan.Obstacles,
+            plan.ContentVersion+EconomyRevisionSuffix,laterSetKillCoinPercent:60)};
+    }).ToArray());
     public static ExpeditionCatalogEntry? Find(ExpeditionIdentity id)=>Entries.FirstOrDefault(e=>e.Identity==id);
 
     public static ExpeditionPlan RestorePlan(ExpeditionIdentity id,string version)
     {
         if(id.Level==1 && id.Tier is 1 or 2)return StarterExpeditions.RestorePlan(id.Tier,version);
         var plan=Find(id)?.Plan;
-        if(plan==null || plan.ContentVersion!=version)throw new FormatException("Invalid expedition identity or content version.");
-        return plan;
+        if(plan!=null && plan.ContentVersion==version)return plan;
+        var legacy=LegacyEntries.FirstOrDefault(e=>e.Identity==id)?.Plan;
+        if(legacy!=null && legacy.ContentVersion==version)return legacy;
+        throw new FormatException("Invalid expedition identity or content version.");
     }
 
     /// <summary>Pure candidate eligibility. Highest completed normal tier

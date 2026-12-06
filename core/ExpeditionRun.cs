@@ -65,13 +65,14 @@ public sealed partial class ExpeditionRun
         HasStarterCommander=starterCommander;
         // A captured coin modifier must not invalidate the authored run coin bound.
         long maximumCoins=BattleTowerCatalog.PreviewStartingCoins;
-        foreach (var encounter in Plan.Encounters)
+        for(int encounterIndex=0;encounterIndex<Plan.Encounters.Count;encounterIndex++)
         {
+            var encounter=Plan.Encounters[encounterIndex];
             if(RewardPreviewEnabled) maximumCoins+=encounter.CompletionCoins;
             if(maximumCoins>int.MaxValue) throw new ArgumentException("Captured completion rewards exceed run coin capacity.",nameof(headquarters));
             foreach(var spawn in encounter.Spawns)
             {
-                maximumCoins += Headquarters.KillCoins(Plan.Enemies[spawn.EnemyId].KillCoins);
+                maximumCoins += Headquarters.KillCoins(Plan.BaseKillCoinsAt(encounterIndex,spawn.EnemyId));
                 if(maximumCoins>int.MaxValue) throw new ArgumentException("Captured reward modifiers exceed run coin capacity.",nameof(headquarters));
             }
         }
@@ -308,7 +309,7 @@ public sealed partial class ExpeditionRun
         var hit=EnemyDefense.ResolvePhysical(effect.Magnitude,0,enemy.Health,enemy.Shield);
         RecordDamage(enemy,def,hit.TotalDamage,true);
         bool killed=hit.HealthDamage==enemy.Health;
-        int earned=killed?Headquarters.KillCoins(def.KillCoins):0;
+        int earned=killed?Headquarters.KillCoins(Plan.BaseKillCoinsAt(EncounterIndex,def.Id)):0;
         int nextCoins=checked(Coins+earned);
         int source=towers.FindIndex(t=>t.Id==effect.SourceId);
         if(source>=0)
@@ -346,7 +347,7 @@ public sealed partial class ExpeditionRun
             int damage = hit.TotalDamage;
             RecordDamage(enemy,definition,damage,false);
             bool killed = hit.HealthDamage == enemy.Health;
-            int earned = killed ? Headquarters.KillCoins(definition.KillCoins) : 0;
+            int earned = killed ? Headquarters.KillCoins(Plan.BaseKillCoinsAt(EncounterIndex,definition.Id)) : 0;
             int nextCoins = checked(Coins + earned);
             var nextTower = tower with {
                 CooldownTicks = stats.IntervalTicks,

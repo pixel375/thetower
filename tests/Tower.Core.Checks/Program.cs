@@ -2705,6 +2705,33 @@ try
         var b=BattleTowerCatalog.Snap(q);
         return Math.Abs(a.X-b.X)>=1100 || Math.Abs(a.Z-b.Z)>=1100;
     })).ToArray();
+    // A first-set active save is byte-compatible with the old rule, since
+    // income has not diverged yet. Rewrap only its content version to emulate
+    // the old disk snapshot; both versions must reopen with the intended rules.
+    var economyFixtureStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"economy-fixture-base.json"));
+    economyFixtureStore.Save(m06L2Next,DateTimeOffset.UnixEpoch,0);
+    var economyOwner=economyFixtureStore.Load()!.Session;
+    var economyRun=economyOwner.BeginExpedition(new ExpeditionIdentity(2,2))!;
+    Equal(60,economyRun.Plan.LaterSetKillCoinPercent,"M06 new run selects reduced income");
+    Equal((int)TowerPlacementResult.Allowed,(int)economyRun.TryPlaceTower(StarterCommander.Id,new(4500,9000)),"M06 version witness commander");
+    Equal(true,economyRun.StartWave(),"M06 version witness starts");
+    economyRun.AdvanceHost(TimeSpan.FromMilliseconds(175));
+    string economyNewPath=Path.Combine(territorySaveDir,"economy-new.json"),economyOldPath=Path.Combine(territorySaveDir,"economy-old.json");
+    new SettlementSaveStore(economyNewPath).Save(economyOwner,DateTimeOffset.UnixEpoch,0);
+    var economyEnvelope=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(economyNewPath))!.AsObject();
+    var economyPayload=System.Text.Json.Nodes.JsonNode.Parse(Convert.FromBase64String(economyEnvelope["Payload"]!.GetValue<string>()))!.AsObject();
+    economyPayload["State"]!["Expedition"]!["Run"]!["ContentVersion"]=ExpeditionCatalog.LevelTwoTierTwoVersion;
+    byte[] economyBytes=System.Text.Encoding.UTF8.GetBytes(economyPayload.ToJsonString());
+    economyEnvelope["Payload"]=Convert.ToBase64String(economyBytes);
+    economyEnvelope["Sha256"]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(economyBytes));
+    File.WriteAllText(economyOldPath,economyEnvelope.ToJsonString());
+    var economyOldOwner=new SettlementSaveStore(economyOldPath).Load()!.Session;
+    var economyNewOwner=new SettlementSaveStore(economyNewPath).Load()!.Session;
+    Equal(100,economyOldOwner.OwnedExpedition!.Plan.LaterSetKillCoinPercent,"M06 old disk version retains original income");
+    Equal(60,economyNewOwner.OwnedExpedition!.Plan.LaterSetKillCoinPercent,"M06 new disk version retains reduced income");
+    Equal(economyOldOwner.OwnedExpedition.EncounterTick,economyNewOwner.OwnedExpedition.EncounterTick,"M06 same first-set cursor");
+    Equal(true,economyOldOwner.OwnedExpedition.ActiveEnemies.SequenceEqual(economyNewOwner.OwnedExpedition.ActiveEnemies),"M06 same first-set active enemies");
+    Equal(economyOldOwner.OwnedExpedition.AdvanceHost(TimeSpan.FromMilliseconds(25)),economyNewOwner.OwnedExpedition.AdvanceHost(TimeSpan.FromMilliseconds(25)),"M06 same restored fraction");
     var uplandsOwner=m06L2Next;
     for(int tier=2;tier<=5;tier++)
     {
@@ -2759,7 +2786,7 @@ try
     // through actual saves. Neither a synthetic victory nor an injected ledger
     // is permitted to grant access to the last two tiers.
     var m06T4Victory=WinM06(m06T4Owner,new(1,4),m06L1Positions);
-    Equal(ExpeditionCatalog.TierFourVersion,m06T4Victory.Plan.ContentVersion,"M06 T4 owned exact plan");
+    Equal(ExpeditionCatalog.TierFourVersion+ExpeditionCatalog.EconomyRevisionSuffix,m06T4Victory.Plan.ContentVersion,"M06 T4 owned exact plan");
     Equal(true,m06T4Victory.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"M06 T4 actual flying kills");
     var m06T4Store=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1t4-won.json"));
     Equal(1L,m06T4Store.Save(m06T4Owner,DateTimeOffset.UnixEpoch,0),"M06 save terminal T4");
@@ -2771,7 +2798,7 @@ try
     Equal(4,m06T4Won.HighestStarterVictory,"M06 T4 durable earned victory");
     Equal((int)ExpeditionAccess.Allowed,(int)m06T4Won.CheckExpeditionAccess(new ExpeditionIdentity(1,5)),"M06 earned T4 unlocks T5");
     var m06T5Victory=WinM06(m06T4Won,new(1,5),m06L1Positions);
-    Equal(ExpeditionCatalog.TierFiveVersion,m06T5Victory.Plan.ContentVersion,"M06 T5 owned exact plan");
+    Equal(ExpeditionCatalog.TierFiveVersion+ExpeditionCatalog.EconomyRevisionSuffix,m06T5Victory.Plan.ContentVersion,"M06 T5 owned exact plan");
     Equal(true,m06T5Victory.Towers.Any(t=>t.TypeId==BattleTowerCatalog.AntiAir.Id && t.Kills>0),"M06 T5 actual flying kills");
     Equal(0,m06T4Won.HighestExpeditionVictory(2),"M06 L1 campaign never grants L2");
     var m06T5Store=new SettlementSaveStore(Path.Combine(territorySaveDir,"m06-l1t5-won.json"));
@@ -2799,7 +2826,10 @@ try
         e.Identity.Level==1?e.Identity.Tier>=3:e.Identity.Tier>=2))
     {
         var identity=candidateEntry.Identity;
-        var source=candidateEntry.Plan!;
+        var currentPlan=candidateEntry.Plan!;
+        var source=ExpeditionCatalog.RestorePlan(identity,currentPlan.ContentVersion[..^ExpeditionCatalog.EconomyRevisionSuffix.Length]);
+        Equal(60,currentPlan.LaterSetKillCoinPercent,"M06 live later economy");
+        Equal(100,source.LaterSetKillCoinPercent,"M06 preserved original economy");
         var witness=identity.Level==1?m06L1Victory:m06L2Victory;
         var positions=identity.Level==1?m06L1Positions:uplandsGroundPositions;
         var airSites=identity.Level==1?new BattlefieldPoint[]{new(2000,4500),new(10000,4500),new(19000,5500)}:uplandsAirPositions;
@@ -2839,6 +2869,10 @@ try
                         Equal(stronger?(old.Health*150+99)/100:old.Health,changed.Health,"M06 candidate boss health");
                         Equal(stronger?(old.Shield*125+99)/100:old.Shield,changed.Shield,"M06 candidate boss shield");
                     }
+                    Equal(a.EnemyId,currentPlan.Encounters[index].Spawns[n].EnemyId,"M06 live enemy identity unchanged");
+                    Equal(old,currentPlan.Enemies[a.EnemyId],"M06 live enemy stats unchanged");
+                    Equal(index<11 || old.KillCoins==0?old.KillCoins:Math.Max(1,old.KillCoins*60/100),
+                        currentPlan.BaseKillCoinsAt(index,a.EnemyId),"M06 live per-encounter income matches candidate");
                     sourceKillCoins+=witness.Headquarters.KillCoins(old.KillCoins);
                     maxKillCoins+=witness.Headquarters.KillCoins(changed.KillCoins);
                 }
@@ -2874,14 +2908,15 @@ try
                 Equal((long)BattleTowerCatalog.PreviewStartingCoins+killCoins+simulated.WaveCoinsEarned,
                     (long)simulated.Coins+simulated.Towers.Sum(t=>(long)t.InvestedCoins),"M06 candidate coin conservation");
             }
-            if(profile=="baseline")
+            if(profile is "baseline" or "lower-coins")
+                Equal((int)ExpeditionPhase.Completed,(int)simulated.Phase,"M06 candidate verified victory");
+            if(profile=="lower-coins")
             {
-                Equal((int)ExpeditionPhase.Completed,(int)simulated.Phase,"M06 candidate baseline victory");
                 if(identity.Level==1 && identity.Tier is 3 or 5)
                 {
                     var earned=identity.Tier==3?m06L1Victory:m06T5Victory;
-                    Equal(earned.Coins,simulated.Coins,"M06 candidate baseline matches earned coins");
-                    Equal(earned.Health,simulated.Health,"M06 candidate baseline matches earned health");
+                    Equal(earned.Coins,simulated.Coins,"M06 reduced candidate matches live earned coins");
+                    Equal(earned.Health,simulated.Health,"M06 reduced candidate matches live earned health");
                 }
             }
             Console.WriteLine($"TOWER_M06_CANDIDATE level={identity.Level} tier={identity.Tier} profile={profile} completed={simulated.CompletedEncounters} phase={simulated.Phase} ticks={elapsedTicks} hp={simulated.Health} minBoundaryHp={minHp} coins={simulated.Coins} invested={simulated.Towers.Sum(t=>(long)t.InvestedCoins)} killCoins={simulated.Towers.Sum(t=>t.CoinsEarned)} maxKillCoins={maxKillCoins} waveCoins={simulated.WaveCoinsEarned} towers={simulated.Towers.Count}");
@@ -4503,8 +4538,8 @@ Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T
  var candidateFive=ExpeditionCatalog.Find(new(1,5))!.Plan!;
  var candidateTwoOne=ExpeditionCatalog.Find(new(2,1))!.Plan!;
  Equal(10,catalogEntries.Count(e=>e.ContentReady),"M06 authored catalog count");
- Equal(ExpeditionCatalog.TierFourVersion,candidateFour.ContentVersion,"M06 L1T4 version");
- Equal(ExpeditionCatalog.TierFiveVersion,candidateFive.ContentVersion,"M06 L1T5 version");
+ Equal(ExpeditionCatalog.TierFourVersion+ExpeditionCatalog.EconomyRevisionSuffix,candidateFour.ContentVersion,"M06 L1T4 version");
+ Equal(ExpeditionCatalog.TierFiveVersion+ExpeditionCatalog.EconomyRevisionSuffix,candidateFive.ContentVersion,"M06 L1T5 version");
  foreach(var pair in new[]{(Previous:candidateThree,Current:candidateFour),(Previous:candidateFour,Current:candidateFive)})
  {
      Equal(true,pair.Previous.Encounters.Take(pair.Previous.Encounters.Count-1).SequenceEqual(
@@ -4515,10 +4550,10 @@ Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T
          e.Spawns.Any(s=>s.EnemyId=="swift-flier")),"M06 later ground and air mixes");
      Equal(true,pair.Current.Encounters.TakeLast(11).All(e=>e.Spawns.Any(s=>pair.Current.Enemies[s.EnemyId].Movement==EnemyMovement.Ground)),"M06 later ground support");
  }
- Equal(true,ReferenceEquals(candidateFour,ExpeditionCatalog.RestorePlan(new(1,4),ExpeditionCatalog.TierFourVersion)),"M06 exact T4 restore");
- Equal(true,ReferenceEquals(candidateFive,ExpeditionCatalog.RestorePlan(new(1,5),ExpeditionCatalog.TierFiveVersion)),"M06 exact T5 restore");
- Throws<FormatException>(()=>ExpeditionCatalog.RestorePlan(new(1,5),ExpeditionCatalog.TierFourVersion),"M06 cross-tier version rejected");
- Equal(ExpeditionCatalog.TierThreeVersion,candidateThree.ContentVersion,"M06 L1T3 version");
+ Equal(true,ReferenceEquals(candidateFour,ExpeditionCatalog.RestorePlan(new(1,4),ExpeditionCatalog.TierFourVersion+ExpeditionCatalog.EconomyRevisionSuffix)),"M06 exact T4 restore");
+ Equal(true,ReferenceEquals(candidateFive,ExpeditionCatalog.RestorePlan(new(1,5),ExpeditionCatalog.TierFiveVersion+ExpeditionCatalog.EconomyRevisionSuffix)),"M06 exact T5 restore");
+ Throws<FormatException>(()=>ExpeditionCatalog.RestorePlan(new(1,5),ExpeditionCatalog.TierFourVersion+ExpeditionCatalog.EconomyRevisionSuffix),"M06 cross-tier version rejected");
+ Equal(ExpeditionCatalog.TierThreeVersion+ExpeditionCatalog.EconomyRevisionSuffix,candidateThree.ContentVersion,"M06 L1T3 version");
  Equal(ExpeditionCatalog.LevelTwoVersion,candidateTwoOne.ContentVersion,"M06 L2T1 version");
  Equal(true,candidateThree.Encounters[10].MiniBoss && candidateThree.Encounters[21].MiniBoss && candidateThree.Encounters[32].Final,"M06 L1T3 exact boss positions");
  Equal(false,candidateTwoOne.Route.Points.SequenceEqual(candidateThree.Route.Points),"M06 fixed regional route differs");
@@ -4535,8 +4570,8 @@ Equal(ExpeditionPlan.AirVersion,StarterExpeditions.Plan(2).ContentVersion,"new T
  Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(1,4),1,new Dictionary<int,int>{{1,3}}),"M06 T4 unlock");
  Equal((int)ExpeditionAccess.PreviousVictory,(int)ExpeditionCatalog.Check(new(1,5),2,new Dictionary<int,int>{{1,3}}),"M06 T5 requires T4 victory");
  Equal((int)ExpeditionAccess.Allowed,(int)ExpeditionCatalog.Check(new(1,5),1,new Dictionary<int,int>{{1,4}}),"M06 T5 unlock");
- var uplandsVersions=new[]{ExpeditionCatalog.LevelTwoVersion,ExpeditionCatalog.LevelTwoTierTwoVersion,
-     ExpeditionCatalog.LevelTwoTierThreeVersion,ExpeditionCatalog.LevelTwoTierFourVersion,ExpeditionCatalog.LevelTwoTierFiveVersion};
+ var uplandsVersions=new[]{ExpeditionCatalog.LevelTwoVersion,ExpeditionCatalog.LevelTwoTierTwoVersion+ExpeditionCatalog.EconomyRevisionSuffix,
+     ExpeditionCatalog.LevelTwoTierThreeVersion+ExpeditionCatalog.EconomyRevisionSuffix,ExpeditionCatalog.LevelTwoTierFourVersion+ExpeditionCatalog.EconomyRevisionSuffix,ExpeditionCatalog.LevelTwoTierFiveVersion+ExpeditionCatalog.EconomyRevisionSuffix};
  Equal(true,candidateTwoOne.Enemies.Values.All(e=>e.Movement==EnemyMovement.Ground),"M06 original L2T1 stays ground only");
  for(int tier=2;tier<=5;tier++)
  {
@@ -4671,7 +4706,7 @@ foreach(var entry in ExpeditionCatalog.Entries)
     var id=entry.Identity;
     var hq=HeadquartersCombatSnapshot.Capture(2);
     var allSpawns=plan.Encounters.SelectMany(w=>w.Spawns).Select(s=>plan.Enemies[s.EnemyId]).ToArray();
-    long maxKillCoins=allSpawns.Sum(e=>(long)hq.KillCoins(e.KillCoins));
+    long maxKillCoins=plan.Encounters.Select((wave,index)=>wave.Spawns.Sum(s=>(long)hq.KillCoins(plan.BaseKillCoinsAt(index,s.EnemyId)))).Sum();
     int maxWaveSpawns=plan.Encounters.Max(w=>w.Spawns.Count);
     Console.WriteLine($"TOWER_M06_PLAN_PRESSURE level={id.Level} tier={id.Tier} version={plan.ContentVersion} encounters={plan.Encounters.Count} enemies={allSpawns.Length} air={allSpawns.Count(e=>e.Movement!=EnemyMovement.Ground)} health={allSpawns.Sum(e=>(long)e.Health)} shields={allSpawns.Sum(e=>(long)e.Shield)} maxWaveSpawns={maxWaveSpawns} maxKillCoins={maxKillCoins} maxWaveCoins={plan.Encounters.Where(w=>!w.Final).Sum(w=>w.CompletionCoins)}");
     var commander=id.Level==1?new BattlefieldPoint(4000,1500):new BattlefieldPoint(4500,9000);

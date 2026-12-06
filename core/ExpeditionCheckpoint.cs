@@ -78,8 +78,8 @@ public sealed partial class ExpeditionRun
             throw new FormatException("Invalid reward checkpoint.");
         long coinBound=BattleTowerCatalog.PreviewStartingCoins+waveCoins;
         for(int i=0;i<c.EncounterIndex;i++)
-            foreach(var spawn in plan.Encounters[i].Spawns) coinBound+=hq.KillCoins(plan.Enemies[spawn.EnemyId].KillCoins);
-        foreach(var spawn in encounter.Spawns.Take(c.Spawned)) coinBound+=hq.KillCoins(plan.Enemies[spawn.EnemyId].KillCoins);
+            foreach(var spawn in plan.Encounters[i].Spawns) coinBound+=hq.KillCoins(plan.BaseKillCoinsAt(i,spawn.EnemyId));
+        foreach(var spawn in encounter.Spawns.Take(c.Spawned)) coinBound+=hq.KillCoins(plan.BaseKillCoinsAt(c.EncounterIndex,spawn.EnemyId));
         if(c.Coins>coinBound) throw new FormatException("Invalid coin balance.");
         r.Coins=int.MaxValue; // Geometry validation does not consume saved coins.
         long lastTower=0;
