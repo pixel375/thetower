@@ -8,7 +8,7 @@ import {profile} from './inventory.js'
 import scout from './scout.json'
 import {loadTemplates,saveTemplate,removeTemplate} from './template_library.js'
 import {fitTemplate,transformTemplate,preset} from './template_fit.js'
-import {emptyTemplate,validateTemplate,fromGlb,worldMatrices,addJoint,updateJoint,removeLeaf,reparent,TemplateHistory} from './template_core.js'
+import {emptyTemplate,validateTemplate,fromGlb,worldMatrices,addJoint,updateJoint,removeLeaf,reparent,moveJointWorld,TemplateHistory} from './template_core.js'
 const $=id=>document.getElementById(id),KEY='tower-skeleton-draft.v1'
 let history=new TemplateHistory(emptyTemplate()),selected=null,serial=0
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x17212a)
@@ -18,21 +18,26 @@ let renderer=null,orbit=null
 const drawing=new THREE.Group();scene.add(drawing)
 let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null
 scene.add(new THREE.HemisphereLight(0xf8f6ef,0x45515a,2.4));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,6,4);scene.add(light)
-let points=new Map()
+let points=new Map(),segments=new Map(),drag=null
 const message=s=>{$('status').textContent=s}
 try{renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));view.append(renderer.domElement);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;camera.position.set(1,1,1.5);orbit.update();new ResizeObserver(()=>{const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe(view)}catch(e){renderer=null;orbit=null;message('WebGL unavailable; template editing still works.')}
 const t=()=>history.current
 const current=()=>t().joints.find(j=>j.id===selected)
 function redraw(){
  for(const o of [...drawing.children]){drawing.remove(o);o.geometry?.dispose();o.material?.dispose()}
- points=new Map()
+ points=new Map();segments=new Map()
  const matrices=worldMatrices(t()),positions=new Map([...matrices].map(([id,m])=>[id,new THREE.Vector3().setFromMatrixPosition(m)]))
  const bounds=new THREE.Box3();for(const p of positions.values())bounds.expandByPoint(p)
  const radius=Math.max(.004,bounds.isEmpty()?.004:bounds.getSize(new THREE.Vector3()).length()*.018)
  for(const j of t().joints){
   const p=positions.get(j.id),sphere=new THREE.Mesh(new THREE.SphereGeometry(radius,12,8),new THREE.MeshBasicMaterial({color:j.id===selected?0xffc866:0x72d9c1,depthTest:!$('xray').checked,depthWrite:false}));sphere.position.copy(p);sphere.renderOrder=1001;drawing.add(sphere);points.set(sphere,j.id)
-  if(j.parent!==null){const g=new THREE.BufferGeometry().setFromPoints([positions.get(j.parent),p]);const line=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x8ba6b8,depthTest:!$('xray').checked,depthWrite:false}));line.renderOrder=1000;drawing.add(line)}
+  if(j.parent!==null){const g=new THREE.BufferGeometry().setFromPoints([positions.get(j.parent),p]);const line=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x8ba6b8,depthTest:!$('xray').checked,depthWrite:false}));line.renderOrder=1000;drawing.add(line);segments.set(j.id,line)}
  }
+}
+function updateDragGeometry(template){
+ const matrices=worldMatrices(template),positions=new Map([...matrices].map(([id,m])=>[id,new THREE.Vector3().setFromMatrixPosition(m)]))
+ for(const [point,id] of points)point.position.copy(positions.get(id))
+ for(const j of template.joints){const line=segments.get(j.id);if(line){const a=line.geometry.attributes.position,p=positions.get(j.parent),q=positions.get(j.id);a.setXYZ(0,p.x,p.y,p.z);a.setXYZ(1,q.x,q.y,q.z);a.needsUpdate=true;line.geometry.computeBoundingSphere()}}
 }
 function fit(){if(!orbit)return;const b=new THREE.Box3().setFromObject(drawing);if(referenceBounds&&$('show-reference').checked)b.union(referenceBounds);if(b.isEmpty())return;const center=b.getCenter(new THREE.Vector3()),size=Math.max(.1,b.getSize(new THREE.Vector3()).length());orbit.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(1,.8,1.2).normalize().multiplyScalar(size*1.8));camera.near=Math.max(.0001,size/500);camera.far=Math.max(50,size*100);camera.updateProjectionMatrix();orbit.update()}
 function render(){
@@ -43,12 +48,12 @@ function render(){
  const panel=$('bones');panel.replaceChildren();const groups=new Map()
  for(const j of t().joints){const a=groups.get(j.parent)??[];a.push(j);groups.set(j.parent,a)}
  function add(parent,depth){for(const j of groups.get(parent)??[]){const b=document.createElement('button');b.textContent=j.name;b.style.paddingLeft=(6+depth*10)+'px';b.setAttribute('aria-pressed',String(j.id===selected));b.onclick=()=>{selected=j.id;render()};panel.append(b);add(j.id,depth+1)}}add(null,0)
- const j=current();$('edit').hidden=!j;$('add-child').disabled=!j;$('remove').disabled=!j||t().joints.some(x=>x.parent===selected);$('undo').disabled=preview||!history.past.length;$('redo').disabled=preview||!history.future.length
+ const j=current();$('selected-name').textContent=j?.name??'Select a point';$('edit').hidden=!j;$('add-child').disabled=!j;$('remove').disabled=!j||t().joints.some(x=>x.parent===selected);$('undo').disabled=preview||!history.past.length;$('redo').disabled=preview||!history.future.length
  if(j){$('joint-name').value=j.name;$('parent').replaceChildren(new Option('No parent',''),...t().joints.filter(x=>x.id!==j.id).map(x=>new Option(x.name,x.id)));$('parent').value=j.parent??''
  const e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().fromArray(j.rotation),'XYZ');['px','py','pz'].forEach((id,i)=>$(id).value=(j.position[i]*1000).toFixed(4));['rx','ry','rz'].forEach((id,i)=>$(id).value=(e.toArray()[i]*180/Math.PI).toFixed(5))}
  redraw()
 }
-function change(fn){try{history.commit(fn());render();message('Rig changed. Save reusable rig to keep these edits.')}catch(e){message(String(e))}}
+function change(fn){try{history.commit(fn());render();message('Rig changed. Save rig to keep it.')}catch(e){message(String(e))}}
 function replace(tpl){setMode('edit');history=new TemplateHistory(tpl);selected=null;render();fit();message('Template loaded. Original model unchanged.')}
 function insert(parent){let id;do{id='joint-'+(++serial)}while(t().joints.some(j=>j.id===id||j.name===id));try{history.commit(addJoint(t(),id,id,parent,parent===null?[0,0,0]:[0,.1,0]));selected=id;render();if(t().joints.length===1)fit();message('Joint added.')}catch(e){message(String(e))}}
 $('new').onclick=()=>{if(confirm('Start an empty template? Export or save your current draft first.'))replace(emptyTemplate())}
@@ -62,7 +67,54 @@ $('save').onclick=()=>{try{localStorage.setItem(KEY,JSON.stringify(t()));message
 $('restore').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw)throw Error('No saved draft.');if(raw.length>512*1024)throw Error('Draft too large.');if(confirm('Replace current template with saved draft?'))replace(validateTemplate(JSON.parse(raw)))}catch(e){message(String(e))}}
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(t(),null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='tower-skeleton-template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 $('rig-json').onchange=async()=>{const input=$('rig-json');try{const f=input.files?.[0];if(!f)return;if(f.size>512*1024)throw Error('File exceeds import limit.');const tpl=validateTemplate(JSON.parse(await f.text()));if(!t().joints.length||confirm('Replace current template?'))replace(tpl)}catch(e){message(String(e))}finally{input.value=''}}
-if(renderer){let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const b=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);const hit=ray.intersectObjects([...points.keys()])[0];if(hit&&mode==='edit'){selected=points.get(hit.object);render()}})}
+if(renderer){
+ const canvas=renderer.domElement,ray=new THREE.Raycaster()
+ function pointerRay(e){
+  const b=canvas.getBoundingClientRect()
+  camera.updateMatrixWorld(true);scene.updateMatrixWorld(true)
+  ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera)
+  return ray
+ }
+ function finish(commit){
+  if(!drag)return
+  const d=drag;drag=null;orbit.enabled=true;canvas.style.cursor=''
+  if(canvas.hasPointerCapture(d.pointer))canvas.releasePointerCapture(d.pointer)
+  if(commit&&d.next){history.commit(d.next);message('Point moved. Other points stayed in place.')}
+  render()
+ }
+ // Capture before OrbitControls: a point drag moves the point, empty space orbits.
+ canvas.addEventListener('pointerdown',e=>{
+  if(mode!=='edit'||!$('xray').checked||e.button!==0||drag||loadingReference)return
+  const hit=pointerRay(e).intersectObjects([...points.keys()])[0];if(!hit)return
+  const id=points.get(hit.object),origin=hit.object.position.clone(),plane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),origin),p=ray.ray.intersectPlane(plane,new THREE.Vector3())
+  if(!p)return
+  e.preventDefault();e.stopImmediatePropagation();selected=id;render()
+  drag={pointer:e.pointerId,id,initial:t(),origin,plane,offset:origin.clone().sub(p),next:null}
+  orbit.enabled=false;canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'
+ },true)
+ canvas.addEventListener('pointermove',e=>{
+  if(!drag){if(mode==='edit'&&$('xray').checked&&!e.buttons)canvas.style.cursor=pointerRay(e).intersectObjects([...points.keys()]).length?'grab':'';return}
+  if(e.pointerId!==drag.pointer)return
+  e.preventDefault();e.stopImmediatePropagation()
+  const p=pointerRay(e).ray.intersectPlane(drag.plane,new THREE.Vector3());if(!p)return
+  p.add(drag.offset)
+  try{drag.next=p.distanceTo(drag.origin)>1e-6?moveJointWorld(drag.initial,drag.id,p.toArray()):null;updateDragGeometry(drag.next??drag.initial)}
+  catch(err){message(String(err))}
+ },true)
+ canvas.addEventListener('pointerup',e=>{if(drag?.pointer===e.pointerId){e.preventDefault();e.stopImmediatePropagation();finish(true)}},true)
+ canvas.addEventListener('pointercancel',e=>{if(drag?.pointer===e.pointerId)finish(false)},true)
+ canvas.addEventListener('lostpointercapture',()=>finish(false))
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();finish(false)}})
+}
+for(const [id,direction] of [['view-front',[0,0,-1]],['view-side',[1,0,0]],['view-top',[0,1,0]],['view-3d',[1,.8,1.2]]])$(id).onclick=()=>{
+ if(!orbit||drag)return
+ const d=Math.max(.05,camera.position.distanceTo(orbit.target))
+ camera.up.set(0,1,0)
+ camera.position.copy(orbit.target).add(new THREE.Vector3(...direction).normalize().multiplyScalar(d))
+ // OrbitControls uses Y-up; slight tilt prevents a singularity on the top view.
+ if(id==='view-top')camera.position.z+=d*.0001
+ camera.lookAt(orbit.target);orbit.update()
+}
 function disposeReference(o){
  const mats=new Set(),geos=new Set(),textures=new Set()
  o.traverse(n=>{if(n.isMesh){geos.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)mats.add(m)}})
@@ -72,8 +124,8 @@ function removeReference(){gait=null;$('gait-report-main').textContent='No adjus
 $('remove-reference').onclick=removeReference
 $('show-reference').onchange=()=>{if(reference)reference.visible=$('show-reference').checked}
 $('xray').onchange=()=>{drawing.visible=mode==='edit'&&$('xray').checked;redraw();if(originalHelper){originalHelper.visible=mode==='preview'&&$('xray').checked}}
-$('ref-glb').onchange=async()=>{
- const input=$('ref-glb'),f=input.files?.[0];if(!f||loadingReference)return
+async function openModel(f){
+ const input=$('ref-glb');if(!f||loadingReference||drag)return
  loadingReference=true;input.disabled=true;render();let candidate=null
  try{
   if(!renderer)throw Error('WebGL unavailable.')
@@ -100,8 +152,11 @@ $('ref-glb').onchange=async()=>{
  }catch(e){if(candidate)disposeReference(candidate);message(String(e))}
  finally{loadingReference=false;input.disabled=false;input.value='';render()}
 }
+$('ref-glb').onchange=()=>openModel($('ref-glb').files?.[0]);
+view.addEventListener('dragover',e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy'});
+view.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer?.files?.[0];if(f&&/\.glb$/i.test(f.name))openModel(f);else message('Drop a GLB model file.')});
 $('preset-load').onclick=()=>{if(!t().joints.length||confirm('Replace current template with starting preset?'))replace(preset($('preset').value))}
-$('fit-rig').onclick=()=>{try{if(!referenceBounds)return;const f=fitTemplate(t(),referenceBounds,Number($('coverage').value)/100);history.commit(f.template);render();fit();message('Fitted uniformly at '+f.factor.toFixed(3)+'×; manually position joints before binding.')}catch(e){message(String(e))}}
+$('fit-rig').onclick=()=>{try{if(!referenceBounds)return;const f=fitTemplate(t(),referenceBounds,Number($('coverage').value)/100);history.commit(f.template);render();fit();message('Rig fitted. Drag points onto the model joints.')}catch(e){message(String(e))}}
 $('transform-rig').onclick=()=>change(()=>{const fields=['rig-factor','rig-x','rig-y','rig-z'].map(id=>{const s=$(id).value.trim();if(!s||!Number.isFinite(Number(s)))throw Error('Enter finite transform values.');return Number(s)});return transformTemplate(t(),fields[0],fields.slice(1).map(v=>v*.001))})
 function updateGaitButtons(){
  const ready=mode==='preview'&&!!gait&&!loadingReference
@@ -157,7 +212,7 @@ function setMode(next){
  updateTimeline();render()
 }
 $('mode-preview').onclick=()=>setMode('preview')
-$('mode-edit').onclick=()=>{setMode('edit');message('Editing a separate skeleton draft over the original rest model. No weights or animations changed.')}
+$('mode-edit').onclick=()=>{setMode('edit');message('Drag a point to place it. Drag empty space to orbit. Rig edits are not bound to the model yet.')}
 $('clip-preview').onchange=()=>{lastClip=Number($('clip-preview').value);playback?.select(lastClip,true);updateTimeline()}
 $('play-preview').onclick=()=>{if(playback?.action){playback.playing=!playback.playing;updateTimeline()}}
 $('time-preview').oninput=()=>{playback?.seek($('time-preview').value);updateTimeline()}

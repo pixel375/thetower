@@ -771,8 +771,9 @@ RS-00 run 47599246360 (job 145923401249) passed self-tests and actual R1/R2 inve
 - [x] RS-04b static reference mesh overlay, presets and whole-rig fitting.
 - [x] RS-04c stable launcher and build identity (404 resolved by restart).
 - [x] RS-04d model-first UX and original animation playback.
-- [ ] RS-04e integrated Scout gait controls and export.
-- [ ] RS-04f integrated bound pose editing and mechanical binding candidate.
+- [x] RS-04e integrated Scout gait controls and export.
+- [ ] RS-04f direct point dragging and simplified interface.
+- [ ] RS-04g mechanical skin binding/export.
 - [ ] Owner visual review of Scout gait candidate.
 
 ## RS-01a verified and RS-01b local baseline build
@@ -825,3 +826,6 @@ Run 47609165294 (job 145954616369) passed 183 tests, template HTTP 200, stable l
 
 ## RS-04d verified / RS-04e integrated Scout animation controls
 Run 47610297895 (job 145958188657) passed 186 tests, RS_MODEL_FIRST_PLAYBACK_OK Idle/Move/rest restored, HTTP and native regressions, generation be8581e0c519c9c14b0baa30e67de80baff942a88d844317da9e586b98afca53 (1352 files); compatibility 47610297929 success. RS-04e integrates existing Scout gait solver, fitting, 129-sample skinned audit and append-only candidate export into main model-first page; no re-open or JSON mapping needed for compatible Scout names/hierarchy. Original Move/Idle stay in timeline, temporary adjusted Move can be previewed, scrubbed, discarded or exported after audit, preset 1.5x/3mm/10deg. Shared ScoutGaitSession uses existing solver and exact source bytes, OriginalPlayback owns separate transient clip list and removes cached preview. Two new unit tests plus actual Scout integrated fit/export byte identity and discard fixture. Fix skeleton visibility checkbox in edit mode and saved rig guidance. Advanced custom mapping/bound pose gizmo remain on legacy workspace; no mesh binding or animation retargeting yet. No main/Asset Studio changes. Browser actual interaction still unverified; previous generation intact until native run passes. Next integrate bound pose editing and mechanical binding; user can review model-first interface now.
+
+## RS-04e verified / RS-04f direct viewport editing and simplified UX
+Run 47610868759 (job 145960036911) passed 188 tests, RS_INTEGRATED_GAIT_OK export byte identity and discard, HTTP and native regressions; generation 0cd3e8c8136bc0ab204311d6c0fc54d6cc7b2caf568c2dc02ad43e0b5e0ee775, regression 47610868910 success. Owner feedback: too complicated, no drag/drop points. RS-04f prioritizes direct screen-plane drag of visible point in Rig mode (capture before OrbitControls, preserve other points including children, release one undo entry, Escape/cancel rollback), front/side/top/3D camera presets, GLB drop into viewport, short Rig/Animate switch, compact visible actions and collapses numeric fitting/point properties/hierarchy/JSON/advanced gait checks. Existing gait and named rig library retained. Three new math/history tests and actual Scout world-position fixture; actual pointer interaction and browser visuals still not verified. Direct drag edits the rest skeleton draft over original model; NOT skin binding or animation retarget, explicit notice. No new page or game changes. Next prioritize usable skin binding/export and browser acceptance rather than expanding settings. Pending run.

@@ -58,6 +58,22 @@ export function updateJoint(t,id,patch){
  for(const key of ['name','position','rotation','scale'])if(key in patch)j[key]=patch[key]
  return validateTemplate(next)
 }
+// Move one pivot in world space, keeping all other pivots fixed.
+export function moveJointWorld(t,id,position,keepChildren=true){
+ assert(vec(position,3)&&position.every(x=>Math.abs(x)<=100),'Invalid world position.')
+ const old=worldMatrices(t),next=copy(t),j=next.joints.find(x=>x.id===id)
+ assert(j,'Unknown joint.')
+ const p=new Vector3().fromArray(position)
+ if(j.parent!==null)p.applyMatrix4(old.get(j.parent).clone().invert())
+ j.position=p.toArray()
+ if(keepChildren){
+  const updated=worldMatrices(next),inverse=updated.get(id).clone().invert()
+  for(const child of next.joints.filter(x=>x.parent===id)){
+   child.position=new Vector3().setFromMatrixPosition(old.get(child.id)).applyMatrix4(inverse).toArray()
+  }
+ }
+ return validateTemplate(next)
+}
 export function removeLeaf(t,id){
  assert(t.joints.some(j=>j.id===id),'Unknown joint.')
  assert(!t.joints.some(j=>j.parent===id),'Remove child joints first, or reparent them.')

@@ -1,6 +1,6 @@
 // Geometry/skin/animation-only GLB for Node fixture; production source bytes unchanged.
 import {readFileSync,writeFileSync} from 'node:fs'
-import {fromGlb,validateTemplate,worldMatrices,reparent} from './template_core.js'
+import {fromGlb,validateTemplate,worldMatrices,reparent,moveJointWorld} from './template_core.js'
 import {preset,fitTemplate,templateBounds} from './template_fit.js'
 import {Box3,Vector3} from 'three'
 import {OriginalPlayback} from './original_playback.js'
@@ -86,3 +86,8 @@ const previewIndex=mainPlayback.replacePreview(mainPreview.clip);mainPlayback.se
 if(!Buffer.from(integrated.export()).equals(Buffer.from(exported)))throw Error('Integrated export differs from validated path')
 mainPlayback.clearPreview();integrated.discard();if(mainPlayback.clips.length!==2||integrated.preview!==null)throw Error('Integrated discard failed')
 mainPlayback.dispose();console.log('RS_INTEGRATED_GAIT_OK clips=2 candidate_export_identical=true discard_restored=true')
+
+const dragged=moveJointWorld(template,leaf.id,new Vector3().setFromMatrixPosition(rest.get(leaf.id)).add(new Vector3(.01,.02,0)).toArray()),draggedWorld=worldMatrices(dragged)
+for(const j of template.joints){if(j.id!==leaf.id&&draggedWorld.get(j.id).elements.some((v,i)=>Math.abs(v-rest.get(j.id).elements[i])>1e-6))throw Error('Drag moved unrelated point')}
+if(new Vector3().setFromMatrixPosition(draggedWorld.get(leaf.id)).distanceTo(new Vector3().setFromMatrixPosition(rest.get(leaf.id)).add(new Vector3(.01,.02,0)))>1e-6)throw Error('Scout point drag wrong world position')
+console.log('RS_DIRECT_POINT_FIXTURE_OK one_point_moved=true others_preserved=true')
