@@ -3068,16 +3068,34 @@ public partial class Main : Control
                     BuildStaged("raw-warehouse",new(5,4));
                     BuildStaged("crafted-warehouse",new(5,3));
                     BuildStaged("stone-processing-plant",new(6,6));
+                    // Keep the same paid connected edge through real facility
+                    // construction. HQ changes alone must not replace vehicles.
+                    var fleetA=new SettlementTile(8,6);
+                    var fleetB=new SettlementTile(9,6);
+                    foreach(var tile in new[]{fleetA,fleetB})
+                    {
+                        for(int sec=0;sec<240 && session.CheckRoad(tile)!=BuildResult.Allowed;sec++)
+                            world.AdvanceIndustrialSecond();
+                        world.SelectBuildType(SettlementView.RoadBuildType);world.InspectTile(tile);
+                        RequireStagedUi(world.BuildSelected()==BuildResult.Allowed,"paid fleet road");
+                    }
+                    world.SelectBuildType(null);
+                    RequireStagedUi(world.RenderedRoadVehicles==1 && world.RenderedRoadVehicleStyle==TransportVehicleStyle.Cart,
+                        "early connected road renders cart");
                     for(int sec=0;sec<240 && session.CheckHeadquartersUpgrade()!=UpgradeResult.Allowed;sec++)
                         world.AdvanceIndustrialSecond();
                     hq.EmitSignal(Button.SignalName.Pressed);hqTabs.CurrentTab=0;RefreshManagement();
                     RequireStagedUi(!hqMiningBuy.Disabled,"earned HQ3 available");
                     hqMiningBuy.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(session.HeadquartersLevel==3,"paid HQ3");
+                    RequireStagedUi(world.RenderedRoadVehicleStyle==TransportVehicleStyle.Cart,
+                        "HQ upgrade alone retains cart");
                     BuildStaged("copper-mine",new(4,12));
                     BuildStaged("iron-mine",new(13,12));
                     BuildStaged("coal-mine",new(1,14));
                     BuildStaged("smelter",new(6,4));
+                    RequireStagedUi(world.RenderedRoadVehicles==1 && world.RenderedRoadVehicleStyle==TransportVehicleStyle.IndustrialHauler,
+                        "installed smelter changes cart to hauler");
                     BuildStaged("manufacturing-plant",new(7,4));
                     BuildStaged("basic-generator",new(8,4));
                     world.InspectTile(new(7,4));
@@ -3189,6 +3207,43 @@ public partial class Main : Control
                     RequireStagedUi(!session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==0 &&
                         world.VisibleRegionalCoverageTiles==0,"confirmed regional removal hides coverage");
                     GD.Print("TOWER_REGIONAL_CENTER_UI_OK");
+
+                    // Earn a real copper component for the solar facility.
+                    RequireStagedUi(session.TrySetManufacturingOrder(stagedSmelter,"smelt-copper",ProductionMode.Quantity,1),
+                        "order copper for fleet technology");
+                    for(int sec=0;sec<240 && session.CheckManufacturing(stagedSmelter)!=ManufacturingStatus.OrderComplete;sec++)
+                        world.AdvanceIndustrialSecond();
+                    RequireStagedUi(session.CheckManufacturing(stagedSmelter)==ManufacturingStatus.OrderComplete,"smelt copper for solar");
+                    RequireStagedUi(session.TrySetManufacturingOrder(stagedFactory,"make-copper-wire",ProductionMode.Quantity,1),
+                        "order wire for solar");
+                    for(int sec=0;sec<240 && session.CheckManufacturing(stagedFactory)!=ManufacturingStatus.OrderComplete;sec++)
+                        world.AdvanceIndustrialSecond();
+                    RequireStagedUi(session.CheckManufacturing(stagedFactory)==ManufacturingStatus.OrderComplete,"produce wire for solar");
+                    RequireStagedUi(session.HeadquartersLevel==4 && world.RenderedRoadVehicleStyle==TransportVehicleStyle.IndustrialHauler,
+                        "HQ4 without solar retains hauler");
+                    BuildStaged("solar-panel-station",new(9,4));
+                    RequireStagedUi(world.RenderedRoadVehicles==1 && world.RenderedRoadVehicleStyle==TransportVehicleStyle.ElectricCarrier,
+                        "paid solar construction changes hauler to carrier");
+                    string fleetBefore=session.Fingerprint();
+                    var reopenedFleet=new SettlementView{Session=session};
+                    AddChild(reopenedFleet);
+                    bool fleetRestored=reopenedFleet.RenderedRoadVehicles==1 &&
+                        reopenedFleet.RenderedRoadVehicleStyle==TransportVehicleStyle.ElectricCarrier &&
+                        reopenedFleet.RenderedRoads==2 && session.Fingerprint()==fleetBefore;
+                    RemoveChild(reopenedFleet);reopenedFleet.QueueFree();
+                    world.SetWorldInteraction(true);
+                    RequireStagedUi(fleetRestored,"recreated view restores electric fleet without mutation");
+                    world.InspectTile(new(9,4));
+                    long solarId=session.BuildingAt(new(9,4))!.Id;
+                    RequireStagedUi(world.DemolishSelected(solarId) && world.RenderedRoadVehicles==1 &&
+                        world.RenderedRoadVehicleStyle==TransportVehicleStyle.IndustrialHauler,"demolish solar restores hauler");
+                    world.InspectTile(fleetA);
+                    RequireStagedUi(world.RemoveSelectedRoad(fleetA) && world.RenderedRoadVehicles==0,
+                        "disconnect fleet from headquarters");
+                    world.InspectTile(fleetB);
+                    RequireStagedUi(world.RemoveSelectedRoad(fleetB) && world.RenderedRoads==0,
+                        "remove remaining isolated road");
+                    GD.Print("TOWER_TRANSPORT_EVOLUTION_UI_OK");
                 }
                 catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
             }

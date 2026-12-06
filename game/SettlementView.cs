@@ -164,7 +164,13 @@ public partial class SettlementView : Node3D
         WorldInteractionEnabled = enabled;
         if(!enabled) EndWorldCursor(false);
         Visible = enabled;
-        if (enabled) camera.MakeCurrent();
+        if (enabled)
+        {
+            camera.MakeCurrent();
+            // Restored topology can be refreshed while the world is hidden.
+            // Position the existing cosmetic vehicles immediately on return.
+            UpdateRoadVehicles(0);
+        }
     }
     public const string RoadBuildType="road";
     public const string RegionalExtractionType="regional-extraction",RegionalManufacturingType="regional-manufacturing";
