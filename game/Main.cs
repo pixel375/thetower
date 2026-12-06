@@ -1844,9 +1844,15 @@ public partial class Main : Control
                     Require(uplandsSeed.Run.CompletedEncounters==1 && session.Experience==25 &&
                         session.Inventory.Get("gold").Quantity==41 && !session.SyncExpeditionRewards(),"uplands first bank exact");
                     Require(uplandsSeed.StartWave(),"uplands second wave");
-                    uplandsSeed.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
-                    Require(uplandsSeed.Run.EncounterTick==13 && uplandsSeed.Run.Phase==ExpeditionPhase.Active &&
-                        uplandsSeed.RenderedEnemies>0 && uplandsSeed.RenderedTowers==5,"uplands active checkpoint");
+                    // At tick 13 the opening scout may already be dead, while the
+                    // second scout is not scheduled until tick 14. Checkpoint the
+                    // first spawn instead, retaining a 75 ms fractional tick.
+                    long uplandsTicks=uplandsSeed.AdvancePreview(System.TimeSpan.FromMilliseconds(175));
+                    GD.Print($"TOWER_UPLANDS_CHECKPOINT ticks={uplandsTicks} cursor={uplandsSeed.Run.EncounterTick} phase={uplandsSeed.Run.Phase} spawned={uplandsSeed.Run.Spawned} live={uplandsSeed.Run.ActiveEnemies.Count} rendered={uplandsSeed.RenderedEnemies} towers={uplandsSeed.RenderedTowers}");
+                    Require(uplandsTicks==1 && uplandsSeed.Run.EncounterTick==1 && uplandsSeed.Run.Phase==ExpeditionPhase.Active &&
+                        uplandsSeed.Run.Spawned==1 && uplandsSeed.Run.ActiveEnemies.Count==1 &&
+                        uplandsSeed.Run.ActiveEnemies[0] is {Id:5,TypeId:"scout",Distance:350} &&
+                        uplandsSeed.RenderedEnemies==1 && uplandsSeed.RenderedTowers==5,"uplands active checkpoint");
                     uplandsSeed.SetAutoControl(true);
                     uplandsSeed.ActivateSaveExitControl();return;
                 }
@@ -1858,7 +1864,9 @@ public partial class Main : Control
                     Require(expeditionTier.Selected==5 && uplandsResume.ExpeditionIdentityText=="Expedition L2T1" &&
                         session.OwnedExpeditionLevel==2 && session.OwnedExpeditionTier==1 &&
                         uplandsResume.Run.Plan.ContentVersion==ExpeditionCatalog.LevelTwoVersion &&
-                        uplandsResume.Run.CompletedEncounters==1 && uplandsResume.Run.EncounterTick==13 &&
+                        uplandsResume.Run.CompletedEncounters==1 && uplandsResume.Run.EncounterTick==1 &&
+                        uplandsResume.Run.Spawned==1 && uplandsResume.Run.ActiveEnemies.Count==1 &&
+                        uplandsResume.Run.ActiveEnemies[0] is {Id:5,TypeId:"scout",Distance:350} &&
                         uplandsResume.Run.Speed==0 && uplandsResume.Run.Phase==ExpeditionPhase.Active &&
                         uplandsResume.Run.Auto && autoPreference && uplandsResume.RenderedTowers==5 &&
                         uplandsResume.RenderedEnemies==uplandsResume.Run.ActiveEnemies.Count &&
@@ -1867,6 +1875,8 @@ public partial class Main : Control
                         !session.SyncExpeditionRewards() && uplandsResume.AdvancePreview(System.TimeSpan.FromSeconds(1))==0,
                         "uplands frozen checkpoint no duplicated bank");
                     uplandsResume.SetAutoControl(false);uplandsResume.SetSpeed(1);
+                    Require(uplandsResume.AdvancePreview(System.TimeSpan.FromMilliseconds(25))==1 &&
+                        uplandsResume.Run.EncounterTick==2,"uplands fractional tick restored across process");
                     uplandsResume.AdvancePreview(System.TimeSpan.FromSeconds(100));
                     Require(uplandsResume.Run.CompletedEncounters==2 && session.Experience==30 &&
                         session.Inventory.Get("gold").Quantity==62,"uplands resumed bank exact");
