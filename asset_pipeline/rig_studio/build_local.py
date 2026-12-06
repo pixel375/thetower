@@ -81,9 +81,12 @@ def main():
         fcntl.flock(lockfile,fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(prefix=".build-",dir=root) as tmp:
             work=Path(tmp);home=work/"home";home.mkdir();tmpdir=work/"tmp";tmpdir.mkdir()
+            # npm 11 rejects loading the same config path twice, even /dev/null.
+            user_config=home/"user.npmrc";global_config=home/"global.npmrc"
+            user_config.write_text("");global_config.write_text("")
             env={"PATH":path,"HOME":str(home),"TMPDIR":str(tmpdir),"LANG":"C.UTF-8","CI":"true",
                  "XDG_CACHE_HOME":str(home/"cache"),"XDG_CONFIG_HOME":str(home/"config"),
-                 "NPM_CONFIG_USERCONFIG":"/dev/null","NPM_CONFIG_GLOBALCONFIG":"/dev/null",
+                 "NPM_CONFIG_USERCONFIG":str(user_config),"NPM_CONFIG_GLOBALCONFIG":str(global_config),
                  "NPM_CONFIG_CACHE":str(home/"npm-cache"),"NPM_CONFIG_REGISTRY":"https://registry.npmjs.org/",
                  "NPM_CONFIG_IGNORE_SCRIPTS":"true","NPM_CONFIG_AUDIT":"false","NPM_CONFIG_FUND":"false",
                  "NPM_CONFIG_UPDATE_NOTIFIER":"false"}
