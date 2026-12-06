@@ -3,6 +3,8 @@ namespace Tower.Core;
 public sealed record TransportPlacementIssue(SettlementTile Tile,PlacementResult Status);
 public sealed record TransportFacilityConnection(long FacilityId,bool Connected);
 public sealed record RoadRemovalImpact(int DisconnectedRoads,int ExtractorsLosingBonus,int ManufacturersLosingBonus);
+// Cosmetic presentation only: not a civilization age, unlock or economic rule.
+public enum TransportVehicleStyle { Cart,IndustrialHauler,ElectricCarrier }
 
 /// <summary>Read-only preview of a proposed or installed road layout.</summary>
 public sealed record TransportLayoutPreview(IReadOnlyList<SettlementTile> Roads,
@@ -130,6 +132,18 @@ public sealed partial class SettlementSession
         return true;
     }
     public TransportLayoutPreview InspectTransport()=>OptionalTransport.Inspect(this,Roads);
+    public TransportVehicleStyle InspectTransportVehicleStyle()
+    {
+        // Actual installed facilities, not HQ or player level. No permanent
+        // research tree or mandatory transport prerequisite. Losing a facility
+        // changes only the cosmetic fleet, not road topology or efficiency.
+        bool factory=buildings.Any(b=>b.TypeId==SettlementManufacturing.FactoryId);
+        bool solar=buildings.Any(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId);
+        if(factory && solar)return TransportVehicleStyle.ElectricCarrier;
+        return buildings.Any(b=>b.TypeId==SettlementManufacturing.SmelterId ||
+            b.TypeId==SettlementManufacturing.FactoryId || Definition(b.TypeId).IsGenerator)
+            ?TransportVehicleStyle.IndustrialHauler:TransportVehicleStyle.Cart;
+    }
 
     // On-demand preview only, never modify the installed roads, topology
     // cache, inventory or production state. Count remaining roads which lose

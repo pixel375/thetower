@@ -96,6 +96,7 @@ internal static class StagedIndustrialChecks
         long stone=Build("stone-processing-plant",new(6,6));
         Order(stone,"process-stone");
         StageComplete(1);
+        Require(s.InspectTransportVehicleStyle()==TransportVehicleStyle.Cart,"early installed industry shows carts");
         Require(s.TrySetProductionMode(stone,ProductionMode.Continuous,0),"replenish stone for later stages");
         EarnNextHQ();
 
@@ -107,6 +108,7 @@ internal static class StagedIndustrialChecks
         Order(smelter,"smelt-iron");
         Build("basic-generator",new(8,4));
         StageComplete(2);
+        Require(s.InspectTransportVehicleStyle()==TransportVehicleStyle.IndustrialHauler,"installed smelter and generator support haulers");
         EarnNextHQ();
 
         Build("oil-pump",new(15,1));
@@ -124,9 +126,11 @@ internal static class StagedIndustrialChecks
             s.EligibleManufacturingRecipes("manufacturing-plant").Count==2 &&
             s.Fingerprint()==beforeRecipeLock,"HQ3 gear lock is atomic");
         EarnNextHQ();
+        Require(s.InspectTransportVehicleStyle()==TransportVehicleStyle.IndustrialHauler,"HQ alone does not change transportation");
         Require(s.EligibleManufacturingRecipes("manufacturing-plant").Count==3,"HQ4 automatically unlocks gear");
 
         Build("solar-panel-station",new(9,4));
+        Require(s.InspectTransportVehicleStyle()==TransportVehicleStyle.ElectricCarrier,"installed factory and solar support electric carrier");
         Order(factory,"make-gears");
         StageComplete(4);
         Require(s.InstalledPowerCapacity==80 && s.Inventory.Get("gears").Quantity==1 &&
@@ -139,6 +143,9 @@ internal static class StagedIndustrialChecks
             Require(store.Save(s,anchor,0)==1,"save earned HQ4 industry");
             var restored=store.Load()!.Session;
             Require(restored.StagedIndustrialUnlocks && restored.HeadquartersLevel==4 && restored.Fingerprint()==s.Fingerprint(),"earned HQ4 save roundtrip");
+            string transportStyleBefore=restored.Fingerprint();
+            Require(restored.InspectTransportVehicleStyle()==TransportVehicleStyle.ElectricCarrier &&
+                restored.Fingerprint()==transportStyleBefore,"restored fleet style is derived and read-only");
             for(int t=0;t<60;t++)s.AdvanceOneSecond();
             restored.AdvanceOffline(60);
             Require(restored.Fingerprint()==s.Fingerprint(),"earned staged settlement offline parity");

@@ -2908,7 +2908,7 @@ public partial class Main : Control
             string cartBefore=session.Fingerprint();
             var cartStart=world.FirstRoadVehiclePosition;
             world.UpdateRoadVehicles(1);
-            cartOk &= world.RenderedRoadVehicles==1 && cartStart.HasValue &&
+            cartOk &= world.RenderedRoadVehicles==1 && world.RenderedRoadVehicleStyle==session.InspectTransportVehicleStyle() && cartStart.HasValue &&
                 world.FirstRoadVehiclePosition.HasValue && cartStart!=world.FirstRoadVehiclePosition &&
                 session.Fingerprint()==cartBefore;
             world.SetWorldInteraction(false);

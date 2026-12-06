@@ -251,12 +251,14 @@ public partial class SettlementView : Node3D
     private const int MaxRoadVehicles=3;
     private readonly List<(Node3D Node,SettlementTile A,SettlementTile B)> roadVehicles=new();
     private double roadAnimationTime;
+    private TransportVehicleStyle roadVehicleStyle;
+    public TransportVehicleStyle? RenderedRoadVehicleStyle=>roadVehicles.Count==0?null:roadVehicleStyle;
     public int RenderedRoadVehicles=>roadVehicles.Count;
     public Vector3? FirstRoadVehiclePosition=>roadVehicles.Count==0?null:roadVehicles[0].Node.Position;
 
     private void RefreshRoadVehicles()
     {
-        // Rebuild only on road topology change or initial restoration.
+        // Rebuild only on topology/installed industry changes or restoration.
         // Use disjoint orthogonal edges of the HQ-connected component;
         // this is ambient motion, not a simulated delivery route.
         var connected=Session.InspectTransport().HeadquartersConnectedRoads;
@@ -273,6 +275,15 @@ public partial class SettlementView : Node3D
                 break;
             }
             if(edges.Count==MaxRoadVehicles)break;
+        }
+        var nextStyle=Session.InspectTransportVehicleStyle();
+        // Replace only the bounded fleet when its cosmetic technology
+        // changes; unchanged vehicles retain their nodes and motion.
+        if(nextStyle!=roadVehicleStyle)
+        {
+            foreach(var vehicle in roadVehicles){RemoveChild(vehicle.Node);vehicle.Node.QueueFree();}
+            roadVehicles.Clear();
+            roadVehicleStyle=nextStyle;
         }
         // Reuse existing vehicle nodes whenever possible.
         while(roadVehicles.Count>edges.Count)
@@ -295,8 +306,25 @@ public partial class SettlementView : Node3D
             {
                 Box(pos,size,color,cart).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
             }
-            Part(new(0,.15f,0),new(.32f,.15f,.46f),new Color("#795a3d"));
-            Part(new(0,.27f,.04f),new(.28f,.15f,.28f),new Color("#d0a66a"));
+            switch(roadVehicleStyle)
+            {
+                case TransportVehicleStyle.IndustrialHauler:
+                    Part(new(0,.15f,0),new(.34f,.16f,.53f),new Color("#45505a"));
+                    Part(new(0,.29f,-.13f),new(.30f,.20f,.23f),new Color("#c28b49"));
+                    Part(new(0,.30f,.15f),new(.30f,.23f,.23f),new Color("#9bafb4"));
+                    Part(new(0,.39f,.27f),new(.25f,.07f,.025f),new Color("#33505a"));
+                    break;
+                case TransportVehicleStyle.ElectricCarrier:
+                    Part(new(0,.13f,0),new(.34f,.13f,.49f),new Color("#344653"));
+                    Part(new(0,.24f,0),new(.30f,.16f,.36f),new Color("#d2e2e3"));
+                    Part(new(0,.34f,0),new(.24f,.05f,.22f),new Color("#64d4bc"));
+                    Part(new(0,.19f,.25f),new(.24f,.05f,.025f),new Color("#64d4bc"));
+                    break;
+                default:
+                    Part(new(0,.15f,0),new(.32f,.15f,.46f),new Color("#795a3d"));
+                    Part(new(0,.27f,.04f),new(.28f,.15f,.28f),new Color("#d0a66a"));
+                    break;
+            }
             Part(new(-.17f,.10f,-.13f),new(.075f,.14f,.14f),new Color("#38403d"));
             Part(new(.17f,.10f,-.13f),new(.075f,.14f,.14f),new Color("#38403d"));
             Part(new(-.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
@@ -371,7 +399,11 @@ public partial class SettlementView : Node3D
         if (result != BuildResult.Allowed) return result;
         if(buildType==RoadBuildType){DrawRoad(tile);RefreshRoadVehicles();}
         else if(specialization is RegionalSpecialization regional)DrawRegionalCenter(new(tile,regional));
-        else DrawExtraction(Session.BuildingAt(tile)!);
+        else
+        {
+            DrawExtraction(Session.BuildingAt(tile)!);
+            if(roadArt.Count>0 && Session.InspectTransportVehicleStyle()!=roadVehicleStyle)RefreshRoadVehicles();
+        }
         InventoryChanged?.Invoke();
         InspectTile(tile);
         return result;
@@ -518,6 +550,7 @@ public partial class SettlementView : Node3D
         if (SelectedBuilding?.Id != expectedId || !Session.TryDemolish(expectedId)) return false;
         buildingArt.Remove(expectedId);
         buildingStars.Remove(expectedId);
+        if(roadArt.Count>0 && Session.InspectTransportVehicleStyle()!=roadVehicleStyle)RefreshRoadVehicles();
         if (buildingNodes.Remove(expectedId, out var node))
         {
             node.Visible = false;
