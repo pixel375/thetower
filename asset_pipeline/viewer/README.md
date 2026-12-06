@@ -96,3 +96,6 @@ After native validation succeeds, reopen the existing launcher to access all 38 
 
 ## v0.40 — P11 only by default
 Normal launch displays validated P11 entries; older models and diagnostics hidden, not deleted. Explicit archive mode: `bash asset_pipeline/viewer/run.sh archive`. Imported clip selector, replay, pause and speed. Empty catalog shows no placeholder; refresh after intake. Native validation pending.
+
+### P11 Scout revisions
+After successful revision 2 intake, Source lists revision 2 first and the preserved revision 1 comparison second. Use Source or Batch previous/next to compare and select Idle/Move. No procedural models or live game integration.

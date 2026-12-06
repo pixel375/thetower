@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify clean empty Studio and actual local animated candidate
+      - name: Verify clean empty Studio and both exact Scout revisions
         shell: bash
         run: |
           set -euo pipefail
@@ -37,7 +37,7 @@ jobs:
           TOWER_BUILD_CACHE="$work/empty" P11_EXPECT_COUNT=0 timeout 60 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-p11-smoke 2>&1 | tee "$work/empty.log"
           grep -F 'STUDIO_P11_OK count=0 legacy_hidden=true' "$work/empty.log"
           python3 asset_pipeline/p11_intake/intake.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$work/intake.log"
-          grep -F 'P11_SCOUT_INTAKE_READY count=1' "$work/intake.log"
-          P11_EXPECT_COUNT=1 timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-p11-smoke 2>&1 | tee "$work/studio.log"
-          grep -F 'STUDIO_P11_OK count=1 legacy_hidden=true' "$work/studio.log"
+          grep -F 'P11_SCOUT_INTAKE_READY count=2' "$work/intake.log"
+          P11_EXPECT_COUNT=2 timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-p11-smoke 2>&1 | tee "$work/studio.log"
+          grep -F 'STUDIO_P11_OK count=2 legacy_hidden=true' "$work/studio.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' "$work/empty.log" "$work/studio.log"; then exit 1; fi

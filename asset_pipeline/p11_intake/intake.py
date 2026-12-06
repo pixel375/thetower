@@ -13,6 +13,7 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 STATIC_GEN="7949bb6deec423f486ce09c830c775b229f2a876584463505cf6a52626302166"
 MAX=32*1024**2
+V1_GEN="f0634b9975523cc7fbfc0926ef9c5c28ea4bc54397d07339fc83eefa9277b5dc"
 def require(ok,msg):
     if not ok:raise RuntimeError(msg)
 def digest(p):
@@ -70,31 +71,33 @@ def main():
     require(tris==6000,"Static baseline triangles")
     source_root=Path.home()/"Applications"/"Tower-P11"/"scout-rig"
     require(source_root.is_dir() and source_root.resolve()==source_root,"P11_SOURCE_REQUIRED: "+str(source_root))
+    # Never discover or select by recency; exact revision2 export only.
+    source=source_root/"revision2"/"scout.glb"
     if a.source:
-        candidates=[a.source.absolute()]
-    else:
-        candidates=sorted(source_root.rglob("*.glb"))
-    require(len(candidates)<=80,"Too many GLBs; pass exact --source")
-    found={}
-    for src in candidates:
-        if not src.is_relative_to(source_root) or src.resolve()!=src or not src.is_file():continue
-        try:
-            stats=inspect(src,reference_maps)
-        except (RuntimeError,KeyError,ValueError,TypeError,struct.error,IndexError) as exc:
-            print("P11_SKIP",str(src.relative_to(source_root)),str(exc),flush=True)
-            continue
-        found[digest(src)]=(src,stats)
-    require(len(found)==1,"P11_SOURCE_REQUIRED: expected one unique 6000-triangle Idle/Move GLB with exact PBR maps; found "+str(len(found))+"; pass --source if ambiguous")
-    sha,(source,stats)=next(iter(found.items()))
+        require(a.source.absolute()==source,"Only exact revision2/scout.glb authorized")
+    require(source.is_file() and source.resolve()==source,"P11_SOURCE_REQUIRED: "+str(source))
+    stats=inspect(source,reference_maps)
+    sha=digest(source)
     root=cache/"p11-studio-catalog";gens=root/"generations";gens.mkdir(parents=True,exist_ok=True)
     require(root.resolve()==root,"Unsafe catalog")
-    require(shutil.disk_usage(root).free>5*1024**3+MAX,"Disk reserve")
+    require(shutil.disk_usage(root).free>5*1024**3+2*MAX,"Disk reserve")
     with (root/"catalog.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(prefix=".intake-",dir=root) as temp:
             work=Path(temp);batch=work/"batch";(batch/"models").mkdir(parents=True)
-            target=batch/"models"/"scout.glb";shutil.copyfile(source,target)
-            require(digest(target)==sha,"Source copy drift")
+            prior=gens/V1_GEN
+            old=json.loads((prior/"manifest.json").read_text())
+            oldmeta=dict(old);oldmeta.pop("generation")
+            require(old["generation"]==V1_GEN and hashlib.sha256(canonical(oldmeta).encode()).hexdigest()==V1_GEN and len(old["models"])==1,"Revision 1 manifest integrity")
+            previous=old["models"][0]
+            require(previous["id"]=="scout" and previous["file"]=="models/scout.glb" and previous["source_relative"]=="candidate/scout.glb","Revision 1 roster")
+            oldglb=prior/"models"/"scout.glb"
+            oldstats=inspect(oldglb,reference_maps)
+            require(digest(oldglb)==previous["sha256"] and oldglb.stat().st_size==previous["bytes"],"Revision 1 model integrity")
+            require(sha!=previous["sha256"],"Revision 2 is identical to revision 1")
+            target=batch/"models"/"scout-r2.glb";shutil.copyfile(source,target)
+            oldtarget=batch/"models"/"scout-r1.glb";shutil.copyfile(oldglb,oldtarget)
+            require(digest(target)==sha and digest(oldtarget)==previous["sha256"],"Source copy drift")
             probe=work/"probe";probe.mkdir()
             (probe/"project.godot").write_text('config_version=5\n[application]\nconfig/name="P11 animated intake"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
             shutil.copyfile(HERE/"probe.gd",probe/"probe.gd")
@@ -102,23 +105,27 @@ def main():
             godot=os.environ["GODOT_STUDIO_BIN"]
             version=subprocess.check_output([godot,"--version"],text=True).strip()
             require(version.startswith("4.7.2.stable"),"Unexpected Godot")
-            result=subprocess.run([godot,"--headless","--path",str(probe),"--quit-after","600","--script","res://probe.gd"],env=env,capture_output=True,text=True,timeout=120)
-            print(result.stdout,result.stderr,flush=True)
-            require(result.returncode==0 and "P11_ANIMATED_IMPORT_OK clips=2" in result.stdout and "ERROR:" not in result.stdout+result.stderr,"Animated candidate native validation")
-            row={"id":"scout","title":"P11 / Enemies / Scout - animated candidate","file":"models/scout.glb","sha256":sha,"bytes":target.stat().st_size,**stats,
+            for label,model_path in (("R2",target),("R1",oldtarget)):
+                env["P11_SCOUT_GLB"]=str(model_path)
+                result=subprocess.run([godot,"--headless","--path",str(probe),"--quit-after","600","--script","res://probe.gd"],env=env,capture_output=True,text=True,timeout=120)
+                print(result.stdout,result.stderr,flush=True)
+                require(result.returncode==0 and "P11_ANIMATED_IMPORT_OK clips=2" in result.stdout and "ERROR:" not in result.stdout+result.stderr,"Animated candidate native validation "+label)
+                print("P11_REVISION_NATIVE_OK",label,flush=True)
+            row={"id":"scout-r2","title":"P11 / Enemies / Scout - revision 2","file":"models/scout-r2.glb","sha256":sha,"bytes":target.stat().st_size,**stats,
                  "source":"local Codex output","source_relative":str(source.relative_to(source_root)),"profile":"quadruped","license":"pending","visual_approval":False,"native_preview_validated":True,"runtime_approved":False}
+            previous=dict(previous,id="scout-r1",title="P11 / Enemies / Scout - revision 1 (comparison)",file="models/scout-r1.glb")
             meta={"schema":1,"prototype_only":True,"visual_approval":False,"revision":a.revision,"baseline_static_generation":STATIC_GEN,
-                  "godot":version,"probe_sha256":digest(HERE/"probe.gd"),"models":[row]}
+                  "prior_catalog":V1_GEN,"godot":version,"probe_sha256":digest(HERE/"probe.gd"),"models":[row,previous]}
             key=hashlib.sha256(canonical(meta).encode()).hexdigest()
             meta["generation"]=key
             (batch/"manifest.json").write_text(canonical(meta))
             dest=gens/key
             if dest.exists():
-                require((dest/"manifest.json").read_text()==canonical(meta) and digest(dest/row["file"])==sha,"Generation drift")
+                require((dest/"manifest.json").read_text()==canonical(meta) and all(digest(dest/item["file"])==item["sha256"] for item in meta["models"]),"Generation drift")
             else:os.rename(batch,dest)
             require(digest(source)==sha,"Original changed")
             fd,tmp=tempfile.mkstemp(prefix=".pointer-",dir=root)
             with os.fdopen(fd,"w") as f:f.write(canonical({"schema":1,"generation":key,"manifest_sha256":digest(dest/"manifest.json")}))
             os.replace(tmp,root/"current.json")
-    print("P11_SCOUT_INTAKE_READY count=1",key,"source="+str(source.relative_to(source_root)),flush=True)
+    print("P11_SCOUT_INTAKE_READY count=2",key,"source="+str(source.relative_to(source_root)),flush=True)
 if __name__=="__main__":main()

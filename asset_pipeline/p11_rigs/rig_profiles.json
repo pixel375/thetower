@@ -56,7 +56,7 @@
         "y_max": 0.724
       },
       "scout_pilot_revision": {
-        "status": "v1 accepted direction; correction required, not final visual approval",
+        "status": "revision 2 local Codex report received; independent preview intake and owner visual review pending",
         "front": "large orange main sensor; rear raised blue sensor module",
         "runtime_forward": "-Z",
         "move_stride_multiplier_initial_trial": 1.5,
@@ -67,7 +67,24 @@
           "Increase range only within joint, ground and animated envelope constraints; tune phase/contact/IK, not just multiply all Euler angles.",
           "Confirm world speed from game source if available; otherwise report measured compatible speed and unresolved foot slip.",
           "Save separately, no replacement of v1."
-        ]
+        ],
+        "reported_results": {
+          "stance_travel_mm": {
+            "revision1": 16,
+            "revision2": 24,
+            "template_test": 28
+          },
+          "move_chassis_height_delta_mm": -3,
+          "stance_rearward_shift_mm": 2,
+          "minimum_extended_front_knee_bend_deg": 13,
+          "clips": "Idle and Move unchanged; sampled bounds and seams passed per local report",
+          "template": "editable reusable quadruped template with embedded rebaker reportedly tested with edited leg and 28 mm stance; actual template paths, contents and portability not independently inspected",
+          "remaining": [
+            "hinge deformation",
+            "gameplay-speed foot sliding",
+            "visual confirmation of revised front and amplitude"
+          ]
+        }
       }
     },
     "tower": {
