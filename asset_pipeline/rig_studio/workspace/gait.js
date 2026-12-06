@@ -57,7 +57,9 @@ export function bakeGait(root,source,rig,factor,lowerMm,minBendDeg=10){
   const before=snapshotTree(root),mixer=new AnimationMixer(root),action=mixer.clipAction(source)
   action.setLoop(LoopOnce,1);action.clampWhenFinished=true;action.play()
   const axis=new Vector3(0,0,-1).applyQuaternion(wq(root)).normalize(),up=new Vector3(0,1,0).applyQuaternion(wq(root)).normalize()
-  const sample=t=>{resetTree(root,before);action.reset().play();action.time=t;mixer.update(0);root.updateMatrixWorld(true)}
+  // IK mutates joints after each sample. Deactivate before restoring the baseline so
+  // PropertyMixer cannot skip writing an unchanged track against a manually reset pose.
+  const sample=t=>{action.stop();resetTree(root,before);action.reset().play();action.time=t;mixer.update(0);root.updateMatrixWorld(true)}
   const measure=()=>rig.legs.map(l=>wp(l.foot).sub(wp(body)).dot(axis))
   const base=rig.legs.map(()=>[]),adjusted=rig.legs.map(()=>[]),values=new Map(changed.map(o=>[o,[]])),bodyValues=[]
   let clamps=0,minBend=180,minAnkle=Infinity,maxTargetError=0

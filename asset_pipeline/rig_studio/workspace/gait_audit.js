@@ -15,7 +15,9 @@ export function auditPlayback(root,clip,rig,{samples=65,maxVertices=20000}={}){
   let minBend=180,maxSeam=0,first=[],checked=0
   try{
     for(let sample=0;sample<samples;sample++){
-      reset();action.reset().play();action.time=clip.duration*sample/(samples-1);mixer.update(0);root.updateMatrixWorld(true)
+      // Independent sequential replay: do not reset transforms behind active mixer bindings.
+      if(sample===0){reset();action.reset().play()}
+      action.time=clip.duration*sample/(samples-1);mixer.update(0);root.updateMatrixWorld(true)
       for(const l of rig.legs){
         const h=wp(l.hip),k=wp(l.knee),f=wp(l.foot)
         const bend=180-k.clone().sub(h).negate().angleTo(f.clone().sub(k))*180/Math.PI
@@ -38,4 +40,11 @@ export function auditPlayback(root,clip,rig,{samples=65,maxVertices=20000}={}){
     }
     return {samples,vertices:total,checked,min:min.toArray(),max:max.toArray(),minBendDeg:minBend,maxLoopVertexDeltaMm:maxSeam*1000}
   }finally{action.stop();mixer.uncacheRoot(root);reset()}
+}
+
+export function scoutQuality(a,minBendDeg){
+  const bounds=a.min[0]>=-.364&&a.max[0]<=.364&&a.min[1]>=-.003&&a.max[1]<=.724&&a.min[2]>=-.364&&a.max[2]<=.364
+  const knee=a.minBendDeg>=minBendDeg-.25
+  const seam=a.maxLoopVertexDeltaMm<=2
+  return {bounds,knee,seam,pass:bounds&&knee&&seam,overrunMm:1000*Math.max(0,-.364-a.min[0],a.max[0]-.364,-.003-a.min[1],a.max[1]-.724,-.364-a.min[2],a.max[2]-.364)}
 }

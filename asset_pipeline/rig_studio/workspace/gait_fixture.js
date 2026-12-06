@@ -3,7 +3,8 @@ import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
-import {auditPlayback} from './gait_audit.js'
+import {auditPlayback,scoutQuality} from './gait_audit.js'
+import {fitScoutGait} from './gait_fit.js'
 const raw=readFileSync(process.argv[2]),array=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),info=inventory(array)
 const len=raw.readUInt32LE(12),json=JSON.parse(raw.subarray(20,20+len).toString())
 delete json.images;delete json.textures;delete json.materials;delete json.samplers
@@ -24,7 +25,12 @@ if(two.stats.minBend<9.999)throw Error('Bend limit not enforced')
 const baseline=auditPlayback(gltf.scene,move,rig,{samples:129})
 const adjusted=auditPlayback(gltf.scene,two.clip,rig,{samples:129})
 // Report quality rather than suppress experimental previews; export remains disabled.
-const envelope=a=>a.min[0]>=-.364&&a.max[0]<=.364&&a.min[1]>=-.003&&a.max[1]<=.724&&a.min[2]>=-.364&&a.max[2]<=.364
-const checks={baselineEnvelope:envelope(baseline),previewEnvelope:envelope(adjusted),previewMinBendAtLeast9Deg:adjusted.minBendDeg>=9,previewLoopWithin2mm:adjusted.maxLoopVertexDeltaMm<=2}
+const checks={baseline:scoutQuality(baseline,10),preview:scoutQuality(adjusted,10)}
+if(!checks.baseline.pass)throw Error('Baseline replay audit regression')
+if(!checks.preview.seam)throw Error('Adjusted replay loop still discontinuous: '+adjusted.maxLoopVertexDeltaMm+' mm')
+const fitted=fitScoutGait(gltf.scene,move,rig,1.5,3,10,{samples:129})
+if(!fitted.result||!fitted.quality.pass||fitted.factor<=1)throw Error('No increased-travel envelope-compatible trial: '+JSON.stringify(fitted.trials))
+if(fitted.result.stats.legs.some(l=>l.achievedMm<=l.baselineMm))throw Error('Fitted leg did not improve travel')
+console.log('RS_GAIT_FIT_OK',JSON.stringify({factor:fitted.factor,stats:fitted.result.stats,audit:fitted.audit,trials:fitted.trials.map(t=>({factor:t.factor,quality:t.quality}))}))
 console.log('RS_GAIT_FIXTURE_OK',JSON.stringify(two.stats))
 console.log('RS_GAIT_DEFORMED_AUDIT',JSON.stringify({baseline,adjusted,checks}))
