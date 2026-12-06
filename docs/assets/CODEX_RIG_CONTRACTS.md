@@ -50,3 +50,13 @@ Before selecting a newly generated animated library, import each of the ten GLBs
 
 ## RS-07a — Codex handoff and review
 Use `python3 asset_pipeline/rig_studio/codex_handoff.py --cache "$TOWER_BUILD_CACHE" --family turret` (or `all`) on the SteamOS checkout. Resolves the current native-validated draft library, verifies the contract, manifest and chosen .blend/.glb hashes, reports required clips and exact source paths. It is read-only; proxy geometry is not final art. Actual Scout R2 remains preferred for quadrupeds. Retimed Scout at 2x requires 60 FPS matched native import density; default 30 FPS fails strict pose gate. Asset Studio Rig corrections toggle compares exact original with separately retained native-tested pivot/timing/motion fixtures. No candidate is approved for game use.
+
+## RS-07b — General candidate intake
+After selecting the exact GLB, run from the assets/development checkout with Node 24 and the local toolchain environment:
+
+```bash
+source "$HOME/Applications/TowerToolchain/environment.sh"
+python3 asset_pipeline/rig_studio/candidate_intake.py --cache "$TOWER_BUILD_CACHE" --family quadruped --model /absolute/path/model.glb --name scout-next --origin codex
+````
+
+For Rig Studio exports use `--origin rig-studio --source-sha256 <original-glb-sha256>`; supply `--bake-fps 60` for the tested 2x timing case (30 default; 120 allowed). Source SHA is declared provenance, not proof of lineage. Asset Studio Candidate inbox lists successful preview-only candidates. Original files untouched. Single-skin GLB, named clips, structural family contract, finite sampled native poses and bounded geometry only; actual mesh deformation, contacts, looping quality and visual/runtime approval remain separate. Maximum 32 immutable entries; no auto deletion. No automatic gameplay integration.

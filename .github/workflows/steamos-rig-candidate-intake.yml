@@ -1,0 +1,66 @@
+name: SteamOS Rig Studio candidate inbox intake
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/rig_studio/candidate_intake.py'
+      - 'asset_pipeline/rig_studio/candidate_probe.gd'
+      - 'asset_pipeline/viewer/candidate_inbox.gd'
+      - 'asset_pipeline/viewer/studio.gd'
+      - '.github/workflows/steamos-rig-candidate-intake.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-rig-candidate-intake
+  cancel-in-progress: false
+jobs:
+  intake:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.11.0'
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+      - name: Exercise isolated inbox and native viewer
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_dir="$(dirname "$(command -v node)")"
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          export PATH="$node_dir:$PATH"
+          ulimit -c 0 || true
+          work="$(mktemp -d "$RUNNER_TEMP/rs-inbox.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          scout="$TOWER_BUILD_CACHE/p11-studio-catalog/generations/537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851/models/scout-r2.glb"
+          export TOWER_BUILD_CACHE="$work/isolated"
+          mkdir -p "$TOWER_BUILD_CACHE"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          smoke() {
+            P11_EXPECT_COUNT="$1" timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-candidate-smoke 2>&1 | tee "$work/smoke.log"
+            grep -F "STUDIO_P11_OK count=$1 legacy_hidden=true" "$work/smoke.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' "$work/smoke.log"; then exit 1; fi
+          }
+          smoke 0
+          cli=asset_pipeline/rig_studio/candidate_intake.py
+          python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family quadruped --model "$scout" --name scout-test --origin codex
+          cp "$TOWER_BUILD_CACHE/rig-candidate-inbox/index.json" "$work/prior.json"
+          python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family quadruped --model "$scout" --name scout-test --origin codex
+          cmp "$work/prior.json" "$TOWER_BUILD_CACHE/rig-candidate-inbox/index.json"
+          if python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family turret --model "$scout" --name wrong-family --origin codex; then exit 1; fi
+          if python3 "$cli" --cache "$TOWER_BUILD_CACHE" --family quadruped --model "$scout" --name correction --origin rig-studio; then exit 1; fi
+          cmp "$work/prior.json" "$TOWER_BUILD_CACHE/rig-candidate-inbox/index.json"
+          smoke 1
+          printf x >> "$(find "$TOWER_BUILD_CACHE/rig-candidate-inbox/generations" -name model.glb -print -quit)"
+          smoke 0
+          echo RS_INBOX_SMOKE_OK accepted=1 rejected=2 tamper_hidden=true idempotent=true

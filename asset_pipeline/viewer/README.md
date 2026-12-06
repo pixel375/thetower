@@ -105,3 +105,6 @@ Comparison workflow 47606585032 passed; reopen or refresh Asset Studio. Source l
 
 ## v0.41 — Rig correction comparison
 After RS-07a passes and the launcher updates, select **Rig corrections** on the left. Source shows original Scout R2 and three separate preview-only native-tested fixtures: pivot, timing (2x speed, imported at 60 FPS) and motion (half front-left hip rotation). Batch previous/next and clip controls work as before. Back to P11 models restores the normal catalog. Files are read from the verified local Rig Studio generation; if missing or inconsistent, the comparison remains empty. No game installation or visual approval.
+
+## v0.42 — Candidate inbox
+Select Candidate inbox on the left to review explicitly validated local GLBs. See docs/assets/CODEX_RIG_CONTRACTS.md for the intake command. Refresh models reloads validated entries; Back to P11 models restores existing catalog. No folder scanning or game activation. Inbox receipts and exact candidate bytes are checked on every refresh; an invalid index or file hides the batch rather than loading unverified data. Preview-only.

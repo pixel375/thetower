@@ -4,6 +4,9 @@ const Concepts = preload("res://concepts.gd")
 const P8Batch = preload("res://p8_batch.gd")
 const P11Catalog = preload("res://p11_catalog.gd")
 const RigCorrections = preload("res://rig_corrections.gd")
+const CandidateInbox = preload("res://candidate_inbox.gd")
+var candidate_mode := false
+var candidate_toggle: Button
 var rig_correction_mode := false
 var correction_toggle: Button
 var p11_mode := true
@@ -150,6 +153,7 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	p11_mode = not ("--legacy-catalog" in OS.get_cmdline_user_args() or "--studio-smoke" in OS.get_cmdline_user_args())
 	rig_correction_mode = "--studio-rig-smoke" in OS.get_cmdline_user_args()
+	candidate_mode = "--studio-candidate-smoke" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MODEL_DIR))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR))
 	var theme_local := Theme.new()
@@ -170,7 +174,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.41")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.42")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -195,6 +199,8 @@ func _ready() -> void:
 	_button(left,"Refresh models",_refresh_files)
 	correction_toggle = _button(left,"Rig corrections",_toggle_rig_corrections)
 	correction_toggle.visible = p11_mode
+	candidate_toggle = _button(left,"Candidate inbox",_toggle_candidate_inbox)
+	candidate_toggle.visible = p11_mode
 	var batch_nav := HBoxContainer.new()
 	left.add_child(batch_nav)
 	p8_previous = _button(batch_nav,"Batch previous",func(): _step_p8(-1))
@@ -295,7 +301,7 @@ func _ready() -> void:
 		source.grab_focus()
 	else:
 		family.grab_focus()
-	if "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args():
+	if "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args() or "--studio-candidate-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_p11_smoke")
 	elif "--studio-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke")
@@ -380,6 +386,12 @@ func _make_view(parent: Node) -> Dictionary:
 
 func _toggle_rig_corrections() -> void:
 	rig_correction_mode = not rig_correction_mode
+	candidate_mode = false
+	_refresh_files()
+
+func _toggle_candidate_inbox() -> void:
+	candidate_mode = not candidate_mode
+	rig_correction_mode = false
 	_refresh_files()
 
 func _refresh_files() -> void:
@@ -391,8 +403,13 @@ func _refresh_files() -> void:
 		p11_rows = P11Catalog.load_batch()
 		if rig_correction_mode:
 			p11_rows = RigCorrections.load_batch(p11_rows)
+		elif candidate_mode:
+			p11_rows = CandidateInbox.load_batch()
+		candidate_toggle.text = "Back to P11 models" if candidate_mode else "Candidate inbox"
 		correction_toggle.text = "Back to P11 models" if rig_correction_mode else "Rig corrections"
 		p11_status = "P11 candidate assets: %d (review only)" % p11_rows.size() if not p11_rows.is_empty() else "No validated P11 assets installed"
+		if candidate_mode:
+			p11_status = "Candidate inbox: %d (review only)" % p11_rows.size()
 		for row in p11_rows:
 			local_paths.append(row["path"])
 			source.add_item(row["title"])
