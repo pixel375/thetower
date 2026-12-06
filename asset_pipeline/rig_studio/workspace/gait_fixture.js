@@ -1,5 +1,5 @@
 // Geometry/skin/animation-only GLB for Node fixture; production source bytes unchanged.
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {inventory,profile} from './inventory.js'
 import {resolveLegs,bakeGait} from './gait.js'
@@ -54,3 +54,5 @@ const replay=auditPlayback(round.scene,candidate,roundRig,{samples:129})
 if(!scoutQuality(replay,10).pass)throw Error('Round-trip quality failure: '+JSON.stringify(replay))
 for(const key of ['min','max'])for(let i=0;i<3;i++)if(Math.abs(replay[key][i]-fitted.audit[key][i])>.0001)throw Error('Round-trip bounds differ')
 console.log('RS_GAIT_EXPORT_ROUNDTRIP_OK',JSON.stringify({bytes:exported.byteLength,originalBytes:array.byteLength,originalBinaryPreserved:true,idlePreserved:true,quality:scoutQuality(replay,10),audit:replay}))
+
+if(process.argv[4])writeFileSync(process.argv[4],new Uint8Array(exported),{flag:'wx'})

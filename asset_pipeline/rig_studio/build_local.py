@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 from urllib.parse import urlsplit
 from prepare_upstream import PIN, verify, require
+from native_candidate import validate as validate_native_candidate
 
 HERE=Path(__file__).resolve().parent
 def digest(path):
@@ -99,7 +100,7 @@ def main():
                  "NPM_CONFIG_UPDATE_NOTIFIER":"false"}
             npm_version=subprocess.check_output([npm,"--version"],env=env,text=True,timeout=20).strip()
             fingerprint={"schema":1,"upstream":PIN["commit"],"tree":PIN["tree"],"lock":lock,"node":nv,"npm":npm_version,
-                         "scripts":{f:digest(HERE/f) for f in ("build_local.py","launch_local.py","prepare_upstream.py","mesh2motion_pin.json")}}
+                         "scripts":{f:digest(HERE/f) for f in ("build_local.py","launch_local.py","prepare_upstream.py","mesh2motion_pin.json","native_candidate.py","native_probe.gd")}}
             fingerprint["workspace"]=files(HERE/"workspace")
             fingerprint["profile"]=digest(HERE/"profiles"/"scout.json")
             key=hashlib.sha256(canonical(fingerprint).encode()).hexdigest()
@@ -120,17 +121,19 @@ def main():
                 scout=cache/"p11-studio-catalog"/"generations"/"537a9eb3fb3f58c9180480bc79749798b4bcc38610b0f4471de953efb45a5851"/"models"/"scout-r2.glb"
                 require(scout.is_file(),"Missing validated local Scout fixture")
                 subprocess.run([node,"src/tower/fixture.js",str(scout),"src/tower/scout.json"],cwd=src,env=env,check=True,timeout=30)
-                subprocess.run([node,"src/tower/gait_fixture.js",str(scout),"src/tower/scout.json"],cwd=src,env=env,check=True,timeout=60)
+                candidate=work/"scout-gait-candidate.glb"
+                subprocess.run([node,"src/tower/gait_fixture.js",str(scout),"src/tower/scout.json",str(candidate)],cwd=src,env=env,check=True,timeout=60)
+                native_receipt=validate_native_candidate(cache,scout,candidate,work,a.revision)
                 subprocess.run([node,"node_modules/vite/bin/vite.js","build"],cwd=src,env=env,check=True,timeout=240)
                 dist=src/"dist"
                 require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html")),"Missing build pages")
                 require("The Tower Rig Studio - Create" in (dist/"create.html").read_text(),"Brand patch absent")
                 for f in PIN["license_files"]:shutil.copyfile(src/f,dist/f)
-                (dist/"TOWER-LOCAL-NOTICE.txt").write_text("The Tower Rig Studio — local Mesh2Motion baseline. Upstream "+PIN["commit"]+". See LICENSE-MIT.MD and LICENSE-CC0.MD. Third-party sample assets have individual licenses/attributions; do not redistribute this exploratory bundle as a product. Custom rig editor not implemented yet.\n")
+                (dist/"TOWER-LOCAL-NOTICE.txt").write_text("The Tower Rig Studio — local Mesh2Motion baseline. Upstream "+PIN["commit"]+". See LICENSE-MIT.MD and LICENSE-CC0.MD. Third-party sample assets have individual licenses/attributions; do not redistribute this exploratory bundle as a product. Custom workspace includes experimental pose and gait editing; candidate export remains preview-only.\n")
                 batch=work/"publication";batch.mkdir();os.rename(dist,batch/"dist")
                 shutil.copyfile(HERE/"launch_local.py",batch/"launch.py")
                 manifest={"schema":1,"generation":key,"revision":a.revision,"fingerprint":fingerprint,"prototype_only":True,
-                          "files":files(batch/"dist"),"launcher_sha256":digest(batch/"launch.py")}
+                          "files":files(batch/"dist"),"launcher_sha256":digest(batch/"launch.py"),"native_candidate":native_receipt}
                 (batch/"manifest.json").write_text(canonical(manifest))
                 # Test copied artifact HTTP serving on a kernel-selected loopback port.
                 subprocess.run(["/usr/bin/python3",str(batch/"launch.py"),"--smoke"],env=env,check=True,timeout=60)
