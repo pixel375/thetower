@@ -1602,16 +1602,10 @@ public partial class Main : Control
             if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();bool saved=Persist();if(expedition?.Run.IsTerminal==true) terminalSaved=saved;}
             else if(expedition?.Run.IsTerminal==true) PersistTerminalOnce();
         }
-        void CloseExpedition()
+        void DetachExpeditionView()
         {
-            if(expedition==null || !expedition.Run.IsTerminal) return;
-            int finishedTier=session.OwnedExpeditionTier;
-            int finishedLevel=session.OwnedExpeditionLevel;
-            if(!session.FinishExpedition()) return;
-            var closing = expedition;
-            lastDiagnosticRun=closing.Run;
-            lastDiagnosticTier=finishedTier;
-            lastDiagnosticLevel=finishedLevel;
+            if(expedition==null)return;
+            var closing=expedition;
             expedition = null;
             closing.Visible = false;
             closing.SetProcess(false);
@@ -1625,6 +1619,17 @@ public partial class Main : Control
             expeditionReportStatus=null;
             RemoveChild(closing);
             closing.QueueFree();
+        }
+        void CloseExpedition()
+        {
+            if(expedition==null || !expedition.Run.IsTerminal) return;
+            int finishedTier=session.OwnedExpeditionTier;
+            int finishedLevel=session.OwnedExpeditionLevel;
+            if(!session.FinishExpedition()) return;
+            lastDiagnosticRun=expedition.Run;
+            lastDiagnosticTier=finishedTier;
+            lastDiagnosticLevel=finishedLevel;
+            DetachExpeditionView();
             world.SetWorldInteraction(true);
             hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = true;
             RefreshStock();
@@ -1679,18 +1684,20 @@ public partial class Main : Control
                     System.TimeSpan.FromSeconds(report.PowerShortageSeconds).ToString(@"d\.hh\:mm\:ss"));
             return text;
         }
+        void RestoreOwnedExpeditionView()
+        {
+            if(session.OwnedExpedition is not { } restoredRun)return;
+            int restoredSelection=System.Array.FindIndex(expeditionEntries,e=>e.Identity==new ExpeditionIdentity(session.OwnedExpeditionLevel,session.OwnedExpeditionTier));
+            if(restoredSelection<0) throw new System.InvalidOperationException("Restored expedition missing from catalog.");
+            expeditionTier.Select(restoredSelection);
+            RefreshExpeditionAccess();
+            // Require explicit resume of an active wave after reopening.
+            if(restoredRun.Phase==ExpeditionPhase.Active) restoredRun.SetSpeed(0);
+            ShowOwnedExpedition(restoredRun);
+        }
         if(!smoke)
         {
-            if(session.OwnedExpedition is { } restoredRun)
-            {
-                int restoredSelection=System.Array.FindIndex(expeditionEntries,e=>e.Identity==new ExpeditionIdentity(session.OwnedExpeditionLevel,session.OwnedExpeditionTier));
-                if(restoredSelection<0) throw new System.InvalidOperationException("Restored expedition missing from catalog.");
-                expeditionTier.Select(restoredSelection);
-                RefreshExpeditionAccess();
-                // Require explicit resume of an active wave after reopening.
-                if(restoredRun.Phase==ExpeditionPhase.Active) restoredRun.SetSpeed(0);
-                ShowOwnedExpedition(restoredRun);
-            }
+            RestoreOwnedExpeditionView();
             var autosave=new Timer {WaitTime=15,Autostart=true};
             AddChild(autosave);
             autosave.Timeout+=()=>Persist();
@@ -3458,6 +3465,107 @@ public partial class Main : Control
                         if(System.IO.Directory.Exists(outerUiDir))System.IO.Directory.Delete(outerUiDir,true);
                     }
                     GD.Print("TOWER_EXPANDED_WORLD_PURCHASE_RESTORE_OK earned=7 spent=4 remaining=3 owned=3");
+                    // Reuse this earned HQ4 settlement after its outer-world
+                    // witness. Exercise real native entry and return handlers
+                    // with the second route, and the same startup restore path.
+                    expeditionTier.Select(5);RefreshExpeditionAccess();
+                    RequireStagedUi(!expeditionButton.Disabled && session.HighestExpeditionVictory(2)==0 &&
+                        expeditionIntel.Text==string.Format(Tr("expedition.intel_standard"),10),"L2T1 earned HQ entry ready");
+                    long uplandsNativeGold=session.Inventory.Get("gold").Quantity,uplandsNativeXp=session.Experience,
+                        uplandsNativeKeys=session.Keys,uplandsNativeGems=session.Gems;
+                    expeditionButton.EmitSignal(Button.SignalName.Pressed);
+                    var uplandsNativeView=expedition??throw new System.InvalidOperationException("Native L2 entry missing.");
+                    uplandsNativeView.SetAutoControl(false);
+                    RequireStagedUi(session.OwnedExpeditionLevel==2 && session.OwnedExpeditionTier==1 &&
+                        uplandsNativeView.ExpeditionIdentityText=="Expedition L2T1" && uplandsNativeView.IsReady &&
+                        uplandsNativeView.HasCurrentCamera && uplandsNativeView.RenderedSegments==5 &&
+                        uplandsNativeView.RenderedObstacles==0 &&
+                        uplandsNativeView.Run.Plan.Route.Points[0]==new BattlefieldPoint(0,11000) &&
+                        !world.WorldInteractionEnabled && !hud.Visible,"L2 actual route and native identity");
+                    RequireStagedUi(uplandsNativeView.PlaceTower(new(4500,9000),StarterCommander.Id)==TowerPlacementResult.Allowed,
+                        "L2 native free commander");
+                    var uplandsNativeSites=new BattlefieldPoint[]{
+                        new(2000,9000),new(4000,9000),new(4500,6500),new(7500,5500),
+                        new(8000,2500),new(10000,2500),new(12000,5500),new(14500,5500),
+                        new(17500,5500),new(17500,8500),new(19500,8500),new(22000,8500),
+                        new(22000,11500),new(19500,11500),new(10000,5500),new(4500,12500),
+                        new(2000,12500),new(7500,9000),new(14500,8500),new(17500,11500)
+                    };
+                    int uplandsNativeNext=0;
+                    void PrepareUplandsNative(ExpeditionView battleView)
+                    {
+                        while(battleView.Run.Coins>=BattleTowerCatalog.Starter.Cost && uplandsNativeNext<uplandsNativeSites.Length)
+                            battleView.PlaceTower(uplandsNativeSites[uplandsNativeNext++]);
+                        foreach(var tower in battleView.Run.Towers.ToArray())
+                            for(int branch=0;branch<2;branch++)
+                                if(battleView.Run.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                                    RequireStagedUi(battleView.UpgradeTower(tower.Id,branch)==TowerUpgradeResult.Allowed,"L2 native paid tower upgrade");
+                    }
+                    PrepareUplandsNative(uplandsNativeView);
+                    RequireStagedUi(uplandsNativeView.StartWave(),"L2 native start first wave");
+                    uplandsNativeView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+                    RequireStagedUi(uplandsNativeView.RenderedEnemies==1 &&
+                        uplandsNativeView.Run.EncounterTick==1,"L2 native active enemy spawn");
+                    string uplandsNativeDir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"tower-native-uplands-"+System.Guid.NewGuid().ToString("N"));
+                    try
+                    {
+                        var uplandsNativeStore=new SettlementSaveStore(System.IO.Path.Combine(uplandsNativeDir,"civilization.json"));
+                        var uplandsNativeRun=uplandsNativeView.Run;
+                        int uplandsNativeTowerCount=uplandsNativeView.RenderedTowers;
+                        RequireStagedUi(uplandsNativeStore.Save(session,System.DateTimeOffset.UnixEpoch,0)==1,"L2 active disk checkpoint");
+                        var uplandsNativeLoaded=uplandsNativeStore.Load()?.Session??throw new System.InvalidOperationException("Native L2 checkpoint missing.");
+                        RequireStagedUi(uplandsNativeLoaded.Fingerprint()==session.Fingerprint(),"L2 disk settlement exact");
+                        DetachExpeditionView();
+                        // All settlement buildings and terrain are identical in
+                        // this disk snapshot; retain the existing rendered world.
+                        session=uplandsNativeLoaded;world.Session=session;
+                        expeditionTier.Select(0);
+                        RestoreOwnedExpeditionView();
+                        uplandsNativeView=expedition??throw new System.InvalidOperationException("Native L2 restore view missing.");
+                        RequireStagedUi(expeditionTier.Selected==5 && uplandsNativeView.ExpeditionIdentityText=="Expedition L2T1" &&
+                            uplandsNativeView.IsReady && uplandsNativeView.Run.Plan.ContentVersion==ExpeditionCatalog.LevelTwoVersion &&
+                            uplandsNativeView.Run.Speed==0 && uplandsNativeView.Run.EncounterTick==1 &&
+                            uplandsNativeView.RenderedTowers==uplandsNativeTowerCount && uplandsNativeView.RenderedEnemies==1 &&
+                            uplandsNativeView.Run.Towers.SequenceEqual(uplandsNativeRun.Towers) &&
+                            uplandsNativeView.Run.ActiveEnemies.SequenceEqual(uplandsNativeRun.ActiveEnemies),
+                            "L2 native exact active restore and paused selection");
+                        RequireStagedUi(uplandsNativeView.AdvancePreview(System.TimeSpan.FromSeconds(1))==0,"L2 native restored pause");
+                        uplandsNativeView.SetSpeed(1);
+                        uplandsNativeView.AdvancePreview(System.TimeSpan.FromSeconds(100));
+                        for(int encounter=1;encounter<11 && !uplandsNativeView.Run.IsTerminal;encounter++)
+                        {
+                            PrepareUplandsNative(uplandsNativeView);
+                            RequireStagedUi(uplandsNativeView.StartWave(),"L2 native authored wave");
+                            uplandsNativeView.AdvancePreview(System.TimeSpan.FromSeconds(100));
+                        }
+                        var uplandsNativeVictory=uplandsNativeView.Run;
+                        RequireStagedUi(uplandsNativeVictory.Phase==ExpeditionPhase.Completed &&
+                            uplandsNativeVictory.CompletedEncounters==11 && uplandsNativeView.ResultsVisible &&
+                            uplandsNativeView.ResultsTitle==Tr("expedition.victory_title") &&
+                            uplandsNativeView.ResultsSubtitle.Contains("L2T1") &&
+                            session.HighestExpeditionVictory(2)==1 && session.HighestStarterVictory==2 &&
+                            session.Inventory.Get("gold").Quantity==uplandsNativeGold+uplandsNativeVictory.BankedRewards.Resources+uplandsNativeVictory.CompletionRewards.Resources &&
+                            session.Experience==uplandsNativeXp+uplandsNativeVictory.BankedRewards.Xp+uplandsNativeVictory.CompletionRewards.Xp &&
+                            session.Keys==uplandsNativeKeys+1 && session.Gems==uplandsNativeGems+3 &&
+                            !session.SyncExpeditionRewards(),"L2 native real victory and exact receipts");
+                        uplandsNativeView.ActivateReturnControl();
+                        RequireStagedUi(expedition==null && !session.ManagementLocked && world.WorldInteractionEnabled &&
+                            world.HasCurrentCamera && hud.Visible && expeditionTier.Selected==5 &&
+                            expeditionAccess.Text.Contains("Replay"),"L2 native return and replay");
+                        expeditionTier.Select(6);RefreshExpeditionAccess();
+                        RequireStagedUi(!expeditionButton.Disabled && expeditionIntel.Text.Contains(Tr("expedition.intel_air_ready")),
+                            "L2T2 earned native unlock and air intel");
+                        expeditionTier.Select(7);RefreshExpeditionAccess();
+                        RequireStagedUi(expeditionButton.Disabled && expeditionAccess.Text.Contains("L2T2"),
+                            "L2T3 native sequential gate");
+                        RequireStagedUi(uplandsNativeStore.Save(session,System.DateTimeOffset.UnixEpoch,1)==2 &&
+                            uplandsNativeStore.Load()!.Session.Fingerprint()==session.Fingerprint(),"L2 returned victory disk save");
+                        GD.Print("TOWER_M06_NATIVE_L2_VICTORY_RESTORE_OK");
+                    }
+                    finally
+                    {
+                        if(System.IO.Directory.Exists(uplandsNativeDir))System.IO.Directory.Delete(uplandsNativeDir,true);
+                    }
                 }
                 catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
             }

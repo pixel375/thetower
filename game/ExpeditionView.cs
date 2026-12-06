@@ -95,6 +95,7 @@ public partial class ExpeditionView : Control
     private Button resultReturn=null!;
     public bool ResultsVisible=>resultOverlay!=null && resultOverlay.Visible;
     public string ResultsTitle=>resultTitle.Text;
+    public string ResultsSubtitle=>resultSubtitle.Text;
     public string ResultsTotal=>resultTotal.Text;
     public string ResultsBonus=>resultBonus.Text;
     public void ActivateReturnControl()
