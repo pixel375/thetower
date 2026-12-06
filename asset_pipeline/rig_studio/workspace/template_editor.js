@@ -5,6 +5,7 @@ import {inventory} from './inventory.js'
 import {OriginalPlayback} from './original_playback.js'
 import {ScoutGaitSession} from './scout_gait_session.js'
 import {correctPivots} from './pivot_correction.js'
+import {retimeClip,timingPreview} from './clip_timing.js'
 import {profile} from './inventory.js'
 import scout from './scout.json'
 import {loadTemplates,saveTemplate,removeTemplate} from './template_library.js'
@@ -17,7 +18,7 @@ scene.add(new THREE.GridHelper(2,20,0x58737b,0x31434d))
 const camera=new THREE.PerspectiveCamera(40,1,.001,500),view=$('view')
 let renderer=null,orbit=null
 const drawing=new THREE.Group();scene.add(drawing)
-let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null,sourceBytes=null,sourceRig=null,correctedBytes=null
+let reference=null,referenceBounds=null,referenceName='',loadingReference=false,playback=null,originalHelper=null,mode='edit',lastClip=0,gait=null,sourceBytes=null,sourceRig=null,correctedBytes=null,timing=null
 scene.add(new THREE.HemisphereLight(0xf8f6ef,0x45515a,2.4));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,6,4);scene.add(light)
 let points=new Map(),segments=new Map(),drag=null
 const message=s=>{$('status').textContent=s}
@@ -43,7 +44,7 @@ function updateDragGeometry(template){
 function fit(){if(!orbit)return;const b=new THREE.Box3().setFromObject(drawing);if(referenceBounds&&$('show-reference').checked)b.union(referenceBounds);if(b.isEmpty())return;const center=b.getCenter(new THREE.Vector3()),size=Math.max(.1,b.getSize(new THREE.Vector3()).length());orbit.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(1,.8,1.2).normalize().multiplyScalar(size*1.8));camera.near=Math.max(.0001,size/500);camera.far=Math.max(50,size*100);camera.updateProjectionMatrix();orbit.update()}
 function render(){
  const preview=mode==='preview';drawing.visible=!preview&&$('xray').checked;if(originalHelper)originalHelper.visible=preview&&$('xray').checked
- $('editing-controls').hidden=preview;$('preview-info').hidden=!preview;$('template-tools').hidden=preview;$('mode-edit').disabled=!preview;$('mode-preview').disabled=preview||!reference;$('timeline').hidden=!preview;$('gait-panel-main').hidden=!preview||!gait;updateGaitButtons();$('apply-rig').disabled=!sourceRig||loadingReference||!history.past.length;$('save-corrected').hidden=!correctedBytes;$('apply-rig').hidden=!sourceRig;$('undo').disabled=preview||!history.past.length;$('redo').disabled=preview||!history.future.length
+ $('editing-controls').hidden=preview;$('preview-info').hidden=!preview;$('template-tools').hidden=preview;$('mode-edit').disabled=!preview;$('mode-preview').disabled=preview||!reference;$('timeline').hidden=!preview;$('gait-panel-main').hidden=!preview||!gait;updateGaitButtons();updateTimingButtons();$('apply-rig').disabled=!sourceRig||loadingReference||!history.past.length;$('save-corrected').hidden=!correctedBytes;$('apply-rig').hidden=!sourceRig;$('undo').disabled=preview||!history.past.length;$('redo').disabled=preview||!history.future.length
  if(!current())selected=t().joints[0]?.id??null
  $('fit-rig').disabled=!referenceBounds||t().joints.length<2||loadingReference;$('transform-rig').disabled=!t().joints.length;$('remove-reference').disabled=!reference||loadingReference;$('rig-name').value=t().name;$('count').textContent='('+t().joints.length+')'
  const panel=$('bones');panel.replaceChildren();const groups=new Map()
@@ -121,7 +122,7 @@ function disposeReference(o){
  o.traverse(n=>{if(n.isMesh){geos.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)mats.add(m)}})
  for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)textures.add(v);m.dispose()}for(const g of geos)g.dispose();for(const x of textures)x.dispose()
 }
-function removeReference(){sourceBytes=null;sourceRig=null;correctedBytes=null;gait=null;$('gait-report-main').textContent='No adjusted animation yet.';playback?.dispose();playback=null;if(originalHelper){scene.remove(originalHelper);originalHelper.dispose();originalHelper=null}if(reference){scene.remove(reference);disposeReference(reference)}reference=null;referenceBounds=null;referenceName='';mode='edit';$('ref-status').textContent='No model loaded.';$('clip-preview').replaceChildren(new Option('Rest pose','-1'));updateTimeline();render()}
+function removeReference(){timing=null;$('timing-status').textContent='No timing correction.';sourceBytes=null;sourceRig=null;correctedBytes=null;gait=null;$('gait-report-main').textContent='No adjusted animation yet.';playback?.dispose();playback=null;if(originalHelper){scene.remove(originalHelper);originalHelper.dispose();originalHelper=null}if(reference){scene.remove(reference);disposeReference(reference)}reference=null;referenceBounds=null;referenceName='';mode='edit';$('ref-status').textContent='No model loaded.';$('clip-preview').replaceChildren(new Option('Rest pose','-1'));updateTimeline();render()}
 $('remove-reference').onclick=removeReference
 $('show-reference').onchange=()=>{if(reference)reference.visible=$('show-reference').checked}
 $('xray').onchange=()=>{drawing.visible=mode==='edit'&&$('xray').checked;redraw();if(originalHelper){originalHelper.visible=mode==='preview'&&$('xray').checked}}
@@ -173,7 +174,7 @@ $('preset-load').onclick=()=>{if(!t().joints.length||confirm('Replace current te
 $('fit-rig').onclick=()=>{try{if(!referenceBounds)return;const f=fitTemplate(t(),referenceBounds,Number($('coverage').value)/100);history.commit(f.template);render();fit();message('Rig fitted. Drag points onto the model joints.')}catch(e){message(String(e))}}
 $('transform-rig').onclick=()=>change(()=>{const fields=['rig-factor','rig-x','rig-y','rig-z'].map(id=>{const s=$(id).value.trim();if(!s||!Number.isFinite(Number(s)))throw Error('Enter finite transform values.');return Number(s)});return transformTemplate(t(),fields[0],fields.slice(1).map(v=>v*.001))})
 function updateGaitButtons(){
- const ready=mode==='preview'&&!!gait&&!loadingReference
+ const ready=mode==='preview'&&!!gait&&!loadingReference&&!timing
  $('gait-bake-main').disabled=!ready;$('gait-fit-main').disabled=!ready
  $('gait-discard-main').disabled=!ready||!gait?.preview
  $('gait-export-main').disabled=!ready||!gait?.preview?.quality.pass
@@ -183,7 +184,7 @@ function rebuildTimeline(){
  $('clip-preview').value=String(lastClip)
 }
 function bakeMain(fit){
- if(mode!=='preview'||!gait||loadingReference)return
+ if(mode!=='preview'||!gait||loadingReference||timing)return
  const old=lastClip
  try{
   playback.select(-1)
@@ -197,13 +198,13 @@ function bakeMain(fit){
 $('gait-bake-main').onclick=()=>bakeMain(false)
 $('gait-fit-main').onclick=()=>bakeMain(true)
 $('gait-discard-main').onclick=()=>{
- if(!gait||!playback)return
+ if(!gait||!playback||timing)return
  playback.select(-1);playback.clearPreview();gait.discard()
  lastClip=playback.clips.findIndex(c=>c.name==='Move');rebuildTimeline();playback.select(lastClip,true)
  $('gait-report-main').textContent='No adjusted animation yet.';updateTimeline();updateGaitButtons();message('Original Move restored.')
 }
 $('gait-export-main').onclick=()=>{
- if(!gait?.preview||mode!=='preview')return
+ if(!gait?.preview||mode!=='preview'||timing)return
  try{
   playback.select(-1)
   const bytes=gait.export(),url=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'})),a=document.createElement('a')
@@ -213,7 +214,40 @@ $('gait-export-main').onclick=()=>{
  finally{playback.select(lastClip,false);updateTimeline();updateGaitButtons()}
 }
 for(const [id,out,suffix] of [['gait-factor-main','gait-factor-value-main','×'],['gait-lower-main','gait-lower-value-main',' mm'],['gait-bend-main','gait-bend-value-main','°']])$(id).oninput=()=>{$(out).textContent=$(id).value+suffix}
+function updateTimingButtons(){
+ const ready=mode==='preview'&&!!sourceBytes&&!!playback&&!loadingReference
+ $('timing-panel').hidden=!ready||!playback?.originalCount
+ $('timing-apply').disabled=!ready||lastClip<0||lastClip>=playback.originalCount||!!gait?.preview||!!timing
+ $('timing-restore').disabled=!ready||!timing
+ $('timing-export').disabled=!ready||!timing
+}
+$('timing-factor').oninput=()=>{$('timing-value').textContent=$('timing-factor').value+'×'}
+$('timing-apply').onclick=()=>{
+ if(!playback||!sourceBytes||lastClip<0||lastClip>=playback.originalCount||gait?.preview||timing||loadingReference||mode!=='preview')return
+ try{
+  const index=lastClip,clip=playback.clips[index],factor=Number($('timing-factor').value)
+  const result=retimeClip(sourceBytes,clip.name,factor),preview=timingPreview(clip,factor)
+  if(Math.abs(result.duration-preview.duration)>.001)throw Error('Source and preview duration mismatch.')
+  timing={index,bytes:result.bytes}
+  lastClip=playback.replacePreview(preview);rebuildTimeline();playback.select(lastClip,true)
+  $('timing-status').textContent=clip.name+': '+clip.duration.toFixed(2)+' → '+preview.duration.toFixed(2)+' s. Switch timeline to original to compare.'
+  message('Timing preview ready. Original clip and model unchanged.')
+ }catch(e){message(String(e))}
+ updateTimeline();updateGaitButtons()
+}
+$('timing-restore').onclick=()=>{
+ if(!timing||!playback||loadingReference)return
+ const index=timing.index;timing=null;playback.clearPreview();lastClip=index;rebuildTimeline();playback.select(index,true)
+ $('timing-status').textContent='No timing correction.';message('Original animation restored.');updateTimeline();updateGaitButtons()
+}
+$('timing-export').onclick=()=>{
+ if(!timing||!playback||loadingReference||mode!=='preview')return
+ const url=URL.createObjectURL(new Blob([timing.bytes],{type:'model/gltf-binary'})),a=document.createElement('a')
+ a.href=url;a.download=referenceName.replace(/\.glb$/i,'')+'-timing-candidate.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ message('Timing candidate exported. Original file unchanged; review before intake.')
+}
 function updateTimeline(){
+ updateTimingButtons()
  const active=!!playback?.action
  $('play-preview').disabled=!active;$('play-preview').textContent=playback?.playing?'Pause':'Play'
  $('time-preview').disabled=!active;$('time-preview').max=String(playback?.duration??0);$('time-preview').value=String(playback?.time??0)

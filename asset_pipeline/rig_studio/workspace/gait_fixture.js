@@ -123,3 +123,28 @@ const scoutContract=contracts.families.find(f=>f.id==='quadruped')
 const contractResults=[array,corrected.bytes].map(b=>checkGlbContract(b,scoutContract))
 if(contractResults.some(r=>!r.pass||r.extra_joints.length))throw Error('Scout rig contract mismatch '+JSON.stringify(contractResults))
 console.log('RS_RIG_CONTRACT_OK families='+contracts.families.length+' scout_original_and_pivot=true')
+
+// Exact Scout retiming round-trip: preserve all non-timing data and sample the same normalized pose.
+const {retimeClip,timingPreview}=await import('./clip_timing.js')
+const timed=retimeClip(array,'Move',2),timedSource=readGlb(timed.bytes),originalSource=readGlb(array)
+for(const k of ['nodes','skins','meshes','materials','images','textures'])if(JSON.stringify(timedSource.json[k])!==JSON.stringify(originalSource.json[k]))throw Error('Timing changed '+k)
+if(!Buffer.from(originalSource.bin).equals(Buffer.from(timedSource.bin.subarray(0,originalSource.bin.length))))throw Error('Timing changed original binary')
+if(JSON.stringify(timedSource.json.animations.find(c=>c.name==='Idle'))!==JSON.stringify(originalSource.json.animations.find(c=>c.name==='Idle')))throw Error('Timing changed Idle')
+const timingJson=timedSource.json
+delete timingJson.images;delete timingJson.textures;delete timingJson.materials;delete timingJson.samplers
+for(const mesh of timingJson.meshes??[])for(const p of mesh.primitives)delete p.material
+const timingScene=await new GLTFLoader().parseAsync(encodeGlb(timingJson,timedSource.bin),'')
+const timingMove=timingScene.animations.find(c=>c.name==='Move'),preview=timingPreview(move,2)
+if(!timingMove||Math.abs(timingMove.duration-preview.duration)>1e-5||Math.abs(preview.duration-move.duration/2)>1e-5)throw Error('Timing duration mismatch')
+const originalTimingPlayback=new OriginalPlayback(gltf.scene,gltf.animations),candidateTimingPlayback=new OriginalPlayback(timingScene.scene,timingScene.animations)
+originalTimingPlayback.select(gltf.animations.findIndex(c=>c.name==='Move'));candidateTimingPlayback.select(timingScene.animations.findIndex(c=>c.name==='Move'))
+const boneMap=root=>{const m=new Map();root.traverse(o=>{if(o.isBone)m.set(o.name,o)});return m},originalBones=boneMap(gltf.scene),candidateBones=boneMap(timingScene.scene)
+let timingDrift=0
+for(let i=0;i<16;i++){
+ originalTimingPlayback.seek(move.duration*i/16);candidateTimingPlayback.seek(timingMove.duration*i/16)
+ gltf.scene.updateMatrixWorld(true);timingScene.scene.updateMatrixWorld(true)
+ for(const [n,b] of originalBones){const c=candidateBones.get(n);if(!c)throw Error('Timing bone missing');for(let k=0;k<16;k++)timingDrift=Math.max(timingDrift,Math.abs(b.matrixWorld.elements[k]-c.matrixWorld.elements[k]))}
+}
+originalTimingPlayback.dispose();candidateTimingPlayback.dispose()
+if(timingDrift>1e-4)throw Error('Normalized timing pose mismatch '+timingDrift)
+console.log('RS_TIMING_CORRECTION_OK duration='+timingMove.duration+' normalized_pose_drift='+timingDrift+' original_binary_preserved=true')
