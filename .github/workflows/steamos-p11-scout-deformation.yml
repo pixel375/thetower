@@ -1,0 +1,30 @@
+name: SteamOS P11 Scout production deformation audit
+on:
+  push:
+    branches: [assets/development]
+    paths:
+      - 'asset_pipeline/p11_scout/deformation_audit.*'
+      - '.github/workflows/steamos-p11-scout-deformation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tower-p11-scout-deformation
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'pixel375/thetower' && github.ref == 'refs/heads/assets/development'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Independently compare actual skinned Scout models
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/p11_scout/deformation_audit.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" | tee "$RUNNER_TEMP/p11-deformation.log"
+          grep -F P11_SCOUT_DEFORMATION_READY "$RUNNER_TEMP/p11-deformation.log"
