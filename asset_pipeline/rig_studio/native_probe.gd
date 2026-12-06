@@ -105,6 +105,45 @@ func _travel(model: Node3D, player: AnimationPlayer) -> bool:
 	player.stop()
 	return true
 
+# Optional local pose witness for precise cross-import comparisons. No user asset upload.
+func _sample_local(model: Node3D, player: AnimationPlayer, output: String) -> bool:
+	var skeletons := model.find_children("*","Skeleton3D",true,false)
+	if skeletons.size()!=1:
+		_fail("RS pose witness skeleton")
+		return false
+	var sk := skeletons[0] as Skeleton3D
+	var report := {}
+	for clip_name in ["Idle","Move"]:
+		var anim := player.get_animation(clip_name)
+		anim.loop_mode=Animation.LOOP_NONE
+		player.stop()
+		sk.reset_bone_poses()
+		player.play(clip_name)
+		var samples := []
+		for frame in range(33):
+			player.seek(anim.length*float(frame)/32.0,true)
+			sk.force_update_all_bone_transforms()
+			var poses := {}
+			for i in range(sk.get_bone_count()):
+				var n := String(sk.get_bone_name(i)).to_lower().replace(".","_")
+				var p := sk.get_bone_pose_position(i)
+				var q := sk.get_bone_pose_rotation(i)
+				var s := sk.get_bone_pose_scale(i)
+				if poses.has(n) or not p.is_finite() or not q.is_finite() or not s.is_finite():
+					_fail("RS pose witness invalid transform")
+					return false
+				poses[n]=[p.x,p.y,p.z,q.x,q.y,q.z,q.w,s.x,s.y,s.z]
+			samples.append(poses)
+		report[clip_name]={"duration":anim.length,"samples":samples}
+		player.stop()
+	var file := FileAccess.open(output,FileAccess.WRITE)
+	if file==null:
+		_fail("RS pose witness write")
+		return false
+	file.store_string(JSON.stringify(report))
+	file.close()
+	return true
+
 func _run() -> void:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -146,7 +185,7 @@ func _run() -> void:
 		return
 	for clip_name in ["Idle","Move"]:
 		var anim := player.get_animation(clip_name)
-		var expected := 2.0 if clip_name=="Idle" else 32.0/30.0
+		var expected := 2.0 if clip_name=="Idle" else 16.0/30.0 if OS.get_environment("RS_TIMING_CANDIDATE")=="1" else 32.0/30.0
 		if absf(anim.length-expected)>0.07:
 			_fail("P11 clip duration mismatch "+clip_name)
 			return
@@ -176,6 +215,9 @@ func _run() -> void:
 	# This intake is preview-only. CPU/GPU skinned vertex deformation,
 	# runtime sockets, forward and foot contact are separate acceptance gates.
 	if not _travel(model,player):
+		return
+	var witness := OS.get_environment("RS_POSE_WITNESS")
+	if not witness.is_empty() and not _sample_local(model,player,witness):
 		return
 	model.free()
 	print("P11_ANIMATED_IMPORT_OK clips=2")

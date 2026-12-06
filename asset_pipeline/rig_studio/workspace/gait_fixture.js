@@ -182,3 +182,7 @@ for(let i=0;i<16;i++){
 previewPlayer.dispose();reimportPlayer.dispose()
 if(motionDrift>1e-4||!motionPatch.values.some((x,i)=>Math.abs(x-motionPatch.original[i])>1e-5))throw Error('Joint motion preview mismatch or unchanged '+motionDrift)
 console.log('RS_JOINT_MOTION_OK joint='+motionChoice.name+' preview_export_drift='+motionDrift+' unrelated_channels_preserved=true')
+
+// Independent Godot audit uses full textured outputs, never the stripped Node fixtures.
+if(process.argv[6])writeFileSync(process.argv[6],new Uint8Array(timed.bytes),{flag:'wx'})
+if(process.argv[7])writeFileSync(process.argv[7],new Uint8Array(motionPatch.bytes),{flag:'wx'})

@@ -123,8 +123,10 @@ def main():
                 subprocess.run([node,"src/tower/fixture.js",str(scout),"src/tower/scout.json"],cwd=src,env=env,check=True,timeout=30)
                 candidate=work/"scout-gait-candidate.glb"
                 pivot=work/"scout-pivot-candidate.glb"
-                subprocess.run([node,"src/tower/gait_fixture.js",str(scout),"src/tower/scout.json",str(candidate),str(pivot)],cwd=src,env=env,check=True,timeout=60)
-                native_receipt=validate_native_candidate(cache,scout,candidate,work,a.revision,pivot=pivot)
+                timing=work/"scout-timing-candidate.glb"
+                motion=work/"scout-motion-candidate.glb"
+                subprocess.run([node,"src/tower/gait_fixture.js",str(scout),"src/tower/scout.json",str(candidate),str(pivot),str(timing),str(motion)],cwd=src,env=env,check=True,timeout=60)
+                native_receipt=validate_native_candidate(cache,scout,candidate,work,a.revision,pivot=pivot,timing=timing,motion=motion)
                 subprocess.run([node,"node_modules/vite/bin/vite.js","build"],cwd=src,env=env,check=True,timeout=240)
                 dist=src/"dist"
                 require(all((dist/f).is_file() for f in ("create.html","index.html","retarget/index.html","composer/index.html","assets/manifest.json","tower/workspace.html","tower/template.html")),"Missing build pages")

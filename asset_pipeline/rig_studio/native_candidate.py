@@ -13,7 +13,45 @@ HERE=Path(__file__).resolve().parent
 def digest(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 def canonical(x):return json.dumps(x,sort_keys=True,indent=2)+"\n"
-def validate(cache,source,candidate,work,revision,pivot=None):
+def quat_delta(a,b):
+    return min(math.dist(a,b),math.dist(a,[-v for v in b]))
+
+def angular_delta(a,b):
+    # Unit quaternion chord -> physical angle, robust near zero and sign-invariant.
+    na=math.sqrt(sum(x*x for x in a));nb=math.sqrt(sum(x*x for x in b))
+    require(abs(na-1)<.001 and abs(nb-1)<.001,"Nonunit native quaternion")
+    return 4*math.asin(min(1,quat_delta([x/na for x in a],[x/nb for x in b])/2))
+
+def compare_correction(base,other,kind):
+    require(set(base)==set(other)=={"Idle","Move"},"Native correction clip witness")
+    max_pos=max_rotation=max_scale=max_arc_error=base_arc=changed_arc=0.
+    target="front_l_hip"
+    for clip in ("Idle","Move"):
+        left=base[clip];right=other[clip]
+        factor=2 if kind=="timing" and clip=="Move" else 1
+        require(abs(left["duration"]/factor-right["duration"])<.001,"Native correction duration mismatch "+kind+"/"+clip)
+        require(len(left["samples"])==len(right["samples"])==33,"Native correction sample count")
+        for before,after in zip(left["samples"],right["samples"]):
+            require(set(before)==set(after) and len(before)==13 and target in before,"Native correction skeleton witness")
+            for bone,a in before.items():
+                b=after[bone]
+                require(len(a)==len(b)==10 and all(math.isfinite(v) for v in a+b),"Invalid native correction pose")
+                max_pos=max(max_pos,math.dist(a[:3],b[:3]))
+                max_scale=max(max_scale,math.dist(a[7:],b[7:]))
+                if kind=="motion" and clip=="Move" and bone==target:
+                    start=left["samples"][0][bone][3:7];end=right["samples"][0][bone][3:7]
+                    require(angular_delta(start,end)<.0001,"Native motion first key changed")
+                    x=angular_delta(start,a[3:7]);y=angular_delta(end,b[3:7])
+                    base_arc=max(base_arc,x);changed_arc=max(changed_arc,y)
+                    max_arc_error=max(max_arc_error,abs(y-x*.5))
+                else:
+                    max_rotation=max(max_rotation,angular_delta(a[3:7],b[3:7]))
+    require(max_pos<.0001 and max_scale<.0001 and max_rotation<.001,"Native unrelated local pose changed "+kind)
+    if kind=="motion":
+        require(base_arc>.005 and .47<changed_arc/base_arc<.53 and max_arc_error<.002,"Native hip amplitude mismatch")
+    return {"samples_per_clip":33,"duration_seconds":{c:other[c]["duration"] for c in other},"max_unrelated_position_delta_mm":max_pos*1000,"max_unrelated_rotation_delta_rad":max_rotation,"max_scale_delta":max_scale,"hip_original_arc_deg":math.degrees(base_arc) if kind=="motion" else None,"hip_candidate_arc_deg":math.degrees(changed_arc) if kind=="motion" else None,"hip_half_arc_error_rad":max_arc_error if kind=="motion" else None}
+
+def validate(cache,source,candidate,work,revision,pivot=None,timing=None,motion=None):
     godot=Path(os.environ["GODOT_STUDIO_BIN"]).resolve()
     version=subprocess.check_output([str(godot),"--version"],text=True,timeout=15).strip()
     require(version.startswith("4.7.2.stable"),"Unexpected native Godot version "+version)
@@ -34,13 +72,36 @@ def validate(cache,source,candidate,work,revision,pivot=None):
     if pivot is not None:
         require(pivot.is_file() and digest(pivot)!=digest(source) and digest(pivot)!=digest(candidate),"Missing/distinct pivot candidate")
         inputs.append(("pivot",pivot))
+    corrections={k:p for k,p in (("timing",timing),("motion",motion)) if p is not None}
+    hashes={digest(p) for _,p in inputs}
+    for key,path in corrections.items():
+        require(path.is_file() and digest(path) not in hashes,"Missing/distinct correction "+key)
+        hashes.add(digest(path));inputs.append((key,path))
+    witnesses={}
     for key,path in inputs:
-        result=subprocess.run([str(godot),"--headless","--path",str(project),"--quit-after","600","--script","res://probe.gd"],env={**env,"P11_SCOUT_GLB":str(path)},capture_output=True,text=True,timeout=120)
+        extra={}
+        witness=project/(key+"-poses.json")
+        if corrections and (key=="baseline" or key in corrections):extra["RS_POSE_WITNESS"]=str(witness)
+        if key=="timing":extra["RS_TIMING_CANDIDATE"]="1"
+        result=subprocess.run([str(godot),"--headless","--path",str(project),"--quit-after","600","--script","res://probe.gd"],env={**env,**extra,"P11_SCOUT_GLB":str(path)},capture_output=True,text=True,timeout=120)
         print(result.stdout,flush=True);print(result.stderr,flush=True)
         require(result.returncode==0 and "P11_ANIMATED_IMPORT_OK clips=2" in result.stdout and "SCRIPT ERROR" not in result.stderr,"Native import/clip validation failed "+key)
         lines=[line.removeprefix("RS_NATIVE_TRAVEL ") for line in result.stdout.splitlines() if line.startswith("RS_NATIVE_TRAVEL ")]
         require(len(lines)==1,"Native travel report missing")
         reports[key]=json.loads(lines[0])
+        if "RS_POSE_WITNESS" in extra:
+            require(witness.is_file() and witness.stat().st_size<2*1024*1024,"Missing native pose witness "+key)
+            witnesses[key]=json.loads(witness.read_text())
+    correction_receipts={}
+    for key,path in corrections.items():
+        travel=reports.pop(key)
+        require(travel["samples"]==129 and set(travel["travel_mm"])=={"FL","FR","RL","RR"},"Native correction travel sample contract")
+        require(all(math.isfinite(v) and 0<v<1000 for v in travel["travel_mm"].values()),"Native correction travel invalid "+key)
+        require(math.isfinite(travel["min_bend_deg"]) and 0<=travel["min_bend_deg"]<=180 and math.isfinite(travel["ankle_seam_mm"]) and 0<=travel["ankle_seam_mm"]<=.1,"Native correction bend or seam "+key)
+        comparison=compare_correction(witnesses["baseline"],witnesses[key],key)
+        receipt={"sha256":digest(path),"bytes":path.stat().st_size,"report":travel,"comparison":comparison,"scope":"Full textured Scout import, local bone poses and ankle seam; no visual or foot contact approval"}
+        correction_receipts[key]=receipt
+        print("RS_NATIVE_"+key.upper()+"_OK",json.dumps(receipt,sort_keys=True),flush=True)
     pivot_receipt=None
     if pivot is not None:
         p=reports.pop("pivot")
@@ -69,4 +130,4 @@ def validate(cache,source,candidate,work,revision,pivot=None):
         (batch/"manifest.json").write_text(canonical(data))
         os.rename(batch,dest)
     print("RS_NATIVE_CANDIDATE_READY",key,json.dumps(reports,sort_keys=True),flush=True)
-    return {"generation":key,"manifest_sha256":digest(dest/"manifest.json"),"candidate_sha256":data["candidate_sha256"],"pivot_validation":pivot_receipt}
+    return {"generation":key,"manifest_sha256":digest(dest/"manifest.json"),"candidate_sha256":data["candidate_sha256"],"pivot_validation":pivot_receipt,"correction_validation":correction_receipts}
