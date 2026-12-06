@@ -708,3 +708,14 @@ Run 47570366531 (job 145831564734) succeeded at revision 0db86c906cad37dc9ed8428
 
 ### Consolidated visual review checkpoint
 P10 technical work is complete, not production-art approval. Review the full 76-model batch in Asset Studio v0.32 when convenient; optionally use the consolidated playable A/B launcher, not separate tests for each model. Open timber is only a provisional preference, no A/B selection or active gameplay integration. Current main may have moved ahead of the deliberately pinned gameplay revision. Physical graphics, actual Steam Deck performance, visual polish and selection remain unverified. Next art pass should be driven by bulk visual feedback or an explicitly approved new direction, not another round of minor unreviewed refinements. No automatic merges, no required individual tests.
+
+## P11 — Art pipeline replacement (2026-12-05)
+Owner prefers starter A direction but considers P10 designs placeholders and the overall art unpolished. Owner authorized guided replacement pipeline. P10 remains technically complete and immutable, not approved art. Suspend primitive-driven roster expansion. See [P11 plan](P11_ART_PIPELINE.md) and [concept brief](P11_CONCEPT_BRIEF.md). Start small, free browser image-to-3D pilot; Codex/Blender finishing only after downloaded meshes; batch scene review before scale-up. No paid service, API spending, production release, or main merge approved.
+
+- [x] P11.00 document guided pilot.
+- [ ] P11.01 provider readiness (owner account/access).
+- [ ] P11.02 concept batch.
+- [ ] P11.03 provider bakeoff.
+- [ ] P11.04 Codex/Blender finishing.
+- [ ] P11.05 Studio and scene vertical slice.
+- [ ] P11.06 decision/expansion.
