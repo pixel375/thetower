@@ -4,6 +4,9 @@ on:
     branches: [assets/development]
     paths:
       - 'asset_pipeline/rig_studio/build_local.py'
+      - 'asset_pipeline/rig_studio/codex_handoff.py'
+      - 'asset_pipeline/viewer/rig_corrections.gd'
+      - 'asset_pipeline/viewer/studio.gd'
       - 'asset_pipeline/rig_studio/native_candidate.py'
       - 'asset_pipeline/rig_studio/native_probe.gd'
       - 'asset_pipeline/rig_studio/launch_local.py'
@@ -47,3 +50,20 @@ jobs:
           ulimit -c 0 || true
           python3 asset_pipeline/rig_studio/build_local.py --cache "$TOWER_BUILD_CACHE" --revision "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/rs-local-build.log"
           grep -F 'RS_LOCAL_BUILD_READY' "$RUNNER_TEMP/rs-local-build.log"
+      - name: Verify Codex library handoff and native correction comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$HOME/Applications/TowerToolchain/environment.sh"
+          ulimit -c 0 || true
+          python3 asset_pipeline/rig_studio/codex_handoff.py --cache "$TOWER_BUILD_CACHE" --family all | tee "$RUNNER_TEMP/rs-handoff.log"
+          grep -F RS_CODEX_HANDOFF_OK "$RUNNER_TEMP/rs-handoff.log"
+          work="$(mktemp -d "$RUNNER_TEMP/rs-studio.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer --editor --import 2>&1 | tee "$work/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$work/import.log"; then exit 1; fi
+          timeout 90 "$GODOT_STUDIO_BIN" --headless --path asset_pipeline/viewer -- --studio-rig-smoke 2>&1 | tee "$work/studio.log"
+          grep -F 'STUDIO_P11_OK count=4 legacy_hidden=true' "$work/studio.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' "$work/studio.log"; then exit 1; fi

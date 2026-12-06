@@ -71,6 +71,7 @@ def verify_generation(dest,key):
     m=json.loads((dest/"manifest.json").read_text())
     require(m.get("generation")==key and files(dest/"dist")==m["files"],"Build generation integrity mismatch")
     require(digest(dest/"launch.py")==m["launcher_sha256"],"Launcher hash mismatch")
+    require(files(dest/"review")==m["review_files"],"Review candidate integrity mismatch")
     return m
 def main():
     p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,required=True);p.add_argument("--revision",required=True);a=p.parse_args()
@@ -136,8 +137,12 @@ def main():
                 (dist/"TOWER-LOCAL-NOTICE.txt").write_text("The Tower Rig Studio — local Mesh2Motion baseline. Upstream "+PIN["commit"]+". See LICENSE-MIT.MD and LICENSE-CC0.MD. Third-party sample assets have individual licenses/attributions; do not redistribute this exploratory bundle as a product. Custom workspace includes experimental pose and gait editing; candidate export remains preview-only.\n")
                 batch=work/"publication";batch.mkdir();os.rename(dist,batch/"dist")
                 shutil.copyfile(HERE/"launch_local.py",batch/"launch.py")
+                review=batch/"review";review.mkdir()
+                for label,path,receipt in (("pivot",pivot,native_receipt["pivot_validation"]),("timing",timing,native_receipt["correction_validation"]["timing"]),("motion",motion,native_receipt["correction_validation"]["motion"])):
+                    target=review/(label+".glb");shutil.copyfile(path,target)
+                    require(digest(target)==receipt["sha256"] and target.stat().st_size==receipt["bytes"],"Review candidate copy mismatch "+label)
                 manifest={"schema":1,"generation":key,"revision":a.revision,"fingerprint":fingerprint,"prototype_only":True,
-                          "files":files(batch/"dist"),"launcher_sha256":digest(batch/"launch.py"),"native_candidate":native_receipt}
+                          "files":files(batch/"dist"),"launcher_sha256":digest(batch/"launch.py"),"native_candidate":native_receipt,"review_files":files(review),"review_source_sha256":digest(scout)}
                 (batch/"manifest.json").write_text(canonical(manifest))
                 # Test copied artifact HTTP serving on a kernel-selected loopback port.
                 subprocess.run(["/usr/bin/python3",str(batch/"launch.py"),"--smoke"],env=env,check=True,timeout=60)

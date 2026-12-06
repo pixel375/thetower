@@ -102,3 +102,6 @@ After successful revision 2 intake, Source lists revision 2 first and the preser
 
 ### RS-03g Scout gait candidate comparison (validated)
 Comparison workflow 47606585032 passed; reopen or refresh Asset Studio. Source lists R2, Rig Studio gait candidate, R1. Use Move and Batch previous/next at the same camera angle/speed. No simultaneous pane comparison, no game activation. All candidates are provisional. Report visible foot sliding, hinge deformation and perceived movement range.
+
+## v0.41 — Rig correction comparison
+After RS-07a passes and the launcher updates, select **Rig corrections** on the left. Source shows original Scout R2 and three separate preview-only native-tested fixtures: pivot, timing (2x speed, imported at 60 FPS) and motion (half front-left hip rotation). Batch previous/next and clip controls work as before. Back to P11 models restores the normal catalog. Files are read from the verified local Rig Studio generation; if missing or inconsistent, the comparison remains empty. No game installation or visual approval.

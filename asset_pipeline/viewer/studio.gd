@@ -3,6 +3,9 @@ extends Control
 const Concepts = preload("res://concepts.gd")
 const P8Batch = preload("res://p8_batch.gd")
 const P11Catalog = preload("res://p11_catalog.gd")
+const RigCorrections = preload("res://rig_corrections.gd")
+var rig_correction_mode := false
+var correction_toggle: Button
 var p11_mode := true
 var p11_rows: Array = []
 var p11_status := "No validated P11 assets installed"
@@ -146,6 +149,7 @@ var busy := false
 func _ready() -> void:
 	Engine.max_fps = 60
 	p11_mode = not ("--legacy-catalog" in OS.get_cmdline_user_args() or "--studio-smoke" in OS.get_cmdline_user_args())
+	rig_correction_mode = "--studio-rig-smoke" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MODEL_DIR))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIR))
 	var theme_local := Theme.new()
@@ -166,7 +170,7 @@ func _ready() -> void:
 	outer.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.40")
+	var title := _label(header,"THE TOWER  /  ASSET STUDIO v0.41")
 	title.add_theme_font_size_override("font_size",26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header,"Reset camera",_reset_camera)
@@ -189,6 +193,8 @@ func _ready() -> void:
 	_label(left,"P11 / NEW ART" if p11_mode else "ARCHIVE / LEGACY CATALOG")
 	source = _option(left,"Source",["Built-in concepts"])
 	_button(left,"Refresh models",_refresh_files)
+	correction_toggle = _button(left,"Rig corrections",_toggle_rig_corrections)
+	correction_toggle.visible = p11_mode
 	var batch_nav := HBoxContainer.new()
 	left.add_child(batch_nav)
 	p8_previous = _button(batch_nav,"Batch previous",func(): _step_p8(-1))
@@ -289,7 +295,7 @@ func _ready() -> void:
 		source.grab_focus()
 	else:
 		family.grab_focus()
-	if "--studio-p11-smoke" in OS.get_cmdline_user_args():
+	if "--studio-p11-smoke" in OS.get_cmdline_user_args() or "--studio-rig-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_p11_smoke")
 	elif "--studio-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke")
@@ -372,6 +378,10 @@ func _make_view(parent: Node) -> Dictionary:
 	container.gui_input.connect(_viewport_input)
 	return {"container":container,"viewport":viewport,"sun":sun,"env":env,"floor":floor,"camera":camera,"root":model_root,"moving":[],"players":[],"stats":{}}
 
+func _toggle_rig_corrections() -> void:
+	rig_correction_mode = not rig_correction_mode
+	_refresh_files()
+
 func _refresh_files() -> void:
 	var selected := "" if source.selected <= 0 else source.get_item_text(source.selected)
 	source.clear()
@@ -379,6 +389,9 @@ func _refresh_files() -> void:
 	if p11_mode:
 		source.add_item("No model selected")
 		p11_rows = P11Catalog.load_batch()
+		if rig_correction_mode:
+			p11_rows = RigCorrections.load_batch(p11_rows)
+		correction_toggle.text = "Back to P11 models" if rig_correction_mode else "Rig corrections"
 		p11_status = "P11 candidate assets: %d (review only)" % p11_rows.size() if not p11_rows.is_empty() else "No validated P11 assets installed"
 		for row in p11_rows:
 			local_paths.append(row["path"])
@@ -1713,7 +1726,7 @@ func _clear(view: Dictionary) -> void:
 	view.players = []
 	view.stats = {"meshes":0,"triangles":0,"surfaces":0,"materials":0,"bounds":null}
 	
-func _load_glb(path: String) -> Node3D:
+func _load_glb(path: String, bake_fps: float = 30.0) -> Node3D:
 	var file := FileAccess.open(path,FileAccess.READ)
 	if file == null or file.get_length() > MAX_GLB_BYTES or file.get_length() < 20:
 		error_text = "GLB unavailable or exceeds 32 MiB."
@@ -1750,7 +1763,7 @@ func _load_glb(path: String) -> Node3D:
 	if doc.append_from_buffer(bytes,"",state) != OK:
 		error_text = "Godot GLB import failed."
 		return null
-	var scene: Node = doc.generate_scene(state)
+	var scene: Node = doc.generate_scene(state,bake_fps)
 	if not scene is Node3D:
 		if scene != null:
 			scene.free()
@@ -1937,7 +1950,7 @@ func _rebuild_p11() -> void:
 	caption_a.text = "No P11 model selected"
 	if imported:
 		var row: Dictionary = p11_rows[source.selected-1]
-		var model := _load_glb(row["path"])
+		var model := _load_glb(row["path"],float(row.get("bake_fps",30)))
 		if model != null:
 			view_a.root.add_child(model)
 			_collect(view_a,model)
@@ -1966,7 +1979,7 @@ func _rebuild_p11() -> void:
 	_update_info()
 
 func _p11_smoke() -> void:
-	var expect := OS.get_environment("P11_EXPECT_COUNT").to_int()
+	var expect := 4 if rig_correction_mode else OS.get_environment("P11_EXPECT_COUNT").to_int()
 	if not p11_mode or source.item_count!=expect+1 or p11_rows.size()!=expect or not p8_rows.is_empty() or not p10_rows.is_empty() or p8_start!=-1 or p10_start!=-1:
 		push_error("P11 default catalog isolation failed")
 		get_tree().quit(1)
@@ -1984,6 +1997,21 @@ func _p11_smoke() -> void:
 				push_error("P11 asset preview failed")
 				get_tree().quit(1)
 				return
+			if rig_correction_mode:
+				var row: Dictionary = p11_rows[i-1]
+				var expected_duration := 16.0/30.0 if row["id"]=="scout-timing" else 32.0/30.0
+				var found := false
+				for player in view_a.players:
+					if player.has_animation("Move"):
+						found = true
+						if absf(player.get_animation("Move").length-expected_duration)>0.001:
+							push_error("Rig comparison duration mismatch")
+							get_tree().quit(1)
+							return
+				if not found:
+					push_error("Rig comparison Move missing")
+					get_tree().quit(1)
+					return
 			for j in range(1,clip.item_count):
 				clip.select(j)
 				_apply_clips()
