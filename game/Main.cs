@@ -3137,8 +3137,14 @@ public partial class Main : Control
                     build.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==1,"paid regional build via catalog");
                     world.SelectBuildType(null);world.InspectTile(regionalTile);
+                    // Center (6,3) is one tile from the four-cell radius
+                    // extending past the northern owned boundary. Only
+                    // owned cells are rendered: 40 of the 41 diamond cells.
+                    RequireStagedUi(!session.Region.OwnsTile(new(6,-1)),"regional fixture northern plot unowned");
                     RequireStagedUi(center.Visible && removeRegional.Visible && stats.Text.Contains("10%") &&
-                        world.VisibleRegionalCoverageTiles==41 && manageRow.Visible && !move.Disabled,"regional coverage inspection");
+                        manageRow.Visible && !move.Disabled,"regional coverage inspection controls");
+                    RequireStagedUi(world.VisibleRegionalCoverageTiles==40,
+                        $"regional boundary coverage: expected 40, actual {world.VisibleRegionalCoverageTiles}");
                     world.InspectTile(new(4,3));
                     RequireStagedUi(stats.Text.Contains("Regional bonus: +10%") && world.VisibleRegionalCoverageTiles==0,"covered extraction UI");
                     world.InspectTile(regionalTile);
@@ -3155,12 +3161,16 @@ public partial class Main : Control
                     move.EmitSignal(Button.SignalName.Pressed);
                     var destination=new SettlementTile(6,2);
                     world.InspectTile(destination);
-                    RequireStagedUi(!move.Disabled && world.VisibleRegionalCoverageTiles>0 && session.Fingerprint()==beforeMove,"valid coverage preview is read-only");
+                    RequireStagedUi(!move.Disabled && session.Fingerprint()==beforeMove,"valid coverage preview is read-only");
+                    // Moving one tile north clips four markers, not one.
+                    RequireStagedUi(world.VisibleRegionalCoverageTiles==37,
+                        $"regional destination boundary coverage: expected 37, actual {world.VisibleRegionalCoverageTiles}");
                     var beforeMoveStock=session.Inventory;
                     move.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(!world.IsMoving && session.RegionalCenterAt(destination)?.Specialization==RegionalSpecialization.Extraction &&
                         !session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==1 &&
                         session.Inventory.Materials.Values.SequenceEqual(beforeMoveStock.Materials.Values),"free regional relocation retains specialization and visual");
+                    RequireStagedUi(world.VisibleRegionalCoverageTiles==37,"confirmed relocation retains clipped coverage");
                     world.InspectTile(new(4,3));
                     RequireStagedUi(stats.Text.Contains("Regional bonus: +10%"),"relocated coverage applies");
                     regionalTile=destination;
@@ -3172,7 +3182,8 @@ public partial class Main : Control
                     RequireStagedUi(session.Fingerprint()==regionalBefore,"canceled regional removal safe");
                     removeRegional.EmitSignal(Button.SignalName.Pressed);
                     regionalDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);regionalDialog.Hide();
-                    RequireStagedUi(!session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==0,"confirmed regional removal");
+                    RequireStagedUi(!session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==0 &&
+                        world.VisibleRegionalCoverageTiles==0,"confirmed regional removal hides coverage");
                     GD.Print("TOWER_REGIONAL_CENTER_UI_OK");
                 }
                 catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
