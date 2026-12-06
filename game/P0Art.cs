@@ -259,18 +259,25 @@ internal static class P0Art
     private static PackedScene? scoutPreviewScene;
     private static bool scoutPreviewChecked;
     private static bool scoutPreviewReported;
+    public static bool ScoutPreviewAvailable=>LoadScoutPreview()!=null;
+    public const float ScoutPreviewPace=.5f;
+    public const float ScoutPreviewSize=1.25f;
+    private static PackedScene? LoadScoutPreview()
+    {
+        if(!scoutPreviewChecked)
+        {
+            scoutPreviewChecked=true;
+            if(ResourceLoader.Exists(ScoutPreviewPath)) scoutPreviewScene=GD.Load<PackedScene>(ScoutPreviewPath);
+        }
+        return scoutPreviewScene;
+    }
     public static P0Visual? Attach(Node3D parent,string group,string id,Vector3 position,float width,float height,float depth=0,float yaw=0,bool expansion=false,bool emphasizeHeight=false,bool recessFoundation=false)
     {
         if(!expansion && group=="enemy" && id=="scout")
         {
-            if(!scoutPreviewChecked)
+            if(LoadScoutPreview() is PackedScene candidate)
             {
-                scoutPreviewChecked=true;
-                if(ResourceLoader.Exists(ScoutPreviewPath)) scoutPreviewScene=GD.Load<PackedScene>(ScoutPreviewPath);
-            }
-            if(scoutPreviewScene!=null)
-            {
-                var preview=AttachCore(parent,group,id,position,width,height,depth,yaw,expansion,emphasizeHeight,recessFoundation,scoutPreviewScene);
+                var preview=AttachCore(parent,group,id,position,ScoutPreviewSize,ScoutPreviewSize,depth,yaw,expansion,emphasizeHeight,recessFoundation,candidate);
                 if(preview!=null)
                 {
                     if(!scoutPreviewReported){scoutPreviewReported=true;GD.Print("P11_SCOUT_PLAYTEST_ATTACHED candidate=gait preview_only=true");}
@@ -294,11 +301,11 @@ internal static class P0Art
             if(scoutPreview!=null)
             {
                 var animated=Walk(model).OfType<AnimationPlayer>().ToArray();
-                if(animated.Length!=1 || !animated[0].HasAnimation("Idle") || !animated[0].HasAnimation("Move") ||
+                if(animated.Length!=1 || !animated[0].HasAnimation("Move") ||
                     Walk(model).OfType<Skeleton3D>().Count()!=1 || !Walk(model).OfType<MeshInstance3D>().Any(m=>m.Skin!=null))
                     throw new FormatException("Invalid Scout preview rig or clips");
                 // Local candidate only. Ensure authored loops repeat in the real game.
-                foreach(string name in new[]{"Idle","Move"}) animated[0].GetAnimation(name).LoopMode=Animation.LoopModeEnum.Linear;
+                animated[0].GetAnimation("Move").LoopMode=Animation.LoopModeEnum.Linear;
             }
             var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
             var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
@@ -347,7 +354,7 @@ internal static class P0Art
                 .FirstOrDefault(n=>n!=model && HasName(n,"aim_pivot")):null;
             if(group=="tower" && aim==null) GD.PushWarning("P0_ART missing aim_pivot "+key+"; tower remains stationary");
             var muzzle=aim==null?null:Walk(aim).OfType<Node3D>().FirstOrDefault(n=>HasName(n,"muzzle_01"));
-            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy",size.Y*scale.Y-recess,muzzle);
+            var visual=new P0Visual(pivot,Walk(model).OfType<AnimationPlayer>().ToArray(),aim,group=="enemy",size.Y*scale.Y-recess,muzzle,scoutPreview!=null?3f:1f);
             if(group=="settlement")
             {
                 var fitted=size*scale;
@@ -365,7 +372,7 @@ internal static class P0Art
                 if(environmentFitLogged.Add(id))
                     GD.Print($"ENVIRONMENT_FIT_OK {id} width={fitted.X:F3} depth={fitted.Z:F3} height={fitted.Y:F3}");
             }
-            visual.State("Idle");
+            visual.State(group=="enemy"?"Move":"Idle");
             if(!expansion){attached.Add(key);AttachedCount++;}
             return visual;
         }
@@ -494,9 +501,10 @@ internal sealed class P0Visual
     public Vector3? MuzzleWorldPosition=>muzzle!=null && GodotObject.IsInstanceValid(muzzle) && muzzle.IsInsideTree() && muzzle.GlobalPosition.IsFinite()?muzzle.GlobalPosition:null;
     private readonly Vector3 restRotation;
     private string state="Idle";
-    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false,float fittedHeight=0,Node3D? muzzleNode=null)
+    private readonly float cadence;
+    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false,float fittedHeight=0,Node3D? muzzleNode=null,float moveCadence=1f)
     {
-        Pivot=pivot;FittedHeight=fittedHeight;this.players=players;aim=rotateWhole?pivot:aimNode;muzzle=muzzleNode;
+        Pivot=pivot;FittedHeight=fittedHeight;cadence=moveCadence;this.players=players;aim=rotateWhole?pivot:aimNode;muzzle=muzzleNode;
         restRotation=aim?.Rotation??Vector3.Zero;
         foreach(var player in players) player.AnimationFinished+=_=>Play(player,state);
     }
@@ -560,5 +568,5 @@ internal sealed class P0Visual
         finally{aim.Rotation=saved;}
     }
     public void Speed(float value)
-    {foreach(var player in players) player.SpeedScale=value;}
+    {foreach(var player in players) player.SpeedScale=value*cadence;}
 }

@@ -295,6 +295,7 @@ public partial class ExpeditionView : Control
         rows.AddChild(auto);
         var speeds = new HBoxContainer();
         rows.AddChild(speeds);
+        if(ScoutVisualTest) rows.AddChild(new Label { Text="Scout visual test: half pace" });
         pause = new Button { Text = Tr("expedition.pause") };
         pause.Pressed += TogglePause;
         speeds.AddChild(pause);
@@ -534,7 +535,7 @@ public partial class ExpeditionView : Control
             towerNodes.Add(tower.Id, root);
             if(P0Art.Attach(root,"tower",tower.TypeId,Vector3.Zero,1.1f,1.9f) is P0Visual art)
             {
-                towerArt[tower.Id]=art;art.Speed(Run.Speed);
+                towerArt[tower.Id]=art;art.Speed(Run.Speed*VisualPace);
             }
             else
             {
@@ -770,12 +771,15 @@ public partial class ExpeditionView : Control
         return started;
     }
 
+    // Local visual preview only; direct deterministic QA advance is unchanged.
+    private bool ScoutVisualTest=>P0Art.ScoutPreviewAvailable && !OS.GetCmdlineUserArgs().Contains("--smoke-test") && !OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--persistence-qa="));
+    private float VisualPace=>ScoutVisualTest?P0Art.ScoutPreviewPace:1f;
     public void SetSpeed(int speed)
     {
         Run.SetSpeed(speed);
         if (speed != 0) resumeSpeed=speed;
-        foreach(var art in towerArt.Values) art.Speed(speed);
-        foreach(var art in enemyArt.Values) art.Speed(speed);
+        foreach(var art in towerArt.Values) art.Speed(speed*VisualPace);
+        foreach(var art in enemyArt.Values) art.Speed(speed*VisualPace);
         RefreshHud();
     }
 
@@ -811,7 +815,7 @@ public partial class ExpeditionView : Control
             label.Position+=Vector3.Up*(float)delta*.75f;
             label.Visible=damageLife[i]>0;
         }
-        AdvancePreview(TimeSpan.FromSeconds(delta));
+        AdvancePreview(TimeSpan.FromSeconds(delta*VisualPace));
         if(withdrawalPending || ResultsVisible) return;
         var focused = GetViewport().GuiGetFocusOwner();
         if(WorldCursorActive && focused!=null) EndWorldCursor(false);
@@ -1171,7 +1175,7 @@ public partial class ExpeditionView : Control
                 var model=P0Art.Attach(root,"enemy",enemy.TypeId,new Vector3(0,.06f,0),def.Movement==EnemyMovement.Ground?size:size*2.4f,size);
                 if(model!=null)
                 {
-                    enemyArt[enemy.Id]=model;model.State("Move");model.Speed(Run.Speed);
+                    enemyArt[enemy.Id]=model;model.State("Move");model.Speed(Run.Speed*VisualPace);
                 }
                 else
                 {
