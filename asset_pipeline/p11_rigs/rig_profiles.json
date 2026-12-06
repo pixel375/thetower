@@ -56,7 +56,7 @@
         "y_max": 0.724
       },
       "scout_pilot_revision": {
-        "status": "revision 2 local Codex report received; independent preview intake and owner visual review pending",
+        "status": "revision 2 native intake passed; owner reports stance distance still insufficient; adjustable Rig Studio rebake prioritized",
         "front": "large orange main sensor; rear raised blue sensor module",
         "runtime_forward": "-Z",
         "move_stride_multiplier_initial_trial": 1.5,
@@ -82,9 +82,10 @@
           "remaining": [
             "hinge deformation",
             "gameplay-speed foot sliding",
-            "visual confirmation of revised front and amplitude"
+            "stride length insufficient per owner"
           ]
-        }
+        },
+        "next": "interactive measured stance travel, foot lift and reach limits; avoid another hardcoded stride"
       }
     },
     "tower": {
