@@ -2505,6 +2505,90 @@ try
     Equal(2L,combinedStore.Save(combinedOffline,DateTimeOffset.UnixEpoch.AddSeconds(130),1),"M05 QC final save");
     Equal(combined.Fingerprint(),combinedStore.Load()!.Session.Fingerprint(),"M05 QC final combined restore");
     Console.WriteLine("TOWER_M05_TERRITORY_EVENT_QC_OK");
+
+    // A separate fresh v2 civilization earns its own victory and buys both
+    // territories. Never mutate an old checkpoint to grant the new policy.
+    var climateBuyer=new SettlementSession(stagedIndustrialUnlocks:true,biomeRichness:true);
+    Equal((int)BuildResult.Allowed,(int)climateBuyer.TryBuild("lumber",new(4,3)),"v2 earned lumber");
+    Equal((int)BuildResult.Allowed,(int)climateBuyer.TryBuild("quarry",new(13,3)),"v2 earned quarry");
+    var climateSeedRun=climateBuyer.BeginStarterExpedition()!;
+    for(int wave=0;wave<2;wave++)
+    {
+        Equal(true,climateSeedRun.StartWave(),"v2 seed wave");
+        climateSeedRun.AdvanceHost(TimeSpan.FromSeconds(30));
+        Equal(true,climateBuyer.SyncExpeditionRewards(),"v2 earned wave receipt");
+    }
+    climateSeedRun.Withdraw();
+    Equal(true,climateBuyer.FinishExpedition(),"v2 seed return");
+    for(int branch=0;branch<2;branch++)
+    {
+        climateBuyer.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)climateBuyer.TryResearchStarter(branch),"v2 paid tower research");
+    }
+    climateBuyer.AdvanceOffline(30);
+    Equal((int)UpgradeResult.Allowed,(int)climateBuyer.TryUpgradeHeadquarters(),"v2 paid HQ2");
+    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+        HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+    {
+        climateBuyer.AdvanceOffline(30);
+        Equal((int)UpgradeResult.Allowed,(int)climateBuyer.TryUpgradeCombat(attribute),"v2 paid combat attribute");
+    }
+    var climateBattle=climateBuyer.BeginStarterExpedition()!;
+    int climatePosition=0;
+    for(int wave=0;wave<11 && !climateBattle.IsTerminal;wave++)
+    {
+        while(climateBattle.Coins>=BattleTowerCatalog.Starter.Cost && climatePosition<campaignPositions.Length)
+            climateBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,campaignPositions[climatePosition++]);
+        foreach(var tower in climateBattle.Towers.ToArray())
+            for(int branch=0;branch<2;branch++)
+                if(climateBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                    climateBattle.TryUpgradeTower(tower.Id,branch);
+        Equal(true,climateBattle.StartWave(),"v2 victory wave");
+        climateBattle.AdvanceHost(TimeSpan.FromSeconds(100));
+        Equal(true,climateBuyer.SyncExpeditionRewards(),"v2 victory receipt");
+    }
+    Equal((int)ExpeditionPhase.Completed,(int)climateBattle.Phase,"v2 actual authored victory");
+    Equal(true,climateBuyer.FinishExpedition(),"v2 victory return");
+    Equal(3L,climateBuyer.Gems,"v2 earned gems");
+    var climateXp=climateBuyer.Experience;
+    var climateKeys=climateBuyer.Keys;
+    var climateGold=climateBuyer.Inventory.Get("gold").Quantity;
+    Equal(true,climateBuyer.Territories.Reveal(specialPlot)==null,"v2 hides richness before purchase");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)climateBuyer.TryPurchaseTerritory(eastPlot,true),"v2 paid approach");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)climateBuyer.TryPurchaseTerritory(specialPlot,true),"v2 paid rocky territory");
+    Equal(0L,climateBuyer.Gems,"v2 exact paid gem cost");
+    var climateReveal=climateBuyer.Territories.Reveal(specialPlot)??throw new InvalidOperationException("v2 purchased reveal missing");
+    int climateRate=climateReveal.RichnessPercent;
+    Equal(true,climateRate>=110 && climateRate<=150,"v2 actual rocky richness range");
+    Equal(climateRate,climateBuyer.DepositRichnessPercent(richDeposit.Id),"v2 live extraction uses revealed rate");
+    climateBuyer.AdvanceOffline(30);
+    Equal((int)BuildResult.Allowed,(int)climateBuyer.TryBuild("iron-mine",richTile),"v2 paid rich iron extractor");
+    long climateOpening=climateBuyer.Inventory.Get("iron").Quantity;
+    Equal(true,climateBuyer.Inventory.Get("iron").Capacity!.Value-climateOpening>=6,"v2 uncapped witness headroom");
+    Equal(false,climateBuyer.EventWindow.Active,"v2 witness outside event");
+    for(int sec=0;sec<4;sec++)climateBuyer.AdvanceOneSecond();
+    Equal(climateOpening+climateRate/100,climateBuyer.Inventory.Get("iron").Quantity,"v2 first exact output");
+    Equal(climateRate%100,climateBuyer.BuildingAt(richTile)!.RichnessCarry,"v2 first exact carry");
+    var climateStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"biome-v2.json"));
+    Equal(1L,climateStore.Save(climateBuyer,DateTimeOffset.UnixEpoch,0),"v2 saved fractional production");
+    var climateRestored=climateStore.Load()!.Session;
+    Equal(TerritoryLedger.BiomeRichnessVersion,climateRestored.Territories.PolicyVersion,"v2 policy survives restore");
+    Equal(climateReveal,climateRestored.Territories.Reveal(specialPlot)!,"v2 exact reveal restored");
+    Equal(climateBuyer.Fingerprint(),climateRestored.Fingerprint(),"v2 full checkpoint restored");
+    for(int sec=0;sec<12;sec++)climateBuyer.AdvanceOneSecond();
+    climateRestored.AdvanceOffline(5);
+    Equal(2L,climateStore.Save(climateRestored,DateTimeOffset.UnixEpoch.AddSeconds(5),1),"v2 split offline saved");
+    climateRestored=climateStore.Load()!.Session;
+    climateRestored.AdvanceOffline(7);
+    Equal(climateOpening+4L*climateRate/100,climateBuyer.Inventory.Get("iron").Quantity,"v2 four exact cycle output");
+    Equal(4*climateRate%100,climateBuyer.BuildingAt(richTile)!.RichnessCarry,"v2 four exact cycle carry");
+    Equal(climateBuyer.Fingerprint(),climateRestored.Fingerprint(),"v2 active versus split offline restart parity");
+    Equal(climateXp,climateRestored.Experience,"v2 no passive XP");
+    Equal(climateKeys,climateRestored.Keys,"v2 no passive keys");
+    Equal(climateGold,climateRestored.Inventory.Get("gold").Quantity,"v2 no passive gold");
+    Equal(0L,climateRestored.Gems,"v2 no passive gems");
+    Console.WriteLine("TOWER_M05_BIOME_RICHNESS_LIVE_OK");
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
     Equal(buyerKeys,buyer.Keys,"territory no restricted key grant");
     Equal(buyerGold,buyer.Inventory.Get("gold").Quantity,"territory no unearned gold");
