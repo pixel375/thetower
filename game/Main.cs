@@ -413,7 +413,7 @@ public partial class Main : Control
                 session.PreviewRoadRemoval(tile) is not RoadRemovalImpact impact)return;
             pendingRoad=tile;
             roadDialog.Title=removeRoad.Text;
-            roadDialog.DialogText=Tr(world.SelectedBridge?"settlement.bridge_remove_confirm":"settlement.road_remove_confirm")+"\n"+
+            roadDialog.DialogText=(world.SelectedBridge?Tr("settlement.bridge_remove_confirm"):Tr("settlement.road_remove_confirm"))+"\n"+
                 string.Format(Tr("settlement.road_remove_impact"),
                     impact.DisconnectedRoads,impact.ExtractorsLosingBonus,impact.ManufacturersLosingBonus);
             roadDialog.PopupCentered();
@@ -646,8 +646,8 @@ public partial class Main : Control
             buildStatus.Text = result switch
             {
                 BuildResult.Allowed => Tr("settlement.build_ready"),
-                BuildResult.InvalidTerrain => Tr(world.SelectedBuildType==SettlementView.BridgeBuildType?
-                    "settlement.bridge_invalid":"settlement.build_invalid"),
+                BuildResult.InvalidTerrain => world.SelectedBuildType==SettlementView.BridgeBuildType?
+                    Tr("settlement.bridge_invalid"):Tr("settlement.build_invalid"),
                 BuildResult.Occupied => Tr("settlement.occupied"),
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
@@ -763,7 +763,7 @@ public partial class Main : Control
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
-            removeRoad.Text=Tr(world.SelectedBridge?"settlement.bridge_remove":"settlement.road_remove");
+            removeRoad.Text=world.SelectedBridge?Tr("settlement.bridge_remove"):Tr("settlement.road_remove");
             removeRoad.Visible=!moving && world.SelectedRoad && world.SelectedBuildType==null && !session.ManagementLocked;
             removeRegional.Visible=!moving && world.SelectedRegionalCenter!=null && world.SelectedBuildType==null && !session.ManagementLocked;
             upgradeDetails.Text = "";
@@ -1250,7 +1250,7 @@ public partial class Main : Control
                 "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
-                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):world.SelectedRegionalCenter is RegionalCenterProposal regional?RegionalName(regional.Specialization):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?(world.SelectedBridge?Tr("settlement.bridge"):Tr("settlement.road")):world.SelectedRegionalCenter is RegionalCenterProposal regional?RegionalName(regional.Specialization):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
             };
             resource.Text = world.SelectedResource switch
             {

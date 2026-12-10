@@ -41,7 +41,7 @@ public partial class Main
                 return;
             }
             var existing=world.Session.HydroAt(tile);
-            apply.Text=Tr(existing.HasValue?"settlement.hydro_remove":"settlement.hydro_build");
+            apply.Text=existing.HasValue?Tr("settlement.hydro_remove"):Tr("settlement.hydro_build");
             if(existing.HasValue)
             {
                 details.Text=string.Format(Tr("settlement.hydro_active"),SettlementHydro.Capacity);
@@ -61,8 +61,8 @@ public partial class Main
             if(!world.IsHydroContext() || world.SelectedTile is not SettlementTile tile)return;
             pendingTile=tile;pendingAnchor=world.Session.HydroAt(tile);pendingRemoval=pendingAnchor.HasValue;
             if(!pendingRemoval && world.Session.CheckHydro(tile)!=BuildResult.Allowed)return;
-            confirm.Title=Tr(pendingRemoval?"settlement.hydro_remove":"settlement.hydro_build");
-            confirm.DialogText=Tr(pendingRemoval?"settlement.hydro_remove_confirm":"settlement.hydro_cost");
+            confirm.Title=pendingRemoval?Tr("settlement.hydro_remove"):Tr("settlement.hydro_build");
+            confirm.DialogText=pendingRemoval?Tr("settlement.hydro_remove_confirm"):Tr("settlement.hydro_cost");
             confirm.PopupCentered();
         };
         confirm.Confirmed+=()=>
