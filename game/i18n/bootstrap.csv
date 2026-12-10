@@ -122,6 +122,13 @@ settlement.player_level,Player level {0}
 settlement.tracked,Tracked materials
 settlement.statistics_explanation,Lifetime output of currently existing facilities
 settlement.menu,Menu
+settlement.hydro_build,Build Hydroelectric Plant
+settlement.hydro_remove,Dismantle Hydroelectric Plant
+settlement.hydro_remove_confirm,Dismantle this entire plant? Its power output stops immediately.
+settlement.hydro_cost,Hydroelectric Plant (2 × 2): 4 Wood · 2 Processed Stone · 1 Copper Wire
+settlement.hydro_active,Hydroelectric Plant: {0} renewable power
+settlement.hydro_water,River channel
+settlement.hydro_site_invalid,Needs four owned water cells and an open passage along the river.
 settlement.new_settlement,New Settlement
 settlement.new_settlement_hint,Start a fresh map in a separate save. Your current settlement is kept.
 settlement.switch_settlement,Switch Settlement
@@ -410,3 +417,7 @@ settlement.regional_remove,Remove center
 settlement.regional_remove_confirm,Remove this regional center? No materials are refunded.
 settlement.regional_stats,"Coverage: {0} tiles · Bonus: +{1}% · Matching facilities: {2}"
 settlement.regional_bonus,Regional bonus: +{0}%
+settlement.bridge,Timber Bridge
+settlement.bridge_remove,Remove Bridge
+settlement.bridge_remove_confirm,Remove the entire crossing? Materials will not be refunded.
+settlement.bridge_invalid,Select water with clear dry landings on both owned riverbanks.

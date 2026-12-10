@@ -273,6 +273,7 @@ public partial class Main : Control
         column.AddChild(territoryInfo);
         var territoryBuy=new Button {Text=Tr("settlement.territory_buy"),Visible=false,Disabled=true};
         column.AddChild(territoryBuy);
+        var refreshHydro=CreateHydroControls(column,()=>world,()=>{Persist();});
         var territoryDialog=new ConfirmationDialog {Title=Tr("settlement.territory_buy")};
         AddChild(territoryDialog);
         SettlementTile? pendingTerritory=null;
@@ -411,7 +412,8 @@ public partial class Main : Control
             if(world.SelectedTile is not SettlementTile tile ||
                 session.PreviewRoadRemoval(tile) is not RoadRemovalImpact impact)return;
             pendingRoad=tile;
-            roadDialog.DialogText=Tr("settlement.road_remove_confirm")+"\n"+
+            roadDialog.Title=removeRoad.Text;
+            roadDialog.DialogText=Tr(world.SelectedBridge?"settlement.bridge_remove_confirm":"settlement.road_remove_confirm")+"\n"+
                 string.Format(Tr("settlement.road_remove_impact"),
                     impact.DisconnectedRoads,impact.ExtractorsLosingBonus,impact.ManufacturersLosingBonus);
             roadDialog.PopupCentered();
@@ -607,8 +609,8 @@ public partial class Main : Control
         AddChild(dialog);
         long? pendingDemolition = null;
         System.Collections.Generic.IReadOnlyList<MaterialAmount> BuildCosts(string type)=>type==SettlementView.RoadBuildType?
-            SettlementSession.RoadCost: SettlementView.RegionalType(type)!=null?RegionalCommandPreview.ProposedCost: SettlementSession.Definition(type).Costs;
-        int BuildMinimum(string type)=>type==SettlementView.RoadBuildType?1: SettlementView.RegionalType(type)!=null?
+            SettlementSession.RoadCost: type==SettlementView.BridgeBuildType?SettlementSession.BridgeCost: SettlementView.RegionalType(type)!=null?RegionalCommandPreview.ProposedCost: SettlementSession.Definition(type).Costs;
+        int BuildMinimum(string type)=>type is SettlementView.RoadBuildType or SettlementView.BridgeBuildType?1: SettlementView.RegionalType(type)!=null?
             RegionalCommandPreview.MinimumHeadquartersLevel:session.MinimumBuildingHeadquartersLevel(type);
         string RegionalName(RegionalSpecialization kind)=>BuildingName(kind==RegionalSpecialization.Extraction?
             SettlementView.RegionalExtractionType:SettlementView.RegionalManufacturingType);
@@ -618,10 +620,10 @@ public partial class Main : Control
             {
                 var costs=BuildCosts(pair.Key);
                 bool affordable = session.Inventory.TryBatch(costs, []) != null;
-                bool road=pair.Key==SettlementView.RoadBuildType;
                 int required=BuildMinimum(pair.Key);
                 bool locked=session.HeadquartersLevel<required;
-                string name=road?Tr("settlement.road").ToString():BuildingName(pair.Key);
+                string name=pair.Key switch {SettlementView.RoadBuildType=>Tr("settlement.road"),
+                    SettlementView.BridgeBuildType=>Tr("settlement.bridge"),_=>BuildingName(pair.Key)};
                 string label=locked?string.Format(Tr("settlement.build_locked_card"),name,required):name;
                 if(pair.Value.Text!=label)pair.Value.Text=label;
                 string tooltip=name+"\n"+string.Format(Tr("settlement.build_cost"),MaterialCost(costs))+
@@ -644,7 +646,8 @@ public partial class Main : Control
             buildStatus.Text = result switch
             {
                 BuildResult.Allowed => Tr("settlement.build_ready"),
-                BuildResult.InvalidTerrain => Tr("settlement.build_invalid"),
+                BuildResult.InvalidTerrain => Tr(world.SelectedBuildType==SettlementView.BridgeBuildType?
+                    "settlement.bridge_invalid":"settlement.build_invalid"),
                 BuildResult.Occupied => Tr("settlement.occupied"),
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
@@ -760,10 +763,12 @@ public partial class Main : Control
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
+            removeRoad.Text=Tr(world.SelectedBridge?"settlement.bridge_remove":"settlement.road_remove");
             removeRoad.Visible=!moving && world.SelectedRoad && world.SelectedBuildType==null && !session.ManagementLocked;
             removeRegional.Visible=!moving && world.SelectedRegionalCenter!=null && world.SelectedBuildType==null && !session.ManagementLocked;
             upgradeDetails.Text = "";
             RefreshTerritory();
+            refreshHydro();
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
             productionControls.Visible = workshopSelected;
             dependencyButton.Visible=workshopSelected;
@@ -1180,6 +1185,14 @@ public partial class Main : Control
                 roadCard.Pressed+=()=>{world.SelectBuildType(SettlementView.RoadBuildType);RefreshBuild();};
                 cards.AddChild(roadCard);
                 catalogButtons.Add(SettlementView.RoadBuildType,roadCard);
+                if(session.Region.HasRiverFrontier)
+                {
+                    var bridgeCard=new Button{Text=Tr("settlement.bridge"),ToggleMode=true,
+                        CustomMinimumSize=new Vector2(160,48),SizeFlagsHorizontal=SizeFlags.ExpandFill,
+                        TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,Alignment=HorizontalAlignment.Left};
+                    bridgeCard.Pressed+=()=>{world.SelectBuildType(SettlementView.BridgeBuildType);RefreshBuild();};
+                    cards.AddChild(bridgeCard);catalogButtons.Add(SettlementView.BridgeBuildType,bridgeCard);
+                }
             }
             if(category==5)
                 foreach(string type in new[]{SettlementView.RegionalExtractionType,SettlementView.RegionalManufacturingType})
@@ -1224,7 +1237,7 @@ public partial class Main : Control
         build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
         void OnTileSelected(SettlementTile _,PlacementResult result)
         {
-            center.Visible = world.SelectedBuilding != null || world.SelectedManagement != null ||
+            center.Visible = world.IsHydroContext() || world.SelectedBuilding != null || world.SelectedManagement != null ||
                 world.SelectedResource != null || world.CanClearSelected || world.IsMoving || world.SelectedRoad || world.SelectedRegionalCenter!=null || TerritoryContext();
             clear.Disabled = !world.CanClearSelected;
             clear.Visible = world.CanClearSelected;
@@ -1237,7 +1250,7 @@ public partial class Main : Control
                 "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
                 "commanders" => Tr("settlement.commanders_info"),
-                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?Tr("settlement.road"):world.SelectedRegionalCenter is RegionalCenterProposal regional?RegionalName(regional.Specialization):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):world.SelectedRegionalCenter is RegionalCenterProposal regional?RegionalName(regional.Specialization):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
             };
             resource.Text = world.SelectedResource switch
             {
@@ -1249,7 +1262,7 @@ public partial class Main : Control
                 "oil" => Tr("settlement.resource_oil"),
                 _ => ""
             };
-            selection.Text = result switch
+            selection.Text = world.IsHydroContext()?Tr("settlement.hydro_water"):result switch
             {
                 Tower.Core.PlacementResult.Allowed => Tr("settlement.allowed"),
                 Tower.Core.PlacementResult.Unowned => Tr("settlement.unowned"),
@@ -3216,10 +3229,14 @@ public partial class Main : Control
                 frontier.VerifyRiverSeam(new(0,-2),new(1,-2)) &&
                 frontier.VerifyRiverSeam(new(-1,-1),new(0,-1)) &&
                 frontier.VerifyRiverSeam(new(0,-2),new(0,-1)) &&
-                !frontier.VerifyRiverSeam(new(0,-2),new(0,0));
+                !frontier.VerifyRiverSeam(new(0,-2),new(0,0)) && frontier.VerifyBridgeArt();
+            bool hydroViewOk=frontier.VerifyHydroModelFootprint();
             RemoveChild(frontier);frontier.QueueFree();existingCamera?.MakeCurrent();
             if(!riverViewOk){GD.PushError("Settlement frontier river mesh/flow seam smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
+            GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
+            if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

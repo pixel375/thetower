@@ -14,10 +14,14 @@ public sealed record SettlementSaveState(string Rules,string RegionVersion,strin
     public bool AntiAirUnlocked { get; init; }
     public Dictionary<long,int> ManufacturingCredits { get; init; } = new();
     public PowerCarryCheckpoint PowerCarry { get; init; } = PowerCarryState.Empty();
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementTile[]? HydroPlants {get;init;}
     public long PoweredCursor {get;init;}
     public TerritoryCheckpoint? Territory {get;init;}
     public long? EventElapsedSeconds {get;init;}
     public SettlementTile[] Roads {get;init;}=Array.Empty<SettlementTile>();
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementTile[]? BridgeAnchors {get;init;}
     public RegionalCenterProposal[] RegionalCenters {get;init;}=Array.Empty<RegionalCenterProposal>();
 }
 
@@ -42,7 +46,7 @@ public sealed partial class SettlementSession
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
             OwnedExpedition==null?null:new OwnedExpeditionCheckpoint(OwnedExpeditionTier,settledWaveCount,settledVictory,OwnedExpedition.CaptureCheckpoint()){Level=OwnedExpeditionLevel}) {HigherExpeditionVictories=higherExpeditionVictories.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),StagedIndustrialUnlocks=StagedIndustrialUnlocks,BallistaUnlocked=BallistaUnlocked,SlowingUnlocked=SlowingUnlocked,AntiAirUnlocked=AntiAirUnlocked,
                 ManufacturingCredits=manufacturingCredits.OrderBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Value),
-                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray(),RegionalCenters=RegionalCenters.ToArray()};
+                PowerCarry=PowerCarry,PoweredCursor=poweredCursor,Territory=Territories.Capture(),EventElapsedSeconds=EventElapsedSeconds,Roads=Roads.ToArray(),BridgeAnchors=bridges.Count==0?null:Bridges.ToArray(),HydroPlants=hydroPlants.Count==0?null:this.HydroPlants.ToArray(),RegionalCenters=RegionalCenters.ToArray()};
     }
 
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
@@ -161,6 +165,14 @@ public sealed partial class SettlementSession
                 !s.regionalCenters.TryAdd(center.Tile,center))
                 throw new FormatException("Invalid saved regional center.");
         }
+        if(state.BridgeAnchors is { } spans)
+        {
+            if(spans.Length>s.Region.MaximumTileExclusive-s.Region.MinimumTile)
+                throw new FormatException("Invalid saved bridge count.");
+            foreach(var anchor in spans)
+                if(s.CheckBridgeFootprint(anchor)!=BuildResult.Allowed || !s.bridges.Add(anchor))
+                    throw new FormatException("Invalid or duplicate saved bridge.");
+        }
         s.Inventory=s.Inventory.RestoreQuantities(state.Quantities);
         if(!PreservesStartingAccess(s.Inventory,s.buildings.Select(b=>b.TypeId)))
             throw new FormatException("Saved settlement cannot restore starting access.");
@@ -230,6 +242,7 @@ public sealed partial class SettlementSession
             s.OwnedExpedition=restored;s.OwnedExpeditionLevel=owned.Level;s.OwnedExpeditionTier=owned.Tier;
             s.settledWaveCount=owned.SettledWaveCount;s.settledVictory=owned.SettledVictory;
         }
+        s.RestoreHydroPlants(state.HydroPlants);
         return s;
     }
 }

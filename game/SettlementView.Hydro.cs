@@ -1,0 +1,146 @@
+using Godot;
+using Tower.Core;
+using System.Collections.Generic;
+
+namespace Tower.Game;
+
+public partial class SettlementView
+{
+    private sealed record HydroVisual(Node3D Root, Node3D Rotor, Tween Spin);
+    private readonly Dictionary<SettlementTile,HydroVisual> hydroArt=new();
+    internal int RenderedHydroPlants=>hydroArt.Count;
+
+    internal bool IsHydroContext()
+        => !IsMoving && SelectedBuildType==null && SelectedTile is SettlementTile tile &&
+            Session.Region.OwnsTile(tile) && Session.Region.TerrainAt(tile)==SettlementTerrain.Water;
+
+    internal BuildResult BuildSelectedHydro(SettlementTile expected)
+    {
+        if(!IsHydroContext() || SelectedTile!=expected)return BuildResult.NoSelection;
+        var result=Session.TryBuildHydro(expected);
+        if(result!=BuildResult.Allowed)return result;
+        DrawHydroPlant(expected);
+        InventoryChanged?.Invoke();
+        InspectTile(expected);
+        return result;
+    }
+
+    internal bool RemoveSelectedHydro(SettlementTile expectedAnchor)
+    {
+        if(!IsHydroContext() || SelectedTile is not SettlementTile selectedTile ||
+            Session.HydroAt(selectedTile)!=expectedAnchor || !Session.TryRemoveHydro(selectedTile))return false;
+        DestroyHydroArt(expectedAnchor);
+        InventoryChanged?.Invoke();
+        InspectTile(selectedTile);
+        return true;
+    }
+
+    private void RestoreHydroArt()
+    {
+        foreach(var anchor in Session.HydroPlants)DrawHydroPlant(anchor);
+    }
+
+    private void DestroyHydroArt(SettlementTile anchor)
+    {
+        if(!hydroArt.Remove(anchor,out var visual))return;
+        visual.Spin.Kill();
+        RemoveChild(visual.Root);
+        visual.Root.QueueFree();
+    }
+
+    // Development-only native witness. Check actual mesh vertices through each
+    // node’s transform and the wheel's complete rotational envelope, not just
+    // four sample frames. No gameplay or saved-state mutation.
+    internal bool VerifyHydroModelFootprint()
+    {
+        if(DisplayServer.GetName()!="headless")return false;
+        var anchor=new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
+        if(hydroArt.ContainsKey(anchor))return false;
+        DrawHydroPlant(anchor);
+        var visual=hydroArt[anchor];
+        try
+        {
+            if(visual.Root.Position!=new Vector3(1,0,StartingRegion.FrontierRiverStartZ+1))return false;
+            bool sawFixed=false,sawMoving=false;
+            bool Check(Node3D node,Transform3D parent,bool rotating)
+            {
+                bool pivot=node==visual.Rotor;
+                rotating|=pivot;
+                var transform=pivot?Transform3D.Identity:parent*node.Transform;
+                if(node is MeshInstance3D drawn && drawn.Mesh is { } mesh)
+                {
+                    sawMoving|=rotating;sawFixed|=!rotating;
+                    var bounds=mesh.GetAabb();
+                    for(int i=0;i<8;i++)
+                    {
+                        Vector3 vertex=transform*bounds.GetEndpoint(i);
+                        float x=rotating?Mathf.Abs(visual.Rotor.Position.X)+
+                            Mathf.Sqrt(vertex.X*vertex.X+vertex.Y*vertex.Y):Mathf.Abs(vertex.X);
+                        float z=rotating?Mathf.Abs(visual.Rotor.Position.Z+vertex.Z):Mathf.Abs(vertex.Z);
+                        if(x>SettlementHydro.Width*.5f+.0001f||z>SettlementHydro.Depth*.5f+.0001f)return false;
+                    }
+                }
+                foreach(Node child in node.GetChildren())
+                    if(child is Node3D spatial && !Check(spatial,transform,rotating))return false;
+                return true;
+            }
+            foreach(Node child in visual.Root.GetChildren())
+                if(child is Node3D spatial && !Check(spatial,Transform3D.Identity,false))return false;
+            var before=visual.Rotor.Rotation.Z;
+            visual.Spin.CustomStep(.3);
+            return sawFixed && sawMoving && !Mathf.IsEqualApprox(before,visual.Rotor.Rotation.Z);
+        }
+        finally { DestroyHydroArt(anchor); }
+    }
+
+    private void DrawHydroPlant(SettlementTile anchor)
+    {
+        if(hydroArt.ContainsKey(anchor))return;
+        var root=new Node3D
+        {
+            Position=new Vector3(anchor.X+SettlementHydro.Width*.5f,0,anchor.Z+SettlementHydro.Depth*.5f)
+        };
+        AddChild(root);
+
+        Color stone=new("#6C7068"), timber=new("#82664E"), steel=new("#454F51"),
+            paddle=new("#638382"), brass=new("#BD8857");
+        // Narrow piers support the wheel above the flow, not a solid dam. All
+        // geometry (including the rotating paddle tips) is inside the reserved
+        // two-cell rectangle, independent of the bank/seam at this origin.
+        foreach(float z in new[]{-.68f,.68f})
+        {
+            Box(new(.02f,-.22f,z),new(1.48f,.64f,.28f),stone,root);
+            Box(new(.02f,.20f,z),new(1.62f,.20f,.34f),timber,root);
+            Box(new(-.01f,.45f,z*.92f),new(.29f,.40f,.26f),steel,root);
+            Box(new(-.01f,.65f,z*.92f),new(.36f,.13f,.30f),brass,root);
+        }
+        Box(new(.70f,.22f,0),new(.34f,.16f,1.57f),timber,root);
+        Box(new(.65f,.40f,-.61f),new(.33f,.30f,.37f),steel,root);
+        Box(new(.65f,.55f,-.61f),new(.34f,.06f,.37f),paddle,root);
+
+        var rotor=new Node3D{Position=new Vector3(-.12f,.26f,0)};
+        root.AddChild(rotor);
+        var shaft=new MeshInstance3D
+        {
+            Mesh=new CylinderMesh {TopRadius=.105f,BottomRadius=.105f,Height=1.39f,RadialSegments=12},
+            Rotation=new Vector3(Mathf.Pi*.5f,0,0),
+            MaterialOverride=Material(steel)
+        };
+        rotor.AddChild(shaft);
+        const int radii=8;
+        for(int i=0;i<radii;i++)
+        {
+            var blade=new Node3D{Rotation=new Vector3(0,0,Mathf.Tau*i/radii)};
+            rotor.AddChild(blade);
+            Box(new(0,.22f,0),new(.060f,.36f,.91f),steel,blade);
+            Box(new(0,.42f,0),new(.16f,.11f,.99f),paddle,blade);
+            Box(new(0,.46f,.46f),new(.12f,.045f,.055f),brass,blade);
+            Box(new(0,.46f,-.46f),new(.12f,.045f,.055f),brass,blade);
+        }
+        // Only art is animated. Electrical production remains the deterministic
+        // settlement tick and does not depend on frame time or viewport state.
+        var spin=rotor.CreateTween().SetLoops();
+        spin.TweenProperty(rotor,"rotation:z",Mathf.Tau,3.4).From(0f);
+        hydroArt.Add(anchor,new HydroVisual(root,rotor,spin));
+    }
+}

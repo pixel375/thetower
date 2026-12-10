@@ -339,7 +339,7 @@ public sealed partial class SettlementSession
         if (result != PlacementResult.Allowed) return result;
         if (rotated) (width, depth) = (depth, width);
         return buildings.Any(b => b.Tile.X >= tile.X && b.Tile.X < tile.X + width &&
-            b.Tile.Z >= tile.Z && b.Tile.Z < tile.Z + depth) || roads.Any(t=>t.X>=tile.X && t.X<tile.X+width &&
+            b.Tile.Z >= tile.Z && b.Tile.Z < tile.Z + depth) || InstalledTransport().Any(t=>t.X>=tile.X && t.X<tile.X+width &&
             t.Z>=tile.Z && t.Z<tile.Z+depth) || regionalCenters.Keys.Any(t=>t.X>=tile.X && t.X<tile.X+width &&
             t.Z>=tile.Z && t.Z<tile.Z+depth) ? PlacementResult.Occupied : result;
     }
@@ -538,7 +538,7 @@ public sealed partial class SettlementSession
     public IndustrialFlowSample? LastIndustrialFlow {get;private set;}
     private readonly IndustrialRollingFlow rollingIndustrialFlow=new();
     public IndustrialFlowWindow RecentIndustrialFlow()=>rollingIndustrialFlow.Snapshot();
-    public long InstalledPowerCapacity=>buildings.Where(b=>Definition(b.TypeId).IsGenerator).Sum(GeneratorCapacity);
+    public long InstalledPowerCapacity=>buildings.Where(b=>Definition(b.TypeId).IsGenerator).Sum(GeneratorCapacity)+HydroPowerCapacity;
     private long poweredCursor;
     public static long GeneratorCapacity(ExtractionBuilding b)=>(b.TypeId==ExtractionDefinition.OilGeneratorId?40L:20L)*(1+b.PurchasedNodes);
     public const long GeneratorYield=120;
@@ -566,7 +566,7 @@ public sealed partial class SettlementSession
                 x.Building.ElapsedSeconds){RoadBonusPercent=ManufacturingTransportBonus(x.Building),RegionalBonusPercent=RegionalProductionBonus(x.Building)}).ToArray();
         var generators=buildings.Where(b=>Definition(b.TypeId).IsGenerator && GeneratorFuel(b.TypeId)!=null)
             .Select(b=>new FuelGenerator(b.Id,GeneratorFuel(b.TypeId)!,GeneratorCapacity(b),GeneratorFuelYield(b))).ToArray();
-        long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity);
+        long renewable=buildings.Where(b=>b.TypeId==ExtractionDefinition.SolarGeneratorId).Sum(GeneratorCapacity)+HydroPowerCapacity;
         if(operations.Length==0 && generators.Length==0 && renewable==0)return null;
         var reserves=new Dictionary<string,long>{
             {"iron-plate",Math.Max(0,stock.Get("iron-plate").Quantity-openingPlates)},
@@ -760,8 +760,14 @@ public sealed partial class SettlementSession
         }
         w.Count(roads.Count);
         foreach(var tile in Roads){w.Int64(tile.X);w.Int64(tile.Z);}
+        if(bridges.Count>0)
+        {
+            w.Id("river-bridges-v1");w.Count(bridges.Count);
+            foreach(var anchor in Bridges){w.Int64(anchor.X);w.Int64(anchor.Z);}
+        }
         w.Count(regionalCenters.Count);
         foreach(var center in RegionalCenters){w.Int64(center.Tile.X);w.Int64(center.Tile.Z);w.Int64((int)center.Specialization);}
+        EncodeHydroPlants(w);
         w.Count(buildings.Count);
         foreach (var building in buildings.OrderBy(x => x.Id))
         {

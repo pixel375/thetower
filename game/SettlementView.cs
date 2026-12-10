@@ -287,7 +287,7 @@ public partial class SettlementView : Node3D
             if(used.Contains(tile))continue;
             foreach(var neighbor in new[]{new SettlementTile(tile.X+1,tile.Z),new SettlementTile(tile.X,tile.Z+1)})
             {
-                if(!available.Contains(neighbor) || used.Contains(neighbor))continue;
+                if(!available.Contains(neighbor) || used.Contains(neighbor) || !OptionalTransport.CanTraverse(region,tile,neighbor))continue;
                 edges.Add((tile,neighbor));used.Add(tile);used.Add(neighbor);
                 break;
             }
@@ -362,8 +362,8 @@ public partial class SettlementView : Node3D
             bool forward=phase<.5f;
             float t=forward?phase*2:(1-phase)*2;
             // Stay on the two connected road cells, even at the turn.
-            Vector3 start=new(a.X+.5f,.045f,a.Z+.5f);
-            Vector3 end=new(b.X+.5f,.045f,b.Z+.5f);
+            Vector3 start=new(a.X+.5f,TransportVehicleY(a),a.Z+.5f);
+            Vector3 end=new(b.X+.5f,TransportVehicleY(b),b.Z+.5f);
             node.Position=start.Lerp(end,t);
             Vector3 d=forward?end-start:start-end;
             node.Rotation=new Vector3(0,Mathf.Atan2(d.X,d.Z),0);
@@ -377,7 +377,7 @@ public partial class SettlementView : Node3D
     private const float RoadShoulderInner=.28125f;
     private const float RoadY=.0425f;
     private readonly Dictionary<int,ArrayMesh> roadMeshes=new();
-    private readonly StandardMaterial3D roadMaterial=new(){VertexColorUseAsAlbedo=true,Roughness=1};
+    private readonly ShaderMaterial roadMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-road.gdshader")};
 
     private static SettlementTile RoadNeighbor(SettlementTile cell,int edge)
         => new(cell.X+RoadDirections[edge].X,cell.Z+RoadDirections[edge].Z);
@@ -421,7 +421,7 @@ public partial class SettlementView : Node3D
 
     private void DrawRoad(SettlementTile tile)
     {
-        if(!Session.HasRoad(tile))return;
+        if(!Session.HasOrdinaryRoad(tile))return;
         int mask=0;
         for(int edge=0;edge<4;edge++)
             if(Session.HasRoad(RoadNeighbor(tile,edge)))mask|=1<<edge;
@@ -484,7 +484,10 @@ public partial class SettlementView : Node3D
 
     public bool RemoveSelectedRoad(SettlementTile expected)
     {
-        if(IsMoving || buildType!=null || selected!=expected || !Session.TryRemoveRoad(expected))return false;
+        if(IsMoving || buildType!=null || selected!=expected)return false;
+        var anchor=Session.BridgeAt(expected);
+        if(!Session.TryRemoveRoad(expected))return false;
+        if(anchor is SettlementTile bridge)RemoveBridgeArt(bridge);
         if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
         RefreshRoadTileAndNeighbors(expected);
         RefreshRoadVehicles();
@@ -504,7 +507,7 @@ public partial class SettlementView : Node3D
         if (outline != null) outline.Visible = false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
-        ? (buildType==RoadBuildType?Session.CheckRoad(tile):
+        ? (buildType==RoadBuildType?Session.CheckRoad(tile):buildType==BridgeBuildType?Session.CheckBridge(tile):
             RegionalType(buildType) is RegionalSpecialization specialization?Session.CheckRegionalCenter(tile,specialization):
             Session.CheckBuild(buildType, tile)) : BuildResult.NoSelection;
     public void SelectBuildType(string? type)
@@ -517,10 +520,14 @@ public partial class SettlementView : Node3D
     {
         if (selected is not SettlementTile tile || buildType == null) return BuildResult.NoSelection;
         var specialization=RegionalType(buildType);
-        var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):
+        var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):buildType==BridgeBuildType?Session.TryBuildBridge(tile):
             specialization is RegionalSpecialization kind?Session.TryBuildRegionalCenter(tile,kind):Session.TryBuild(buildType,tile);
         if (result != BuildResult.Allowed) return result;
         if(buildType==RoadBuildType){RefreshRoadTileAndNeighbors(tile);RefreshRoadVehicles();}
+        else if(buildType==BridgeBuildType)
+        {
+            DrawBridge(Session.BridgeAt(tile)!.Value);RefreshRoadVehicles();
+        }
         else if(specialization is RegionalSpecialization regional)DrawRegionalCenter(new(tile,regional));
         else
         {
@@ -767,7 +774,9 @@ public partial class SettlementView : Node3D
         ResetCamera();
         camera.Current = true;
         foreach(var building in Session.Buildings) DrawExtraction(building);
+        RestoreHydroArt();
         foreach(var tile in Session.Roads)DrawRoad(tile);
+        foreach(var bridge in Session.Bridges)DrawBridge(bridge);
         foreach(var center in Session.RegionalCenters)DrawRegionalCenter(center);
         RefreshRoadVehicles();
         worldReticle=WorldReticle.Create(this);
@@ -953,8 +962,17 @@ public partial class SettlementView : Node3D
         highlight.Visible = region.ContainsTile(tile) && result == PlacementResult.Allowed;
         var material=Material(color);
         if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
+        bool bridgePreview=buildType==BridgeBuildType && region.HasRiverFrontier &&
+            SettlementSession.BridgeDeckRow(tile.Z) && region.ContainsTile(tile);
         outline.Visible = region.ContainsTile(tile);
-        outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
+        outline.Position = bridgePreview?new Vector3(tile.X+.5f,.12f,
+            (StartingRegion.FrontierRiverStartZ+StartingRegion.FrontierRiverEndZ)*.5f):
+            new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
+        if(bridgePreview)
+        {
+            width=1;depth=StartingRegion.FrontierRiverEndZ-StartingRegion.FrontierRiverStartZ+2;
+            material=Material(new Color(SelectedBuildResult==BuildResult.Allowed?"#82e5a0":"#ee8475"));
+        }
         outline.Scale = new Vector3(width, 1, depth);
         foreach(var edge in outlineEdges)
             if(edge.MaterialOverride!=material) edge.MaterialOverride=material;

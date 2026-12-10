@@ -30,6 +30,15 @@ public static class OptionalTransport
         yield return new(tile.X,tile.Z+1);
     }
 
+    public static bool CanTraverse(StartingRegion region,SettlementTile a,SettlementTile b)
+    {
+        // Wet deck lanes continue along the crossing only. Parallel bridges
+        // must not create a lateral junction over the channel.
+        if(Math.Abs((long)a.X-b.X)+Math.Abs((long)a.Z-b.Z)!=1)return false;
+        return a.X==b.X || !region.HasRiverFrontier ||
+            (!SettlementSession.BridgeDeckRow(a.Z) && !SettlementSession.BridgeDeckRow(b.Z));
+    }
+
     internal static HashSet<SettlementTile> ConnectedRoads(StartingRegion region,HashSet<SettlementTile> roadSet)
     {
         var connected=new HashSet<SettlementTile>();
@@ -38,8 +47,11 @@ public static class OptionalTransport
             if(Neighbors(tile).Any(n=>region.ManagementBuildingAt(n)=="hq") && connected.Add(tile))
                 queue.Enqueue(tile);
         while(queue.Count>0)
-            foreach(var n in Neighbors(queue.Dequeue()))
-                if(roadSet.Contains(n) && connected.Add(n))queue.Enqueue(n);
+        {
+            var current=queue.Dequeue();
+            foreach(var n in Neighbors(current))
+                if(roadSet.Contains(n) && CanTraverse(region,current,n) && connected.Add(n))queue.Enqueue(n);
+        }
         return connected;
     }
 
@@ -52,12 +64,13 @@ public static class OptionalTransport
         var roads=proposed.Distinct().OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray();
         var issues=roads.Select(t=>new TransportPlacementIssue(t,session.CheckRoadTerrain(t)))
             .Where(x=>x.Status!=PlacementResult.Allowed).ToArray();
+        var network=roads.Concat(session.Bridges.SelectMany(SettlementSession.BridgeFootprint)).ToHashSet();
         var connected=new HashSet<SettlementTile>();
         // Reject a malformed plan as a whole rather than accidentally
         // granting connections through an illegal or unowned tile.
         if(issues.Length==0)
         {
-            connected=ConnectedRoads(session.Region,roads.ToHashSet());
+            connected=ConnectedRoads(session.Region,network);
         }
         var facilities=session.Buildings.Where(b=>
         {
@@ -65,7 +78,7 @@ public static class OptionalTransport
             return def.IsExtraction || def.IsManufacturing;
         }).OrderBy(b=>b.Id).Select(b=>new TransportFacilityConnection(b.Id,
             Neighbors(b.Tile).Any(connected.Contains))).ToArray();
-        return new(Array.AsReadOnly(roads),Array.AsReadOnly(issues),
+        return new(Array.AsReadOnly(network.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray()),Array.AsReadOnly(issues),
             Array.AsReadOnly(connected.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray()),
             Array.AsReadOnly(facilities));
     }
@@ -82,8 +95,8 @@ public sealed partial class SettlementSession
     public const int RoadManufacturingBonusPercent=10;
     private bool HasConnectedRoad(ExtractionBuilding building)
     {
-        if(roads.Count==0)return false;
-        connectedRoadCache??=OptionalTransport.ConnectedRoads(Region,roads);
+        if(roads.Count==0 && bridges.Count==0)return false;
+        connectedRoadCache??=OptionalTransport.ConnectedRoads(Region,InstalledTransport().ToHashSet());
         return OptionalTransport.Neighbors(building.Tile).Any(connectedRoadCache.Contains);
     }
     public int ExtractionTransportBonus(ExtractionBuilding building)=>
@@ -95,7 +108,7 @@ public sealed partial class SettlementSession
     public IReadOnlyList<SettlementTile> Roads=>Array.AsReadOnly(roads.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray());
     public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
         Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});
-    public bool HasRoad(SettlementTile tile)=>roads.Contains(tile);
+    public bool HasRoad(SettlementTile tile)=>HasOrdinaryRoad(tile)||HasBridge(tile);
     // Existing roads are legal members of a topology preview; actual
     // construction checks duplicate occupancy separately.
     internal PlacementResult CheckRoadTerrain(SettlementTile tile)
@@ -127,7 +140,7 @@ public sealed partial class SettlementSession
     // or storage interactions. The road can be rebuilt normally.
     public bool TryRemoveRoad(SettlementTile tile)
     {
-        if(ManagementLocked || !roads.Remove(tile))return false;
+        if(ManagementLocked || (!roads.Remove(tile) && !TryRemoveBridgeAt(tile)))return false;
         connectedRoadCache=null;
         return true;
     }
@@ -150,12 +163,13 @@ public sealed partial class SettlementSession
     // HQ access (not the removed cell itself) and unique affected facilities.
     public RoadRemovalImpact? PreviewRoadRemoval(SettlementTile tile)
     {
-        if(ManagementLocked || !roads.Contains(tile))return null;
-        var before=OptionalTransport.ConnectedRoads(Region,roads);
-        var remaining=roads.ToHashSet();
-        remaining.Remove(tile);
+        if(ManagementLocked || !HasRoad(tile))return null;
+        var network=InstalledTransport().ToHashSet();
+        var before=OptionalTransport.ConnectedRoads(Region,network);
+        var removed=(BridgeAt(tile) is SettlementTile anchor?BridgeFootprint(anchor):new[]{tile}).ToHashSet();
+        var remaining=network.Except(removed).ToHashSet();
         var after=OptionalTransport.ConnectedRoads(Region,remaining);
-        int disconnected=before.Count(t=>t!=tile && !after.Contains(t));
+        int disconnected=before.Count(t=>!removed.Contains(t) && !after.Contains(t));
         int extraction=0,manufacturing=0;
         foreach(var b in buildings)
         {

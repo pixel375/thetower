@@ -101,6 +101,8 @@ try
 finally { if(Directory.Exists(slotsQaRoot))Directory.Delete(slotsQaRoot,true); }
 Console.WriteLine("TOWER_SETTLEMENT_SLOTS_CORE_OK");
 
+checks += TerrainHydroChecks.Run();
+
 var rng = new DeterministicRandom(0);
 Equal(0xE220A8397B1DCDAFUL, rng.NextUInt64(), "RNG golden 1");
 Equal(0x6E789E6AA1B965F4UL, rng.NextUInt64(), "RNG golden 2");
@@ -3490,6 +3492,75 @@ try
     Equal(7L,expansionBuyer.Gems,"v4 earned seven gems");
     Equal(3L,expansionBuyer.Keys,"v4 earned three keys");
     Equal(true,expansionBuyer.PlayerLevel>=5,"v4 earned expansion level");
+    var bridgeStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"bridge-evidence.json"));
+    bridgeStore.Save(expansionBuyer,DateTimeOffset.UnixEpoch,0);
+    var bridgeBuyer=bridgeStore.Load()!.Session;
+    Equal(false,oldTerrain.HasBridge(new(0,-18)),"legacy settlement has no bridge");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)bridgeBuyer.TryPurchaseTerritory(new(0,-1),true),"bridge approach bought with earned gems");
+    string beforeUnownedBridge=bridgeBuyer.Fingerprint();
+    Equal((int)BuildResult.InvalidTerrain,(int)bridgeBuyer.TryBuildBridge(new(0,-18)),"bridge rejected with north bank unowned");
+    Equal(beforeUnownedBridge,bridgeBuyer.Fingerprint(),"invalid bridge leaves state unchanged");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)bridgeBuyer.TryPurchaseTerritory(new(0,-2),true),"opposite bank bought with earned gems");
+
+    var pathCandidates=new List<(SettlementTile Water,SettlementTile[] SouthRoads)>();
+    for(int x=0;x<16;x++)
+    {
+        var water=new SettlementTile(x,-17);
+        var drySouth=new SettlementTile(x,-14);
+        var dryNorth=new SettlementTile(x,-19);
+        if(bridgeBuyer.Region.CheckPlacement(drySouth,1,1)!=PlacementResult.Allowed ||
+            bridgeBuyer.Region.CheckPlacement(dryNorth,1,1)!=PlacementResult.Allowed ||
+            bridgeBuyer.Region.CheckPlacement(new(x,-20),1,1)!=PlacementResult.Allowed)continue;
+        var start=new SettlementTile(x,-13);
+        var queue=new Queue<SettlementTile>();
+        var from=new Dictionary<SettlementTile,SettlementTile?>{{start,null}};
+        queue.Enqueue(start);
+        while(queue.Count>0)
+        {
+            var at=queue.Dequeue();
+            if(bridgeBuyer.Region.CheckPlacement(at,1,1)!=PlacementResult.Allowed ||
+                bridgeBuyer.BuildingAt(at)!=null)continue;
+            var adj=new[]{new SettlementTile(at.X+1,at.Z),new SettlementTile(at.X-1,at.Z),
+                new SettlementTile(at.X,at.Z+1),new SettlementTile(at.X,at.Z-1)};
+            if(adj.Any(t=>bridgeBuyer.Region.ManagementBuildingAt(t)=="hq"))
+            {
+                var route=new List<SettlementTile>();SettlementTile? here=at;
+                while(here is SettlementTile cell){route.Add(cell);here=from[cell];}
+                pathCandidates.Add((water,route.ToArray()));break;
+            }
+            foreach(var next in adj)
+                if(next.X is >=0 and <16 && next.Z is >=-13 and <=8 && from.TryAdd(next,at))queue.Enqueue(next);
+        }
+    }
+    var bridgePlan=pathCandidates.OrderBy(r=>r.SouthRoads.Length).First();
+    foreach(var dry in bridgePlan.SouthRoads.Append(new SettlementTile(bridgePlan.Water.X,-20)))
+    {
+        bridgeBuyer.AdvanceOffline(15);
+        Equal((int)BuildResult.Allowed,(int)bridgeBuyer.TryBuildRoad(dry),"earned approach road");
+    }
+    var farRoad=new SettlementTile(bridgePlan.Water.X,-20);
+    var completeSpan=SettlementSession.BridgeFootprint(bridgePlan.Water).ToArray();
+    Equal(false,bridgeBuyer.InspectTransport().HeadquartersConnectedRoads.Contains(farRoad),"water blocks far bank before bridge");
+    bridgeBuyer.AdvanceOffline(15);
+    long woodBefore=bridgeBuyer.Inventory.Get("wood").Quantity,stoneBefore=bridgeBuyer.Inventory.Get("stone").Quantity;
+    Equal((int)BuildResult.Allowed,(int)bridgeBuyer.TryBuildBridge(bridgePlan.Water),"paid bridge spans four wet cells and two landings");
+    Equal(woodBefore-4,bridgeBuyer.Inventory.Get("wood").Quantity,"bridge charges wood once");
+    Equal(stoneBefore-2,bridgeBuyer.Inventory.Get("stone").Quantity,"bridge charges stone once");
+    Equal(6,completeSpan.Count(bridgeBuyer.HasBridge),"bridge occupies the whole footprint");
+    Equal((int)BuildResult.Occupied,(int)bridgeBuyer.TryBuildBridge(bridgePlan.Water),"duplicate attempt rejected");
+    Equal(true,bridgeBuyer.InspectTransport().HeadquartersConnectedRoads.Contains(farRoad),"bridge genuinely connects remote roads");
+    Equal(false,OptionalTransport.CanTraverse(bridgeBuyer.Region,bridgePlan.Water,new(bridgePlan.Water.X+1,bridgePlan.Water.Z)),"no sideways water shortcut");
+    Equal((int)BuildResult.Occupied,(int)bridgeBuyer.CheckRoad(completeSpan[0]),"bridge owns dry landing");
+    bridgeStore.Save(bridgeBuyer,DateTimeOffset.UnixEpoch,1);
+    var reopenedBridge=bridgeStore.Load()!.Session;
+    Equal(bridgeBuyer.Fingerprint(),reopenedBridge.Fingerprint(),"bridge and connected layout round-trip exactly");
+    Equal(6,completeSpan.Count(reopenedBridge.HasBridge),"all bridge tiles restored");
+    Equal(1,reopenedBridge.PreviewRoadRemoval(bridgePlan.Water)!.DisconnectedRoads,"removal warns of the now-disconnected far road");
+    Equal(true,reopenedBridge.TryRemoveRoad(bridgePlan.Water),"remove bridge from any of its tiles");
+    Equal(0,completeSpan.Count(reopenedBridge.HasBridge),"removal clears whole bridge");
+    Equal(false,reopenedBridge.InspectTransport().HeadquartersConnectedRoads.Contains(farRoad),"far road disconnected after removal");
+    Console.WriteLine("TOWER_BRIDGE_TRANSPORT_OK");
+
     var outerLivePlot=new SettlementTile(2,0);
     var outerLiveDeposit=expansionBuyer.Territories.Plots.Single(p=>p.Plot==outerLivePlot).Deposit;
     var outerLiveSite=new SettlementTile(outerLiveDeposit.Tile.X+1,outerLiveDeposit.Tile.Z);
