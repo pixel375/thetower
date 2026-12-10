@@ -28,26 +28,47 @@ float bank_profile(float x, float phase) {
 }
 
 void fragment() {
-	// Retain the scene's shared position/UV contract. Time shifts only along X,
-	// so the same clear water crosses every plot edge without resetting phase.
+	// Independent slow-bank and faster-core translations sample the same
+	// world coordinates on every plot without cross-channel time shear.
 	vec2 bed = UV;
-	vec2 flow = vec2(bed.x - TIME * 0.82, bed.y);
+	vec2 current = vec2(bed.x - TIME * 1.18, bed.y);
+	vec2 shore_flow = vec2(bed.x - TIME * 0.43, bed.y);
 	float bank_distance = max(0.0, min(bed.y - north_bank - bank_profile(bed.x, 0.54),
 		south_bank - bed.y - bank_profile(bed.x, 2.13)));
-	float shallow = 1.0 - smoothstep(0.04, 0.76, bank_distance);
-	float broad_flow = river_noise(flow * vec2(0.59, 2.5));
-	float rill = river_noise(flow * vec2(1.1, 7.0) + vec2(broad_flow * 1.3, broad_flow));
-	float shimmer = smoothstep(0.58, 0.86, rill) * smoothstep(0.25, 0.72, broad_flow);
-	float detail_weight = 1.0 - smoothstep(0.025, 0.20, max(fwidth(bed.x), fwidth(bed.y)));
+	float half_wet_width = max(0.1, (south_bank - north_bank) * 0.5 - 0.29);
+	float across = bank_distance / half_wet_width;
+	float core = smoothstep(0.29, 0.88, across);
+	float shallow = 1.0 - smoothstep(0.06, 0.43, across);
+	float pixel_width = max(fwidth(bed.x), fwidth(bed.y));
+	float detail = 1.0 - smoothstep(0.035, 0.22, pixel_width);
+	float sparkle_detail = 1.0 - smoothstep(0.016, 0.095, pixel_width);
+
+	// Keep broad downstream movement readable when fine ripples fade out.
+	float longitudinal = river_noise(current * vec2(0.53, 3.2));
+	float patches = river_noise(current * vec2(0.88, 1.36) + vec2(2.7, -1.1));
+	float ribbons = smoothstep(0.44, 0.77, longitudinal * 0.80 + patches * 0.20);
+	float ambient = river_noise(bed * vec2(0.24, 1.31));
+	float ripple = river_noise(current * vec2(1.40, 6.3) + vec2(longitudinal, 0.0));
+	float flecks = smoothstep(0.64, 0.89, ripple) * ribbons * sparkle_detail;
+
+	vec3 water_base = deep_water.rgb * mix(0.98, 0.77, core) * (0.93 + 0.13 * ambient);
+	vec3 color = mix(water_base, current_water.rgb, 0.10 + ribbons * (0.34 + core * 0.20));
+	color = mix(color, foam_color.rgb, flecks * 0.16);
+
+	float slow_silt = river_noise(shore_flow * vec2(1.8, 3.9));
 	float bed_grain = river_noise(bed * vec2(5.8, 7.4));
-	vec3 color = mix(deep_water.rgb, current_water.rgb, broad_flow * 0.54 + shimmer * detail_weight * 0.18);
-	color = mix(color, river_shallows.rgb * (0.93 + bed_grain * detail_weight * 0.14), shallow * 0.86);
-	float foam_edge = 1.0 - smoothstep(0.047, 0.125 + fwidth(bank_distance), bank_distance);
-	float foam_break = smoothstep(0.48, 0.78, river_noise(vec2(flow.x * 3.1, bed.y * 4.7)));
-	float foam = foam_edge * foam_break * detail_weight * 0.53;
+	vec3 shallows = river_shallows.rgb * (0.91 + slow_silt * 0.16 + bed_grain * detail * 0.11);
+	color = mix(color, shallows, shallow * 0.84);
+
+	// Break foam into slow curls along the actual carved bank.
+	float foam_edge = 1.0 - smoothstep(0.050, 0.14 + fwidth(bank_distance), bank_distance);
+	float foam_nodes = river_noise(vec2(shore_flow.x * 2.3, bed.y * 2.7));
+	float break_mask = smoothstep(0.50, 0.80, foam_nodes);
+	float foam = foam_edge * break_mask * (0.16 + detail * 0.41);
 	color = mix(color, foam_color.rgb, foam);
+
 	ALBEDO = color;
-	ROUGHNESS = mix(0.26, 0.59, shallow) + 0.05 * broad_flow;
-	SPECULAR = 0.29;
+	ROUGHNESS = mix(0.31, 0.61, shallow) - ribbons * 0.075;
+	SPECULAR = 0.26;
 	EMISSION = color * 0.08;
 }

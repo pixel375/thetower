@@ -3229,8 +3229,10 @@ public partial class Main : Control
                 frontier.VerifyRiverSeam(new(0,-2),new(1,-2)) &&
                 frontier.VerifyRiverSeam(new(-1,-1),new(0,-1)) &&
                 frontier.VerifyRiverSeam(new(0,-2),new(0,-1)) &&
-                !frontier.VerifyRiverSeam(new(0,-2),new(0,0)) && frontier.VerifyBridgeArt();
+                !frontier.VerifyRiverSeam(new(0,-2),new(0,0)) && frontier.VerifyBridgeArt() && frontier.VerifyRiverMaterialFit();
             bool hydroViewOk=frontier.VerifyHydroModelFootprint();
+            bool bridgePreviewOk=frontier.VerifyBridgePlacementPreview();
+            bool hydroOutlineOk=frontier.VerifyHydroSelectionOutline();
             bool biomeFit=frontier.VerifyBiomeFit();
             bool knollFit=frontier.VerifyRockKnolls();
             bool depositsFit=frontier.VerifyDepositFallbackFit();
@@ -3240,6 +3242,10 @@ public partial class Main : Control
             GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
             if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");
+            if(!bridgePreviewOk || !hydroOutlineOk)
+            {GD.PushError($"Placement preview verification failed: bridge={bridgePreviewOk}, hydro={hydroOutlineOk}.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_BRIDGE_PLACEMENT_NATIVE_OK");
+            GD.Print("TOWER_HYDRO_SELECTION_NATIVE_OK");
             if(!biomeFit || !knollFit || !depositsFit)
             {GD.PushError($"Terrain asset fit failed: biome={biomeFit}, knolls={knollFit}, deposits={depositsFit}.");GetTree().Quit(1);return;}
             GD.Print("TOWER_GRID_FIT_BIOMES_OK");

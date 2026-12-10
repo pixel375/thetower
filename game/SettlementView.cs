@@ -505,6 +505,7 @@ public partial class SettlementView : Node3D
         RefreshRegionalCoverage();
         if (highlight != null) highlight.Visible = false;
         if (outline != null) outline.Visible = false;
+        HideBridgePlacementPreview();
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
         ? (buildType==RoadBuildType?Session.CheckRoad(tile):buildType==BridgeBuildType?Session.CheckBridge(tile):
@@ -558,7 +559,7 @@ public partial class SettlementView : Node3D
             Session.LastPowerTick?.Delivery.Demand>0 || (SelectedBuilding is ExtractionBuilding selectedFacility &&
             SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing))
             InventoryChanged?.Invoke();
-        if (credited != 0 && selected is SettlementTile tile) UpdateHighlight(tile);
+        if ((credited != 0 || IsHydroContext()) && selected is SettlementTile tile) UpdateHighlight(tile);
         return credited;
     }
     private void DrawExtraction(ExtractionBuilding building)
@@ -957,16 +958,16 @@ public partial class SettlementView : Node3D
         highlight.Visible = region.ContainsTile(tile) && result == PlacementResult.Allowed;
         var material=Material(color);
         if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
-        bool bridgePreview=buildType==BridgeBuildType && region.HasRiverFrontier &&
-            SettlementSession.BridgeDeckRow(tile.Z) && region.ContainsTile(tile);
-        outline.Visible = region.ContainsTile(tile);
-        outline.Position = bridgePreview?new Vector3(tile.X+.5f,.12f,
-            (StartingRegion.FrontierRiverStartZ+StartingRegion.FrontierRiverEndZ)*.5f):
-            new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
-        if(bridgePreview)
+        bool bridgePreview=UpdateBridgePlacementPreview(tile);
+        if(bridgePreview)highlight.Visible=false;
+        outline.Visible = region.ContainsTile(tile) && !bridgePreview;
+        outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
+        if(TryHydroOutline(tile,out var hydroAnchor,out var hydroColor))
         {
-            width=1;depth=StartingRegion.FrontierRiverEndZ-StartingRegion.FrontierRiverStartZ+2;
-            material=Material(new Color(SelectedBuildResult==BuildResult.Allowed?"#82e5a0":"#ee8475"));
+            width=SettlementHydro.Width;depth=SettlementHydro.Depth;
+            outline.Position=new Vector3(hydroAnchor.X+width*.5f,.12f,hydroAnchor.Z+depth*.5f);
+            material=Material(hydroColor);
+            highlight.Visible=false;
         }
         outline.Scale = new Vector3(width, 1, depth);
         foreach(var edge in outlineEdges)

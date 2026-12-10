@@ -103,6 +103,31 @@ public partial class SettlementView
 
     internal int RenderedRiverChunks=>waterChunks.Count;
 
+    internal bool VerifyRiverMaterialFit()
+    {
+        if(riverMaterial?.Shader?.ResourcePath!="res://art/settlement-current.gdshader" ||
+            !Mathf.IsEqualApprox(riverMaterial.GetShaderParameter("north_bank").AsSingle(),StartingRegion.FrontierRiverStartZ) ||
+            !Mathf.IsEqualApprox(riverMaterial.GetShaderParameter("south_bank").AsSingle(),StartingRegion.FrontierRiverEndZ))return false;
+        int pairsAcrossFlow=0,pairsAlongFlow=0;
+        foreach(var pair in waterChunks)
+        {
+            if(pair.Value.MaterialOverride?.GetInstanceId()!=riverMaterial.GetInstanceId())return false;
+            var east=new SettlementTile(pair.Key.X+1,pair.Key.Z);
+            var south=new SettlementTile(pair.Key.X,pair.Key.Z+1);
+            if(waterChunks.ContainsKey(east))
+            {
+                if(!VerifyRiverSeam(pair.Key,east))return false;
+                pairsAlongFlow++;
+            }
+            if(waterChunks.ContainsKey(south))
+            {
+                if(!VerifyRiverSeam(pair.Key,south))return false;
+                pairsAcrossFlow++;
+            }
+        }
+        return pairsAcrossFlow>0&&pairsAlongFlow>0;
+    }
+
     internal bool VerifyRiverSeam(SettlementTile a,SettlementTile b)
     {
         if(!waterChunks.TryGetValue(a,out var first)||!waterChunks.TryGetValue(b,out var second)||

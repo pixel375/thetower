@@ -14,6 +14,74 @@ public partial class SettlementView
         => !IsMoving && SelectedBuildType==null && SelectedTile is SettlementTile tile &&
             Session.Region.OwnsTile(tile) && Session.Region.TerrainAt(tile)==SettlementTerrain.Water;
 
+    private static readonly Color HydroBuildableColor=new("#82e5a0");
+    private static readonly Color HydroBlockedColor=new("#ee8475");
+    private static readonly Color HydroSelectedColor=new("#84d9ed");
+
+    private bool TryHydroOutline(SettlementTile tile,out SettlementTile anchor,out Color color)
+    {
+        anchor=tile;color=HydroBlockedColor;
+        if(SelectedTile!=tile || !IsHydroContext())return false;
+        if(Session.HydroAt(tile) is SettlementTile installed)
+        {
+            anchor=installed;color=HydroSelectedColor;
+        }
+        else if(Session.CheckHydro(tile)==BuildResult.Allowed)color=HydroBuildableColor;
+        return true;
+    }
+
+    // Native smoke only: select/inspect through the real view with a borrowed
+    // synthetic session, never opening or modifying the player's save.
+    internal bool VerifyHydroSelectionOutline()
+    {
+        if(DisplayServer.GetName()!="headless"||!Session.Region.HasRiverFrontier)return false;
+        var original=Session;
+        var priorSelection=SelectedTile;
+        var fixture=new SettlementSession(expandedWorld:true,riverFrontier:true);
+        var methods=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|
+            System.Reflection.BindingFlags.Static;
+        var anchor=new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
+        try
+        {
+            var sessionType=typeof(SettlementSession);
+            if(sessionType.GetMethod("CaptureSaveState",methods)?.Invoke(fixture,null) is not SettlementSaveState raw ||
+                raw.Territory is not { } territories)return false;
+            raw.Quantities["wood"]=20;raw.Quantities["processed-stone"]=12;raw.Quantities["copper-wire"]=6;
+            var owned=raw with { Experience=70, HeadquartersLevel=3, HighestStarterVictory=2,
+                Territory=territories with {OwnedPlots=new[] {new SettlementTile(0,0),new SettlementTile(0,-1),new SettlementTile(0,-2)}}};
+            if(sessionType.GetMethod("RestoreSaveState",methods)?.Invoke(null,new object[]{owned}) is not SettlementSession test)
+                return false;
+            Session=test;
+            bool Drawn(SettlementTile at,Color color)
+            {
+                if(!outline.Visible || highlight.Visible || outline.Scale!=new Vector3(2,1,2) ||
+                    outline.Position!=new Vector3(at.X+1,.12f,at.Z+1))return false;
+                foreach(var edge in outlineEdges)
+                    if(edge.MaterialOverride is not StandardMaterial3D mat || mat.AlbedoColor!=color)return false;
+                return outlineEdges.Count==4;
+            }
+            string before=test.Fingerprint();
+            InspectTile(anchor);
+            if(test.CheckHydro(anchor)!=BuildResult.Allowed||!Drawn(anchor,HydroBuildableColor))return false;
+            var dryEdge=new SettlementTile(0,StartingRegion.FrontierRiverEndZ-1);
+            InspectTile(dryEdge);
+            if(test.CheckHydro(dryEdge)!=BuildResult.InvalidTerrain||!Drawn(dryEdge,HydroBlockedColor)||
+                before!=test.Fingerprint())return false;
+            if(test.TryBuildHydro(anchor)!=BuildResult.Allowed)return false;
+            string installed=test.Fingerprint();
+            InspectTile(new SettlementTile(anchor.X+1,anchor.Z+1));
+            if(!Drawn(anchor,HydroSelectedColor)||test.Fingerprint()!=installed)return false;
+            // Leave hydro context and return to the regular 1x1 view.
+            InspectTile(new SettlementTile(6,6));
+            return outline.Scale==Vector3.One&&test.Fingerprint()==installed;
+        }
+        finally
+        {
+            Session=original;
+            if(priorSelection is SettlementTile tile)InspectTile(tile);else ClearInspection();
+        }
+    }
+
     internal BuildResult BuildSelectedHydro(SettlementTile expected)
     {
         if(!IsHydroContext() || SelectedTile!=expected)return BuildResult.NoSelection;
