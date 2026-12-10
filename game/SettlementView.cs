@@ -126,8 +126,6 @@ public partial class SettlementView : Node3D
     // transforms, selection and lifetime. Never mutate a cached mesh/material.
     private readonly Dictionary<Vector3,BoxMesh> boxMeshes=new();
     private readonly Dictionary<Color,StandardMaterial3D> palette=new();
-    private readonly CylinderMesh treeTrunkMesh=new() {TopRadius=.075f,BottomRadius=.12f,Height=.65f};
-    private readonly SphereMesh treeCrownMesh=new() {Radius=.40f,Height=.85f,RadialSegments=8,Rings=4};
     public (int Meshes,int Materials) SharedVisualResourceCounts=>(boxMeshes.Count+2,palette.Count);
     public int RenderedVegetation=>vegetation.Count;
     public long? MovingBuildingId { get; private set; }
@@ -362,9 +360,11 @@ public partial class SettlementView : Node3D
             bool forward=phase<.5f;
             float t=forward?phase*2:(1-phase)*2;
             // Stay on the two connected road cells, even at the turn.
-            Vector3 start=new(a.X+.5f,TransportVehicleY(a),a.Z+.5f);
-            Vector3 end=new(b.X+.5f,TransportVehicleY(b),b.Z+.5f);
-            node.Position=start.Lerp(end,t);
+            Vector3 start=new(a.X+.5f,0,a.Z+.5f);
+            Vector3 end=new(b.X+.5f,0,b.Z+.5f);
+            var position=start.Lerp(end,t);
+            position.Y=TransportSurfaceY(position,a,b,t)+.003f;
+            node.Position=position;
             Vector3 d=forward?end-start:start-end;
             node.Rotation=new Vector3(0,Mathf.Atan2(d.X,d.Z),0);
         }
@@ -1011,18 +1011,7 @@ public partial class SettlementView : Node3D
         var tree = new Node3D { Position = position };
         AddChild(tree);
         if(P0Art.Attach(tree,"environment","vegetation",Vector3.Zero,.94f,1.65f,emphasizeHeight:true)!=null) return tree;
-        var trunk = new MeshInstance3D
-        {
-            Mesh = treeTrunkMesh,
-            Position = new Vector3(0, .32f, 0), MaterialOverride = Material(new Color("#78543a"))
-        };
-        tree.AddChild(trunk);
-        var crown = new MeshInstance3D
-        {
-            Mesh = treeCrownMesh,
-            Position = new Vector3(0, .85f, 0), MaterialOverride = Material(new Color("#32633d"))
-        };
-        tree.AddChild(crown);
+        AddVegetationFallback(tree,new SettlementTile(Mathf.FloorToInt(position.X),Mathf.FloorToInt(position.Z)));
         return tree;
     }
 }

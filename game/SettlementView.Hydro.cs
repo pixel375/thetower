@@ -6,7 +6,7 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
-    private sealed record HydroVisual(Node3D Root, Node3D Rotor, Tween Spin);
+    private sealed record HydroVisual(Node3D Root, Node3D Rotor, MeshInstance3D Wake, Tween Spin);
     private readonly Dictionary<SettlementTile,HydroVisual> hydroArt=new();
     internal int RenderedHydroPlants=>hydroArt.Count;
 
@@ -154,11 +154,43 @@ public partial class SettlementView
             }
             foreach(Node child in visual.Root.GetChildren())
                 if(child is Node3D spatial && !Check(spatial,Transform3D.Identity,false))return false;
+            // Inspect the actual wake geometry and animation resource, not a
+            // formula prediction: the overlay must stay within the reserved cells.
+            var wake=visual.Wake;
+            if(wake.GetParent()!=visual.Root||wake.Mesh is not PlaneMesh plane||
+                wake.Position!=new Vector3(0,HydroWakeSurfaceY,0)||wake.Rotation!=Vector3.Zero||
+                plane.Size.X>=SettlementHydro.Width||plane.Size.Y>=SettlementHydro.Depth||
+                plane.Size.X<1.5f||plane.Size.Y<.8f||
+                wake.MaterialOverride is not ShaderMaterial wakeMaterial||
+                wakeMaterial.Shader?.ResourcePath!="res://art/settlement-hydro-wake.gdshader")return false;
+            float wakeBefore=wakeMaterial.GetShaderParameter("wheel_phase").AsSingle();
             var before=visual.Rotor.Rotation.Z;
             visual.Spin.CustomStep(.3);
-            return sawFixed && sawMoving && !Mathf.IsEqualApprox(before,visual.Rotor.Rotation.Z);
+            float wakeAfter=wakeMaterial.GetShaderParameter("wheel_phase").AsSingle();
+            bool animated=sawFixed && sawMoving && !Mathf.IsEqualApprox(before,visual.Rotor.Rotation.Z) &&
+                !Mathf.IsEqualApprox(wakeBefore,wakeAfter) && Mathf.IsEqualApprox(wakeAfter,visual.Rotor.Rotation.Z);
+            if(animated)GD.Print("TOWER_HYDRO_WAKE_NATIVE_OK");
+            return animated;
         }
         finally { DestroyHydroArt(anchor); }
+    }
+
+    private const float HydroWakeSurfaceY=RiverLevel+.008f;
+
+    private static MeshInstance3D DrawHydroWake(Node3D parent, out ShaderMaterial material)
+    {
+        material=new ShaderMaterial {Shader=GD.Load<Shader>("res://art/settlement-hydro-wake.gdshader")};
+        material.SetShaderParameter("wheel_phase",0f);
+        var wake=new MeshInstance3D
+        {
+            Name="HydroWake",
+            Mesh=new PlaneMesh {Size=new Vector2(1.88f,1.08f)},
+            Position=new Vector3(0,HydroWakeSurfaceY,0),
+            MaterialOverride=material,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        parent.AddChild(wake);
+        return wake;
     }
 
     private void DrawHydroPlant(SettlementTile anchor)
@@ -207,8 +239,11 @@ public partial class SettlementView
         }
         // Only art is animated. Electrical production remains the deterministic
         // settlement tick and does not depend on frame time or viewport state.
-        var spin=rotor.CreateTween().SetLoops();
+        var wake=DrawHydroWake(root,out var wakeMaterial);
+        var spin=rotor.CreateTween().SetLoops().SetParallel();
         spin.TweenProperty(rotor,"rotation:z",Mathf.Tau,3.4).From(0f);
-        hydroArt.Add(anchor,new HydroVisual(root,rotor,spin));
+        spin.TweenMethod(Callable.From<float>(phase=>wakeMaterial.SetShaderParameter("wheel_phase",phase)),
+            0f,Mathf.Tau,3.4);
+        hydroArt.Add(anchor,new HydroVisual(root,rotor,wake,spin));
     }
 }

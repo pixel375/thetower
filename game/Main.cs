@@ -2141,7 +2141,7 @@ public partial class Main : Control
             bool inspection = world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.NeedsClearing &&
                 !clear.Disabled && world.ClearSelectedVegetation() && clear.Disabled &&
                 world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.Allowed &&
-                world.RenderedVegetation==initialVegetation-1;
+                world.RenderedVegetation==initialVegetation-1 && world.VerifyVegetationArtFit();
             world.SetFootprint(true);
             bool rotation = world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Occupied;
             world.RotateFootprint();
@@ -3236,6 +3236,7 @@ public partial class Main : Control
             bool biomeFit=frontier.VerifyBiomeFit();
             bool knollFit=frontier.VerifyRockKnolls();
             bool depositsFit=frontier.VerifyDepositFallbackFit();
+            bool vegetationFit=frontier.VerifyVegetationArtFit();
             RemoveChild(frontier);frontier.QueueFree();existingCamera?.MakeCurrent();
             if(!riverViewOk){GD.PushError("Settlement frontier river mesh/flow seam smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
@@ -3246,11 +3247,12 @@ public partial class Main : Control
             {GD.PushError($"Placement preview verification failed: bridge={bridgePreviewOk}, hydro={hydroOutlineOk}.");GetTree().Quit(1);return;}
             GD.Print("TOWER_BRIDGE_PLACEMENT_NATIVE_OK");
             GD.Print("TOWER_HYDRO_SELECTION_NATIVE_OK");
-            if(!biomeFit || !knollFit || !depositsFit)
-            {GD.PushError($"Terrain asset fit failed: biome={biomeFit}, knolls={knollFit}, deposits={depositsFit}.");GetTree().Quit(1);return;}
+            if(!biomeFit || !knollFit || !depositsFit || !vegetationFit)
+            {GD.PushError($"Terrain asset fit failed: biome={biomeFit}, knolls={knollFit}, deposits={depositsFit}, vegetation={vegetationFit}.");GetTree().Quit(1);return;}
             GD.Print("TOWER_GRID_FIT_BIOMES_OK");
             GD.Print("TOWER_GRID_FIT_KNOLLS_OK");
             GD.Print("TOWER_DEPOSIT_ASSET_FIT_OK");
+            GD.Print("TOWER_VEGETATION_ART_FIT_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

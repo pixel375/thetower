@@ -62,20 +62,30 @@ public partial class SettlementView
         using var mesh=new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         float phase=riverward==1?.54f:2.13f;
-        void Add(float worldX,int layer)
+        Vector3 Profile(float worldX,int layer)
         {
-            // Water contour and vertex color are functions of world X, not the plot.
-            // Layer 3 sits at the exact waterline; all geometry lies in the wet band.
+            // World-anchored profile. Layer 3 is the exact waterline.
             float shore=.29f+.065f*Mathf.Sin(worldX*1.4f+phase)+.032f*Mathf.Sin(worldX*3.61f-phase);
             float distance=layer switch {0=>0f,1=>shore*.29f,2=>shore*.74f,3=>shore,_=>shore+.22f};
             float ridge=.018f*Mathf.Sin(worldX*2.7f+phase)+.012f*Mathf.Sin(worldX*6.1f);
             float y=layer switch {0=>GroundTop,1=>-.069f+ridge,2=>-.121f+ridge*.72f,3=>RiverLevel,_=>-.31f};
-            float z=bankZ+riverward*distance;
+            return new(worldX,y,bankZ+riverward*distance);
+        }
+        // Both plots sample the same centered tangent, even at their end
+        // vertices. Per-mesh triangle averaging otherwise makes lighting seams.
+        void Add(float worldX,int layer)
+        {
+            var point=Profile(worldX,layer);
+            const float sample=.125f; // Half a cross-section step.
+            var along=Profile(worldX+sample,layer)-Profile(worldX-sample,layer);
+            var across=Profile(worldX,System.Math.Min(4,layer+1))-Profile(worldX,System.Math.Max(0,layer-1));
+            var outward=(riverward==1?across.Cross(along):along.Cross(across)).Normalized();
             var baseColor=RiverBankTones[layer];
             float shade=.5f+.5f*Mathf.Sin(worldX*4.1f+phase+layer*.52f);
             mesh.SetColor(baseColor.Lerp(new Color("#504d3e"),shade*.19f));
-            mesh.SetUV(new Vector2(worldX,z));
-            mesh.AddVertex(new(worldX,y,z));
+            mesh.SetUV(new Vector2(point.X,point.Z));
+            mesh.SetNormal(outward);
+            mesh.AddVertex(point);
         }
         for(int segment=0;segment<BankSections;segment++)
         {
@@ -94,7 +104,6 @@ public partial class SettlementView
                 }
             }
         }
-        mesh.GenerateNormals();
         riverBankMaterial??=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.93f};
         var bank=new MeshInstance3D {Mesh=mesh.Commit(),MaterialOverride=riverBankMaterial};
         AddChild(bank);
@@ -148,7 +157,18 @@ public partial class SettlementView
         if(dx==0)return true;
         if(!bankChunks.TryGetValue(a,out var bankA)||!bankChunks.TryGetValue(b,out var bankB)||
             bankA.Mesh is not Mesh bankMeshA||bankB.Mesh is not Mesh bankMeshB)return false;
-        var bankEdge=Sample(bankMeshA);
-        return bankEdge.Count==5&&bankEdge.SetEquals(Sample(bankMeshB));
+        HashSet<(Vector3 Point,Vector2 Uv,Vector3 Normal,Color Tint)> BankEdge(Mesh mesh)
+        {
+            var arrays=mesh.SurfaceGetArrays(0);
+            var points=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var uvs=arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var normals=arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            var colors=arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+            return points.Select((point,i)=>(point,uvs[i],normals[i],colors[i]))
+                .Where(v=>v.point.X==border).ToHashSet();
+        }
+        var bankEdge=BankEdge(bankMeshA);
+        return bankEdge.Count==5 && bankEdge.SetEquals(BankEdge(bankMeshB)) &&
+            bankEdge.All(v=>v.Normal.Y>0 && Mathf.IsEqualApprox(v.Normal.LengthSquared(),1));
     }
 }

@@ -1,6 +1,7 @@
 using Godot;
 using Tower.Core;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Tower.Game;
 
@@ -12,10 +13,25 @@ public partial class SettlementView
     public bool SelectedBridge=>selected is SettlementTile tile && Session.HasBridge(tile);
     internal int RenderedBridges=>bridgeArt.Count;
 
-    private float TransportVehicleY(SettlementTile tile)
+    // Sample the actual road/ramp/deck profile rather than interpolating
+    // cell-centre heights across a seam where the slope changes.
+    private float TransportSurfaceY(Vector3 position,SettlementTile from,SettlementTile to,float progress)
     {
-        if(!Session.HasBridge(tile))return .045f;
-        return SettlementSession.BridgeDeckRow(tile.Z)?BridgeDeckY+.003f:(RoadY+BridgeDeckY)*.5f+.003f;
+        // Keep the previous continuous interpolation for lateral bank
+        // entries; the longitudinal profile applies only on the crossing axis.
+        if(from.X!=to.X)
+            return Mathf.Lerp(Session.HasBridge(from)?BridgeSurfaceY(from.Z+.5f):RoadY,
+                Session.HasBridge(to)?BridgeSurfaceY(to.Z+.5f):RoadY,progress);
+        var cell=new SettlementTile(Mathf.FloorToInt(position.X),Mathf.FloorToInt(position.Z));
+        if(!Session.HasBridge(cell))return RoadY;
+        return BridgeSurfaceY(position.Z);
+    }
+
+    private static float BridgeSurfaceY(float z)
+    {
+        float north=StartingRegion.FrontierRiverStartZ,south=StartingRegion.FrontierRiverEndZ;
+        float rise=Mathf.Clamp(Mathf.Min(z-north+1,south+1-z),0,1);
+        return Mathf.Lerp(RoadY,BridgeDeckY,rise);
     }
 
     private void DrawBridge(SettlementTile anchor)
@@ -42,10 +58,10 @@ public partial class SettlementView
             for(int i=0;i<=4;i++)
                 Box(new(x+side,.424f,north+.12f+i*.94f),new(.095f,.27f,.105f),edge,node);
         }
-        Box(new(x,BridgeDeckY-.073f,(north+south)*.5f),new(RoadHalfWidth*2,.125f,south-north),wood,node);
+        Box(new(x,BridgeDeckY-.0645f,(north+south)*.5f),new(RoadHalfWidth*2,.125f,south-north),wood,node);
         for(int i=0;i<16;i++)
-            Box(new(x+(i%2==0?.004f:-.004f),BridgeDeckY-.022f,north+(i+.5f)*.25f),
-                new(.745f,.044f,.236f),boards[i%boards.Length],node);
+            Box(new(x+(i%2==0?.004f:-.004f),BridgeDeckY-.020f,north+(i+.5f)*.25f),
+                new(.745f,.040f,.236f),boards[i%boards.Length],node);
         Ramp(north-1,north,RoadY,BridgeDeckY);
         Ramp(south,south+1,BridgeDeckY,RoadY);
         foreach(var tile in SettlementSession.BridgeFootprint(anchor))RefreshRoadTileAndNeighbors(tile);
@@ -54,9 +70,14 @@ public partial class SettlementView
         {
             using var tool=new SurfaceTool();tool.Begin(Mesh.PrimitiveType.Triangles);
             void V(float dx,float y,float z){tool.AddVertex(new(x+dx,y,z));}
-            // Match the existing narrow road's edge connector exactly.
-            V(-RoadHalfWidth,y0,z0);V(RoadHalfWidth,y0,z0);V(RoadHalfWidth,y1,z1);
-            V(-RoadHalfWidth,y0,z0);V(RoadHalfWidth,y1,z1);V(-RoadHalfWidth,y1,z1);
+            // Use the identical four mouth vertices (including shoulder
+            // breaks) emitted by an ordinary road; avoid a junction T-seam.
+            var edge=new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};
+            for(int i=0;i<3;i++)
+            {
+                V(edge[i],y0,z0);V(edge[i+1],y0,z0);V(edge[i+1],y1,z1);
+                V(edge[i],y0,z0);V(edge[i+1],y1,z1);V(edge[i],y1,z1);
+            }
             tool.GenerateNormals();
             node.AddChild(new MeshInstance3D{Mesh=tool.Commit(),MaterialOverride=Material(wood)});
         }
@@ -84,8 +105,23 @@ public partial class SettlementView
                 {
                     ramps++;
                     exact &= Mathf.IsEqualApprox(min.Y,RoadY) && Mathf.IsEqualApprox(max.Y,BridgeDeckY);
+                    bool north=Mathf.IsEqualApprox(min.Z,StartingRegion.FrontierRiverStartZ-1);
+                    float join=north?min.Z:max.Z;
+                    var road=RoadEdgeVertices(GetRoadMesh(north?4:1),north?2:0);
+                    var ramp=visual.Mesh.GetFaces().Where(p=>Mathf.IsEqualApprox(p.Z,join))
+                        .Select(p=>new Vector2(p.X-.5f,p.Y)).Distinct().OrderBy(p=>p.X).ToArray();
+                    var mouth=road.Select(p=>new Vector2(p.X,p.Y)).OrderBy(p=>p.X).ToArray();
+                    exact &= ramp.Length==4 && mouth.Length==4 &&
+                        ramp.Zip(mouth).All(pair=>pair.First.DistanceTo(pair.Second)<.0002f);
+                    exact &= visual.Mesh.GetFaces().All(p=>Mathf.Abs(p.Y-BridgeSurfaceY(p.Z))<.0002f);
                 }
             }
+        float start=StartingRegion.FrontierRiverStartZ,end=StartingRegion.FrontierRiverEndZ;
+        foreach(var (z,y) in new[]{(start-1.1f,RoadY),(start-1,RoadY),
+            (start-.25f,Mathf.Lerp(RoadY,BridgeDeckY,.75f)),(start,BridgeDeckY),
+            (end,BridgeDeckY),(end+.25f,Mathf.Lerp(RoadY,BridgeDeckY,.75f)),
+            (end+1,RoadY),(end+1.1f,RoadY)})
+            exact &= Mathf.IsEqualApprox(BridgeSurfaceY(z),y);
         RemoveBridgeArt(anchor);
         return exact && ramps==2 && meshes>=20 && bridgeArt.Count==0;
     }
