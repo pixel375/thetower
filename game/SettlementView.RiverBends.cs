@@ -34,7 +34,7 @@ public partial class SettlementView
             riverMaterial.SetShaderParameter("north_bank",(float)StartingRegion.FrontierRiverStartZ);
             riverMaterial.SetShaderParameter("south_bank",(float)StartingRegion.FrontierRiverEndZ);
         }
-        riverBankMaterial??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.93f};
+        riverBankMaterial??=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/settlement-bank.gdshader")};
         var water=new MeshInstance3D{Mesh=channel.Water,MaterialOverride=riverMaterial,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         var bank=new MeshInstance3D{Mesh=channel.Bank,MaterialOverride=riverBankMaterial};
