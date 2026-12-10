@@ -48,7 +48,11 @@ void fragment() {
 		// Retain readable center/shoulder modulation without recoloring
 		// the authored earth with the old placeholder.
 		float shoulder = smoothstep(0.50, 0.63, clay_tint.r);
-		ALBEDO = packed_earth(ground_position) * mix(0.85, 1.0, shoulder);
+		vec3 earth = packed_earth(ground_position);
+		float lightness = dot(earth,vec3(0.2126,0.7152,0.0722));
+		earth = mix(earth,lightness*vec3(1.08,0.91,0.73),0.30);
+		float edge_variation = mix(0.87,0.96,soil_noise(ground_position*3.7));
+		ALBEDO = earth * vec3(0.86,0.90,0.94) * mix(edge_variation,1.0,shoulder);
 	} else {
 		// Broad packed-earth patches read from play distance. Close-up grit
 		// fades with pixel footprint instead of flickering during camera zoom.

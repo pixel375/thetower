@@ -24,11 +24,10 @@ float terrain_noise(vec2 p) {
 		mix(terrain_hash(i + vec2(0.0, 1.0)), terrain_hash(i + vec2(1.0)), t.x), t.y);
 }
 
-// A four-metre periodic sample, with the opposite texture phase blended
-// at each seam. The atlas can't create an individual tile rim or interrupt
-// the surface at a grid or plot boundary. Use unwrapped derivatives for mips.
-vec3 wrapped_grass(vec2 world) {
-	vec2 q = world * 0.25;
+// Blended opposite phases keep each repeating field edge-safe.
+// The fields are then mixed in world space to avoid a visible repeat.
+// Use unwrapped derivatives for mips.
+vec3 wrapped_grass(vec2 q) {
 	vec2 a = fract(q);
 	vec2 b = fract(q + vec2(0.5));
 	vec2 visibility = smoothstep(vec2(0.035),vec2(0.24),min(a,1.0-a));
@@ -51,7 +50,14 @@ void fragment() {
 	vec3 surface = biome_tint * (1.0 + 0.18 * broad + 0.11 * mottling + 0.11 * grit * mask_detail);
 	if (has_grassland_albedo) {
 		float coverage = smoothstep(0.12,0.85,UV2.x);
-		vec3 ground = wrapped_grass(p) * mix(vec3(0.72,0.81,0.76),vec3(0.96),UV2.y);
+		vec2 drift = vec2(terrain_noise(p*0.16+11.0), terrain_noise(p*0.17-14.0)) - 0.5;
+		vec2 field = p + drift * 1.45;
+		vec2 rotated = vec2(0.788*field.x-0.615*field.y,0.615*field.x+0.788*field.y);
+		float second_field = mix(0.39,0.64,terrain_noise(p*0.21+27.0));
+		vec3 ground = mix(wrapped_grass(field*0.33),wrapped_grass(rotated*0.23+vec2(0.19,0.23)),second_field);
+		float lightness = dot(ground,vec3(0.2126,0.7152,0.0722));
+		ground = mix(ground,lightness*vec3(0.82,1.04,0.66),0.38);
+		ground *= mix(vec3(0.71,0.79,0.76),vec3(0.92,0.97,0.92),UV2.y);
 		surface = mix(surface,ground,coverage);
 	}
 	ALBEDO = surface;
