@@ -12,21 +12,47 @@ public sealed class StartingRegion
     public const int PlotSize = 16;
     public const string Version = "settlement-region-v4";
     public const string RiverLayoutVersion = "settlement-region-river-v1";
+    public const string RiverBendLayoutVersion = "settlement-region-river-v2";
     // This corridor straddles the northern frontier plot boundary. Deposits
     // are generated 3+ cells in from every edge so their cardinal approaches
     // remain dry. Never apply this overlay to an existing layout version.
     public const int FrontierRiverStartZ=-18, FrontierRiverEndZ=-14;
     public bool HasRiverFrontier {get;}
-    public string LayoutVersion=>HasRiverFrontier?RiverLayoutVersion:Version;
+    private readonly bool[]? offsetColumns;
+    public string LayoutVersion=>offsetColumns!=null?RiverBendLayoutVersion:HasRiverFrontier?RiverLayoutVersion:Version;
+
+    /// <summary>Authoritative half-open wet interval for one X column. Absent on dry layouts or outside the map.</summary>
+    public bool TryGetRiverCrossSection(int x,out int northZ,out int southZ)
+    {
+        northZ=southZ=0;
+        if(!HasRiverFrontier || x<MinimumTile || x>=MaximumTileExclusive)return false;
+        int offset=offsetColumns?[x-MinimumTile]==true?1:0;
+        northZ=FrontierRiverStartZ+offset;
+        southZ=FrontierRiverEndZ+offset;
+        return true;
+    }
+
+    public bool IsRiverTile(SettlementTile tile)=>TryGetRiverCrossSection(tile.X,out int north,out int south)
+        && tile.Z>=north && tile.Z<south;
+
+    public bool IsStraightRiverStation(int x)
+    {
+        if(!TryGetRiverCrossSection(x,out int north,out int south))return false;
+        bool NeighborMatches(int neighbor)=>!TryGetRiverCrossSection(neighbor,out int n,out int s)||(n==north&&s==south);
+        return NeighborMatches(x-1) && NeighborMatches(x+1);
+    }
 
     public bool TryGetRiverSpan(SettlementTile plot,out int startZ,out int endZ)
     {
         startZ=endZ=0;
-        if(!HasRiverFrontier || plot.X < -PlotRadius || plot.X > PlotRadius ||
-            plot.Z < -PlotRadius || plot.Z > PlotRadius)return false;
+        if(plot.X < -PlotRadius || plot.X > PlotRadius || plot.Z < -PlotRadius || plot.Z > PlotRadius ||
+            !TryGetRiverCrossSection(plot.X*PlotSize,out int north,out int south))return false;
+        // Only the legacy renderer uses whole-plot strips. Do not silently
+        // draw a new layout with the legacy rectangular geometry.
+        if(offsetColumns!=null)throw new InvalidOperationException("Bend layout requires cell-based river rendering.");
         int baseZ=plot.Z*PlotSize;
-        startZ=Math.Max(baseZ,FrontierRiverStartZ);
-        endZ=Math.Min(baseZ+PlotSize,FrontierRiverEndZ);
+        startZ=Math.Max(baseZ,north);
+        endZ=Math.Min(baseZ+PlotSize,south);
         return endZ>startZ;
     }
     public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
@@ -63,8 +89,9 @@ public sealed class StartingRegion
 
     public IReadOnlyList<SettlementDeposit> PreviewDeposits { get; }
 
-    public StartingRegion(bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000,bool riverFrontier=false)
+    public StartingRegion(bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000,bool riverFrontier=false,bool riverBends=false)
     {
+        if(riverBends && !riverFrontier)throw new ArgumentException("Bend layout requires a river.",nameof(riverBends));
         if(riverFrontier && !expandedWorld)throw new ArgumentException("River layout requires the expanded region.",nameof(riverFrontier));
         HasRiverFrontier=riverFrontier;
         PlotRadius=expandedWorld?OuterWorldGeneration.MaximumRadius:1;
@@ -118,6 +145,28 @@ public sealed class StartingRegion
                 foreach(var feature in generated.Features)terrain.Add(feature.Key,feature.Value);
             }
         PreviewDeposits = preview.AsReadOnly();
+        // Experimental topology exercised directly in tests, not selected by
+        // SettlementSession or accepted by save loading before native art fits.
+        if(riverBends)offsetColumns=CreateBendColumns(preview);
+    }
+
+    private bool[] CreateBendColumns(List<SettlementDeposit> deposits)
+    {
+        var protectedCells=deposits.SelectMany(d=>OptionalTransport.Neighbors(d.Tile).Append(d.Tile)).ToHashSet();
+        var columns=new bool[MaximumTileExclusive-MinimumTile];
+        int runStart=MinimumTile;
+        for(int x=MinimumTile;x<=MaximumTileExclusive;x++)
+        {
+            // Step one cell south. Keep short interrupted runs straight so
+            // each shifted reach has room for crossings beside the bends.
+            int phase=((x+9)%32+32)%32;
+            bool shift=x>MinimumTile && x<MaximumTileExclusive-1 && phase<18 &&
+                !protectedCells.Contains(new(x,FrontierRiverEndZ));
+            if(shift)continue;
+            if(x-runStart>=6)Array.Fill(columns,true,runStart-MinimumTile,x-runStart);
+            runStart=x+1;
+        }
+        return columns;
     }
 
     public bool TryClearVegetation(SettlementTile tile)
@@ -140,7 +189,7 @@ public sealed class StartingRegion
     public SettlementTerrain TerrainAt(SettlementTile tile)
     {
         if (!ContainsTile(tile)) throw new ArgumentOutOfRangeException(nameof(tile));
-        if(HasRiverFrontier && tile.Z>=FrontierRiverStartZ && tile.Z<FrontierRiverEndZ)
+        if(IsRiverTile(tile))
             return SettlementTerrain.Water;
         return terrain.TryGetValue(tile, out var kind) ? kind : SettlementTerrain.Grass;
     }

@@ -20,16 +20,15 @@ public partial class SettlementView
         // Keep the previous continuous interpolation for lateral bank
         // entries; the longitudinal profile applies only on the crossing axis.
         if(from.X!=to.X)
-            return Mathf.Lerp(Session.HasBridge(from)?BridgeSurfaceY(from.Z+.5f):RoadY,
-                Session.HasBridge(to)?BridgeSurfaceY(to.Z+.5f):RoadY,progress);
+            return Mathf.Lerp(Session.BridgeAt(from) is SettlementTile fromAnchor?BridgeSurfaceY(fromAnchor,from.Z+.5f):RoadY,
+                Session.BridgeAt(to) is SettlementTile toAnchor?BridgeSurfaceY(toAnchor,to.Z+.5f):RoadY,progress);
         var cell=new SettlementTile(Mathf.FloorToInt(position.X),Mathf.FloorToInt(position.Z));
-        if(!Session.HasBridge(cell))return RoadY;
-        return BridgeSurfaceY(position.Z);
+        return Session.BridgeAt(cell) is SettlementTile anchor?BridgeSurfaceY(anchor,position.Z):RoadY;
     }
 
-    private static float BridgeSurfaceY(float z)
+    private static float BridgeSurfaceY(SettlementTile anchor,float z)
     {
-        float north=StartingRegion.FrontierRiverStartZ,south=StartingRegion.FrontierRiverEndZ;
+        float north=anchor.Z,south=north+SettlementSession.BridgeDeckWidth;
         float rise=Mathf.Clamp(Mathf.Min(z-north+1,south+1-z),0,1);
         return Mathf.Lerp(RoadY,BridgeDeckY,rise);
     }
@@ -40,7 +39,7 @@ public partial class SettlementView
         var node=new Node3D {Name="River bridge"};
         AddChild(node);bridgeArt.Add(anchor,node);
         float x=anchor.X+.5f;
-        float north=StartingRegion.FrontierRiverStartZ,south=StartingRegion.FrontierRiverEndZ;
+        float north=anchor.Z,south=north+SettlementSession.BridgeDeckWidth;
         var wood=new Color("#877055");
         var edge=new Color("#625143");
         var stone=new Color("#77756a");
@@ -85,9 +84,10 @@ public partial class SettlementView
 
     // Exercise the actual emitted geometry in headless smoke without
     // keeping a fake crossing in any settlement or save.
-    internal bool VerifyBridgeArt()
+    internal bool VerifyBridgeArt(int stationX=0)
     {
-        var anchor=new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
+        if(!region.TryGetRiverCrossSection(stationX,out int start,out int end))return false;
+        var anchor=new SettlementTile(stationX,start);
         DrawBridge(anchor);
         var parts=bridgeArt[anchor].GetChildren();
         int ramps=0,meshes=0;
@@ -99,29 +99,28 @@ public partial class SettlementView
                 var bounds=visual.GetAabb();
                 var min=bounds.Position+visual.Position;
                 var max=bounds.End+visual.Position;
-                exact &= min.X>=0 && max.X<=1 &&
-                    min.Z>=StartingRegion.FrontierRiverStartZ-1 && max.Z<=StartingRegion.FrontierRiverEndZ+1;
+                exact &= min.X>=stationX && max.X<=stationX+1 &&
+                    min.Z>=start-1 && max.Z<=end+1;
                 if(visual.Mesh is ArrayMesh)
                 {
                     ramps++;
                     exact &= Mathf.IsEqualApprox(min.Y,RoadY) && Mathf.IsEqualApprox(max.Y,BridgeDeckY);
-                    bool north=Mathf.IsEqualApprox(min.Z,StartingRegion.FrontierRiverStartZ-1);
+                    bool north=Mathf.IsEqualApprox(min.Z,start-1);
                     float join=north?min.Z:max.Z;
                     var road=RoadEdgeVertices(GetRoadMesh(north?4:1),north?2:0);
                     var ramp=visual.Mesh.GetFaces().Where(p=>Mathf.IsEqualApprox(p.Z,join))
-                        .Select(p=>new Vector2(p.X-.5f,p.Y)).Distinct().OrderBy(p=>p.X).ToArray();
+                        .Select(p=>new Vector2(p.X-stationX-.5f,p.Y)).Distinct().OrderBy(p=>p.X).ToArray();
                     var mouth=road.Select(p=>new Vector2(p.X,p.Y)).OrderBy(p=>p.X).ToArray();
                     exact &= ramp.Length==4 && mouth.Length==4 &&
                         ramp.Zip(mouth).All(pair=>pair.First.DistanceTo(pair.Second)<.0002f);
-                    exact &= visual.Mesh.GetFaces().All(p=>Mathf.Abs(p.Y-BridgeSurfaceY(p.Z))<.0002f);
+                    exact &= visual.Mesh.GetFaces().All(p=>Mathf.Abs(p.Y-BridgeSurfaceY(anchor,p.Z))<.0002f);
                 }
             }
-        float start=StartingRegion.FrontierRiverStartZ,end=StartingRegion.FrontierRiverEndZ;
         foreach(var (z,y) in new[]{(start-1.1f,RoadY),(start-1,RoadY),
             (start-.25f,Mathf.Lerp(RoadY,BridgeDeckY,.75f)),(start,BridgeDeckY),
             (end,BridgeDeckY),(end+.25f,Mathf.Lerp(RoadY,BridgeDeckY,.75f)),
             (end+1,RoadY),(end+1.1f,RoadY)})
-            exact &= Mathf.IsEqualApprox(BridgeSurfaceY(z),y);
+            exact &= Mathf.IsEqualApprox(BridgeSurfaceY(anchor,z),y);
         RemoveBridgeArt(anchor);
         return exact && ramps==2 && meshes>=20 && bridgeArt.Count==0;
     }

@@ -35,8 +35,7 @@ public static class OptionalTransport
         // Wet deck lanes continue along the crossing only. Parallel bridges
         // must not create a lateral junction over the channel.
         if(Math.Abs((long)a.X-b.X)+Math.Abs((long)a.Z-b.Z)!=1)return false;
-        return a.X==b.X || !region.HasRiverFrontier ||
-            (!SettlementSession.BridgeDeckRow(a.Z) && !SettlementSession.BridgeDeckRow(b.Z));
+        return a.X==b.X || (!region.IsRiverTile(a) && !region.IsRiverTile(b));
     }
 
     internal static HashSet<SettlementTile> ConnectedRoads(StartingRegion region,HashSet<SettlementTile> roadSet)

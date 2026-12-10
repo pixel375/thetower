@@ -3240,6 +3240,8 @@ public partial class Main : Control
             RemoveChild(frontier);frontier.QueueFree();existingCamera?.MakeCurrent();
             if(!riverViewOk){GD.PushError("Settlement frontier river mesh/flow seam smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
+            if(!SettlementRiverBendMesh.Verify()){GD.PushError("Settlement bend mesh grid proof failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_RIVER_BEND_MESH_NATIVE_OK");
             GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
             if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");

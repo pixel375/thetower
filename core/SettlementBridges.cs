@@ -9,18 +9,35 @@ public sealed partial class SettlementSession
         Array.AsReadOnly(new MaterialAmount[]{new("wood",4),new("stone",2)});
     public IReadOnlyList<SettlementTile> Bridges=>Array.AsReadOnly(bridges.OrderBy(t=>t.X).ToArray());
 
-    public static bool BridgeDeckRow(int z)=>z>=StartingRegion.FrontierRiverStartZ &&
-        z<StartingRegion.FrontierRiverEndZ;
+    public const int BridgeDeckWidth=StartingRegion.FrontierRiverEndZ-StartingRegion.FrontierRiverStartZ;
+    // Legacy straight-channel helper retained for historical callers.
+    public static bool BridgeDeckRow(int z)=>IsBridgeDeckRow(new(0,StartingRegion.FrontierRiverStartZ),z);
+    public static bool IsBridgeDeckRow(SettlementTile anchor,int z)=>z>=anchor.Z && (long)z<(long)anchor.Z+BridgeDeckWidth;
+
     public static IEnumerable<SettlementTile> BridgeFootprint(SettlementTile anchor)
     {
-        for(int z=StartingRegion.FrontierRiverStartZ-1;z<=StartingRegion.FrontierRiverEndZ;z++)
-            yield return new(anchor.X,z);
+        if(anchor.Z==int.MinValue || anchor.Z>int.MaxValue-BridgeDeckWidth)yield break;
+        for(int offset=-1;offset<=BridgeDeckWidth;offset++)
+            yield return new(anchor.X,anchor.Z+offset);
     }
+
+    // Resolve clicks and previews against the channel, including unsuitable
+    // bend stations so the normal placement gate can show them as invalid.
+    public bool TryGetBridgeCandidate(SettlementTile tile,out SettlementTile anchor)
+    {
+        anchor=default;
+        if(!Region.TryGetRiverCrossSection(tile.X,out int north,out int south) ||
+            south-north!=BridgeDeckWidth || tile.Z<north || tile.Z>=south)return false;
+        anchor=new(tile.X,north);
+        return true;
+    }
+
     public SettlementTile? BridgeAt(SettlementTile tile)
     {
-        var anchor=new SettlementTile(tile.X,StartingRegion.FrontierRiverStartZ);
-        return tile.Z>=StartingRegion.FrontierRiverStartZ-1 && tile.Z<=StartingRegion.FrontierRiverEndZ &&
-            bridges.Contains(anchor)?anchor:null;
+        if(!Region.TryGetRiverCrossSection(tile.X,out int north,out int south) ||
+            tile.Z<north-1 || tile.Z>south)return null;
+        var anchor=new SettlementTile(tile.X,north);
+        return bridges.Contains(anchor)?anchor:null;
     }
     public bool HasBridge(SettlementTile tile)=>BridgeAt(tile).HasValue;
     public bool HasOrdinaryRoad(SettlementTile tile)=>roads.Contains(tile);
@@ -28,14 +45,15 @@ public sealed partial class SettlementSession
 
     private BuildResult CheckBridgeFootprint(SettlementTile anchor)
     {
-        if(!Region.HasRiverFrontier || anchor.Z!=StartingRegion.FrontierRiverStartZ)
+        if(!TryGetBridgeCandidate(anchor,out var actual) || actual!=anchor ||
+            !Region.IsStraightRiverStation(anchor.X))
             return BuildResult.InvalidTerrain;
         foreach(var tile in BridgeFootprint(anchor))
         {
             if(!Region.OwnsTile(tile))return BuildResult.InvalidTerrain;
             if(HasRoad(tile) || HydroOccupies(tile) || BuildingAt(tile)!=null || HasRegionalCenter(tile))
                 return BuildResult.Occupied;
-            if(BridgeDeckRow(tile.Z))
+            if(IsBridgeDeckRow(anchor,tile.Z))
             {
                 if(Region.TerrainAt(tile)!=SettlementTerrain.Water)return BuildResult.InvalidTerrain;
             }
@@ -47,8 +65,8 @@ public sealed partial class SettlementSession
     public BuildResult CheckBridge(SettlementTile tile)
     {
         if(ManagementLocked)return BuildResult.ExpeditionInProgress;
-        if(!BridgeDeckRow(tile.Z))return BuildResult.InvalidTerrain;
-        var gate=CheckBridgeFootprint(new(tile.X,StartingRegion.FrontierRiverStartZ));
+        if(!TryGetBridgeCandidate(tile,out var anchor))return BuildResult.InvalidTerrain;
+        var gate=CheckBridgeFootprint(anchor);
         if(gate!=BuildResult.Allowed)return gate;
         var next=Inventory.TryBatch(BridgeCost,[]);
         if(next==null)return BuildResult.InsufficientMaterials;
@@ -59,7 +77,8 @@ public sealed partial class SettlementSession
     {
         var gate=CheckBridge(tile);
         if(gate!=BuildResult.Allowed)return gate;
-        bridges.Add(new(tile.X,StartingRegion.FrontierRiverStartZ));
+        if(!TryGetBridgeCandidate(tile,out var anchor))return BuildResult.InvalidTerrain;
+        bridges.Add(anchor);
         Inventory=Inventory.TryBatch(BridgeCost,[])!;
         connectedRoadCache=null;
         return gate;

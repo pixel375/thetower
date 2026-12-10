@@ -18,37 +18,59 @@ public static class SettlementHydro
         => tile.X>=anchor.X && (long)tile.X-anchor.X<Width &&
             tile.Z>=anchor.Z && (long)tile.Z-anchor.Z<Depth;
 
-    /// <summary>Test actual cardinal connectivity through the four stream rows.
-    /// Side changes are possible only through a connected wet opening, not a
-    /// diagonal jump between offset plants. Input is bounded to the world.</summary>
+    /// <summary>Compatibility overload for the original straight river.</summary>
     public static bool HasBypass(IEnumerable<SettlementTile> anchors)
     {
         int left=-OuterWorldGeneration.MaximumRadius*StartingRegion.PlotSize;
         int right=(OuterWorldGeneration.MaximumRadius+1)*StartingRegion.PlotSize;
-        int north=StartingRegion.FrontierRiverStartZ,south=StartingRegion.FrontierRiverEndZ;
-        var block=new int[right-left];
-        foreach(var cell in anchors)
+        return HasBypass(left,right,anchors,_=>(StartingRegion.FrontierRiverStartZ,StartingRegion.FrontierRiverEndZ));
+    }
+
+    /// <summary>Follow the cardinal wet-cell path from the upstream map edge to
+    /// the downstream edge. Plants must sit within one uninterrupted reach.</summary>
+    public static bool HasBypass(StartingRegion region,IEnumerable<SettlementTile> anchors)
+        => HasBypass(region.MinimumTile,region.MaximumTileExclusive,anchors,x=>
+            region.TryGetRiverCrossSection(x,out int north,out int south)
+                ?(Math.Max(north,region.MinimumTile),Math.Min(south,region.MaximumTileExclusive))
+                :default);
+
+    private static bool HasBypass(int left,int right,IEnumerable<SettlementTile> anchors,
+        Func<int,(int North,int South)> section)
+    {
+        var spans=new (int North,int South)[right-left];
+        for(int x=left;x<right;x++)
         {
-            if(cell.X<left || cell.X>right-Width || cell.Z<north || cell.Z>south-Depth)return false;
-            int rows=((1<<Depth)-1)<<(cell.Z-north);
-            for(int dx=0;dx<Width;dx++)block[cell.X-left+dx]|=rows;
+            var span=section(x);
+            if(span.North>=span.South)return false;
+            spans[x-left]=span;
         }
-        var visited=new int[block.Length];
-        var pending=new Queue<(int X,int Row)>();
-        void Add(int x,int row)
+
+        var blockedOrVisited=new HashSet<SettlementTile>();
+        foreach(var anchor in anchors)
         {
-            if(x<0||x>=block.Length||row<0||row>=south-north)return;
-            int bit=1<<row;
-            if(((visited[x]|block[x])&bit)!=0)return;
-            visited[x]|=bit;
-            pending.Enqueue((x,row));
+            if(anchor.X<left||anchor.X>right-Width)return false;
+            var footprintSpan=spans[anchor.X-left];
+            if(anchor.Z<footprintSpan.North||(long)anchor.Z+Depth>footprintSpan.South)return false;
+            for(int dx=0;dx<Width;dx++)
+            {
+                if(spans[anchor.X-left+dx]!=footprintSpan)return false;
+                for(int dz=0;dz<Depth;dz++)blockedOrVisited.Add(new(anchor.X+dx,anchor.Z+dz));
+            }
         }
-        for(int row=0;row<south-north;row++)Add(0,row);
-        while(pending.TryDequeue(out var point))
+
+        var pending=new Queue<SettlementTile>();
+        void Add(int x,int z)
         {
-            if(point.X==block.Length-1)return true;
-            Add(point.X-1,point.Row);Add(point.X+1,point.Row);
-            Add(point.X,point.Row-1);Add(point.X,point.Row+1);
+            if(x<left||x>=right)return;
+            var span=spans[x-left];
+            if(z>=span.North&&z<span.South&&blockedOrVisited.Add(new(x,z)))pending.Enqueue(new(x,z));
+        }
+        for(int z=spans[0].North;z<spans[0].South;z++)Add(left,z);
+        while(pending.TryDequeue(out var tile))
+        {
+            if(tile.X==right-1)return true;
+            Add(tile.X-1,tile.Z);Add(tile.X+1,tile.Z);
+            Add(tile.X,tile.Z-1);Add(tile.X,tile.Z+1);
         }
         return false;
     }
@@ -89,7 +111,7 @@ public sealed partial class SettlementSession
             if(bridge||HydroOccupies(tile)||BuildingAt(tile)!=null||HasRoad(tile)||HasRegionalCenter(tile))
                 return BuildResult.Occupied;
         }
-        return SettlementHydro.HasBypass(hydroPlants.Append(anchor))?BuildResult.Allowed:BuildResult.InvalidTerrain;
+        return SettlementHydro.HasBypass(Region,hydroPlants.Append(anchor))?BuildResult.Allowed:BuildResult.InvalidTerrain;
     }
 
     public BuildResult CheckHydro(SettlementTile anchor)

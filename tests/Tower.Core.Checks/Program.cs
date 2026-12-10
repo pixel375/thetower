@@ -73,6 +73,71 @@ try
 finally { Directory.Delete(riverSaveDir,true); }
 Console.WriteLine("TOWER_RIVER_TERRAIN_CORE_OK");
 
+// A dormant route proof tests the real terrain grid without changing the game's
+// v1 new-world default, or accepting a novel saved layout before renderer support.
+Equal(false,oldTerrain.Region.TryGetRiverCrossSection(0,out _,out _),"dry world has no river cross section");
+Equal(false,riverTerrain.Region.TryGetRiverCrossSection(riverTerrain.Region.MaximumTileExclusive,out _,out _),"out of world has no cross section");
+Equal(true,riverTerrain.Region.IsStraightRiverStation(riverTerrain.Region.MinimumTile),"straight station valid at west edge");
+for(ulong seed=0;seed<64;seed++)
+{
+    var candidate = new StartingRegion(expandedWorld:true,worldSeed:seed,riverFrontier:true,riverBends:true);
+    Equal("settlement-region-river-v2",candidate.LayoutVersion,"bent proof has a distinct layout ID");
+    Equal(candidate.Fingerprint(),new StartingRegion(expandedWorld:true,worldSeed:seed,
+        riverFrontier:true,riverBends:true).Fingerprint(),"bent topology deterministic per world seed");
+    int transitions=0, lastNorth=0, lastSouth=0;
+    for(int x=candidate.MinimumTile;x<candidate.MaximumTileExclusive;x++)
+    {
+        Equal(true,candidate.TryGetRiverCrossSection(x,out int north,out int south),"bent channel reaches both world edges");
+        Equal(4,south-north,"four wet cells at every column");
+        if(x>candidate.MinimumTile && north!=lastNorth)
+        {
+            transitions++;
+            Equal(3,Math.Min(south,lastSouth)-Math.Max(north,lastNorth),"bend has cardinal wet overlap");
+            Equal(false,candidate.IsStraightRiverStation(x),"bend east station rejects perpendicular bridge");
+            Equal(false,candidate.IsStraightRiverStation(x-1),"bend west station rejects perpendicular bridge");
+            var dryNorth=new SettlementTile(x,Math.Min(north,lastNorth)-1);
+            Equal(true,OptionalTransport.CanTraverse(candidate,dryNorth,new(x-1,dryNorth.Z)),
+                "dry adjacent plots still connect alongside a bent river");
+        }
+        for(int z=north-1;z<=south;z++)
+            Equal(z>=north && z<south,candidate.TerrainAt(new(x,z))==SettlementTerrain.Water,"bent grid matches route contract");
+        lastNorth=north;lastSouth=south;
+    }
+    Equal(true,transitions>=2,"bent design contains a real offset and a return");
+    Equal(true,SettlementHydro.HasBypass(candidate,[]),"river remains navigably connected without hydro");
+    bool testedBypassTransition=false;
+    for(int x=candidate.MinimumTile+2;x<candidate.MaximumTileExclusive-1;x++)
+    {
+        candidate.TryGetRiverCrossSection(x-2,out int approachNorth,out _);
+        candidate.TryGetRiverCrossSection(x-1,out int previousNorth,out _);
+        candidate.TryGetRiverCrossSection(x,out int currentNorth,out _);
+        if(currentNorth<=previousNorth || approachNorth!=previousNorth)continue;
+        testedBypassTransition=true;
+        // All four occupied cells are wet, but half would sit in a different
+        // cross section. The working channel and water wheel are not rotated.
+        Equal(false,SettlementHydro.HasBypass(candidate,[new(x-1,currentNorth)]),
+            "hydro footprint cannot straddle a bend");
+        Equal(true,SettlementHydro.HasBypass(candidate,[new(x-2,previousNorth),new(x,currentNorth+2)]),
+            "opposite plants preserve flow through shared wet row");
+        Equal(false,SettlementHydro.HasBypass(candidate,[new(x-2,previousNorth+2),new(x,currentNorth)]),
+            "bypass does not jump diagonally between opposing plant footprints");
+        break;
+    }
+
+    Equal(true,testedBypassTransition,"genuine offset has testable two-cell approaches");
+    foreach(var d in candidate.PreviewDeposits)
+    {
+        Equal(true,candidate.TerrainAt(d.Tile)==SettlementTerrain.Deposit,"bent river preserves deposit");
+        foreach(var tile in new SettlementTile[]{new(d.Tile.X-1,d.Tile.Z),new(d.Tile.X+1,d.Tile.Z),
+            new(d.Tile.X,d.Tile.Z-1),new(d.Tile.X,d.Tile.Z+1)})
+            Equal(false,candidate.ContainsTile(tile) && candidate.TerrainAt(tile)==SettlementTerrain.Water,
+                "bent river preserves cardinal extractor access");
+    }
+}
+Throws<ArgumentException>(()=>new StartingRegion(expandedWorld:true,riverBends:true),"bend proof requires river capability");
+Console.WriteLine("TOWER_RIVER_ROUTE_CORE_OK");
+
+
 // Separate settlements must not rewrite or rename the legacy user's save.
 var slotsQaRoot=Path.Combine(Path.GetTempPath(),"tower-slots-"+Guid.NewGuid().ToString("N"));
 try
@@ -3539,7 +3604,8 @@ try
         Equal((int)BuildResult.Allowed,(int)bridgeBuyer.TryBuildRoad(dry),"earned approach road");
     }
     var farRoad=new SettlementTile(bridgePlan.Water.X,-20);
-    var completeSpan=SettlementSession.BridgeFootprint(bridgePlan.Water).ToArray();
+    Equal(true,bridgeBuyer.TryGetBridgeCandidate(bridgePlan.Water,out var spanAnchor),"clicked deck resolves saved north anchor");
+    var completeSpan=SettlementSession.BridgeFootprint(spanAnchor).ToArray();
     Equal(false,bridgeBuyer.InspectTransport().HeadquartersConnectedRoads.Contains(farRoad),"water blocks far bank before bridge");
     bridgeBuyer.AdvanceOffline(15);
     long woodBefore=bridgeBuyer.Inventory.Get("wood").Quantity,stoneBefore=bridgeBuyer.Inventory.Get("stone").Quantity;
