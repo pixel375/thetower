@@ -16,20 +16,22 @@ jobs:
           python3 - <<'PY'
           import hashlib, os, stat
           from pathlib import Path
-          root = Path('/home/deck/Downloads/The Tower Assets/Shared')
-          expected = {"Items":{"Coin.png":"fcd7ad953c76e14dd988baeb33bf9b762835fffb5ca6c70673f3d5f6870ace9d","Gem.png":"3e58dcb9277296fecc8a5da6756a83cc08f0b1162f6b9be6cf963cb4cc3f4bd3","Key.png":"c4b63dd6b8820b2994bc9550313e35c1083effba48b8161480b196a3f28f5f7f"},"Resources":{"Wood.png":"c64278c679722fe2baa916401b1ebbbaa3bec81d1be358ff985dd25971d5506c","Stone.png":"f3e927ae4edcab5afc96c081814306d2c56209a95f0784fad2530dd0e3eae92d"}}
-          for folder, files in expected.items():
-              directory = os.open(root / folder, os.O_DIRECTORY | os.O_NOFOLLOW)
-              try:
-                  for name, digest in files.items():
-                      with os.fdopen(os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=directory), 'rb') as file:
-                          info = os.fstat(file.fileno())
-                          if not stat.S_ISREG(info.st_mode) or not (8 <= info.st_size <= 10000000):
-                              raise SystemExit('Expected a bounded regular art file.')
-                          data = file.read(10000001)
-                      if len(data) != info.st_size or hashlib.sha256(data).hexdigest() != digest:
-                          raise SystemExit('Original differs; repeat scoped review: ' + name)
-                      print(name + ' verified (byte-identical to the prior read).')
-              finally:
-                  os.close(directory)
+          root = Path('/home/deck/Downloads/The Tower Assets/Settlement/Land')
+          expected = {'IronDeposit.png':'829c343a2de126d613cd449c6be4cbaa4d08959da86111e3c86ce3ab3946e8aa',
+                      'CoalDeposit.png':'fcc931799afb5cd1d865cce810c31b97b2d7ec79767d50f40256de632d593e36',
+                      'OilDeposit.png':'55f145ce40143fdef769c1138308ae9bf53de77f7b5b74f5afc86eccc289d9ac',
+                      'StoneDeposit.png':'a895093f920748e9a2c0b7a47a22986735b5dd9514c1fe78b267da1002cadd38'}
+          directory = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW)
+          try:
+              for name, digest in expected.items():
+                  with os.fdopen(os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=directory), 'rb') as file:
+                      info = os.fstat(file.fileno())
+                      if not stat.S_ISREG(info.st_mode) or not (8 <= info.st_size <= 10000000):
+                          raise SystemExit('Expected a bounded regular art file.')
+                      data = file.read(10000001)
+                  if len(data) != info.st_size or hashlib.sha256(data).hexdigest() != digest:
+                      raise SystemExit('Original differs; repeat scoped review.')
+                  print(name + ' verified (byte-identical to the prior read).')
+          finally:
+              os.close(directory)
           PY
