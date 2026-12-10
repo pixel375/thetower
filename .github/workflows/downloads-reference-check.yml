@@ -1,4 +1,4 @@
-name: Check Tower Downloads for processed stone variants
+name: Check Tower Downloads for approved reward icons
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
     steps:
-      - name: Check only only processed stone aliases PNGs and encrypt selected originals
+      - name: Check only only Coin, Gem and Key PNGs and encrypt selected originals
         shell: bash
         run: |
           set -euo pipefail
@@ -22,38 +22,38 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
           -----BEGIN CERTIFICATE-----
-          MIIEKTCCApGgAwIBAgIUYfkJsp6Ft1P7vhGSVx+uKO/V0OswDQYJKoZIhvcNAQEL
-          BQAwJDEiMCAGA1UEAwwZVG93ZXIgcHJvY2Vzc2VkIHN0b25lIGFydDAeFw0yNjEy
-          MTAwOTIwMjlaFw0yNjEyMTEwOTIwMjlaMCQxIjAgBgNVBAMMGVRvd2VyIHByb2Nl
-          c3NlZCBzdG9uZSBhcnQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDF
-          sR3GYOujFwjkSNV2SWKyXgV0CK6b7dFx4roBRqIk4SDpVjfbFgJSUUrmbHI6zim/
-          K2oe9swJMPakr1xMfnt/YAMaKwRhcmY5ZUXSF620xF1dGyVpelHXtd8TvU5ejbAV
-          jzB13pCy/fWBcSfDT1SUzk4HRybo6IkG/hdUb+jFCg3GddOdGXN22sTkR0uLIYMD
-          huI/X6jPwOQtxgCAH26Jb1uWWkns6Et7vY+dEzQWQn85KzchhqrdmoqTtq/dYahT
-          6rUNsxTgzgkJBcT3G4jyMGgAKf4fyfgnV6Nd1lccrlxRuU1Z2JIrV7YC+1133VH4
-          B0xKT+QHqcBqpSZXc7/H4Q1JvySBG3v1SmLxCa5U318evfAO/Pr2LaAI75fnFk5N
-          zd6rXFtTm29QtLYiQlWLFUP2tj/stFNHvuINBD5DX4bm32kvycTvXKWInF1HhaFb
-          +k2+wfGa6FfmBfPNugPO0INL5jp0HAeP0wN0dbZBIn/Lxv83u2XaUK9RPt8ns5MC
-          AwEAAaNTMFEwHQYDVR0OBBYEFCCmudsKIjE3NH0d2ELJBln3HG+RMB8GA1UdIwQY
-          MBaAFCCmudsKIjE3NH0d2ELJBln3HG+RMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZI
-          hvcNAQELBQADggGBAHuWBog7Xpfg0hiDX0rJpt7tDeJVRyAxQHWdbkIjq8an3meo
-          Wj0Rk3/N0ViOfLW1JfWhSyrPupJT20YQn2pQdrluluyliwRsQr7Xgg+g7WIQuiaJ
-          JDd4HSfTFScNm4tsyx/3VAzWP1Vy2NXKGtDWoA5RGAt6Vz6nMUNEuLpCrUjqWSPP
-          6G7hQvkkhwlwStoMtOcayk0B3+J33CSIdIKKAAMcgvbdoUSwZRITiPBAvNbKYSWN
-          Os/ew/jlzR+AD29dQzKl9nlw7cEoqRak22l6yseyJANj2z9+vI+K39QrIPdx1L8O
-          xWNAt5rUAf0QWaj1Uarlf7+3qcqu0pBJwIHD9MM5STsDga0YNIK++vY9upPf+BfM
-          62P89U6LlEBqX3t7HTD6wUN/MUWcgq4A+2OLcBLK8oA4uNG3rB5Dg9Osr8KJIsYD
-          kHnYf9MisnlGiWEBfk4uMT+6dAXWG9bASMvIYv8J/aKlbljusGtB1sxiOyHsUPov
-          69Z01wOfafg5x/wMcQ==
+          MIIEKTCCApGgAwIBAgIUE9YEeZQEsjKtfelmEsqD2aPz0lYwDQYJKoZIhvcNAQEL
+          BQAwJDEiMCAGA1UEAwwZVG93ZXIgYXBwcm92ZWQgcmV3YXJkIGFydDAeFw0yNjEy
+          MTAwOTUwMDdaFw0yNjEyMTEwOTUwMDdaMCQxIjAgBgNVBAMMGVRvd2VyIGFwcHJv
+          dmVkIHJld2FyZCBhcnQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQC9
+          5bnmvwkwN926T3URm939waJ2FumlgP0NAg7AIXj704CTf4REN+44EnGO4DYonL0A
+          Zjxif5CX40CKRqYsWxk0M/8YhGi4Yw165A231kSVtWsb6Mbwp6eyVQq6EUNpYTce
+          12Mta/RgZSPbDAZIcSGNfhBVkKZEidQFKDMC+9+O25cCDW9bSmSVPNYES7nhiOW9
+          zuPU9oluKAFScaJYAczvEcpbJYvfqVXXpl99gZsT08RLuihYyguF3miA9rMRb9R7
+          +DuMvd9C3mTv8/GKE7afTACRF/ck1riC2yY6W4PdkdWGusmJ6XCKnNgURNvDCVxU
+          A2XDL6bLckaxK+//vwh5BZAFpUc2Ef67x2xCCcXSftKhimYuXaACo1DPelhp+cEx
+          EhsZUJKb1Rir4GkNtxBcArSNLOFNLL7pjat6EKEsRVU62Ot8KYfePp0VsIr0GBI2
+          n5pKhF9jx/abOwE13+ByhqP7zTEYUzoEAOV8UM3INz+pndZsA7SbVIDvcyv8dmcC
+          AwEAAaNTMFEwHQYDVR0OBBYEFCk9wMxJrhcQThneJLNcGYP6a7FfMB8GA1UdIwQY
+          MBaAFCk9wMxJrhcQThneJLNcGYP6a7FfMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZI
+          hvcNAQELBQADggGBACuAe7eOewzR2H4MLuVav1qxERxegiQIdXCu7rG2NUnTH/HR
+          z3zoe9ZfEjmpBoJoZ4nZ0EdMYyg2H2wSSYNZYkaPWLD8jmk0cjOCYYeHRZydVnRm
+          xffDLW4gL9bvzKYEMS6Jjs8TyJEXRWw49eLuk761HelRbfkyhyXi+AJYh/KjFbD3
+          6W75gwOVZUptG6oclCCGEE1QpBRr8cqaZDzJ02V/5p+iKZ9J8dg7UOfsN11qZ9Yc
+          FAjsF4XctwfM0KARqfaIg1/nrPdNruGcuJL/sN7YWZrqpbSdC2vC1uqzf+WgrrXX
+          t6/3ZFjOxO6gKPsW9xeindexirpB7f+zUCYapf4WUBjw2bUNS3gnDnczw2xUHPTg
+          QytqWHGB6yQaxrMRM9d2ed5MmbNuWy3C5lIxA5naz+Y5guXC7PPL9GzpfWKyljS+
+          0EJqXzsNpTFIWz3Do16fLOk2dx4fHoS4gtKILP5F9/IpZrPQNR+FqWw7vr4xuazE
+          e5Gk4ex+6uVyW6IL7A==
           -----END CERTIFICATE-----
           TOWER_RECIPIENT
           python3 - "$work/selected.tar" <<'PY'
           import hashlib, io, json, os, stat, sys, tarfile
           from pathlib import Path
-          root = Path("/home/deck/Downloads/The Tower Assets/Shared/Resources")
+          root = Path("/home/deck/Downloads/The Tower Assets/Shared/Items")
           if root.is_symlink() or not root.is_dir():
               raise SystemExit("The designated art folder is unavailable.")
-          names = {"processedstone.png", "processed stone.png", "stoneblocks.png", "cutstone.png", "dressedstone.png"}
+          names = {"coin.png", "gem.png", "key.png"}
           pairs = []
           def stop(_):
               raise SystemExit("Unable to check the designated art folder.")
