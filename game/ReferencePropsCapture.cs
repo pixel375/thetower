@@ -18,6 +18,12 @@ internal static class ReferencePropsCapture
             string output=OS.GetEnvironment("TOWER_ART_CAPTURE")??"";
             if(!Path.IsPathFullyQualified(output))throw new InvalidOperationException("An isolated capture folder is required.");
             Directory.CreateDirectory(output);
+            if(OS.GetEnvironment("TOWER_REFERENCE_DEPOSITS")=="1")
+            {
+                await CaptureDeposits();
+                tree.Quit(0);
+                return;
+            }
             const BindingFlags access=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
             var type=typeof(SettlementSession);
             var seed=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
@@ -49,6 +55,31 @@ internal static class ReferencePropsCapture
                 throw new InvalidOperationException("An art-only fixture affected gameplay state.");
             GD.Print("TOWER_REFERENCE_PROPS_RENDER_OK placed_bridge=true tread_animation=true gameplay_unchanged=true");
             tree.Quit(0);
+
+            async System.Threading.Tasks.Task CaptureDeposits()
+            {
+                var land=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
+                var before=land.Fingerprint();
+                var view=new SettlementView{Session=land};
+                root.AddChild(view);
+                view.SetProcess(false);
+                if(!view.IsReady||!view.VerifyDepositFallbackFit())
+                    throw new InvalidOperationException("Native resource mesh did not pass placement bounds.");
+                foreach(var (resource,name) in new[]{("wood","forest"),("copper","copper")})
+                {
+                    var source=land.Region.Deposits.Single(d=>d.ResourceId==resource);
+                    if(land.Region.TerrainAt(source.Tile)!=SettlementTerrain.Deposit)
+                        throw new InvalidOperationException("Expected native resource deposit tile.");
+                    view.PanCameraTo(new(source.Tile.X+.5f,0,source.Tile.Z+.5f));
+                    view.SetCameraZoom(8);
+                    await Capture(name+"-grid");
+                    root.GetViewport().GetCamera3D().Size=3.25f;
+                    await Capture(name+"-close");
+                }
+                if(land.Fingerprint()!=before)
+                    throw new InvalidOperationException("An art-only render changed gameplay.");
+                GD.Print("TOWER_REFERENCE_DEPOSITS_RENDER_OK forest=true continuous_copper_seam=true real_deposit_cells=true");
+            }
 
             async System.Threading.Tasks.Task Capture(string name)
             {

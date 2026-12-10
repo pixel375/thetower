@@ -64,19 +64,107 @@ public partial class SettlementView
         void Strata(float x,float z,float w,float d,float h,float yaw,int seed,string flank,string seam,string cap)
             =>Ring(x,z,w,d,yaw,seed,7,new[]{(.003f,.69f,flank),(.19f*h,1f,flank),(.46f*h,.93f,seam),
                 (.66f*h,.86f,flank),(.84f*h,.66f,cap),(h,.37f,cap)});
-        void Cedar(float x,float z,float w,float h,int seed)
+        // The approved forest has exactly three firs of staggered height,
+        // not repeated stacked cones. Boughs flare into blunt, upturned
+        // scallops and roots visibly spring out of the trunks.
+        void ReferenceFir(float x,float z,float spread,float height,int seed)
         {
-            Ring(x,z,.036f,.036f,.2f,seed,6,new[]{(.006f,1f,"#695440"),(.58f*h,.69f,"#80684e")});
-            Ring(x,z,w,w,.16f*seed,seed,7,new[]{(.22f*h,.62f,"#293e37"),(.30f*h,1f,"#3d5647"),
-                (.66f*h,.17f,"#5d7354")});
-            Ring(x,z,w*.81f,w*.81f,.16f*seed+.19f,seed+3,7,new[]{(.43f*h,.54f,"#354c41"),
-                (.50f*h,1f,"#49634e"),(.80f*h,.30f,"#617652"),(h,.065f,"#758460")});
+            var bark=new Color("#6f4b36");
+            Ring(x,z,.045f,.043f,seed*.15f,seed,9,new[]{(.003f,1.28f,"#5b402e"),
+                (.125f*height,1.0f,"#6f4934"),(.53f*height,.62f,"#694533"),(.83f*height,.42f,"#654631")});
+            for(int i=0;i<5;i++)
+            {
+                float a=i*Mathf.Tau/5f+seed*.24f;
+                Vector3 dir=new(Mathf.Cos(a),0,Mathf.Sin(a)),perp=new(-dir.Z,0,dir.X);
+                var c=new Vector3(x,.002f,z);var toe=c+dir*.091f;
+                var crown=c+dir*.026f+Vector3.Up*.084f;
+                Triangle(toe,c+perp*.021f,crown,bark);
+                Triangle(toe,crown,c-perp*.021f,bark.Darkened(.15f));
+            }
+            for(int layer=0;layer<6;layer++)
+            {
+                float f=layer/5f;
+                float y=height*(.34f+.548f*f);
+                float radius=spread*(1f-.81f*f);
+                int lobes=layer<3?7:6;
+                for(int l=0;l<lobes;l++)
+                {
+                    float a=(l+layer*.43f)*Mathf.Tau/lobes+seed*.53f;
+                    float mottling=.5f+.5f*Mathf.Sin(l*1.7f+layer*1.8f+seed);
+                    float r=radius*(.90f+.13f*mottling);
+                    Vector3 dir=new(Mathf.Cos(a),0,Mathf.Sin(a)),perp=new(-dir.Z,0,dir.X);
+                    var c=new Vector3(x,y,z);
+                    var apex=c+Vector3.Up*height*(layer==5?.114f:.221f);
+                    var nearL=c+dir*(r*.54f)+perp*(r*.31f)+Vector3.Up*(height*.059f);
+                    var nearR=c+dir*(r*.54f)-perp*(r*.31f)+Vector3.Up*(height*.059f);
+                    var endL=c+dir*(r*.90f)+perp*(r*.162f)-Vector3.Up*(height*.017f);
+                    var endR=c+dir*(r*.90f)-perp*(r*.162f)-Vector3.Up*(height*.020f);
+                    var keel=c+dir*(r*.63f)+Vector3.Up*(height*.080f);
+                    var tip=c+dir*(r*1.065f);
+                    var medium=new Color("#4a592e").Lerp(new Color("#5d6b34"),mottling*.48f);
+                    var tipTone=medium.Lerp(new Color("#798747"),.43f+.23f*f);
+                    var bottom=new Color("#2b3926").Lerp(medium,.27f);
+                    Triangle(apex,nearR,keel,medium);Triangle(apex,keel,nearL,medium.Darkened(.06f));
+                    Triangle(nearR,endR,keel,medium);Triangle(endR,tip,keel,tipTone);
+                    Triangle(tip,endL,keel,tipTone.Darkened(.075f));Triangle(endL,nearL,keel,medium);
+                    Triangle(nearR,apex,c,bottom);Triangle(nearL,c,apex,bottom);
+                    Triangle(tip,endR,c,bottom);Triangle(endL,tip,c,bottom);
+                    Triangle(endR,nearR,c,bottom);Triangle(nearL,endL,c,bottom);
+                }
+            }
+        }
+        // A thick native slab profile, skewed with the strata rise. The two
+        // slate banks flank one coherent copper seam with a small patina rim.
+        void CopperLayer(float widthCenter,float length,float width,float baseY,float thickness,int bank)
+        {
+            var corners=new Vector2[]{new(-.92f,-.72f),new(-.47f,-1f),new(.48f,-.91f),
+                new(.95f,-.55f),new(1f,.36f),new(.56f,.99f),new(-.43f,.91f),new(-1f,.43f)};
+            var rings=new Vector3[4,corners.Length];
+            for(int k=0;k<4;k++)for(int i=0;i<corners.Length;i++)
+            {
+                var p=corners[i];
+                float mul=k is 0 or 3?.86f:1f;
+                float u=p.X*length*mul, v=widthCenter+p.Y*width*mul;
+                float x=u*.81f-v*.58f,z=u*.58f+v*.81f;
+                float lift=Mathf.Max(.004f,baseY+(u+length)*.38f);
+                float rough=(Mathf.Sin(i*2.49f+bank)*.024f+Mathf.Cos(i*1.3f)*.009f);
+                float y=k switch{0=>lift,1=>lift+thickness*.23f,2=>lift+thickness*.83f,_=>lift+thickness};
+                rings[k,i]=new(x,Mathf.Max(.003f,y+(k==0?0:rough)),z);
+            }
+            var shale=new Color("#655e66");
+            var bright=new Color("#918690");
+            var bronze=new Color("#a95e3b");
+            var copperTop=new Color("#bc7953");
+            var oxidation=new Color("#607a71");
+            bool seam=bank==0;
+            for(int j=0;j<3;j++)for(int i=0;i<corners.Length;i++)
+            {
+                var range=(i+1)%corners.Length;
+                var c=seam?bronze:shale;
+                c=c.Lerp(seam?copperTop:bright,j==2?.52f:.16f);
+                if(seam && j==2 && i is 1 or 3 or 6)c=c.Lerp(oxidation,.60f);
+                c=c.Darkened(.10f*(.5f+.5f*Mathf.Sin(i*1.33f+bank)));
+                Triangle(rings[j,i],rings[j,range],rings[j+1,range],c);
+                Triangle(rings[j,i],rings[j+1,range],rings[j+1,i],c.Lightened(.055f));
+            }
+            Vector3 middle=new(-widthCenter*.58f,Mathf.Max(.004f,baseY+length*.38f)+thickness,widthCenter*.81f);
+            for(int i=0;i<corners.Length;i++)
+            {
+                var c=seam?copperTop:bright;
+                c=c.Lerp(seam?bronze:shale,.14f+.16f*Mathf.Sin(i*1.7f+bank));
+                if(seam && i is 3 or 7)c=c.Lerp(oxidation,.34f);
+                Triangle(middle,rings[3,i],rings[3,(i+1)%corners.Length],c);
+            }
         }
         switch(id)
         {
             case "wood":
-                Ring(0,0,.39f,.35f,.1f,17,9,new[]{(.002f,.94f,"#585344"),(.02f,1f,"#6b674e"),(.038f,.80f,"#756c50")});
-                Cedar(-.20f,.12f,.174f,.69f,3);Cedar(.149f,.025f,.187f,.94f,7);Cedar(-.047f,-.189f,.155f,.78f,5);
+                Ring(0,0,.375f,.331f,.11f,17,12,new[]{(.002f,.94f,"#69503b"),(.016f,1f,"#805941"),(.027f,.88f,"#977051")});
+                ReferenceFir(-.153f,.010f,.206f,.80f,3);
+                ReferenceFir(.113f,-.095f,.235f,1.105f,7);
+                ReferenceFir(.055f,.162f,.170f,.59f,5);
+                Boulder(-.252f,.225f,.044f,.035f,.031f,.26f,5,"#846755","#9a7e67","#a68b76");
+                Boulder(.273f,.111f,.038f,.024f,.028f,-.36f,7,"#826450","#96735c","#ae9274");
                 break;
             case "stone":
                 Boulder(-.10f,-.06f,.256f,.213f,.45f,-.33f,5,"#636962","#828984","#a1a89a");
@@ -84,9 +172,12 @@ public partial class SettlementView
                 Boulder(-.043f,.238f,.154f,.126f,.18f,.42f,7,"#626760","#818980","#9aa093");
                 break;
             case "copper":
-                Strata(-.087f,.071f,.27f,.147f,.32f,-.53f,9,"#665747","#ad6f4d","#8e7b66");
-                Strata(.165f,-.119f,.178f,.135f,.22f,-.52f,3,"#73604e","#b47a53","#a08a6b");
-                Boulder(-.06f,.278f,.09f,.074f,.104f,.3f,5,"#725a49","#a06144","#b57e54");
+                Ring(0,0,.406f,.317f,.30f,18,12,new[]{(.002f,.91f,"#615043"),(.018f,1f,"#7c604e"),(.027f,.95f,"#8c6c55")});
+                CopperLayer(-.142f,.315f,.139f,.046f,.274f,-1);
+                CopperLayer(.005f,.330f,.082f,.024f,.231f,0);
+                CopperLayer(.147f,.300f,.100f,.004f,.137f,1);
+                Boulder(-.212f,.220f,.065f,.051f,.055f,.54f,1,"#635761","#7d7379","#948981");
+                Boulder(.253f,-.184f,.073f,.049f,.062f,.1f,9,"#5e555c","#756a75","#8d8287");
                 break;
             case "iron":
                 Strata(-.143f,-.025f,.185f,.17f,.47f,-.03f,7,"#555950","#8c5849","#747970");
