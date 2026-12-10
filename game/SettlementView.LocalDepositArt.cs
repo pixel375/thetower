@@ -25,19 +25,10 @@ public partial class SettlementView
 
     private static (ArrayMesh, StandardMaterial3D)? ReadLocalDeposit(string stem)
     {
-        const string name="The Tower Terrain Art Pack.zip";
-        var folder=OS.GetSystemDir(OS.SystemDir.Downloads);
-        var home=OS.GetEnvironment("HOME");
-        var path=Path.IsPathFullyQualified(folder)?Path.Combine(folder,name):"";
-        if(!File.Exists(path) && Path.IsPathFullyQualified(home))
-            path=Path.Combine(home,"Downloads",name);
-        if(!Path.IsPathFullyQualified(path))return null;
         try
         {
-            var input=new FileInfo(path);
-            if(!input.Exists || input.Length is <64 or >8388608 ||
-                (input.Attributes & FileAttributes.ReparsePoint)!=0)return null;
-            using var stream=new FileStream(path,FileMode.Open,System.IO.FileAccess.Read,FileShare.Read);
+            using var stream=OpenDepositPack(stem);
+            if(stream==null)return null;
             using var zip=new ZipArchive(stream,ZipArchiveMode.Read);
             var shape=ReadEntry(zip,stem+".tower-relief",500000);
             var png=ReadEntry(zip,stem+"-source-cutout.png",2500000);
@@ -88,6 +79,27 @@ public partial class SettlementView
         catch(InvalidDataException){return null;}
         catch(IOException){return null;}
         catch(UnauthorizedAccessException){return null;}
+    }
+
+    private static Stream? OpenDepositPack(string stem)
+    {
+        var bundled=$"res://art/packs/{stem}.towerpack";
+        if(Godot.FileAccess.FileExists(bundled))
+        {
+            var bytes=Godot.FileAccess.GetFileAsBytes(bundled);
+            if(bytes.Length is >=64 and <=3500000)return new MemoryStream(bytes,false);
+        }
+        const string name="The Tower Terrain Art Pack.zip";
+        var folder=OS.GetSystemDir(OS.SystemDir.Downloads);
+        var home=OS.GetEnvironment("HOME");
+        var path=Path.IsPathFullyQualified(folder)?Path.Combine(folder,name):"";
+        if(!File.Exists(path) && Path.IsPathFullyQualified(home))
+            path=Path.Combine(home,"Downloads",name);
+        if(!Path.IsPathFullyQualified(path))return null;
+        var input=new FileInfo(path);
+        if(!input.Exists || input.Length is <64 or >8388608 ||
+            (input.Attributes & FileAttributes.ReparsePoint)!=0)return null;
+        return new FileStream(path,FileMode.Open,System.IO.FileAccess.Read,FileShare.Read);
     }
 
     private static byte[]? ReadEntry(ZipArchive zip,string name,int maxLength)

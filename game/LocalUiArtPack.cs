@@ -29,7 +29,7 @@ internal static class LocalUiArtPack
                 bytes = File.ReadAllBytes(path);
             }
             else
-                bytes = ReadDownloadsIcon(group, id);
+                bytes = ReadBundledIcon(group, id) ?? ReadDownloadsIcon(group, id);
             if (bytes == null) return null;
             // Fixed-size PNG header checked before the decoder can allocate an image.
             if (bytes.Length is < 32 or > 131072 || bytes[0] != 137 || bytes[1] != 80 ||
@@ -45,6 +45,16 @@ internal static class LocalUiArtPack
         catch (System.UnauthorizedAccessException) { return null; }
     }
 
+    private static byte[]? ReadBundledIcon(string group, string id)
+    {
+        const string path = "res://art/packs/ui-v1.towerpack";
+        if (!Godot.FileAccess.FileExists(path)) return null;
+        var pack = Godot.FileAccess.GetFileAsBytes(path);
+        if (pack.Length is < 32 or > 524288) return null;
+        using var input = new MemoryStream(pack, false);
+        return ReadIcon(input, group, id);
+    }
+
     private static byte[]? ReadDownloadsIcon(string group, string id)
     {
         const string name = "The Tower UI Art Pack.zip";
@@ -58,6 +68,11 @@ internal static class LocalUiArtPack
         if (!file.Exists || file.Length is < 32 or > 524288 ||
             (file.Attributes & FileAttributes.ReparsePoint) != 0) return null;
         using var input = new FileStream(file.FullName, FileMode.Open, System.IO.FileAccess.Read, FileShare.Read);
+        return ReadIcon(input, group, id);
+    }
+
+    private static byte[]? ReadIcon(Stream input, string group, string id)
+    {
         using var zip = new ZipArchive(input, ZipArchiveMode.Read);
         var entry = zip.GetEntry(group + "/" + id + ".png");
         if (entry == null || entry.Length is < 32 or > 131072) return null;
