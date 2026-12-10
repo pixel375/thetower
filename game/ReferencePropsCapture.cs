@@ -23,7 +23,7 @@ internal static class ReferencePropsCapture
             var seed=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
             var raw=(SettlementSaveState)type.GetMethod("CaptureSaveState",access)!.Invoke(seed,null)!;
             raw.Quantities["wood"]=24;raw.Quantities["stone"]=24;
-            var owned=raw with{Territory=raw.Territory! with{OwnedPlots=new[]{
+            var owned=raw with{Experience=70,HeadquartersLevel=3,HighestStarterVictory=2,Territory=raw.Territory! with{OwnedPlots=new[]{
                 new SettlementTile(0,0),new SettlementTile(0,-1),new SettlementTile(0,-2)}}};
             var session=(SettlementSession)type.GetMethod("RestoreSaveState",access)!.Invoke(null,new object[]{owned})!;
             var anchor=Enumerable.Range(3,9).SelectMany(x=>Enumerable.Range(-23,11)
