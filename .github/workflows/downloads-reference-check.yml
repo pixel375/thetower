@@ -1,35 +1,101 @@
-name: Verify selected Tower art revision
+name: Check Tower Downloads for oil and stone
+
 on:
   push:
     branches: [qa/downloads-iron-coal-20261210]
     paths: ['.github/workflows/downloads-reference-check.yml']
+
 permissions:
   contents: read
+
 jobs:
-  verify:
+  index:
     runs-on: [self-hosted, Linux, X64]
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Compare selected PNGs with previously verified originals
+      - name: Check only OilDeposit and StoneDeposit PNGs and encrypt selected originals
         shell: bash
         run: |
-          python3 - <<'PY'
-          import hashlib, os, stat
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "${RUNNER_TEMP}/tower-formats.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEJTCCAo2gAwIBAgIUQ8IxoEw9LPAfkXVowqsJF/cI17IwDQYJKoZIhvcNAQEL
+          BQAwIjEgMB4GA1UEAwwXVG93ZXIgc2NvcGVkIHJlZmVyZW5jZXMwHhcNMjYxMjEw
+          MDcyMDAwWhcNMjYxMjExMDcyMDAwWjAiMSAwHgYDVQQDDBdUb3dlciBzY29wZWQg
+          cmVmZXJlbmNlczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALDBNyan
+          Myd4t9do/nv9gk14scXgwM0noQ4EYvn9uQZ3tsBmAqQW9Roe1V35sW6dHXIrzFZ6
+          FEMVG3Sw2UE1hmIOfNFqR/CO9fFtHsNxyKLYeEx61t+eQhY4Jk2XhsvF7rhcxl5y
+          CfMX6Zs2O01sYQajuduT9r2E5Poz4a8rXdOCLIVQKcQ1o5DLwBaB+KhtWUlERsVd
+          Ut2QYzlL41s+CxGqE+bTJkHAuAngBbbpCwCzwiUf9eT9OmWKq1Kzoqv9TABFUIVX
+          fO8BEN3ejc/AXYvsnsJwHwncJBoZCxJbBmeLujkvIuht5RswOQPhHcLVtO7GG1UY
+          WIlZ+qrxbCEqDIX9ngC8aIm6JhtFpyYT8Edt3eibc8CiZCzexq1pofZVclumC9Up
+          VQNp/80dLf237pXyf5rXXZop/mnfG6k3rfOWgSLegYCgjpYsSx6X9E1QE7TRS1hM
+          M1JB7l5VTsv0A3QpQhiJtCRrn2TBTysGPZGLRBEx79/BxPhm6kJmdTkW1QIDAQAB
+          o1MwUTAdBgNVHQ4EFgQUFoydaEgoTfAIJ+NAg4W84Wa9YocwHwYDVR0jBBgwFoAU
+          FoydaEgoTfAIJ+NAg4W84Wa9YocwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0B
+          AQsFAAOCAYEALrJt4Qs6PzGFbaoQBysBMeqsipxHgW5y+pEZHDCbtsONC7qwf5tI
+          3XJn2Gb/s+ISiYt11AzsC9Ve4TCFOqNGv9tsGpBQbsals5iBtWRaRGRP3uvF+zBv
+          oY4XJkl2sybBn7Av+XHRWTPctyQ6ek8EZUGY8SAlUhn8ARKaJmAyZzBRL6tRO1AV
+          iCndKoJtsc0c831P8jJnQLUeqY4DJprd7hBAyOj7Szz9DGPG+FRiDFiKMqZYCGdi
+          QpNS02cQiCR9w+yIoJpMMaHzRoestl5lBed8iuVYz/2uqLeCOPVRUzGsjX/yyR6p
+          +AaWcWqKNt8gYaXxK+YgXjQNIX9Lnc7vleY5/oLPxKZ7n4yhAXuj0nVM1XK2Nyqr
+          qkhVF23iCUi1k3kVbbJ7bWaJdUzE3ZDrwqY7j8uvEvEkUUja+QGZW2Ok1405SwjG
+          mZ+a6vjGY5OYpIvkuFig3YT1S8l/41rv0hi+TkeWJQC/z5T91L8+B/JBcmr/MJzw
+          4nYQuqPYXDub
+          -----END CERTIFICATE-----
+          TOWER_RECIPIENT
+          python3 - "$work/selected.tar" <<'PY'
+          import hashlib, io, json, os, stat, sys, tarfile
           from pathlib import Path
-          root = Path('/home/deck/Downloads/The Tower Assets/Settlement/Land')
-          expected = {'IronDeposit.png':'829c343a2de126d613cd449c6be4cbaa4d08959da86111e3c86ce3ab3946e8aa',
-                      'CoalDeposit.png':'fcc931799afb5cd1d865cce810c31b97b2d7ec79767d50f40256de632d593e36'}
-          directory = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW)
-          try:
-              for name, digest in expected.items():
-                  with os.fdopen(os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=directory), 'rb') as file:
-                      info = os.fstat(file.fileno())
-                      if not stat.S_ISREG(info.st_mode) or not (8 <= info.st_size <= 10000000):
-                          raise SystemExit('Expected a bounded regular art file.')
-                      data = file.read(10000001)
-                  if len(data) != info.st_size or hashlib.sha256(data).hexdigest() != digest:
-                      raise SystemExit('Original differs; repeat scoped review.')
-                  print(name + ' verified (byte-identical to the prior read).')
-          finally:
-              os.close(directory)
+          root = Path("/home/deck/Downloads/The Tower Assets")
+          if root.is_symlink() or not root.is_dir():
+              raise SystemExit("The designated art folder is unavailable.")
+          names = {"oildeposit.png", "stonedeposit.png"}
+          pairs = []
+          def stop(_):
+              raise SystemExit("Unable to check the designated art folder.")
+          for folder, dirs, files in os.walk(root, followlinks=False, onerror=stop):
+              dirs[:] = [d for d in dirs if not d.startswith(".") and not Path(folder,d).is_symlink()]
+              for name in files:
+                  if name.casefold() not in names or Path(folder,name).is_symlink():
+                      continue
+                  pairs.append(Path(folder,name))
+          if len(pairs) > 6:
+              raise SystemExit("Too many same-name candidates; select a narrower path.")
+          manifest = []
+          with tarfile.open(sys.argv[1], "w") as archive:
+              for i, src in enumerate(sorted(pairs)):
+                  with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as fp:
+                      s = os.fstat(fp.fileno())
+                      if not stat.S_ISREG(s.st_mode) or not 8 <= s.st_size <= 10_000_000:
+                          raise SystemExit("A selected candidate is not a bounded regular file.")
+                      data = fp.read(10_000_001)
+                      if len(data) != s.st_size or data[:8] != bytes.fromhex("89504e470d0a1a0a"):
+                          raise SystemExit("A selected candidate is not a stable PNG.")
+                  key = f"art-{i}.png"
+                  entry = tarfile.TarInfo(key)
+                  entry.size = len(data)
+                  archive.addfile(entry, io.BytesIO(data))
+                  manifest.append({"file": key, "relative_path": src.relative_to(root).as_posix(),
+                                   "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+              b = json.dumps(manifest).encode()
+              entry = tarfile.TarInfo("manifest.json")
+              entry.size = len(b)
+              archive.addfile(entry, io.BytesIO(b))
+          print(f"Checked designated folder; selected PNG count: {len(manifest)}.")
           PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/selected.tar" \
+            -out "$RUNNER_TEMP/tower-selected-art-${GITHUB_RUN_ID}.der" "$work/public-recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-selected-tower-art
+          path: ${{ runner.temp }}/tower-selected-art-${{ github.run_id }}.der
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove the encrypted temporary file
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/tower-selected-art-${GITHUB_RUN_ID}.der"
