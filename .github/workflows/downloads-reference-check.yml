@@ -1,0 +1,101 @@
+name: Check Tower Downloads for bridge and conveyor
+
+on:
+  push:
+    branches: [qa/downloads-bridge-conveyor-20261210]
+    paths: ['.github/workflows/downloads-reference-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    steps:
+      - name: Check only Bridge and ConveyorBelt PNGs and encrypt selected originals
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "${RUNNER_TEMP}/tower-formats.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUN8VUGos5X1FkufUkzTIq1Ozih5swDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhVG93ZXIgc2NvcGVkIHR3by1maWxlIGFydCBoYW5kb2Zm
+          MB4XDTI2MTIxMDA1NTYxOVoXDTI2MTIxMTA1NTYxOVowLDEqMCgGA1UEAwwhVG93
+          ZXIgc2NvcGVkIHR3by1maWxlIGFydCBoYW5kb2ZmMIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEAnZi1AuRvwEBfE2yCu6OPA6lajBbp3zOahZ0ZS6xti5hz
+          d4VQN9oHacofA5A3KEAq91H8vgqhp+SC937+pYFWA/TMjxWWlFOwhzjCmqT9P3gK
+          zw4YrJKfpk3g+rj/705Of4L2xLRtgsJjfFnrZvs1sYv/2MWyLLA7MngdJX9wqoT1
+          +54Kgy0wfpUALJxkCe4/2BQTWVzR1Og62MhsZFkFRg6MezRl9Jk1HMpmTcr+Yyol
+          V3RAeJ2R94Pk0iU8SENW59pHUs4h/A/ImleRvftTww61+dZztf707/G+QYE4u6tq
+          qvgPZEunfY0iSBWU7NdlKn/MmWeeWhx2nHBE/eLtn9myBH27Z3bJTOpA9xhsaNM1
+          Pi0V7+EOPQIlOaJ3VbRKD0Ki3Dh1iwdpLSrjs5j+8t/EbNDbcWuwXMoZDXq0U8vT
+          yyqGpoEDGs8nVfIh1TyOod2wFA9jWv/nyM/H+yGbqR8GjpRa4NiFVHqYBpBB+MRE
+          htP+05eUyXF+KcfCCT2FAgMBAAGjUzBRMB0GA1UdDgQWBBTxtlI4YBnyiWGSalq/
+          /a14eTm3xzAfBgNVHSMEGDAWgBTxtlI4YBnyiWGSalq//a14eTm3xzAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAwmTHlxXbdTOi62rCEijJmW6WS
+          wR6XzBLTiU4m+73UD1REUBgG+o+mC+tZA5lq/5C9vkemwiBQ1QV+aT1kgs0aBYFS
+          cod86Ze2ax8lNU5hIdlaxDEPlobSO7NsfqGFlEHmzJaQT3a/xMm5qpPuy2eeGEXP
+          Wgzhn2FB/7Y4O1iW8CGQcqEutw+Fq4zGXtnEdJTop2WhtbkpvVKJr4UYZ8s6fIaf
+          Osi97qGS+jfj0gYltgZ2mkk76R8dKHFkSctFeM3FR5NRsIs1ohhpyP5e9EZagfMV
+          kKA8kst1uquAwA2hbe2MJqKy+B0p7xkx1+Xn+c/Xo56vNiZySQb7+tYj5cIlA83y
+          5Kr499xeBEbxVRTOXC4WPWVBfvTrkOs09xRXYKE89wahotaDbLj4eLzqFvFlOzBb
+          z5uRGGihH3i23kfARhXNrd5AV3vdsxBsvY7lUO8r+qmgLUzbvKfl+r5nmyowvt7B
+          iy8smkSIVxqvMkeMOKrnp8avi2S3UbwpuXi8wyc=
+          -----END CERTIFICATE-----
+          TOWER_RECIPIENT
+          python3 - "$work/selected.tar" <<'PY'
+          import hashlib, io, json, os, stat, sys, tarfile
+          from pathlib import Path
+          root = Path("/home/deck/Downloads/The Tower Assets")
+          if root.is_symlink() or not root.is_dir():
+              raise SystemExit("The designated art folder is unavailable.")
+          names = {"bridge.png", "conveyorbelt.png"}
+          pairs = []
+          def stop(_):
+              raise SystemExit("Unable to check the designated art folder.")
+          for folder, dirs, files in os.walk(root, followlinks=False, onerror=stop):
+              dirs[:] = [d for d in dirs if not d.startswith(".") and not Path(folder,d).is_symlink()]
+              for name in files:
+                  if name.casefold() not in names or Path(folder,name).is_symlink():
+                      continue
+                  pairs.append(Path(folder,name))
+          if len(pairs) > 6:
+              raise SystemExit("Too many same-name candidates; select a narrower path.")
+          manifest = []
+          with tarfile.open(sys.argv[1], "w") as archive:
+              for i, src in enumerate(sorted(pairs)):
+                  with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as fp:
+                      s = os.fstat(fp.fileno())
+                      if not stat.S_ISREG(s.st_mode) or not 8 <= s.st_size <= 10_000_000:
+                          raise SystemExit("A selected candidate is not a bounded regular file.")
+                      data = fp.read(10_000_001)
+                      if len(data) != s.st_size or data[:8] != bytes.fromhex("89504e470d0a1a0a"):
+                          raise SystemExit("A selected candidate is not a stable PNG.")
+                  key = f"art-{i}.png"
+                  entry = tarfile.TarInfo(key)
+                  entry.size = len(data)
+                  archive.addfile(entry, io.BytesIO(data))
+                  manifest.append({"file": key, "relative_path": src.relative_to(root).as_posix(),
+                                   "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+              b = json.dumps(manifest).encode()
+              entry = tarfile.TarInfo("manifest.json")
+              entry.size = len(b)
+              archive.addfile(entry, io.BytesIO(b))
+          print(f"Checked designated folder; selected PNG count: {len(manifest)}.")
+          PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/selected.tar" \
+            -out "$RUNNER_TEMP/tower-selected-art-${GITHUB_RUN_ID}.der" "$work/public-recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-selected-tower-art
+          path: ${{ runner.temp }}/tower-selected-art-${{ github.run_id }}.der
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove the encrypted temporary file
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/tower-selected-art-${GITHUB_RUN_ID}.der"
