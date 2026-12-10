@@ -122,6 +122,13 @@ settlement.player_level,Player level {0}
 settlement.tracked,Tracked materials
 settlement.statistics_explanation,Lifetime output of currently existing facilities
 settlement.menu,Menu
+settlement.new_settlement,New Settlement
+settlement.new_settlement_hint,Start a fresh map in a separate save. Your current settlement is kept.
+settlement.switch_settlement,Switch Settlement
+settlement.open_settlement,Open Settlement
+settlement.slot_original,Original settlement
+settlement.slot_number,Settlement {0}
+settlement.slot_failed,Could not open the requested settlement. Your current save is still available.
 settlement.help,Help
 settlement.help_controls,CONTROLS: WASD or arrow keys pan the camera. Middle drag pans. Mouse wheel zooms. Left click selects. Reset camera returns to HQ. Arrow keys navigate focused menus.
 settlement.help_build,BUILDING: Open Build and choose a category and facility card. Inspect a suitable owned tile. Extractors need an adjacent matching deposit. Confirm construction to spend materials. Buildings can be moved freely. Demolition returns part of invested materials. Foundational production access is protected.

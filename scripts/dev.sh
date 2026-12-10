@@ -87,6 +87,13 @@ if [[ "$mode" == smoke ]]; then
   printf '%s\n' "$output"
   ((status == 0))
   grep -q 'TOWER_BOOTSTRAP_SMOKE_OK' <<< "$output"
+  if [[ "${TOWER_P0_MODE:-auto}" == off ]]; then
+    status=0
+    output="$(timeout 30s "$godot" --headless --path "$root/game" --quit-after 420 -- --settlement-menu-smoke 2>&1)" || status=$?
+    printf '%s\n' "$output"
+    ((status == 0))
+    grep -q 'TOWER_NEW_SETTLEMENT_MENU_OK' <<< "$output"
+  fi
 elif [[ "$mode" == export ]]; then
   mkdir -p "$root/dist/linux"
   "$godot" --headless --path "$root/game" --export-release "Linux x86_64" "$root/dist/linux/TheTower.x86_64"

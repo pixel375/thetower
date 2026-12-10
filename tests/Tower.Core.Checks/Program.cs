@@ -73,6 +73,34 @@ try
 finally { Directory.Delete(riverSaveDir,true); }
 Console.WriteLine("TOWER_RIVER_TERRAIN_CORE_OK");
 
+// Separate settlements must not rewrite or rename the legacy user's save.
+var slotsQaRoot=Path.Combine(Path.GetTempPath(),"tower-slots-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var slots=new SettlementSlots(slotsQaRoot);
+    Equal(0,slots.Active(),"initial save defaults to original");
+    Equal("civilization-v2.json",Path.GetFileName(slots.SavePath(0)),"legacy filename unchanged");
+    var originalSlots=new SettlementSaveStore(slots.SavePath(0));
+    var originalRun=new SettlementSession(expandedWorld:true);
+    originalSlots.Save(originalRun,DateTimeOffset.UnixEpoch,0);
+    var originalBytes=File.ReadAllBytes(slots.SavePath(0));
+    var newRun=new SettlementSession(expandedWorld:true,riverFrontier:true);
+    int slotA=slots.Create(newRun,DateTimeOffset.UnixEpoch);
+    int slotB=slots.Create(newRun,DateTimeOffset.UnixEpoch);
+    Equal(true,slotA!=slotB && slots.List().SequenceEqual(new[]{0,slotA,slotB}),"separate numbered saves");
+    Equal(true,File.ReadAllBytes(slots.SavePath(0)).SequenceEqual(originalBytes),"new saves leave original disk bytes untouched");
+    slots.Select(slotA);
+    Equal(slotA,new SettlementSlots(slotsQaRoot).Active(),"active slot durable");
+    Equal(true,new SettlementSaveStore(slots.SavePath(slotA)).Load()!.Session.Region.HasRiverFrontier,"fresh slot has real river map");
+    slots.Select(0);
+    Equal(false,originalSlots.Load()!.Session.Region.HasRiverFrontier,"original terrain restored unchanged");
+    Throws<FileNotFoundException>(()=>slots.Select(999),"missing slot cannot become active");
+    Throws<ArgumentOutOfRangeException>(()=>slots.SavePath(-1),"save path rejects invalid id");
+    Equal(0,slots.Active(),"refused switch leaves selection intact");
+}
+finally { if(Directory.Exists(slotsQaRoot))Directory.Delete(slotsQaRoot,true); }
+Console.WriteLine("TOWER_SETTLEMENT_SLOTS_CORE_OK");
+
 var rng = new DeterministicRandom(0);
 Equal(0xE220A8397B1DCDAFUL, rng.NextUInt64(), "RNG golden 1");
 Equal(0x6E789E6AA1B965F4UL, rng.NextUInt64(), "RNG golden 2");

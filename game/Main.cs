@@ -8,6 +8,9 @@ namespace Tower.Game;
 public partial class Main : Control
 {
     private System.Action? safeExit;
+    private static readonly string SettlementMenuQaRoot=System.IO.Path.Combine(
+        System.IO.Path.GetTempPath(),"tower-menu-"+System.Guid.NewGuid().ToString("N"));
+    private static int settlementMenuQaStep;
 
     // Successful smoke tests construct and detach many disposable scene
     // trees synchronously in _Ready. Do not start C# language shutdown in
@@ -63,6 +66,11 @@ public partial class Main : Control
         {
             GD.PushError("Invalid persistence QA arguments.");GetTree().Quit(1);return;
         }
+        bool settlementMenuQa=userArgs.Contains("--settlement-menu-smoke");
+        if(settlementMenuQa && (smoke || qaMode!=null || DisplayServer.GetName()!="headless"))
+        {GD.PushError("Invalid settlement menu smoke arguments.");GetTree().Quit(1);return;}
+        SettlementSession FreshSettlement()=>new(stagedIndustrialUnlocks:true,expandedWorld:true,riverFrontier:true);
+
         void QaTrace(string stage)
         {
             if(qaMode==null)return;
@@ -79,7 +87,11 @@ public partial class Main : Control
         // default seed for this rollout. The historical smoke fixture remains
         // unchanged; an existing save replaces this candidate before rendering.
         // The river layout is only the default for fresh ordinary worlds.
-        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke,riverFrontier:!smoke && qaMode==null);
+        var session = !smoke && qaMode==null?FreshSettlement():
+            new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke);
+        SettlementSlots? slots=!smoke && qaMode==null?new(settlementMenuQa?
+            SettlementMenuQaRoot:ProjectSettings.GlobalizePath("user://")):null;
+        int activeSlot=0;
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
@@ -91,7 +103,9 @@ public partial class Main : Control
         {
             try
             {
-                string savePath=ProjectSettings.GlobalizePath(qaMode==null?"user://civilization-v2.json":$"user://qa-persistence-{qaId}.json");
+                activeSlot=slots?.Active()??0;
+                string savePath=slots?.SavePath(activeSlot)??
+                    ProjectSettings.GlobalizePath($"user://qa-persistence-{qaId}.json");
                 if(qaMode is ("seed" or "crash-seed") && (System.IO.File.Exists(savePath)||System.IO.File.Exists(savePath+".bak")))
                     throw new System.InvalidOperationException("QA seed requires a fresh file.");
                 if(qaMode is "recover" or "uplands-recover")
@@ -121,7 +135,7 @@ public partial class Main : Control
             catch(System.Exception ex)
             {
                 GD.PushError("Civilization load/save refused: "+ex.Message);
-                if(qaMode!=null){GetTree().Quit(1);return;}
+                if(qaMode!=null || settlementMenuQa){GetTree().Quit(1);return;}
                 var error=new AcceptDialog {Title=Tr("settlement.save_error"),DialogText=Tr("settlement.load_failed")};
                 AddChild(error);
                 error.Confirmed+=()=>GetTree().Quit(1);
@@ -1492,6 +1506,110 @@ public partial class Main : Control
             if (menuPanel.Visible) center.Visible = false;
         };
         world.TileSelected += (_, _) => menuPanel.Visible = false;
+        if(slots is { } menuSlots)
+        {
+            string SlotTitle(int slot)=>slot==0?Tr("settlement.slot_original"):
+                string.Format(Tr("settlement.slot_number"),slot);
+            var slotRow=new HBoxContainer();
+            menuRows.AddChild(slotRow);
+            menuRows.MoveChild(slotRow,2);
+            var startSettlement=new Button{Text=Tr("settlement.new_settlement"),
+                TooltipText=Tr("settlement.new_settlement_hint")};
+            var switchSettlement=new Button{Text=Tr("settlement.switch_settlement"),TooltipText=SlotTitle(activeSlot)};
+            slotRow.AddChild(startSettlement);slotRow.AddChild(switchSettlement);
+            switchSettlement.Disabled=menuSlots.List().Count<2;
+            var chooseSettlement=new ConfirmationDialog{Title=Tr("settlement.switch_settlement"),
+                OkButtonText=Tr("settlement.open_settlement")};
+            var slotOptions=new OptionButton{CustomMinimumSize=new Vector2(290,0)};
+            chooseSettlement.AddChild(slotOptions);
+            AddChild(chooseSettlement);
+            var slotError=new AcceptDialog{Title=Tr("settlement.save_error"),
+                DialogText=Tr("settlement.slot_failed")};
+            AddChild(slotError);
+            bool changingSettlement=false;
+            void ChangeSettlement(int? requested)
+            {
+                if(changingSettlement || requested==activeSlot || !Persist())return;
+                changingSettlement=true;
+                try
+                {
+                    int chosen=requested??menuSlots.Create(FreshSettlement(),System.DateTimeOffset.UtcNow);
+                    menuSlots.Select(chosen);
+                    Callable.From(()=>
+                    {
+                        if(GetTree().ReloadCurrentScene()==Error.Ok)return;
+                        try{menuSlots.Select(activeSlot);}
+                        catch(System.Exception ex){GD.PushError("Settlement selector could not be restored: "+ex.Message);}
+                        changingSettlement=false;slotError.PopupCentered();
+                        if(settlementMenuQa)GetTree().Quit(1);
+                    }).CallDeferred();
+                }
+                catch(System.Exception ex)
+                {
+                    GD.PushError("Settlement change refused: "+ex.Message);
+                    changingSettlement=false;slotError.PopupCentered();
+                    if(settlementMenuQa)GetTree().Quit(1);
+                }
+            }
+            startSettlement.Pressed+=()=>ChangeSettlement(null);
+            switchSettlement.Pressed+=()=>
+            {
+                slotOptions.Clear();
+                foreach(int slot in menuSlots.List())
+                    if(slot!=activeSlot)slotOptions.AddItem(SlotTitle(slot),slot);
+                if(slotOptions.ItemCount==0)return;
+                slotOptions.Select(0);
+                chooseSettlement.PopupCentered();
+                slotOptions.GrabFocus();
+            };
+            chooseSettlement.Confirmed+=()=>
+            {
+                if(slotOptions.Selected>=0)ChangeSettlement(slotOptions.GetSelectedId());
+            };
+            if(settlementMenuQa)
+                Callable.From(()=>
+                {
+                    try
+                    {
+                        void Check(bool ok,string message)
+                        {
+                            if(!ok)throw new System.InvalidOperationException(message);
+                        }
+                        menuButton.EmitSignal(Button.SignalName.Pressed);
+                        Check(menuPanel.Visible && startSettlement.IsVisibleInTree(),"New Settlement is available from Menu.");
+                        if(settlementMenuQaStep==0)
+                        {
+                            Check(activeSlot==0 && menuSlots.List().Count==1,"Original settlement must load first.");
+                            Check(session.TryBuild("lumber",new(4,3))==BuildResult.Allowed,"Mark original with paid construction.");
+                            settlementMenuQaStep=1;
+                            startSettlement.EmitSignal(Button.SignalName.Pressed);
+                        }
+                        else if(settlementMenuQaStep==1)
+                        {
+                            Check(activeSlot==1 && session.BuildingAt(new(4,3))==null && session.Region.HasRiverFrontier,
+                                "Reload opens a distinct new river settlement.");
+                            Check(session.TryBuild("quarry",new(13,3))==BuildResult.Allowed,"Mark second save independently.");
+                            switchSettlement.EmitSignal(Button.SignalName.Pressed);
+                            Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0,"Switch offers the original settlement.");
+                            settlementMenuQaStep=2;
+                            chooseSettlement.EmitSignal(AcceptDialog.SignalName.Confirmed);
+                        }
+                        else
+                        {
+                            Check(activeSlot==0 && session.BuildingAt(new(4,3))?.TypeId=="lumber" &&
+                                session.BuildingAt(new(13,3))==null,"Original settlement and progress restored.");
+                            var alternate=new SettlementSaveStore(menuSlots.SavePath(1)).Load()!.Session;
+                            Check(alternate.BuildingAt(new(13,3))?.TypeId=="quarry" && menuSlots.List().Count==2,
+                                "Alternate progress survives the switch back.");
+                            System.IO.Directory.Delete(SettlementMenuQaRoot,true);
+                            GD.Print("TOWER_NEW_SETTLEMENT_MENU_OK");
+                            GetTree().AutoAcceptQuit=true;
+                            GetTree().Quit(0);
+                        }
+                    }
+                    catch(System.Exception ex){GD.PushError("Settlement menu smoke: "+ex.Message);GetTree().Quit(1);}
+                }).CallDeferred();
+        }
 
         var buildTogglePanel = Corner(LayoutPreset.BottomLeft, 16, -60, 180, -16);
         var buildToggle = new Button { Text = Tr("settlement.open_build") };
