@@ -252,21 +252,32 @@ public partial class SettlementView
         };
         AddChild(root);
 
-        Color stone=new("#6C7068"), timber=new("#82664E"), steel=new("#454F51"),
-            paddle=new("#638382"), brass=new("#BD8857");
-        // Narrow piers support the wheel above the flow, not a solid dam. All
-        // geometry (including the rotating paddle tips) is inside the reserved
-        // two-cell rectangle, independent of the bank/seam at this origin.
-        foreach(float z in new[]{-.68f,.68f})
+        var stone=new Color("#8f817e");
+        var cap=new Color("#aaa09b");
+        var steel=new Color("#424f65");
+        var paddle=new Color("#608987");
+        var brass=new Color("#af793a");
+        // Dress only the existing two-pier, open-channel station. The wheel,
+        // river lane, wake plane, and reserved gameplay footprint do not move.
+        foreach(float z in new[]{-.70f,.70f})
         {
-            Box(new(.02f,-.22f,z),new(1.48f,.64f,.28f),stone,root);
-            Box(new(.02f,.20f,z),new(1.62f,.20f,.34f),timber,root);
-            Box(new(-.01f,.45f,z*.92f),new(.29f,.40f,.26f),steel,root);
-            Box(new(-.01f,.65f,z*.92f),new(.36f,.13f,.30f),brass,root);
+            ReferenceChamfer(root,new(.02f,-.22f,z),new(1.48f,.64f,.28f),.040f,stone);
+            ReferenceChamfer(root,new(.02f,.20f,z),new(1.62f,.20f,.34f),.043f,cap);
+            ReferenceChamfer(root,new(-.01f,.45f,z*.92f),new(.29f,.40f,.26f),.031f,steel);
+            ReferenceChamfer(root,new(-.01f,.65f,z*.92f),new(.36f,.13f,.30f),.028f,brass);
         }
-        Box(new(.70f,.22f,0),new(.34f,.16f,1.57f),timber,root);
-        Box(new(.65f,.40f,-.61f),new(.33f,.30f,.37f),steel,root);
-        Box(new(.65f,.55f,-.61f),new(.34f,.06f,.37f),paddle,root);
+        // Three armored caps suggest the original gate assembly without
+        // filling the water gap or encroaching on the spinning paddles.
+        ReferenceChamfer(root,new(.71f,.50f,0),new(.32f,.15f,1.66f),.037f,steel);
+        foreach(float z in new[]{-.54f,0f,.54f})
+        {
+            ReferenceChamfer(root,new(.71f,.61f,z),new(.26f,.09f,.31f),.022f,steel);
+            ReferenceChamfer(root,new(.51f,.49f,z),new(.08f,.13f,.13f),.013f,brass);
+        }
+        // The side-mounted drive cabinet leaves the center channel open.
+        ReferenceChamfer(root,new(.68f,.24f,-.65f),new(.44f,.22f,.42f),.028f,steel);
+        ReferenceChamfer(root,new(.69f,.39f,-.66f),new(.39f,.10f,.36f),.023f,paddle);
+        ReferenceChamfer(root,new(.49f,.27f,-.66f),new(.08f,.14f,.13f),.014f,brass);
 
         var rotor=new Node3D{Position=new Vector3(-.12f,.26f,0)};
         root.AddChild(rotor);
