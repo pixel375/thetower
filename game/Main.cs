@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 66126)
-Total output lines: 3887
-
 using Godot;
 using Tower.Core;
 using System.Linq;
@@ -674,7 +671,2747 @@ public partial class Main : Control
             TerritoryPurchaseStatus.NotAdjacent=>Tr("settlement.territory_adjacent"),
             TerritoryPurchaseStatus.PlayerLevel=>Tr("settlement.player_level_locked"),
             TerritoryPurchaseStatus.ExpeditionVictory=>Tr("settlement.territory_victory_locked"),
-            TerritoryPurchas…46126 tokens truncated…       // full storage where InventoryChanged need not fire.
+            TerritoryPurchaseStatus.InsufficientGems=>Tr("settlement.territory_gems_locked"),
+            TerritoryPurchaseStatus.ManagementLocked=>Tr("settlement.territory_locked"),
+            _=>Tr("settlement.territory_unavailable")
+        };
+        bool TerritoryContext()=>world.SelectedTerritory is TerritoryPreview plot &&
+            !world.IsMoving && world.SelectedBuilding==null && !world.SelectedRoad && world.SelectedRegionalCenter==null &&
+            (!session.Territories.Owns(plot.Plot) || world.SelectedBuildType==null);
+        void RefreshTerritory()
+        {
+            territoryInfo.Visible=TerritoryContext();
+            territoryBuy.Visible=false;territoryBuy.Disabled=true;
+            if(!territoryInfo.Visible || world.SelectedTerritory is not TerritoryPreview plot)return;
+            string biome=plot.Biome switch
+            {
+                TerritoryBiome.Woodland=>Tr("settlement.biome_woodland"),
+                TerritoryBiome.RockyUplands=>Tr("settlement.biome_rocky"),
+                TerritoryBiome.Frozen=>Tr("settlement.biome_frozen"),
+                TerritoryBiome.Arid=>Tr("settlement.biome_arid"),
+                _=>Tr("settlement.biome_grassland")
+            };
+            string summary=string.Format(Tr("settlement.territory_summary"),plot.Plot.X,plot.Plot.Z,biome,pinNames[plot.Deposit.ResourceId]);
+            if(session.Territories.Reveal(plot.Plot) is TerritoryReveal reveal)
+                territoryInfo.Text=summary+"\n"+string.Format(Tr("settlement.territory_owned"),reveal.RichnessPercent);
+            else
+            {
+                var gate=session.Territories.Check(plot.Plot,session.PlayerLevel,session.HighestStarterVictory,session.Gems,session.ManagementLocked);
+                territoryInfo.Text=summary+"\n"+string.Format(Tr("settlement.territory_cost"),plot.GemCost,session.Gems,plot.RequiredLevel)
+                    +(plot.RequiredVictory>0?"\n"+string.Format(Tr("settlement.territory_victory"),plot.RequiredVictory):"")+"\n"+TerritoryStatus(gate);
+                territoryBuy.Visible=true;territoryBuy.Disabled=gate!=TerritoryPurchaseStatus.Allowed;
+            }
+        }
+        // Quantity describes each immediate recipe batch, not the total
+        // demand for a whole order. Installed facilities may be busy or blocked.
+        string DependencyText(ManufacturingRecipe recipe)
+        {
+            var root=IndustrialDependencies.Inspect(recipe.Output.ResourceId,recipe.Output.Quantity);
+            var lines=new System.Collections.Generic.List<string>{
+                Tr("settlement.dependency_explanation")};
+            void Append(IndustrialDependency node,int depth)
+            {
+                var stock=session.Inventory.Get(node.MaterialId);
+                int installed=session.Buildings.Count(b=>b.TypeId==node.FacilityId);
+                string indent=depth==0?"":new string('—',depth)+" ";
+                lines.Add(indent+string.Format(Tr("settlement.dependency_material"),
+                    pinNames[node.MaterialId],node.Quantity,stock.Quantity,stock.Capacity));
+                int minimum=session.MinimumBuildingHeadquartersLevel(node.FacilityId);
+                if(node.RecipeId is string recipeId)
+                    minimum=System.Math.Max(minimum,session.MinimumRecipeHeadquartersLevel(
+                        SettlementManufacturing.Recipes.Single(r=>r.Id==recipeId)));
+                lines.Add(indent+string.Format(Tr("settlement.dependency_facility"),
+                    BuildingName(node.FacilityId),installed,minimum,node.Work));
+                if(node.RequiredPower>0)
+                    lines.Add(indent+string.Format(Tr("settlement.dependency_power"),node.RequiredPower));
+                foreach(var input in node.Inputs)Append(input,depth+1);
+            }
+            Append(root,0);
+            return string.Join("\n",lines);
+        }
+        bool OpenDependencies()
+        {
+            if(!center.Visible || !dependencyButton.Visible || session.ManagementLocked ||
+                world.IsMoving || world.SelectedBuilding is not ExtractionBuilding facility ||
+                editingWorkshop!=facility.Id || recipeChoice.Selected<0 || recipeChoice.Selected>=recipeOptions.Count)
+                return false;
+            dependencyLabel.Text=DependencyText(recipeOptions[recipeChoice.Selected]);
+            dependencyInstance=facility.Id;
+            dependencyScroll.ScrollVertical=0;
+            dependencyDialog.PopupCentered(new Vector2I(540,340));
+            return true;
+        }
+        string NextIngredientText(ExtractionBuilding facility)
+        {
+            var costs=IndustrialResearch.NextMaterialCosts(facility);
+            return costs.Count==0?Tr("settlement.material_prepaid").ToString():MaterialCost(costs);
+        }
+        string IndustrialEffectText(IndustrialUpgradeEffect effect)
+        {
+            string name=effect.Kind switch
+            {
+                IndustrialEffectKind.Manufacturing=>Tr("settlement.benefit_work"),
+                IndustrialEffectKind.Generation=>Tr("settlement.benefit_generation"),
+                IndustrialEffectKind.Storage=>Tr("settlement.benefit_capacity"),
+                _=>Tr("settlement.benefit_output")
+            };
+            return effect.Next is long next
+                ? string.Format(Tr("settlement.upgrade_effect_next"),name,effect.Current,next)
+                : string.Format(Tr("settlement.upgrade_effect_current"),name,effect.Current);
+        }
+        void RefreshManagement(PowerBalance? preview=null)
+        {
+            var facility = world.SelectedBuilding;
+            bool moving = world.IsMoving;
+            move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
+            move.Disabled = session.ManagementLocked || (moving ? !world.CanConfirmMove : facility == null && world.SelectedRegionalCenter==null);
+            cancelMove.Visible = moving;
+            demolish.Disabled = moving || facility == null;
+            stats.Text = "";
+            removeRoad.Text=world.SelectedBridge?Tr("settlement.bridge_remove"):Tr("settlement.road_remove");
+            removeRoad.Visible=!moving && world.SelectedRoad && world.SelectedBuildType==null && !session.ManagementLocked;
+            removeRegional.Visible=!moving && world.SelectedRegionalCenter!=null && world.SelectedBuildType==null && !session.ManagementLocked;
+            upgradeDetails.Text = "";
+            RefreshTerritory();
+            refreshHydro();
+            bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
+            productionControls.Visible = workshopSelected;
+            dependencyButton.Visible=workshopSelected;
+            if(dependencyInstance!=null && (!workshopSelected || dependencyInstance!=facility?.Id || !center.Visible))
+            {
+                dependencyDialog.Hide();
+                dependencyInstance=null;
+            }
+            // Do not overwrite the player's draft every time the live inventory refreshes.
+            if (!workshopSelected)
+            {
+                editingWorkshop=null;recipeChoice.Visible=false;
+                lockedRecipes.Visible=false;lockedRecipes.Text="";
+                recipeOptions=System.Array.Empty<ManufacturingRecipe>();
+            }
+            else if (facility != null && (editingWorkshop != facility.Id || editingWorkshopHq!=session.HeadquartersLevel))
+            {
+                editingWorkshop = facility.Id;
+                editingWorkshopHq=session.HeadquartersLevel;
+                recipeOptions=session.EligibleManufacturingRecipes(facility.TypeId);
+                var upcoming=SettlementManufacturing.Recipes.Where(r=>r.BuildingId==facility.TypeId &&
+                    session.MinimumRecipeHeadquartersLevel(r)>session.HeadquartersLevel)
+                    .Select(r=>string.Format(Tr("settlement.recipe_unlock_item"),
+                        pinNames[r.Output.ResourceId],session.MinimumRecipeHeadquartersLevel(r))).ToArray();
+                lockedRecipes.Visible=upcoming.Length>0;
+                lockedRecipes.Text=upcoming.Length>0?Tr("settlement.recipe_unlock_header")+" "+string.Join(" · ",upcoming):"";
+                recipeChoice.Clear();
+                var activeRecipe=SettlementManufacturing.ActiveRecipe(facility);
+                for(int index=0;index<recipeOptions.Count;index++)
+                {
+                    var option=recipeOptions[index];
+                    recipeChoice.AddItem(pinNames[option.Output.ResourceId]+(option.RequiredPower>0?" · ⚡":""));
+                    if(option.Id==activeRecipe.Id)recipeChoice.Select(index);
+                }
+                recipeChoice.Visible=recipeOptions.Count>1;
+                productionChoice.Select((int)facility.Mode);
+                productionUnits.Visible = facility.Mode is ProductionMode.Quantity or ProductionMode.TargetInventory;
+                productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
+            }
+            recipePreview.Visible=false;
+            recipePreview.Text="";
+            if(workshopSelected && facility!=null && recipeChoice.Selected>=0 &&
+                recipeChoice.Selected<recipeOptions.Count)
+            {
+                var draft=recipeOptions[recipeChoice.Selected];
+                if(draft.Id!=SettlementManufacturing.ActiveRecipe(facility).Id)
+                {
+                    // Changing recipes starts a fresh material epoch. Keep
+                    // purchased research but never preview another recipe's credit.
+                    var projected=facility with {RecipeId=draft.Id,MaterialEpochBatches=0};
+                    var projectedRecipe=SettlementManufacturing.ActiveRecipe(projected);
+                    recipePreview.Text=string.Format(Tr("settlement.recipe_after_apply"),
+                        NextIngredientText(projected),MaterialCost(projectedRecipe.Outputs));
+                    if(projectedRecipe.RequiredPower>0 && facility.PowerEfficiencyNodes>0)
+                        recipePreview.Text+="\n"+string.Format(Tr("settlement.recipe_draft_power"),projectedRecipe.RequiredPower);
+                    if(facility.MaterialEfficiencyNodes>0)
+                        recipePreview.Text+="\n"+Tr("settlement.recipe_epoch_reset");
+                    recipePreview.Visible=true;
+                }
+            }
+            bool selectedHq=!moving && world.SelectedManagement=="hq";
+            if(selectedHq && !hqTabs.Visible) hqTabs.CurrentTab=0;
+            hqTabs.Visible=selectedHq;
+            if(selectedHq) RefreshHeadquarters();
+            bool selectedCommander=!moving && world.SelectedManagement=="commanders";
+            commanderInfo.Visible=commanderAssign.Visible=selectedCommander;
+            if(selectedCommander)
+            {
+                bool mining=session.CommanderRole==StarterCommanderRole.Mining;
+                commanderInfo.Text=Tr("settlement.starter_commander")+"\n"+(mining?Tr("settlement.commander_mining"):Tr("settlement.commander_available"))+"\n"+Tr("settlement.commander_fixed");
+                commanderAssign.Text=mining?Tr("settlement.commander_release"):Tr("settlement.commander_assign");
+                commanderAssign.Disabled=session.ManagementLocked;
+            }
+            bool selectedResearch=!moving && world.SelectedManagement=="tower-research";
+            researchBranch.Visible=researchRecipe.Visible=researchBuy.Visible=selectedResearch;
+            if(selectedResearch)
+            {
+                int branch=researchBranch.Selected;
+                bool baseBallista=branch==3,baseSlow=branch==4,baseAir=branch==5;
+                var gate=baseAir?session.CheckAntiAirResearch():baseSlow?session.CheckSlowingResearch():baseBallista?session.CheckBallistaResearch():session.CheckStarterResearch(branch);
+                string name=researchBranch.GetItemText(branch);
+                researchRecipe.Text=gate==UpgradeResult.Complete?string.Format(Tr("settlement.research_branch_complete"),name):
+                    (baseAir?Tr("settlement.anti_air_recipe"):baseSlow?Tr("settlement.slowing_recipe"):baseBallista?Tr("settlement.ballista_recipe"):string.Format(Tr("settlement.research_branch_t1"),name))+"\n"+MaterialCost(baseAir?SettlementSession.AntiAirResearchCost:baseSlow?SettlementSession.SlowingResearchCost:baseBallista?SettlementSession.BallistaResearchCost:SettlementSession.StarterResearchRecipe(branch))+"\n"+
+                    string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)+"\n"+UpgradeStatus(gate);
+                researchBuy.Disabled=gate!=UpgradeResult.Allowed;
+            }
+            long? selectedUpgradeId = moving ? null : facility?.Id;
+            if (upgradeInstance != selectedUpgradeId)
+            {
+                upgradeInstance = selectedUpgradeId;
+                showUpgradeDetails = false;
+                upgradeBranch.Select(0);
+            }
+            upgradeOverview.Visible = selectedUpgradeId != null;
+            upgradeOverview.Text = showUpgradeDetails ? Tr("settlement.hide_upgrades") : Tr("settlement.upgrades");
+            upgradeDetails.Visible = selectedUpgradeId != null && showUpgradeDetails;
+            upgrade.Visible = upgradeDetails.Visible;
+            bool supportsPower=facility!=null && IndustrialResearch.SupportsPower(facility.TypeId);
+            bool supportsFuel=facility!=null && SettlementSession.GeneratorFuel(facility.TypeId)!=null;
+            upgradeBranch.Visible=upgradeDetails.Visible && (workshopSelected || supportsFuel);
+            upgradeBranch.SetItemText(0,supportsFuel?Tr("settlement.upgrade_generation"):Tr("settlement.upgrade_speed"));
+            upgradeBranch.SetItemDisabled(1,!supportsPower);
+            upgradeBranch.SetItemDisabled(2,!workshopSelected);
+            upgradeBranch.SetItemDisabled(3,!supportsFuel);
+            if(upgradeBranch.Selected<0 || upgradeBranch.IsItemDisabled(upgradeBranch.Selected))upgradeBranch.Select(0);
+            upgrade.Disabled = true;
+            if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
+            else if(world.SelectedRoad && world.SelectedTile is SettlementTile roadTile)
+                stats.Text=session.InspectTransport().HeadquartersConnectedRoads.Contains(roadTile)?Tr("settlement.road_connected"):Tr("settlement.road_disconnected");
+            else if(world.SelectedRegionalCenter is RegionalCenterProposal regional)
+            {
+                int covered=session.Buildings.Count(b=>
+                    RegionalCommandPreview.Covers(regional.Tile,b.Tile) &&
+                    (regional.Specialization==RegionalSpecialization.Extraction?SettlementSession.Definition(b.TypeId).IsExtraction:
+                        SettlementSession.Definition(b.TypeId).IsManufacturing));
+                stats.Text=string.Format(Tr("settlement.regional_stats"),RegionalCommandPreview.Radius,RegionalCommandPreview.BonusPercent,covered);
+            }
+            else if (facility != null)
+            {
+                var def = SettlementSession.Definition(facility.TypeId);
+                if (def.IsManufacturing)
+                {
+                    var status = session.CheckManufacturing(facility.Id);
+                    string statusText = status switch
+                    {
+                        ManufacturingStatus.MissingInputs => Tr("settlement.manufacturing_inputs"),
+                        ManufacturingStatus.OutputFull => Tr("settlement.manufacturing_full"),
+                        ManufacturingStatus.StartingAccess => Tr("settlement.reserve_start"),
+                        ManufacturingStatus.OrderComplete => Tr("settlement.order_complete"),
+                        ManufacturingStatus.TargetReached => Tr("settlement.target_reached"),
+                        ManufacturingStatus.Paused => Tr("settlement.mode_paused"),
+                        _ => Tr("settlement.manufacturing_active")
+                    };
+                    string order = facility.Mode switch
+                    {
+                        ProductionMode.Quantity => string.Format(Tr("settlement.order_remaining"), facility.OrderUnits),
+                        ProductionMode.TargetInventory => string.Format(Tr("settlement.order_target"), facility.OrderUnits),
+                        ProductionMode.Paused => Tr("settlement.mode_paused"),
+                        _ => Tr("settlement.mode_continuous")
+                    };
+                    var active=SettlementManufacturing.ActiveRecipe(facility);
+                    stats.Text = string.Format(Tr("settlement.generic_recipe"),NextIngredientText(facility),
+                        MaterialCost(active.Outputs)) + "\n" + order + "\n" +
+                        string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
+                        "\n" + statusText;
+                    if(session.ManufacturingTransportBonus(facility)>0)
+                        stats.Text+="\n"+string.Format(Tr("settlement.manufacturing_road_bonus"),session.ManufacturingTransportBonus(facility));
+                    if(facility.MaterialEfficiencyNodes>0)
+                        stats.Text+="\n"+string.Format(Tr("settlement.material_next_batch"),IndustrialResearch.MaterialSavings(facility.MaterialEfficiencyNodes)/100);
+                    if(active.RequiredPower>0)
+                    {
+                        stats.Text+="\n"+RecipePowerText(active.RequiredPower,preview??session.PowerPreview());
+                    }
+                }
+                else if(def.IsGenerator)
+                {
+                    string? fuel=SettlementSession.GeneratorFuel(facility.TypeId);
+                    stats.Text=fuel==null?string.Format(Tr("settlement.renewable_stats"),SettlementSession.GeneratorCapacity(facility)):
+                        string.Format(Tr("settlement.generator_stats"),SettlementSession.GeneratorCapacity(facility),pinNames[fuel],
+                            SettlementSession.GeneratorFuelYield(facility),
+                            session.PowerCarry.Fuel.FirstOrDefault(x=>x.FacilityId==facility.Id)?.Credit??0);
+                    if(fuel!=null && session.LastPowerTick?.Generators.FirstOrDefault(x=>x.FacilityId==facility.Id) is FuelGeneratorDispatch sample)
+                        stats.Text+="\n"+string.Format(Tr("settlement.generator_last"),sample.Generated,sample.FuelDebited);
+                    else if(fuel==null)
+                        stats.Text+="\n"+GridText(session,preview);
+                }
+                else stats.Text = def.WarehouseCategory != null
+                    ? string.Format(Tr("settlement.warehouse_stats"), SettlementProgression.WarehouseBonus(def, facility.PurchasedNodes))
+                    : string.Format(Tr("settlement.production_stats"), facility.LifetimeOutput, SettlementProgression.ExtractionOutput(facility.PurchasedNodes), def.IntervalSeconds);
+                if(def.IsExtraction && session.ExtractionTransportBonus(facility)>0)
+                    stats.Text+="\n"+string.Format(Tr("settlement.extraction_road_bonus"),session.ExtractionTransportBonus(facility));
+                if(session.RegionalProductionBonus(facility)>0)
+                    stats.Text+="\n"+string.Format(Tr("settlement.regional_bonus"),session.RegionalProductionBonus(facility));
+                if(def.IsExtraction && session.DepositRichnessPercent(facility.DepositId)!=100)
+                    stats.Text+="\n"+string.Format(Tr("settlement.extraction_richness"),session.DepositRichnessPercent(facility.DepositId));
+                if(def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
+                    extractionStock.Quantity>=extractionStock.Capacity!.Value)
+                    stats.Text+="\n"+Tr("settlement.extraction_full");
+                upgrade.Text = Tr("settlement.upgrade");
+                bool powerBranch=upgradeBranch.Visible && supportsPower && upgradeBranch.Selected==1;
+                bool materialBranch=upgradeBranch.Visible && upgradeBranch.Selected==2;
+                bool fuelBranch=upgradeBranch.Visible && supportsFuel && upgradeBranch.Selected==3;
+                var result = fuelBranch?session.CheckFuelResearch(facility.Id):materialBranch?session.CheckMaterialResearch(facility.Id):
+                    powerBranch?session.CheckPowerResearch(facility.Id):session.CheckUpgrade(facility.Id);
+                upgrade.Disabled = result != UpgradeResult.Allowed;
+                string level = string.Format(Tr("settlement.building_level"), IndustrialResearch.DisplayLevel(facility));
+                if(showUpgradeDetails)
+                {
+                    if(fuelBranch)
+                    {
+                        int nodes=facility.FuelEfficiencyNodes;
+                        long current=SettlementSession.GeneratorFuelYield(facility);
+                        upgradeDetails.Text=level+"\n"+string.Format(Tr("settlement.fuel_research_current"),current);
+                        if(nodes<2)
+                        {
+                            long next=IndustrialResearch.FuelYield(SettlementSession.GeneratorFuelYield(facility.TypeId),nodes+1);
+                            var cost=IndustrialResearch.FuelNodeCost(nodes+1);
+                            upgradeDetails.Text+="\n"+string.Format(Tr("settlement.fuel_research_next"),next)
+                                +"\n"+string.Format(Tr("settlement.node_cost"),nodes+1,cost[0].Quantity,cost[1].Quantity)
+                                +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(cost));
+                        }
+                        else upgradeDetails.Text+="\n"+Tr("settlement.upgrade_complete");
+                        if(result==UpgradeResult.ExpeditionInProgress)
+                            upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
+                        else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
+                            upgradeDetails.Text+="\n"+UpgradeStatus(result);
+                        upgradeDetails.Text+="\n"+Tr("settlement.fuel_research_scope");
+                    }
+                    else if(powerBranch || materialBranch)
+                    {
+                        int nodes=materialBranch?facility.MaterialEfficiencyNodes:facility.PowerEfficiencyNodes;
+                        int Savings(int n)=>materialBranch?IndustrialResearch.MaterialSavings(n):IndustrialResearch.PowerSavings(n);
+                        int current=Savings(nodes)/100;
+                        upgradeDetails.Text=level+"\n"+string.Format(materialBranch?Tr("settlement.material_research_current"):Tr("settlement.power_research_current"),current);
+                        if(nodes<2)
+                        {
+                            var cost=materialBranch?IndustrialResearch.MaterialNodeCost(nodes+1):IndustrialResearch.PowerNodeCost(nodes+1);
+                            upgradeDetails.Text+="\n"+string.Format(Tr("settlement.power_research_next"),Savings(nodes+1)/100)
+                                +"\n"+string.Format(Tr("settlement.node_cost"),nodes+1,cost[0].Quantity,cost[1].Quantity)
+                                +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(cost));
+                        }
+                        else upgradeDetails.Text+="\n"+Tr("settlement.upgrade_complete");
+                        if(result==UpgradeResult.ExpeditionInProgress)
+                            upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
+                        else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
+                            upgradeDetails.Text+="\n"+UpgradeStatus(result);
+                        upgradeDetails.Text+="\n"+(materialBranch?Tr("settlement.material_research_scope"):Tr("settlement.power_research_scope"));
+                    }
+                    else
+                    {
+                    var effect=SettlementProgression.InspectEffect(facility);
+                    upgradeDetails.Text=level+"\n"+IndustrialEffectText(effect);
+                    if(effect.Next==null)
+                        upgradeDetails.Text+="\n"+Tr("settlement.upgrade_complete");
+                    else
+                    {
+                        var node=SettlementProgression.NodeCost(facility.PurchasedNodes+1);
+                        upgradeDetails.Text+="\n"+string.Format(Tr("settlement.node_cost"),facility.PurchasedNodes+1,node[0].Quantity,node[1].Quantity)
+                            +"\n"+string.Format(Tr("settlement.upgrade_owned"),OwnedMaterialCost(node));
+                    }
+                    if(result==UpgradeResult.ExpeditionInProgress)
+                        upgradeDetails.Text+="\n"+Tr("settlement.upgrade_expedition_locked");
+                    else if(result!=UpgradeResult.Allowed && result!=UpgradeResult.Complete)
+                        upgradeDetails.Text+="\n"+UpgradeStatus(result);
+                    upgradeDetails.Text+="\n"+Tr("settlement.upgrade_nominal");
+                    }
+                }
+            }
+
+        }
+        bool ApplyProduction()
+        {
+            var facility = world.SelectedBuilding;
+            if (!center.Visible || !productionControls.Visible || session.ManagementLocked ||
+                world.IsMoving || facility == null || facility.Id != editingWorkshop) return false;
+            var mode = (ProductionMode)productionChoice.Selected;
+            long units = mode is ProductionMode.Quantity or ProductionMode.TargetInventory ? (long)productionUnits.Value : 0;
+            int selectedRecipe=recipeChoice.Selected;
+            if(selectedRecipe<0 || selectedRecipe>=recipeOptions.Count)return false;
+            bool applied = session.TrySetManufacturingOrder(facility.Id,recipeOptions[selectedRecipe].Id,mode,units);
+            if (applied) RefreshManagement();
+            return applied;
+        }
+        dependencyButton.Pressed+=()=>OpenDependencies();
+        recipeChoice.ItemSelected += _=>RefreshManagement();
+        applyProduction.Pressed += () => ApplyProduction();
+        upgradeOverview.Pressed += () =>
+        {
+            showUpgradeDetails = !showUpgradeDetails;
+            RefreshManagement();
+        };
+        upgradeBranch.ItemSelected+=_=>RefreshManagement();
+        upgrade.Pressed += () =>
+        {
+            if(!center.Visible || !upgrade.Visible || upgrade.Disabled || !showUpgradeDetails ||
+                session.ManagementLocked || world.IsMoving ||
+                world.SelectedBuilding is not ExtractionBuilding selected || selected.Id!=upgradeInstance)return;
+            if(upgradeBranch.Visible && upgradeBranch.Selected==3)world.ResearchFuelSelected();
+            else if(upgradeBranch.Visible && upgradeBranch.Selected==2)world.ResearchMaterialSelected();
+            else if(upgradeBranch.Visible && upgradeBranch.Selected==1)world.ResearchPowerSelected();
+            else world.UpgradeSelected();
+            RefreshStock();
+        };
+        move.Pressed += () =>
+        {
+            if(!center.Visible || !manageRow.Visible || move.Disabled || session.ManagementLocked)return;
+            if (world.IsMoving)
+            {
+                if (!world.ConfirmMove()) stats.Text = Tr("settlement.move_invalid");
+            }
+            else if (world.BeginMove())
+            {
+                cost.Text = "";
+                RefreshManagement();
+            }
+        };
+        // Resolve the current view when pressed, not the original view
+        // that may have been detached during settlement replacement.
+        cancelMove.Pressed += () => world.CancelMove();
+        demolish.Pressed += () =>
+        {
+            if(!center.Visible || !manageRow.Visible || demolish.Disabled || world.IsMoving || session.ManagementLocked ||
+                world.SelectedBuilding is not ExtractionBuilding facility) return;
+            pendingDemolition = facility.Id;
+            var refund = session.DemolitionRefund(facility.Id);
+            dialog.DialogText = string.Format(Tr("settlement.demolish_confirm"), RefundText(refund));
+            dialog.PopupCentered();
+        };
+        dialog.Confirmed += () =>
+        {
+            if (pendingDemolition is long id && !world.DemolishSelected(id)) stats.Text = Tr("settlement.reserve_start");
+            pendingDemolition = null;
+        };
+        territoryBuy.Pressed+=()=>
+        {
+            if(!center.Visible || !territoryBuy.Visible || territoryBuy.Disabled || !world.WorldInteractionEnabled ||
+                !TerritoryContext() || world.SelectedTerritory is not TerritoryPreview plot ||
+                session.Territories.Check(plot.Plot,session.PlayerLevel,session.HighestStarterVictory,session.Gems,session.ManagementLocked)!=TerritoryPurchaseStatus.Allowed)return;
+            pendingTerritory=plot.Plot;
+            territoryDialog.DialogText=string.Format(Tr("settlement.territory_confirm"),plot.GemCost);
+            territoryDialog.PopupCentered(new Vector2I(460,200));
+        };
+        territoryDialog.Canceled+=()=>pendingTerritory=null;
+        territoryDialog.Confirmed+=()=>
+        {
+            var expected=pendingTerritory;pendingTerritory=null;
+            if(expected is not SettlementTile plot || !center.Visible || !TerritoryContext())return;
+            var result=world.PurchaseSelectedTerritory(plot,true);
+            if(result==TerritoryPurchaseStatus.Allowed)Persist();
+            else RefreshTerritory();
+        };
+        string RecipePowerText(long required,PowerBalance grid) => grid.Demand==0
+            ? string.Format(Tr("settlement.power_status_idle"),required)
+            : string.Format(Tr("settlement.power_status"),required,grid.Served,grid.Demand,grid.Efficiency/10000);
+        string GridText(SettlementSession source,PowerBalance? preview=null)
+        {
+            var grid=preview??source.PowerPreview();
+            if(grid.Demand==0)return string.Format(Tr("settlement.grid_idle"),source.InstalledPowerCapacity);
+            return string.Format(Tr("settlement.grid_summary"),source.InstalledPowerCapacity,
+                grid.Served,grid.Demand,grid.Efficiency/10000);
+        }
+        string GridActualText(SettlementSession source)
+        {
+            var tick=source.LastPowerTick;
+            if(tick==null)return Tr("settlement.grid_no_sample");
+            string fuel=tick.FuelDebits.Count==0?Tr("settlement.grid_no_fuel").ToString():MaterialCost(tick.FuelDebits);
+            return string.Format(Tr("settlement.grid_actual"),tick.Delivery.RenewableUsed,
+                tick.Delivery.FuelRequested,fuel);
+        }
+        void RefreshStock()
+        {
+            // One immutable projection for this refresh, shared by inventory and inspection.
+            var preview=session.PowerPreview();
+            gridStatus.Visible=gridActual.Visible=session.InstalledPowerCapacity>0 || preview.Demand>0;
+            if(gridStatus.Visible)
+            {
+                gridStatus.Text=GridText(session,preview);
+                gridActual.Text=GridActualText(session);
+                gridStatus.Modulate=preview.Shortage?new Color("#ffca82"):Colors.White;
+            }
+            foreach (var pair in stockLabels)
+            {
+                var stock = session.Inventory.Get(pair.Key);
+                pair.Value.Text = stock.Capacity==null?stock.Quantity.ToString("N0"):string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity);
+                pinLabels[pair.Key].Text = pinNames[pair.Key] + "  " + pair.Value.Text;
+            }
+            RefreshBuild();
+            RefreshManagement(preview);
+        }
+        // Register HQ purchase callbacks only after every control captured by
+        // RefreshStock/RefreshManagement is definitely assigned.
+        bool CanManageHq(int tab)=>world.SelectedManagement=="hq" &&
+            !world.IsMoving && hqTabs.IsVisibleInTree() && hqTabs.CurrentTab==tab;
+        foreach(var pair in hqRows)
+        {
+            var captured=pair.Key;
+            pair.Value.Buy.Pressed+=()=>
+            {
+                if(!CanManageHq(1)) return;
+                session.TryUpgradeCombat(captured);
+                RefreshStock();
+            };
+        }
+        hqMiningBuy.Pressed+=()=>
+        {
+            if(!CanManageHq(0)) return;
+            session.TryUpgradeHeadquarters();
+            RefreshStock();
+        };
+        researchBuy.Pressed+=()=>
+        {
+            if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree()) return;
+            if(researchBranch.Selected==5) session.TryResearchAntiAir();
+            else if(researchBranch.Selected==4) session.TryResearchSlowing();
+            else if(researchBranch.Selected==3) session.TryResearchBallista();
+            else session.TryResearchStarter(researchBranch.Selected);
+            RefreshStock();
+        };
+        researchBranch.ItemSelected+=_=>RefreshManagement();
+        void PopulateCategory(int category)
+        {
+            foreach (Node child in cards.GetChildren())
+            {
+                cards.RemoveChild(child);
+                child.QueueFree();
+            }
+            catalogButtons.Clear();
+            if(category==4)
+            {
+                var roadCard=new Button {Text=Tr("settlement.road"),ToggleMode=true,
+                    CustomMinimumSize=new Vector2(160,48),SizeFlagsHorizontal=SizeFlags.ExpandFill,
+                    TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,Alignment=HorizontalAlignment.Left,
+                    TooltipText=Tr("settlement.road")+"\n"+string.Format(Tr("settlement.build_cost"),MaterialCost(SettlementSession.RoadCost))};
+                roadCard.Pressed+=()=>{world.SelectBuildType(SettlementView.RoadBuildType);RefreshBuild();};
+                cards.AddChild(roadCard);
+                catalogButtons.Add(SettlementView.RoadBuildType,roadCard);
+                if(session.Region.HasRiverFrontier)
+                {
+                    var bridgeCard=new Button{Text=Tr("settlement.bridge"),ToggleMode=true,
+                        CustomMinimumSize=new Vector2(160,48),SizeFlagsHorizontal=SizeFlags.ExpandFill,
+                        TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,Alignment=HorizontalAlignment.Left};
+                    bridgeCard.Pressed+=()=>{world.SelectBuildType(SettlementView.BridgeBuildType);RefreshBuild();};
+                    cards.AddChild(bridgeCard);catalogButtons.Add(SettlementView.BridgeBuildType,bridgeCard);
+                }
+            }
+            if(category==5)
+                foreach(string type in new[]{SettlementView.RegionalExtractionType,SettlementView.RegionalManufacturingType})
+                {
+                    var card=new Button {Text=BuildingName(type),ToggleMode=true,
+                        CustomMinimumSize=new Vector2(160,48),SizeFlagsHorizontal=SizeFlags.ExpandFill,
+                        TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,Alignment=HorizontalAlignment.Left};
+                    card.Pressed+=()=>{world.SelectBuildType(type);RefreshBuild();};
+                    cards.AddChild(card);catalogButtons.Add(type,card);
+                }
+            foreach (var def in SettlementSession.Definitions)
+            {
+                int group = def.IsGenerator ? 3 : def.IsExtraction ? 0 : def.IsManufacturing ? 2 : 1;
+                if (group != category) continue;
+                var card = new Button
+                {
+                    Text = BuildingName(def.Id),
+                    TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,
+                    Alignment=HorizontalAlignment.Left,
+                    ToggleMode = true,
+                    CustomMinimumSize = new Vector2(160, 48),
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    TooltipText = BuildingName(def.Id)+"\n"+string.Format(Tr("settlement.build_cost"), MaterialCost(def.Costs))
+                };
+                card.AddThemeColorOverride("font_color", def.IsExtraction ? new Color("#dbccac") :
+                    def.IsManufacturing ? new Color("#e3bc86") : new Color("#b1d2da"));
+                string typeId = def.Id;
+                var cardIcon=def.IsGenerator || typeId is "stone-processing-plant" or "coal-mine" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant"
+                    ?ExpansionArt.Icon("settlement",typeId):P0Art.Icon("settlement",typeId);
+                if(cardIcon!=null) P0Art.SetFixedBuildIcon(card,cardIcon);
+                card.Pressed += () => { world.SelectBuildType(typeId); RefreshBuild(); };
+                cards.AddChild(card);
+                catalogButtons.Add(typeId, card);
+            }
+            world.SelectBuildType(null);
+            RefreshBuild();
+        }
+        categoryChoice.ItemSelected += index => PopulateCategory((int)index);
+        inspectMode.Pressed += () => { world.SelectBuildType(null); RefreshBuild(); };
+        PopulateCategory(0);
+        world.InventoryChanged += RefreshStock;
+        build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
+        void OnTileSelected(SettlementTile _,PlacementResult result)
+        {
+            center.Visible = world.IsHydroContext() || world.SelectedBuilding != null || world.SelectedManagement != null ||
+                world.SelectedResource != null || world.CanClearSelected || world.IsMoving || world.SelectedRoad || world.SelectedRegionalCenter!=null || TerritoryContext();
+            clear.Disabled = !world.CanClearSelected;
+            clear.Visible = world.CanClearSelected;
+            manageRow.Visible = world.SelectedBuilding != null || world.SelectedRegionalCenter!=null || world.IsMoving;
+            resource.Visible = world.SelectedResource != null;
+            RefreshBuild();
+            RefreshManagement();
+            management.Text = world.SelectedManagement switch
+            {
+                "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
+                "tower-research" => Tr("settlement.research_info"),
+                "commanders" => Tr("settlement.commanders_info"),
+                _ => world.SelectedBuilding is ExtractionBuilding facility ? BuildingName(facility.TypeId) : world.SelectedRoad?(world.SelectedBridge?Tr("settlement.bridge"):Tr("settlement.road")):world.SelectedRegionalCenter is RegionalCenterProposal regional?RegionalName(regional.Specialization):TerritoryContext()?Tr("settlement.territory_title"):Tr("settlement.management_hint")
+            };
+            resource.Text = world.SelectedResource switch
+            {
+                "wood" => Tr("settlement.resource_wood"),
+                "stone" => Tr("settlement.resource_stone"),
+                "copper" => Tr("settlement.resource_copper"),
+                "iron" => Tr("settlement.resource_iron"),
+                "coal" => Tr("settlement.resource_coal"),
+                "oil" => Tr("settlement.resource_oil"),
+                _ => ""
+            };
+            selection.Text = world.IsHydroContext()?Tr("settlement.hydro_water"):result switch
+            {
+                Tower.Core.PlacementResult.Allowed => Tr("settlement.allowed"),
+                Tower.Core.PlacementResult.Unowned => Tr("settlement.unowned"),
+                Tower.Core.PlacementResult.Occupied => Tr("settlement.occupied"),
+                Tower.Core.PlacementResult.ProtectedDeposit => Tr("settlement.deposit"),
+                Tower.Core.PlacementResult.Unsuitable => Tr("settlement.rock"),
+                Tower.Core.PlacementResult.NeedsClearing => Tr("settlement.vegetation"),
+                _ => Tr("settlement.outside")
+            };
+        }
+        world.TileSelected += OnTileSelected;
+        var reset = new Button { Text = Tr("settlement.reset_camera") };
+        reset.Pressed += () => world.ResetCamera();
+        column.AddChild(reset);
+        var privacy = new Label { Text = Tr("bootstrap.diagnostics_info"), HorizontalAlignment = HorizontalAlignment.Center };
+        column.AddChild(privacy);
+        var diagnostics = new Button { Text = Tr("bootstrap.diagnostics_export") };
+        column.AddChild(diagnostics);
+        var reportStatus = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        column.AddChild(reportStatus);
+        ExpeditionRun? lastDiagnosticRun=null;
+        int lastDiagnosticTier=0;
+        int lastDiagnosticLevel=1;
+        System.Action<bool>? expeditionReportStatus=null;
+        void ExportPlaytestReport()
+        {
+            try
+            {
+                // Pressing this disclosed, local-only action is explicit consent.
+                Tower.Core.DiagnosticReportWriter.WritePlaytest(ProjectSettings.GlobalizePath("user://"),true,
+                    session,lastDiagnosticRun,lastDiagnosticTier,Engine.GetFramesPerSecond(),lastDiagnosticLevel);
+                reportStatus.Text = Tr("bootstrap.diagnostics_saved");
+                if(session.OwnedExpedition!=null)
+                    expeditionReportStatus?.Invoke(true);
+            }
+            catch (System.Exception)
+            {
+                reportStatus.Text = Tr("bootstrap.diagnostics_failed");
+                if(session.OwnedExpedition!=null)
+                    expeditionReportStatus?.Invoke(false);
+            }
+        }
+        diagnostics.Pressed += ExportPlaytestReport;
+        var exit = new Button { Text = Tr("bootstrap.exit") };
+        exit.Pressed += SafeExit;
+        column.AddChild(exit);
+        // Move existing controls into small corner groups; the right panel opens only
+        // for selected buildings/deposits/clearing and active relocation.
+        var hud = Corner(LayoutPreset.TopLeft, 16, 16, 348, 16);
+        var hudRows = new VBoxContainer();
+        hud.AddChild(hudRows);
+        var hudButtons = new HBoxContainer();
+        hudRows.AddChild(hudButtons);
+        inventoryButton.Reparent(hudButtons, false);
+        var statsButton = new Button { Text = Tr("settlement.statistics") };
+        hudButtons.AddChild(statsButton);
+        var levelLabel = new Label { Text = string.Format(Tr("settlement.player_level"), session.PlayerLevel) };
+        hudRows.AddChild(levelLabel);
+        var currencyLabel=new Label();
+        hudRows.AddChild(currencyLabel);
+        // Passive status only: no claim, intrusive popup, or countdown when
+        // no event is active. Refresh independently of credited inventory.
+        var eventIndicator=new Label {Visible=false,Modulate=new Color("#b1e5a2"),
+            MouseFilter=MouseFilterEnum.Ignore,AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        hudRows.AddChild(eventIndicator);
+        void RefreshSettlementEvent()
+        {
+            var window=session.EventWindow;
+            eventIndicator.Visible=window.Active;
+            if(!window.Active)
+            {
+                if(eventIndicator.Text.Length!=0)eventIndicator.Text="";
+                return;
+            }
+            string remaining=System.TimeSpan.FromSeconds(window.SecondsUntilChange).ToString(@"m\:ss");
+            eventIndicator.Text=string.Format(Tr("settlement.event_active"),100/SettlementEvents.BonusWorkInterval,remaining);
+        }
+        world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
+        RefreshSettlementEvent();
+        void RefreshProgress()
+        {
+            levelLabel.Text=string.Format(Tr("settlement.player_level"),session.PlayerLevel);
+            currencyLabel.Text=string.Format(Tr("settlement.earned_currencies"),session.Experience,session.Keys,session.Gems);
+        }
+        world.InventoryChanged+=RefreshProgress;
+        researchBuy.Pressed+=RefreshProgress;
+        RefreshProgress();
+        var tracked = new VBoxContainer();
+        hudRows.AddChild(tracked);
+        var trackerToggle = new CheckButton { Text = Tr("settlement.tracked"), ButtonPressed = true };
+        hudRows.AddChild(trackerToggle);
+        trackerToggle.Toggled += enabled => tracked.Visible = enabled;
+        foreach (var pair in pinLabels) tracked.AddChild(pair.Value);
+        // Position detail panels below the current HUD height, not a fixed viewport pixel.
+        void PositionInventory()
+        {
+            // Leave room above the build toggle, and preserve a usable viewport
+            // even when the player pins many resources in the HUD.
+            float bottom=System.Math.Max(120,Size.Y-76);
+            stockPanel.OffsetTop=System.Math.Min(hud.Position.Y+hud.Size.Y+8,bottom-100);
+            stockPanel.OffsetBottom=bottom;
+        }
+        Resized += PositionInventory;
+        hud.Resized += PositionInventory;
+        PositionInventory();
+        // Reuse the existing Statistics entry rather than crowd the HUD.
+        // Bounded snapshot tabs; no scene-tree rebuild on industrial ticks.
+        var statistics = new AcceptDialog { Title = Tr("settlement.statistics"), Exclusive=true };
+        AddChild(statistics);
+        var monitorRoot=new VBoxContainer {CustomMinimumSize=new Vector2(580,340)};
+        statistics.AddChild(monitorRoot);
+        var monitorRefresh=new Button {Text=Tr("settlement.monitor_refresh")};
+        monitorRoot.AddChild(monitorRefresh);
+        var monitorTabs=new TabContainer {SizeFlagsVertical=SizeFlags.ExpandFill};
+        monitorRoot.AddChild(monitorTabs);
+        Label MonitorTab(string name)
+        {
+            var scroll=new ScrollContainer {HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};
+            monitorTabs.AddChild(scroll);
+            monitorTabs.SetTabTitle(monitorTabs.GetTabCount()-1,name);
+            var label=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,
+                SizeFlagsHorizontal=SizeFlags.ExpandFill};
+            scroll.AddChild(label);
+            return label;
+        }
+        var monitorOverview=MonitorTab(Tr("settlement.monitor_overview"));
+        var monitorResources=MonitorTab(Tr("settlement.monitor_resources"));
+        var monitorFacilities=MonitorTab(Tr("settlement.monitor_facilities"));
+        var monitorLifetime=MonitorTab(Tr("settlement.monitor_lifetime"));
+        var monitorAdvice=MonitorTab(Tr("settlement.monitor_advice"));
+        string Rate(decimal? value)=>value?.ToString("0.##")??Tr("settlement.monitor_unknown").ToString();
+        string MonitorCondition(IndustrialFacilityCondition condition)=>condition switch
+        {
+            IndustrialFacilityCondition.MissingInputs=>Tr("settlement.manufacturing_inputs"),
+            IndustrialFacilityCondition.StorageFull=>Tr("settlement.manufacturing_full"),
+            IndustrialFacilityCondition.StartingReserve=>Tr("settlement.reserve_start"),
+            IndustrialFacilityCondition.Paused=>Tr("settlement.mode_paused"),
+            IndustrialFacilityCondition.OrderComplete=>Tr("settlement.order_complete"),
+            IndustrialFacilityCondition.TargetReached=>Tr("settlement.target_reached"),
+            IndustrialFacilityCondition.SharedMaterialConstraint=>Tr("settlement.monitor_shared"),
+            IndustrialFacilityCondition.PowerShortage=>Tr("settlement.monitor_shortage"),
+            IndustrialFacilityCondition.GeneratorIdle=>Tr("settlement.monitor_idle"),
+            IndustrialFacilityCondition.Generating=>Tr("settlement.monitor_generating"),
+            IndustrialFacilityCondition.FuelUnavailable=>Tr("settlement.monitor_fuel_unavailable"),
+            IndustrialFacilityCondition.StorageProvider=>Tr("settlement.category_storage"),
+            _=>Tr("settlement.monitor_ready")
+        };
+        bool RefreshIndustryMonitor()
+        {
+            if(session.ManagementLocked || !statistics.Visible)return false;
+            var snapshot=session.InspectIndustry();
+            var constrained=snapshot.Facilities.Where(x=>x.Condition is
+                IndustrialFacilityCondition.MissingInputs or IndustrialFacilityCondition.StorageFull or
+                IndustrialFacilityCondition.StartingReserve or IndustrialFacilityCondition.SharedMaterialConstraint or
+                IndustrialFacilityCondition.PowerShortage or IndustrialFacilityCondition.FuelUnavailable).ToArray();
+            monitorOverview.Text=string.Format(Tr("settlement.monitor_observed"),snapshot.ObservedSeconds)
+                +"\n"+GridText(session,snapshot.CurrentPower)+"\n"+GridActualText(session)
+                +"\n\n"+string.Format(Tr("settlement.monitor_summary"),snapshot.Facilities.Count,constrained.Length)
+                +"\n"+string.Join("\n",constrained.GroupBy(x=>x.Condition)
+                    .Select(g=>MonitorCondition(g.Key)+": "+g.Count()))
+                +"\n\n"+Tr("settlement.monitor_explanation");
+            monitorResources.Text=string.Join("\n\n",snapshot.Resources.Select(row=>
+                pinNames[row.MaterialId]+" · "+row.Stock+"/"+row.Capacity
+                +"\n"+string.Format(Tr("settlement.monitor_actual"),Rate(row.ActualProductionPerMinute),
+                    Rate(row.ActualConsumptionPerMinute),Rate(row.ActualNetPerMinute))
+                +"\n"+string.Format(Tr("settlement.monitor_nominal"),Rate(row.NominalProductionPerMinute),
+                    Rate(row.NominalRecipeConsumptionPerMinute))
+                +(row.SecondsToFull is decimal full?"\n"+string.Format(Tr("settlement.monitor_full_estimate"),Rate(full/60m)):
+                    row.SecondsToEmpty is decimal empty?"\n"+string.Format(Tr("settlement.monitor_empty_estimate"),Rate(empty/60m)):"")));
+            monitorFacilities.Text=snapshot.Facilities.Count==0?Tr("settlement.monitor_no_facilities").ToString():
+                string.Join("\n\n",snapshot.Facilities.Select(row=>
+                    BuildingName(row.TypeId)+" #"+row.FacilityId
+                    +(row.RecipeId==null?"":" · "+pinNames[SettlementManufacturing.FindRecipe(row.TypeId,row.RecipeId)!.Output.ResourceId])
+                    +"\n"+MonitorCondition(row.Condition)
+                    +(row.MissingMaterialIds.Count==0?"":" · "+string.Join(", ",row.MissingMaterialIds.Select(id=>pinNames[id])))
+                    +(row.RequestedPower>0?"\n"+string.Format(Tr("settlement.dependency_power"),row.RequestedPower):"")
+                    +(row.ProjectedGeneration is long generation?"\n"+string.Format(Tr("settlement.monitor_generation"),generation):"")));
+            var advice=IndustrialRecommendations.Inspect(snapshot);
+            string AdviceText(IndustrialRecommendation row)
+            {
+                string material=row.MaterialId==null?"":pinNames[row.MaterialId];
+                string message=row.Kind switch
+                {
+                    IndustrialRecommendationKind.ReviewInputSupply=>string.Format(Tr("settlement.advice_input"),material),
+                    IndustrialRecommendationKind.ReviewStorage=>string.Format(Tr("settlement.advice_storage"),material),
+                    IndustrialRecommendationKind.ProtectStartingReserve=>Tr("settlement.advice_reserve"),
+                    IndustrialRecommendationKind.ReviewSharedOrders=>Tr("settlement.advice_shared"),
+                    IndustrialRecommendationKind.ReviewPower=>Tr("settlement.advice_power"),
+                    _=>string.Format(Tr("settlement.advice_fuel"),material)
+                };
+                return message+"\n"+string.Format(Tr("settlement.advice_affected"),row.FacilityIds.Count);
+            }
+            monitorAdvice.Text=Tr("settlement.advice_explanation")+"\n\n"+(advice.Count==0?
+                Tr("settlement.advice_none").ToString():string.Join("\n\n",advice.Select(AdviceText)));
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var def in SettlementSession.Definitions)
+            {
+                if (def.WarehouseCategory != null || def.IsGenerator) continue;
+                long total = 0;
+                foreach (var instance in session.Buildings)
+                    if (instance.TypeId == def.Id) total += instance.LifetimeOutput;
+                lines.Add(BuildingName(def.Id) + ": " + total.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            }
+            monitorLifetime.Text=Tr("settlement.statistics_explanation")+"\n\n"+string.Join("\n",lines);
+            return true;
+        }
+        bool OpenIndustryMonitor()
+        {
+            if(session.ManagementLocked || !statsButton.IsVisibleInTree() || world.IsMoving)return false;
+            monitorTabs.CurrentTab=0;
+            statistics.PopupCentered(new Vector2I(640,440));
+            return RefreshIndustryMonitor();
+        }
+        statsButton.Pressed += ()=>OpenIndustryMonitor();
+        monitorRefresh.Pressed += ()=>RefreshIndustryMonitor();
+
+        var topRight = Corner(LayoutPreset.TopRight, -396, 16, -16, 16);
+        var topButtons = new HBoxContainer();
+        topRight.AddChild(topButtons);
+        shortcuts.Reparent(topButtons, false);
+        var menuButton = new Button { Text = Tr("settlement.menu") };
+        topButtons.AddChild(menuButton);
+        var menuPanel = Corner(LayoutPreset.TopRight, -396, 88, -16, 88);
+        menuPanel.Visible = false;
+        var menuRows = new VBoxContainer();
+        menuPanel.AddChild(menuRows);
+        title.Reparent(menuRows, false);
+        detail.Reparent(menuRows, false);
+        explanation.Reparent(menuRows, false);
+        instructions.Reparent(menuRows, false);
+        reset.Reparent(menuRows, false);
+        privacy.Reparent(menuRows, false);
+        diagnostics.Reparent(menuRows, false);
+        reportStatus.Reparent(menuRows, false);
+        exit.Reparent(menuRows, false);
+        foreach (var label in new[] { explanation, instructions, privacy, reportStatus, stats, upgradeDetails, buildStatus, management, selection })
+        {
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.CustomMinimumSize = new Vector2(290, 0);
+        }
+        var help = new Button { Text = Tr("settlement.help") };
+        menuRows.AddChild(help);
+        var helpDialog = new AcceptDialog { Title = Tr("settlement.help") };
+        AddChild(helpDialog);
+        help.Pressed += () =>
+        {
+            helpDialog.DialogText = Tr("settlement.help_controls") + "\n\n" + Tr("settlement.help_gamepad") + "\n\n" + Tr("settlement.help_build") +
+                "\n\n" + Tr("settlement.help_inventory") + "\n\n" + Tr("settlement.help_manufacturing");
+            helpDialog.PopupCentered(new Vector2I(640, 420));
+        };
+        menuButton.Pressed += () =>
+        {
+            menuPanel.Visible = !menuPanel.Visible;
+            if (menuPanel.Visible) center.Visible = false;
+        };
+        world.TileSelected += (_, _) => menuPanel.Visible = false;
+        if(slots is { } menuSlots)
+        {
+            string SlotTitle(int slot)=>slot==0?Tr("settlement.slot_original"):
+                string.Format(Tr("settlement.slot_number"),slot);
+            var slotRow=new HBoxContainer();
+            menuRows.AddChild(slotRow);
+            menuRows.MoveChild(slotRow,2);
+            var startSettlement=new Button{Text=Tr("settlement.new_settlement"),
+                TooltipText=Tr("settlement.new_settlement_hint")};
+            var switchSettlement=new Button{Text=Tr("settlement.switch_settlement"),TooltipText=SlotTitle(activeSlot)};
+            slotRow.AddChild(startSettlement);slotRow.AddChild(switchSettlement);
+            switchSettlement.Disabled=menuSlots.List().Count<2;
+            var chooseSettlement=new ConfirmationDialog{Title=Tr("settlement.switch_settlement"),
+                OkButtonText=Tr("settlement.open_settlement")};
+            var slotOptions=new OptionButton{CustomMinimumSize=new Vector2(290,0)};
+            chooseSettlement.AddChild(slotOptions);
+            AddChild(chooseSettlement);
+            var slotError=new AcceptDialog{Title=Tr("settlement.save_error"),
+                DialogText=Tr("settlement.slot_failed")};
+            AddChild(slotError);
+            bool changingSettlement=false;
+            void ChangeSettlement(int? requested)
+            {
+                if(changingSettlement || requested==activeSlot || !Persist())return;
+                changingSettlement=true;
+                try
+                {
+                    int chosen=requested??menuSlots.Create(FreshSettlement(),System.DateTimeOffset.UtcNow);
+                    menuSlots.Select(chosen);
+                    Callable.From(()=>
+                    {
+                        if(GetTree().ReloadCurrentScene()==Error.Ok)return;
+                        try{menuSlots.Select(activeSlot);}
+                        catch(System.Exception ex){GD.PushError("Settlement selector could not be restored: "+ex.Message);}
+                        changingSettlement=false;slotError.PopupCentered();
+                        if(settlementMenuQa)GetTree().Quit(1);
+                    }).CallDeferred();
+                }
+                catch(System.Exception ex)
+                {
+                    GD.PushError("Settlement change refused: "+ex.Message);
+                    changingSettlement=false;slotError.PopupCentered();
+                    if(settlementMenuQa)GetTree().Quit(1);
+                }
+            }
+            startSettlement.Pressed+=()=>ChangeSettlement(null);
+            switchSettlement.Pressed+=()=>
+            {
+                slotOptions.Clear();
+                foreach(int slot in menuSlots.List())
+                    if(slot!=activeSlot)slotOptions.AddItem(SlotTitle(slot),slot);
+                if(slotOptions.ItemCount==0)return;
+                slotOptions.Select(0);
+                chooseSettlement.PopupCentered();
+                slotOptions.GrabFocus();
+            };
+            chooseSettlement.Confirmed+=()=>
+            {
+                if(slotOptions.Selected>=0)ChangeSettlement(slotOptions.GetSelectedId());
+            };
+            if(settlementMenuQa)
+                Callable.From(()=>
+                {
+                    try
+                    {
+                        void Check(bool ok,string message)
+                        {
+                            if(!ok)throw new System.InvalidOperationException(message);
+                        }
+                        menuButton.EmitSignal(Button.SignalName.Pressed);
+                        Check(menuPanel.Visible && startSettlement.IsVisibleInTree(),"New Settlement is available from Menu.");
+                        if(settlementMenuQaStep==0)
+                        {
+                            Check(activeSlot==0 && menuSlots.List().Count==1 &&
+                                session.Region.LayoutVersion==StartingRegion.RiverLayoutVersion,
+                                "Original straight-river settlement must load first.");
+                            Check(session.TryBuild("lumber",new(4,3))==BuildResult.Allowed,"Mark original with paid construction.");
+                            settlementMenuQaStep=1;
+                            startSettlement.EmitSignal(Button.SignalName.Pressed);
+                        }
+                        else if(settlementMenuQaStep==1)
+                        {
+                            Check(activeSlot==1 && session.BuildingAt(new(4,3))==null &&
+                                session.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion && world.RenderedRiverChunks>0,
+                                "Reload opens a distinct rendered settlement with river bends.");
+                            Check(session.TryBuild("quarry",new(13,3))==BuildResult.Allowed,"Mark second save independently.");
+                            switchSettlement.EmitSignal(Button.SignalName.Pressed);
+                            Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0,"Switch offers the original settlement.");
+                            settlementMenuQaStep=2;
+                            chooseSettlement.EmitSignal(AcceptDialog.SignalName.Confirmed);
+                        }
+                        else
+                        {
+                            Check(activeSlot==0 && session.BuildingAt(new(4,3))?.TypeId=="lumber" &&
+                                session.BuildingAt(new(13,3))==null && session.Region.LayoutVersion==StartingRegion.RiverLayoutVersion,
+                                "Original straight river and progress restored.");
+                            var alternate=new SettlementSaveStore(menuSlots.SavePath(1)).Load()!.Session;
+                            Check(alternate.BuildingAt(new(13,3))?.TypeId=="quarry" && menuSlots.List().Count==2 &&
+                                alternate.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion,
+                                "Alternate progress and river bends survive the switch back.");
+                            System.IO.Directory.Delete(SettlementMenuQaRoot,true);
+                            GD.Print("TOWER_NEW_SETTLEMENT_MENU_OK");
+                            GetTree().AutoAcceptQuit=true;
+                            GetTree().Quit(0);
+                        }
+                    }
+                    catch(System.Exception ex){GD.PushError("Settlement menu smoke: "+ex.Message);GetTree().Quit(1);}
+                }).CallDeferred();
+        }
+
+        var buildTogglePanel = Corner(LayoutPreset.BottomLeft, 16, -60, 180, -16);
+        var buildToggle = new Button { Text = Tr("settlement.open_build") };
+        buildTogglePanel.AddChild(buildToggle);
+        world.GamepadMenuFocus=buildToggle;
+        void CloseConstruction()
+        {
+            buildPanel.Visible = false;
+            world.SelectBuildType(null);
+        }
+        inventoryButton.Pressed += () =>
+        {
+            bool open = !stockPanel.Visible;
+            if (open) CloseConstruction();
+            stockPanel.Visible = open;
+        };
+        buildToggle.Pressed += () =>
+        {
+            if (buildPanel.Visible) CloseConstruction();
+            else
+            {
+                stockPanel.Visible = false;
+                buildPanel.Visible = true;
+            }
+        };
+        var closeContext = new Button { Text = Tr("settlement.close") };
+        column.AddChild(closeContext);
+        closeContext.Pressed += () =>
+        {
+            world.ClearInspection();
+            center.Visible = false;
+            RefreshBuild();
+            RefreshManagement();
+        };
+        // Keep development footprint tools accessible in the menu; actual buildings have
+        // their own fixed footprints in this prototype.
+        footprint.Reparent(menuRows, false);
+        rotate.Reparent(menuRows, false);
+        clear.Visible = false;
+        manageRow.Visible = false;
+        resource.Visible = false;
+        RefreshStock();
+        var expeditionButton = new Button { Text = Tr("expedition.open_preview") };
+        var expeditionEntry = Corner(LayoutPreset.BottomRight, -286, -204, -16, -16);
+        var expeditionOptions=new VBoxContainer();
+        expeditionEntry.AddChild(expeditionOptions);
+        var expeditionTier=new OptionButton();
+        var expeditionEntries=ExpeditionCatalog.Entries.ToArray();
+        foreach(var entry in expeditionEntries) expeditionTier.AddItem($"L{entry.Identity.Level}T{entry.Identity.Tier}");
+        expeditionTier.Select(0);
+        expeditionOptions.AddChild(expeditionTier);
+        var expeditionAccess=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
+        expeditionOptions.AddChild(expeditionAccess);
+        var expeditionIntel=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
+        expeditionOptions.AddChild(expeditionIntel);
+        expeditionOptions.AddChild(expeditionButton);
+        void RefreshExpeditionAccess()
+        {
+            var entry=expeditionEntries[expeditionTier.Selected];
+            var identity=entry.Identity;
+            var gate=session.CheckExpeditionAccess(identity);
+            expeditionButton.Disabled=gate!=ExpeditionAccess.Allowed;
+            expeditionAccess.Text=gate switch
+            {
+                ExpeditionAccess.Allowed=>string.Format(identity.Tier<=session.HighestExpeditionVictory(identity.Level)?Tr("expedition.access_replay"):Tr("expedition.access_ready"),entry.RequiredHeadquartersLevel,session.HeadquartersLevel),
+                ExpeditionAccess.CommanderAssigned=>Tr("expedition.commander_assigned"),
+                ExpeditionAccess.PreviousVictory=>string.Format(Tr("expedition.access_previous"),identity.Level,identity.Tier-1),
+                ExpeditionAccess.HeadquartersLevel=>string.Format(Tr("expedition.access_hq"),entry.RequiredHeadquartersLevel,session.HeadquartersLevel),
+                _=>Tr("expedition.access_pending")
+            };
+            // Describe authored content independently of entry eligibility.
+            // Unavailable future tiers have no invented wave or reward data.
+            expeditionIntel.Visible=entry.ContentReady;
+            expeditionIntel.Text="";
+            if(entry.Plan is { } plan)
+            {
+                int miniBosses=plan.Encounters.Count(e=>e.MiniBoss);
+                expeditionIntel.Text=miniBosses==0
+                    ?string.Format(Tr("expedition.intel_standard"),plan.OrdinaryWaveCount)
+                    :string.Format(Tr("expedition.intel_mixed"),plan.OrdinaryWaveCount,miniBosses);
+                bool flight=plan.Encounters.SelectMany(e=>e.Spawns)
+                    .Any(s=>plan.Enemies[s.EnemyId].Movement!=EnemyMovement.Ground);
+                if(flight) expeditionIntel.Text+="\n"+(session.AntiAirUnlocked
+                    ?Tr("expedition.intel_air_ready"):Tr("expedition.intel_air_missing"));
+            }
+        }
+        commanderAssign.Pressed+=()=>
+        {
+            if(world.SelectedManagement!="commanders" || !commanderAssign.IsVisibleInTree()) return;
+            session.TryAssignStarterMining(session.CommanderRole!=StarterCommanderRole.Mining);
+            RefreshStock();RefreshExpeditionAccess();
+        };
+        expeditionTier.ItemSelected+=_=>RefreshExpeditionAccess();
+        researchBuy.Pressed+=RefreshExpeditionAccess;
+        hqMiningBuy.Pressed+=RefreshExpeditionAccess;
+        RefreshExpeditionAccess();
+        ExpeditionView? expedition = null;
+        bool terminalSaved=false;
+        void PersistTerminalOnce(){if(!terminalSaved) terminalSaved=Persist();}
+        bool SaveWaveBoundary()
+        {
+            if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();}
+            bool saved=Persist();
+            if(expedition?.Run.IsTerminal==true) terminalSaved=saved;
+            return saved;
+        }
+        void SyncOwnedRewards()
+        {
+            if(session.SyncExpeditionRewards()){RefreshStock();RefreshProgress();bool saved=Persist();if(expedition?.Run.IsTerminal==true) terminalSaved=saved;}
+            else if(expedition?.Run.IsTerminal==true) PersistTerminalOnce();
+        }
+        void DetachExpeditionView()
+        {
+            if(expedition==null)return;
+            var closing=expedition;
+            expedition = null;
+            closing.Visible = false;
+            closing.SetProcess(false);
+            closing.SetProcessUnhandledInput(false);
+            closing.ReturnRequested -= CloseExpedition;
+            closing.ProgressChanged -= SyncOwnedRewards;
+            closing.CheckpointBoundary=null;
+            closing.SaveExitRequested -= SafeExit;
+            closing.AutoPreferenceChanged -= SetAutoPreference;
+            closing.DiagnosticExportRequested -= ExportPlaytestReport;
+            expeditionReportStatus=null;
+            RemoveChild(closing);
+            closing.QueueFree();
+        }
+        void CloseExpedition()
+        {
+            if(expedition==null || !expedition.Run.IsTerminal) return;
+            int finishedTier=session.OwnedExpeditionTier;
+            int finishedLevel=session.OwnedExpeditionLevel;
+            if(!session.FinishExpedition()) return;
+            lastDiagnosticRun=expedition.Run;
+            lastDiagnosticTier=finishedTier;
+            lastDiagnosticLevel=finishedLevel;
+            DetachExpeditionView();
+            world.SetWorldInteraction(true);
+            hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = true;
+            RefreshStock();
+            RefreshProgress();
+            RefreshSettlementEvent();
+            RefreshExpeditionAccess();
+            Persist();
+        }
+        void OpenExpedition()
+        {
+            if (expedition != null) return;
+            var owned=session.BeginExpedition(expeditionEntries[expeditionTier.Selected].Identity);
+            if(owned==null) return;
+            owned.SetAuto(autoPreference);
+            ShowOwnedExpedition(owned);
+            Persist();
+        }
+        void ShowOwnedExpedition(ExpeditionRun owned)
+        {
+            terminalSaved=false;
+            CloseConstruction();
+            world.ClearInspection();
+            RefreshManagement();
+            statistics.Hide();
+            roadDialog.Hide();pendingRoad=null;
+            regionalDialog.Hide();pendingRegional=null;
+            center.Visible = stockPanel.Visible = menuPanel.Visible = false;
+            hud.Visible = topRight.Visible = buildTogglePanel.Visible = expeditionEntry.Visible = false;
+            world.SetWorldInteraction(false);
+            expedition = new ExpeditionView();
+            expedition.ConfigureOwnedRun(owned,session.OwnedExpeditionTier,session.OwnedExpeditionLevel);
+            expedition.ProgressChanged += SyncOwnedRewards;
+            expedition.CheckpointBoundary=SaveWaveBoundary;
+            expedition.ReturnRequested += CloseExpedition;
+            expedition.SaveExitRequested += SafeExit;
+            expedition.AutoPreferenceChanged += SetAutoPreference;
+            expedition.DiagnosticExportRequested += ExportPlaytestReport;
+            expeditionReportStatus=expedition.ShowDiagnosticResult;
+            AddChild(expedition);
+        }
+        expeditionButton.Pressed += OpenExpedition;
+        string OfflineSummaryText(OfflineProductionReport report)
+        {
+            string text=string.Format(Tr("settlement.offline_elapsed"),System.TimeSpan.FromSeconds(report.ElapsedSeconds).ToString(@"d\.hh\:mm\:ss"));
+            foreach(var flow in report.GrossMaterialFlow)
+                text+="\n"+string.Format(Tr("settlement.offline_gross"),pinNames[flow.MaterialId],
+                    flow.Produced,flow.Consumed,flow.Net.ToString("+#;-#;0"));
+            if(report.FullMaterials.Count>0)
+                text+="\n"+Tr("settlement.offline_full")+": "+string.Join(", ",report.FullMaterials.Select(id=>pinNames[id]));
+            if(report.PowerShortageSeconds>0)
+                text+="\n"+string.Format(Tr("settlement.offline_power_shortage"),
+                    System.TimeSpan.FromSeconds(report.PowerShortageSeconds).ToString(@"d\.hh\:mm\:ss"));
+            return text;
+        }
+        void RestoreOwnedExpeditionView()
+        {
+            if(session.OwnedExpedition is not { } restoredRun)return;
+            int restoredSelection=System.Array.FindIndex(expeditionEntries,e=>e.Identity==new ExpeditionIdentity(session.OwnedExpeditionLevel,session.OwnedExpeditionTier));
+            if(restoredSelection<0) throw new System.InvalidOperationException("Restored expedition missing from catalog.");
+            expeditionTier.Select(restoredSelection);
+            RefreshExpeditionAccess();
+            // Require explicit resume of an active wave after reopening.
+            if(restoredRun.Phase==ExpeditionPhase.Active) restoredRun.SetSpeed(0);
+            ShowOwnedExpedition(restoredRun);
+        }
+        if(!smoke)
+        {
+            RestoreOwnedExpeditionView();
+            var autosave=new Timer {WaitTime=15,Autostart=true};
+            AddChild(autosave);
+            autosave.Timeout+=()=>Persist();
+            if(qaMode==null && (offlineReport is {ElapsedSeconds:>=60} || recovered))
+            {
+                var summary=new AcceptDialog {Title=Tr("settlement.welcome_back")};
+                AddChild(summary);
+                string report=recovered?Tr("settlement.recovered_backup")+"\n":"";
+                if(offlineReport!=null)report+=OfflineSummaryText(offlineReport);
+                var reportScroll=new ScrollContainer {HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+                    CustomMinimumSize=new Vector2(520,240),FollowFocus=true};
+                summary.AddChild(reportScroll);
+                reportScroll.AddChild(new Label {Text=report,AutowrapMode=TextServer.AutowrapMode.WordSmart,
+                    SizeFlagsHorizontal=SizeFlags.ExpandFill});
+                summary.PopupCentered(new Vector2I(580,340));
+            }
+        }
+        // Separate-process native QA uses a unique disposable file, never the
+        // ordinary civilization. It drives the real entry/return/exit handlers.
+        if(qaMode!=null)
+        {
+            QaTrace("qa-controls-ready");
+            void Require(bool ok,string message)
+            {
+                if(!ok) throw new System.InvalidOperationException("Persistence QA: "+message);
+            }
+            try
+            {
+                // All isolated process QA files are seeded by the current
+                // game entry. Assert policy survives normal restart, backup
+                // recovery and forced termination, not just in-memory smoke.
+                Require(session.Territories.PolicyVersion==TerritoryLedger.ExpandedWorldVersion &&
+                    session.Territories.Seed==1000 && session.Region.MaximumPlotCount==25 &&
+                    world.IsReady && world.RenderedGroundPlots==25 && world.RenderedBiomeSurfaces==25 &&
+                    world.RenderedDeposits==30 && world.RenderedOwnedPlots==1,
+                    "expanded world entry and restoration");
+                GD.Print("TOWER_PERSISTENCE_EXPANDED_WORLD_OK mode="+qaMode);
+                if(qaMode is "seed" or "crash-seed")
+                {
+                    Require(!session.ManagementLocked && session.Experience==0 && session.StagedIndustrialUnlocks,"fresh staged settlement");
+                    Require(session.Gems==0 && session.Keys==0 && session.Territories.Plots.Count==24 &&
+                        session.Territories.Plots.All(p=>session.Territories.Reveal(p.Plot)==null),
+                        "fresh expanded world grants no resources or discoveries");
+                    categoryChoice.Select(0);PopulateCategory(0);
+                    Require(catalogButtons["copper-mine"].Text.Contains("HQ 2") &&
+                        catalogButtons["copper-mine"].TooltipText.Contains("HQ 2"),"locked catalog indicator");
+                    catalogButtons["copper-mine"].EmitSignal(Button.SignalName.Pressed);
+                    Require(build.Disabled && buildStatus.Text.Contains("HQ 2"),"locked without tile selection");
+                    world.InspectTile(new(4,12));
+                    string lockedFingerprint=session.Fingerprint();
+                    build.EmitSignal(Button.SignalName.Pressed);
+                    Require(build.Disabled && !session.Buildings.Any(b=>b.TypeId=="copper-mine") &&
+                        session.Fingerprint()==lockedFingerprint,"locked build cannot spend");
+                    world.SelectBuildType(null);
+                    world.SelectBuildType("lumber");world.InspectTile(new(4,3));
+                    Require(world.BuildSelected()==BuildResult.Allowed,"build lumber");
+                    world.SelectBuildType("quarry");world.InspectTile(new(13,3));
+                    Require(world.BuildSelected()==BuildResult.Allowed,"build quarry");
+                    QaTrace("seed-expedition-entry");
+                    expeditionButton.EmitSignal(Button.SignalName.Pressed);
+                    Require(expedition!=null,"open actual expedition");
+                    QaTrace("seed-expedition-ready");
+                    var seeded=expedition!;
+                    QaTrace("seed-place-commander-start");
+                    Require(seeded.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)==TowerPlacementResult.Allowed,"deploy commander");
+                    QaTrace("seed-place-commander-complete");
+                    Require(seeded.PlaceTower(new BattlefieldPoint(4000,1500))==TowerPlacementResult.Allowed,"deploy ordinary tower");
+                    QaTrace("seed-place-tower-complete");
+                    if(qaMode=="crash-seed")
+                    {
+                        seeded.SetAutoControl(true);
+                        Require(seeded.StartWave(),"start automatic wave");
+                        for(int tick=0;tick<1000 && seeded.Run.CompletedEncounters==0;tick++)
+                            seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+                        Require(seeded.Run.CompletedEncounters==1 && seeded.Run.EncounterTick==0 && seeded.Run.Phase==ExpeditionPhase.Active,"exact automatic checkpoint");
+                        Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"banked checkpoint");
+                        seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
+                        Require(seeded.Run.EncounterTick==13,"unsaved in-progress ticks");
+                        // Freeze without invoking safe exit. Godot's log may
+                        // remain buffered until exit, so signal through a dedicated
+                        // CreateNew, flushed file in the isolated runner directory.
+                        GetTree().Paused=true;
+                        string? readyPath=System.Environment.GetEnvironmentVariable("TOWER_QA_CRASH_READY");
+                        Require(!string.IsNullOrEmpty(readyPath) && System.IO.Path.IsPathFullyQualified(readyPath) &&
+                            System.IO.Path.GetFileName(readyPath)=="tower-crash-"+qaId+".ready","valid isolated readiness path");
+                        using(var ready=new System.IO.FileStream(readyPath!,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.Read))
+                        {
+                            ready.Write(System.Text.Encoding.ASCII.GetBytes(qaId!));
+                            ready.Flush(flushToDisk:true);
+                        }
+                        GD.Print("TOWER_PERSISTENCE_CRASH_READY");
+                        return;
+                    }
+                    Require(seeded.StartWave(),"start first wave");
+                    QaTrace("seed-first-wave-start");
+                    seeded.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    QaTrace("seed-first-wave-complete");
+                    Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20,"bank first completed wave");
+                    Require(seeded.StartWave(),"start second wave");
+                    QaTrace("seed-second-wave-start");
+                    seeded.AdvancePreview(System.TimeSpan.FromMilliseconds(1375));
+                    QaTrace("seed-second-wave-checkpoint");
+                    Require(seeded.Run.EncounterTick==13 && seeded.Run.Phase==ExpeditionPhase.Active,"mid-wave checkpoint");
+                    seeded.SetAutoControl(true);
+                    QaTrace("seed-save-exit-start");
+                    seeded.ActivateSaveExitControl();
+                    QaTrace("seed-save-exit-requested");
+                    return;
+                }
+                // Continue the real seed/resume/recover file. It has earned
+                // two ordinary L1 waves, not a granted HQ or any victory.
+                if(qaMode=="uplands-seed")
+                {
+                    Require(!recovered && !session.ManagementLocked && session.HighestStarterVictory==0 &&
+                        session.HighestExpeditionVictory(2)==0 && session.Experience==10 &&
+                        session.Inventory.Get("gold").Quantity==40,"uplands earned returned baseline");
+                    for(int branch=0;branch<2;branch++)
+                    {
+                        for(int sec=0;sec<30;sec++)world.AdvanceIndustrialSecond();
+                        Require(session.TryResearchStarter(branch)==UpgradeResult.Allowed,"uplands paid starter research");
+                    }
+                    for(int sec=0;sec<30;sec++)world.AdvanceIndustrialSecond();
+                    Require(session.TryUpgradeHeadquarters()==UpgradeResult.Allowed && session.HeadquartersLevel==2,"uplands paid HQ2");
+                    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+                        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+                        HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+                    {
+                        for(int sec=0;sec<30;sec++)world.AdvanceIndustrialSecond();
+                        Require(session.TryUpgradeCombat(attribute)==UpgradeResult.Allowed,"uplands paid combat upgrade");
+                    }
+                    RefreshStock();RefreshProgress();
+                    expeditionTier.Select(5);RefreshExpeditionAccess();
+                    Require(!expeditionButton.Disabled && session.HighestStarterVictory==0,"uplands independent native entry");
+                    expeditionButton.EmitSignal(Button.SignalName.Pressed);
+                    var uplandsSeed=expedition??throw new System.InvalidOperationException("Uplands seed entry refused.");
+                    uplandsSeed.SetAutoControl(false);
+                    Require(uplandsSeed.ExpeditionIdentityText=="Expedition L2T1" &&
+                        uplandsSeed.Run.Plan.ContentVersion==ExpeditionCatalog.LevelTwoVersion &&
+                        uplandsSeed.PlaceTower(new(4500,9000),StarterCommander.Id)==TowerPlacementResult.Allowed,"uplands commander and identity");
+                    foreach(var site in new BattlefieldPoint[]{new(2000,9000),new(4500,6500),new(7500,5500),new(8000,2500)})
+                        Require(uplandsSeed.PlaceTower(site)==TowerPlacementResult.Allowed,"uplands paid tower");
+                    Require(uplandsSeed.StartWave(),"uplands first wave");
+                    uplandsSeed.AdvancePreview(System.TimeSpan.FromSeconds(100));
+                    Require(uplandsSeed.Run.CompletedEncounters==1 && session.Experience==25 &&
+                        session.Inventory.Get("gold").Quantity==41 && !session.SyncExpeditionRewards(),"uplands first bank exact");
+                    Require(uplandsSeed.StartWave(),"uplands second wave");
+                    // At tick 13 the opening scout may already be dead, while the
+                    // second scout is not scheduled until tick 14. Checkpoint the
+                    // first spawn instead, retaining a 75 ms fractional tick.
+                    long uplandsTicks=uplandsSeed.AdvancePreview(System.TimeSpan.FromMilliseconds(175));
+                    GD.Print($"TOWER_UPLANDS_CHECKPOINT ticks={uplandsTicks} cursor={uplandsSeed.Run.EncounterTick} phase={uplandsSeed.Run.Phase} spawned={uplandsSeed.Run.Spawned} live={uplandsSeed.Run.ActiveEnemies.Count} rendered={uplandsSeed.RenderedEnemies} towers={uplandsSeed.RenderedTowers}");
+                    Require(uplandsTicks==1 && uplandsSeed.Run.EncounterTick==1 && uplandsSeed.Run.Phase==ExpeditionPhase.Active &&
+                        uplandsSeed.Run.Spawned==1 && uplandsSeed.Run.ActiveEnemies.Count==1 &&
+                        uplandsSeed.Run.ActiveEnemies[0] is {Id:5,TypeId:"scout",Distance:350} &&
+                        uplandsSeed.RenderedEnemies==1 && uplandsSeed.RenderedTowers==5,"uplands active checkpoint");
+                    uplandsSeed.SetAutoControl(true);
+                    uplandsSeed.ActivateSaveExitControl();return;
+                }
+                if(qaMode=="uplands-resume")
+                {
+                    Require(!recovered && offlineReport is {ElapsedSeconds:>0} && session.HeadquartersLevel==2 &&
+                        session.HighestStarterVictory==0 && session.HighestExpeditionVictory(2)==0,"uplands restart independent progress");
+                    var uplandsResume=expedition??throw new System.InvalidOperationException("Uplands restored battlefield missing.");
+                    Require(expeditionTier.Selected==5 && uplandsResume.ExpeditionIdentityText=="Expedition L2T1" &&
+                        session.OwnedExpeditionLevel==2 && session.OwnedExpeditionTier==1 &&
+                        uplandsResume.Run.Plan.ContentVersion==ExpeditionCatalog.LevelTwoVersion &&
+                        uplandsResume.Run.CompletedEncounters==1 && uplandsResume.Run.EncounterTick==1 &&
+                        uplandsResume.Run.Spawned==1 && uplandsResume.Run.ActiveEnemies.Count==1 &&
+                        uplandsResume.Run.ActiveEnemies[0] is {Id:5,TypeId:"scout",Distance:350} &&
+                        uplandsResume.Run.Speed==0 && uplandsResume.Run.Phase==ExpeditionPhase.Active &&
+                        uplandsResume.Run.Auto && autoPreference && uplandsResume.RenderedTowers==5 &&
+                        uplandsResume.RenderedEnemies==uplandsResume.Run.ActiveEnemies.Count &&
+                        uplandsResume.RenderedEnemies>0 && !world.WorldInteractionEnabled,"uplands exact paused native restore");
+                    Require(session.Experience==25 && session.Inventory.Get("gold").Quantity==41 &&
+                        !session.SyncExpeditionRewards() && uplandsResume.AdvancePreview(System.TimeSpan.FromSeconds(1))==0,
+                        "uplands frozen checkpoint no duplicated bank");
+                    uplandsResume.SetAutoControl(false);uplandsResume.SetSpeed(1);
+                    Require(uplandsResume.AdvancePreview(System.TimeSpan.FromMilliseconds(25))==1 &&
+                        uplandsResume.Run.EncounterTick==2,"uplands fractional tick restored across process");
+                    uplandsResume.AdvancePreview(System.TimeSpan.FromSeconds(100));
+                    Require(uplandsResume.Run.CompletedEncounters==2 && session.Experience==30 &&
+                        session.Inventory.Get("gold").Quantity==62,"uplands resumed bank exact");
+                    uplandsResume.ActivateReturnControl();uplandsResume.ConfirmWithdrawalControl();
+                    Require(uplandsResume.ResultsVisible && uplandsResume.ResultsSubtitle.Contains("L2T1"),"uplands restored withdrawal identity");
+                    uplandsResume.ActivateReturnControl();
+                    Require(!session.ManagementLocked && expedition==null && world.WorldInteractionEnabled &&
+                        session.HighestExpeditionVictory(2)==0 && session.HighestStarterVictory==0 &&
+                        session.Keys==0 && session.Gems==0,"uplands restored return without victory grants");
+                    SafeExit();return;
+                }
+                if(qaMode=="uplands-recover")
+                {
+                    Require(recovered && !session.ManagementLocked && expedition==null && session.HeadquartersLevel==2 &&
+                        session.Experience==30 && session.Inventory.Get("gold").Quantity==62 &&
+                        session.HighestStarterVictory==0 && session.HighestExpeditionVictory(2)==0 &&
+                        session.Keys==0 && session.Gems==0 && !autoPreference,"uplands backup preserves returned bank and HQ");
+                    expeditionTier.Select(5);RefreshExpeditionAccess();
+                    Require(!expeditionButton.Disabled,"uplands backup replay available");
+                    expeditionTier.Select(6);RefreshExpeditionAccess();
+                    Require(expeditionButton.Disabled && expeditionAccess.Text.Contains("L2T1"),"uplands backup next tier still locked");
+                    SafeExit();return;
+                }
+                if(qaMode=="crash-resume")
+                {
+                    Require(!recovered && offlineReport?.ElapsedSeconds==28800 && session.StagedIndustrialUnlocks,"crash offline elapsed and policy");
+                    Require(expedition!=null && session.ManagementLocked,"crash restored owned expedition");
+                    var crashRun=expedition!;
+                    Require(crashRun.Run.CompletedEncounters==1 && crashRun.Run.EncounterTick==0 && crashRun.Run.Speed==0 && crashRun.Run.Auto,"crash recovered last wave boundary not unsaved ticks");
+                    Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20 && !session.SyncExpeditionRewards(),"crash bank restored exactly once");
+                    Require(crashRun.RenderedTowers==2 && crashRun.RenderedEnemies==0,"crash checkpoint visuals");
+                    Require(autoPreference,"auto preference persisted independently after crash");
+                    crashRun.SetAutoControl(false);crashRun.SetSpeed(1);
+                    crashRun.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"crash resumed wave bank once");
+                    crashRun.ActivateReturnControl();crashRun.ConfirmWithdrawalControl();crashRun.ActivateReturnControl();
+                    Require(!session.ManagementLocked,"crash restored return");
+                    SafeExit();return;
+                }
+                if(qaMode=="resume")
+                {
+                    Require(!recovered && offlineReport?.ElapsedSeconds==28800 && session.StagedIndustrialUnlocks,"exact offline catch-up and policy");
+                    Require(session.Inventory.Get("wood").Quantity==12 && session.Inventory.Get("stone").Quantity==12,"offline stock caps");
+                    Require(world.RenderedExtractionBuildings==2 && !world.WorldInteractionEnabled,"restored settlement visuals and lock");
+                    Require(expedition!=null,"restored battlefield");
+                    var restored=expedition!;
+                    Require(restored.Run.EncounterTick==13 && restored.Run.Speed==0 && restored.Run.Phase==ExpeditionPhase.Active,"paused exact checkpoint");
+                    Require(autoPreference && restored.Run.Auto,"auto preference and checkpoint survive restart");
+                    restored.SetAutoControl(false);
+                    Require(restored.RenderedTowers==2 && restored.RenderedEnemies==restored.Run.ActiveEnemies.Count,"restored battle visuals");
+                    Require(session.Experience==5 && session.Inventory.Get("gold").Quantity==20 && !session.SyncExpeditionRewards(),"no repeated reward");
+                    Require(restored.PlaceTower(new BattlefieldPoint(6000,4500),StarterCommander.Id)==TowerPlacementResult.CommanderAlreadyPlaced,"no second commander");
+                    restored.SetSpeed(1);restored.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                    Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"resumed wave banks once");
+                    restored.ActivateReturnControl();restored.ConfirmWithdrawalControl();restored.ActivateReturnControl();
+                    Require(!session.ManagementLocked && expedition==null && world.WorldInteractionEnabled,"return restores settlement");
+                    SafeExit();return;
+                }
+                Require(recovered && !session.ManagementLocked && session.StagedIndustrialUnlocks,"corrupt primary restored valid staged backup");
+                Require(!autoPreference,"manual preference survives another restart independently of backup");
+                Require(session.Experience==10 && session.Inventory.Get("gold").Quantity==40,"backup preserves banked progress");
+                Require(world.RenderedExtractionBuildings==2,"backup restored buildings");
+                SafeExit();return;
+            }
+            catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
+        }
+        // A fresh play session must show the world rather than all detailed panels.
+        // Exercise the real toggle handlers before the rest of the headless smoke.
+        bool panelSwitching = true;
+        if (smoke)
+        {
+            buildToggle.EmitSignal(Button.SignalName.Pressed);
+            panelSwitching = buildPanel.Visible && !stockPanel.Visible;
+            // Every category must retain the scroll boundary, a readable fixed
+            // icon when available, and the full untruncated name in its tooltip.
+            bool requireIcons=System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")=="required" &&
+                System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required";
+            int[] expectedCards={6,3,5,3};
+            for(int category=0;category<expectedCards.Length;category++)
+            {
+                categoryChoice.Select(category);PopulateCategory(category);
+                panelSwitching &= catalogButtons.Count==expectedCards[category] &&
+                    catalogButtons.Values.All(card=>!card.ExpandIcon && card.TextOverrunBehavior==TextServer.OverrunBehavior.TrimEllipsis &&
+                        card.TooltipText.StartsWith(card.Text+"\n",System.StringComparison.Ordinal) &&
+                        (card.Icon==null?!requireIcons:card.Icon.GetWidth()==24 && card.Icon.GetHeight()==24));
+            }
+            categoryChoice.Select(0);PopulateCategory(0);
+            panelSwitching &= buildScroll.GetParent()==buildPanel && buildColumn.GetParent()==buildScroll &&
+                buildScroll.FollowFocus && buildPanel.OffsetBottom<buildTogglePanel.OffsetTop;
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+            panelSwitching = panelSwitching && stockPanel.Visible && !buildPanel.Visible && world.SelectedBuildType == null;
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+        }
+        bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
+            inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
+            stockRows.GetParent()==stockScroll && stockScroll.GetParent()==stockPanel && stockScroll.FollowFocus &&
+            stockPanel.OffsetBottom-stockPanel.OffsetTop>=100 &&
+            !eventIndicator.Visible && eventIndicator.Text.Length==0 &&
+            tracked.GetChildCount() == 15 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
+
+
+        // Smoke exercises a disposable in-memory preview; it never writes saves or grants resources.
+        if (smoke)
+        {
+            var random = new Tower.Core.DeterministicRandom(0);
+            string beforeTerritory=session.Fingerprint();
+            world.InspectTile(new(16,5));
+            bool territoryUiOk=center.Visible && territoryInfo.Visible && territoryBuy.Visible && territoryBuy.Disabled &&
+                territoryInfo.Text.Contains("Gems 1") && !territoryInfo.Text.Contains("Richness") &&
+                world.RenderedOwnedPlots==1 && world.SelectedTerritory?.Plot==new SettlementTile(1,0);
+            territoryBuy.EmitSignal(Button.SignalName.Pressed);
+            territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+            territoryUiOk &= !territoryDialog.Visible && session.Fingerprint()==beforeTerritory &&
+                world.PurchaseSelectedTerritory(new(-1,0),true)==TerritoryPurchaseStatus.UnknownPlot;
+            world.InspectTile(new(16,16));
+            territoryUiOk &= territoryInfo.Text.Contains("L1T1") && territoryInfo.Text.Contains("adjacent");
+            world.ClearInspection();center.Visible=false;RefreshManagement();
+            territoryUiOk &= !territoryInfo.Visible && !territoryBuy.Visible && world.RenderedOwnedPlots==1;
+            if(!territoryUiOk){GD.PushError("Territory inspection and purchase guard smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_TERRITORY_UI_GUARDS_OK");
+            world.ResetCamera();
+            if(!world.HandleWorldGamepad(JoyButton.Y) || !world.WorldCursorActive ||
+                !world.HandleWorldGamepad(JoyButton.A) || world.SelectedTile!=new SettlementTile(8,8) ||
+                !world.HandleWorldGamepad(JoyButton.B) || world.WorldCursorActive)
+            {
+                GD.PushError("Settlement gamepad world reticle smoke failed.");GetTree().Quit(1);return;
+            }
+            int initialVegetation=world.RenderedVegetation;
+            bool inspection = world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.NeedsClearing &&
+                !clear.Disabled && world.ClearSelectedVegetation() && clear.Disabled &&
+                world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.Allowed &&
+                world.RenderedVegetation==initialVegetation-1 && world.VerifyVegetationArtFit();
+            world.SetFootprint(true);
+            bool rotation = world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Occupied;
+            world.RotateFootprint();
+            rotation = rotation && world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Allowed;
+            world.SetFootprint(false);
+            bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
+            centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center";
+            world.InspectTile(new(3, 3));
+            var inspectionResources=world.SharedVisualResourceCounts;
+            for(int repeat=0;repeat<8;repeat++)
+            {
+                world.InspectTile(StartingRegion.HeadquartersOrigin);
+                world.InspectTile(new(1,5));
+                world.InspectTile(new(3,3));
+            }
+            if(world.SharedVisualResourceCounts!=inspectionResources ||
+                world.RenderedVegetation!=initialVegetation-1)
+            {
+                GD.PushError("Settlement repeated selection resource reuse or vegetation isolation failed.");
+                GetTree().Quit(1);return;
+            }
+            if (!cleanHud || title.Text != "THE TOWER" || exit.Text != "Exit" ||
+                detail.Text != "Development build · Starting settlement" ||
+                explanation.Text != "Build extraction facilities and a workshop." || !world.IsReady || world.RenderedDeposits != 14 || world.RenderedManagementBuildings != 3 || session.Inventory.Get("wood").Quantity != 4 || english == null || !inspection || !rotation || !centers ||
+                resource.Text != "Wood deposit" || !clear.Disabled ||
+                instructions.Text != "WASD / arrows / middle drag: pan · Wheel: zoom" ||
+                reset.Text != "Reset camera" ||
+                random.NextUInt64() != 0xE220A8397B1DCDAFUL ||
+                Tower.Core.PrototypeContent.LoadEmbedded().ContentVersion != "bootstrap-v1" ||
+                diagnostics.Text != "Export local diagnostic report" ||
+                privacy.Text != "Includes game progress and performance only. Local report replaces the previous one." ||
+                Tr("bootstrap.diagnostics_saved").ToString() != "Saved to the game data folder: tower-diagnostics.json" ||
+                Tr("bootstrap.diagnostics_failed").ToString() != "Diagnostic report could not be saved." ||
+                Godot.FileAccess.FileExists("res://content/bootstrap.json") ||
+                Godot.FileAccess.FileExists("res://tools/verification-spike/parity.php") ||
+                Godot.FileAccess.FileExists("res://tests/Tower.Core.Checks/Program.cs"))
+            {
+                GD.PushError("Bootstrap localization or core assembly check failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.SelectBuildType("lumber");
+            world.InspectTile(new(4, 3));
+            bool built = !build.Disabled && world.BuildSelected() == BuildResult.Allowed &&
+                world.RenderedExtractionBuildings == 1 && session.Inventory.Get("wood").Quantity == 2 &&
+                stockLabels["wood"].Text == "2 / 12" && build.Disabled;
+            world.AdvanceIndustrialSecond();
+            world.AdvanceIndustrialSecond();
+            if (!built || session.Inventory.Get("wood").Quantity != 3 || stockLabels["wood"].Text != "3 / 12")
+            {
+                GD.PushError("Settlement construction or automatic inventory refresh failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.SelectBuildType(null);
+            bool moved = world.BeginMove();
+            world.InspectTile(new(3, 4));
+            moved = moved && world.ConfirmMove() && session.BuildingAt(new(4, 3)) == null &&
+                session.BuildingAt(new(3, 4))?.LifetimeOutput == 1;
+            var testBuilding = world.SelectedBuilding!;
+            bool guarded = !world.DemolishSelected(testBuilding.Id);
+            world.SelectBuildType("quarry");
+            world.InspectTile(new(13,3));
+            bool quarryBuilt = world.BuildSelected() == BuildResult.Allowed;
+            world.AdvanceIndustrialSecond();
+            world.AdvanceIndustrialSecond();
+            world.SelectBuildType(null);
+            world.InspectTile(new(3,4));
+            bool removed = guarded && quarryBuilt && world.DemolishSelected(testBuilding.Id) &&
+                world.RenderedExtractionBuildings == 1 && session.Inventory.Get("wood").Quantity == 3;
+            if (!moved || !removed)
+            {
+                GD.PushError("Settlement relocation or demolition failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Fresh session has no facilities prebuilt; use the live view to construct a workshop.
+            world.SelectBuildType("lumber");
+            world.InspectTile(new(4,3));
+            var rebuildResources=world.SharedVisualResourceCounts;
+            bool restored = world.BuildSelected() == BuildResult.Allowed &&
+                world.SharedVisualResourceCounts==rebuildResources &&
+                world.RenderedExtractionBuildings==2;
+            for (int i = 0; i < 4; i++) world.AdvanceIndustrialSecond();
+            world.SelectBuildType("workshop");
+            world.InspectTile(new(6,5));
+            bool workshopBuilt = world.BuildSelected() == BuildResult.Allowed;
+            for (int i = 0; i < 12; i++) world.AdvanceIndustrialSecond();
+            if (!restored || !workshopBuilt || session.Inventory.Get("plank").Quantity < 1 ||
+                session.BuildingAt(new(6,5))?.LifetimeOutput < 1 ||
+                !stats.Text.Contains("plank", System.StringComparison.OrdinalIgnoreCase))
+            {
+                GD.PushError("Settlement manufacturing smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            long smokeWorkshop = session.BuildingAt(new(6,5))!.Id;
+            long beforeOrder = session.Inventory.Get("plank").Quantity;
+            productionChoice.Select((int)ProductionMode.Quantity);
+            productionUnits.Value = 1;
+            bool configured = ApplyProduction();
+            for (int i = 0; i < 48; i++) world.AdvanceIndustrialSecond();
+            if (!configured || session.Inventory.Get("plank").Quantity != beforeOrder + 1 ||
+                session.CheckManufacturing(smokeWorkshop) != ManufacturingStatus.OrderComplete ||
+                !stats.Text.Contains("Order complete", System.StringComparison.Ordinal))
+            {
+                GD.PushError("Settlement quantity production smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            if (!center.Visible || !productionControls.Visible || !upgradeOverview.Visible || upgrade.Visible || pinLabels["plank"].Text != "Plank  " + stockLabels["plank"].Text)
+            {
+                GD.PushError("Settlement contextual HUD or tracked inventory smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            string hiddenUpgradeBefore=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            bool hiddenUpgradeSafe=session.Fingerprint()==hiddenUpgradeBefore;
+            showUpgradeDetails = true;
+            RefreshManagement();
+            if (!hiddenUpgradeSafe || !upgradeDetails.Visible || !upgrade.Visible ||
+                world.SelectedBuilding?.Id != smokeWorkshop ||
+                !upgradeDetails.Text.Contains("Nominal work per second: 1 → 2") ||
+                !upgradeDetails.Text.Contains("T1: 3 wood + 2 stone") ||
+                !upgradeDetails.Text.Contains("Owned / required:") ||
+                session.Fingerprint()!=hiddenUpgradeBefore ||
+                IndustrialEffectText(new(IndustrialEffectKind.Generation,40,80))!="Installed generation capacity: 40 → 80" ||
+                IndustrialEffectText(new(IndustrialEffectKind.Storage,8,12))!="Added capacity per material: 8 → 12" ||
+                IndustrialEffectText(new(IndustrialEffectKind.Extraction,3,null))!="Base units per cycle: 3")
+            {
+                GD.PushError("Settlement expanded upgrade view smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            GD.Print("TOWER_INDUSTRIAL_UPGRADE_UI_OK");
+            world.ClearInspection();
+            center.Visible = false;
+            RefreshManagement();
+            if (center.Visible || productionControls.Visible || upgrade.Visible || world.SelectedTile != null)
+            {
+                GD.PushError("Settlement selection close smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Actual HQ selection and tab purchase signal, using mined stock only.
+            hq.EmitSignal(Button.SignalName.Pressed);
+            if(!hqTabs.Visible || hqTabs.CurrentTab!=0 || !hqMiningBuy.Disabled)
+            {
+                GD.PushError("HQ Mining tab or level gate smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            var hqWrongTabBefore=session.Fingerprint();
+            hqRows[HeadquartersAttribute.ResourceYield].Buy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=hqWrongTabBefore)
+            {
+                GD.PushError("HQ inactive tab purchase smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            hqTabs.CurrentTab=1;
+            long hqWoodBefore=session.Inventory.Get("wood").Quantity;
+            long hqStoneBefore=session.Inventory.Get("stone").Quantity;
+            var yieldBuy=hqRows[HeadquartersAttribute.ResourceYield].Buy;
+            if(yieldBuy.Disabled)
+            {
+                GD.PushError("HQ Combat upgrade unexpectedly unavailable.");
+                GetTree().Quit(1);
+                return;
+            }
+            yieldBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.CombatTiers.ResourceYield!=1 || !yieldBuy.Disabled ||
+                session.Inventory.Get("wood").Quantity!=hqWoodBefore-3 ||
+                session.Inventory.Get("stone").Quantity!=hqStoneBefore-2)
+            {
+                GD.PushError("HQ paid combat upgrade or next-tier gate smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            var hqPurchasedBefore=session.Fingerprint();
+            yieldBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=hqPurchasedBefore)
+            {
+                GD.PushError("HQ duplicate tier purchase smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            center.Visible=false;
+            hqRows[HeadquartersAttribute.MaximumHealth].Buy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=hqPurchasedBefore)
+            {
+                GD.PushError("Hidden HQ interface purchase smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            world.ClearInspection();
+            center.Visible=false;
+            RefreshManagement();
+            var packagedBattle = new ExpeditionRun(ExpeditionPlan.Starter);
+            if (packagedBattle.Plan.Encounters.Count != 11 || !packagedBattle.StartWave() ||
+                packagedBattle.AdvanceHost(System.TimeSpan.FromMilliseconds(100)) != 1 ||
+                packagedBattle.ActiveEnemies.Count != 1)
+            {
+                GD.PushError("Packaged expedition scheduler smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Real screen transition and native rendered-node checks.
+            expeditionTier.Select(1);RefreshExpeditionAccess();
+            if(!expeditionButton.Disabled || session.CheckExpeditionAccess(2)!=ExpeditionAccess.PreviousVictory ||
+                !expeditionIntel.Visible ||
+                !expeditionIntel.Text.Contains(string.Format(Tr("expedition.intel_mixed"),20,1)) ||
+                !expeditionIntel.Text.Contains(Tr("expedition.intel_air_missing")))
+            {
+                GD.PushError("Locked expedition selection smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            if(expedition!=null || session.ManagementLocked)
+            {
+                GD.PushError("Locked expedition entry bypass smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionTier.Select(2);RefreshExpeditionAccess();
+            if(!expeditionButton.Disabled || !expeditionIntel.Visible ||
+                !expeditionIntel.Text.Contains(string.Format(Tr("expedition.intel_mixed"),30,2)) ||
+                !expeditionAccess.Text.Contains("L1T2"))
+            {
+                GD.PushError("Authored locked tier intelligence smoke failed.");GetTree().Quit(1);return;
+            }
+            if(expeditionTier.ItemCount!=10)
+            {
+                GD.PushError("Expedition catalog selection count smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionTier.Select(5);RefreshExpeditionAccess();
+            if(!expeditionButton.Disabled || expeditionIntel.Text!=string.Format(Tr("expedition.intel_standard"),10) ||
+                expeditionAccess.Text!=string.Format(Tr("expedition.access_hq"),2,session.HeadquartersLevel))
+            {
+                GD.PushError("Higher-level HQ gate smoke failed.");GetTree().Quit(1);return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            if(expedition!=null || session.ManagementLocked)
+            {
+                GD.PushError("Higher-level locked entry bypass smoke failed.");GetTree().Quit(1);return;
+            }
+            GD.Print("TOWER_M06_NATIVE_CATALOG_OK entries=10");
+            expeditionTier.Select(0);RefreshExpeditionAccess();
+            if(expeditionButton.Disabled || !expeditionIntel.Visible ||
+                expeditionIntel.Text!=string.Format(Tr("expedition.intel_standard"),10))
+            {
+                GD.PushError("Starter expedition intelligence smoke failed.");GetTree().Quit(1);return;
+            }
+            commanders.EmitSignal(Button.SignalName.Pressed);
+            commanderAssign.EmitSignal(Button.SignalName.Pressed);
+            if(session.CommanderRole!=StarterCommanderRole.Mining || !expeditionButton.Disabled)
+            {
+                GD.PushError("Commander mining assignment smoke failed.");GetTree().Quit(1);return;
+            }
+            commanderAssign.EmitSignal(Button.SignalName.Pressed);
+            if(session.CommanderRole!=StarterCommanderRole.Available || expeditionButton.Disabled)
+            {
+                GD.PushError("Commander release smoke failed.");GetTree().Quit(1);return;
+            }
+            world.ClearInspection();center.Visible=false;RefreshManagement();
+            string beforePreview = session.Fingerprint();
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            var battlefield = expedition;
+            if (battlefield == null || !battlefield.IsReady || !battlefield.HasCurrentCamera ||
+                world.WorldInteractionEnabled || hud.Visible || !battlefield.CanStart ||
+                battlefield.Run.Headquarters.ResourceYieldBonusPercent != 5 ||
+                battlefield.HealthText != "HQ 100 / 100" || battlefield.HeadquartersHealthValue!=100 || battlefield.WaveText != "Wave 1 / 10" ||
+                !battlefield.StartWave() || battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
+                battlefield.RenderedEnemies != 1 || battlefield.RenderedObstacles != 1)
+            {
+                GD.PushError("Expedition screen entry or spawning smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            long visualId = battlefield.Run.ActiveEnemies[0].Id;
+            Vector3 initialPosition = battlefield.EnemyPosition(visualId);
+            battlefield.SetSpeed(0);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromSeconds(1)) != 0 ||
+                battlefield.EnemyPosition(visualId) != initialPosition)
+            {
+                GD.PushError("Expedition screen pause smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.SetSpeed(4);
+            int authoritativeDistance=battlefield.Run.ActiveEnemies[0].Distance;
+            // Half of a simulation tick at 4x: position must move while combat
+            // distance remains identical. Pause freezes the fractional pose.
+            if(battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(12.5))!=0 ||
+                battlefield.Run.ActiveEnemies[0].Distance!=authoritativeDistance ||
+                System.Math.Abs(battlefield.EnemyPosition(visualId).DistanceTo(initialPosition)-authoritativeDistance/2000f)>.001f)
+            {GD.PushError("Enemy render interpolation between ticks failed.");GetTree().Quit(1);return;}
+            Vector3 halfway=battlefield.EnemyPosition(visualId);
+            battlefield.SetSpeed(0);
+            if(battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100))!=0 || battlefield.EnemyPosition(visualId)!=halfway)
+            {GD.PushError("Enemy render interpolation pause failed.");GetTree().Quit(1);return;}
+            battlefield.SetSpeed(4);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(87.5)) != 4 ||
+                battlefield.EnemyPosition(visualId) == initialPosition ||
+                session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition screen movement or isolation smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Exercise actual render route sampling at and around a corner,
+            // and diagonal direct flight at fractional distance.
+            var cornerBefore=ExpeditionView.RenderRoutePose(BattlefieldRoute.Starter,EnemyMovement.Ground,7999.5);
+            var cornerAfter=ExpeditionView.RenderRoutePose(BattlefieldRoute.Starter,EnemyMovement.Ground,8000.5);
+            var air=ExpeditionView.RenderRoutePose(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying,
+                BattlefieldGeometry.TravelLength(BattlefieldRoute.Starter,EnemyMovement.AdvancedFlying)*.5);
+            if(cornerBefore.Position.DistanceTo(new Vector3(7.9995f,0,3))>.0001f ||
+                cornerAfter.Position.DistanceTo(new Vector3(8,0,3.0005f))>.0001f ||
+                cornerBefore.Heading.Dot(Vector3.Right)<.999f || cornerAfter.Heading.Dot(Vector3.Back)<.999f ||
+                air.Position.DistanceTo(new Vector3(12,2.5f,5))>.0001f)
+            {GD.PushError("Enemy path interpolation corner or direct flight failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ENEMY_RENDER_INTERPOLATION_OK");
+            battlefield.SetSpeed(0);
+            if (battlefield.PlaceTower(new BattlefieldPoint(3200,6000)) != TowerPlacementResult.Allowed ||
+                battlefield.RenderedTowers != 1 || battlefield.CoinText != "Coins 90" ||
+                battlefield.PlaceTower(new BattlefieldPoint(3200,6000)) != TowerPlacementResult.Occupied ||
+                session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition tower placement smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.InspectTower(new BattlefieldPoint(3200,6000));
+            long upgradedTower = battlefield.Run.Towers[0].Id;
+            if (!battlefield.UpgradeControlsVisible || !battlefield.TowerDetailsVisible ||
+                battlefield.GeneralWaveInfoVisible || battlefield.GeneralRewardsVisible ||
+                !battlefield.PersistentCombatControlsVisible || battlefield.VisibleCoverageMarkers == 0 ||
+                battlefield.UpgradeTower(upgradedTower,0) != TowerUpgradeResult.NotUnlocked ||
+                battlefield.CoinText != "Coins 90" ||
+                battlefield.Run.Towers[0].Tiers != default ||
+                !battlefield.SellTower(upgradedTower) ||
+                battlefield.UpgradeControlsVisible || battlefield.TowerDetailsVisible ||
+                !battlefield.GeneralWaveInfoVisible || !battlefield.GeneralRewardsVisible ||
+                !battlefield.PersistentCombatControlsVisible ||
+                battlefield.RenderedTowers != 0 || battlefield.CoinText != "Coins 105" ||
+                session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition placement, sale or inventory isolation smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            if (battlefield.PlaceTower(new BattlefieldPoint(3000,4500)) != TowerPlacementResult.Allowed)
+            {
+                GD.PushError("Combat tower placement smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.InspectTower(new BattlefieldPoint(3000,4500));
+            battlefield.SetPlacementMode(false);
+            if(battlefield.TowerDetailsVisible || !battlefield.GeneralWaveInfoVisible ||
+                !battlefield.GeneralRewardsVisible || !battlefield.PersistentCombatControlsVisible)
+            {
+                GD.PushError("Combat contextual sidebar deselect smoke failed.");GetTree().Quit(1);return;
+            }
+            battlefield.InspectTower(new BattlefieldPoint(3000,4500));
+            battlefield.SetSpeed(1);
+            if (battlefield.AdvancePreview(System.TimeSpan.FromMilliseconds(100)) != 1 ||
+                battlefield.Run.Towers[0].DamageDealt != 4 || battlefield.VisibleShots != 1 || battlefield.VisibleDamageNumbers != 1 ||
+                battlefield.Run.ActiveEnemies[0].Health != 8)
+            {
+                GD.PushError("Actual tower attack or visual shot smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.SetAutoControl(true);
+            if(!autoPreference || !battlefield.Run.Auto)
+            {
+                GD.PushError("Auto preference UI toggle smoke failed.");GetTree().Quit(1);return;
+            }
+            int beforeConfirmTick=battlefield.Run.EncounterTick;
+            var beforeConfirmRisk=battlefield.Run.AtRiskRewards;
+            battlefield.ActivateReturnControl();
+            if(!battlefield.WithdrawalPending || battlefield.Run.Phase!=ExpeditionPhase.Active ||
+                battlefield.Run.Speed!=0 || battlefield.AdvancePreview(System.TimeSpan.FromSeconds(1))!=0 ||
+                battlefield.Run.EncounterTick!=beforeConfirmTick || battlefield.Run.AtRiskRewards!=beforeConfirmRisk)
+            {
+                GD.PushError("Withdrawal confirmation must freeze without forfeiting.");GetTree().Quit(1);return;
+            }
+            battlefield.CancelWithdrawalControl();
+            if(battlefield.WithdrawalPending || battlefield.Run.Phase!=ExpeditionPhase.Active ||
+                battlefield.Run.Speed!=1 || battlefield.Run.AtRiskRewards!=beforeConfirmRisk)
+            {
+                GD.PushError("Withdrawal cancellation must restore previous speed and rewards.");GetTree().Quit(1);return;
+            }
+            battlefield.ActivateReturnControl();
+            battlefield.ConfirmWithdrawalControl();
+            if(expedition!=battlefield || battlefield.Run.Phase!=ExpeditionPhase.Withdrawn ||
+                battlefield.Run.AtRiskRewards!=default || battlefield.CanStart ||
+                !battlefield.ResultsVisible || battlefield.ResultsTitle!=Tr("expedition.withdrawn") ||
+                battlefield.VisibleDamageNumbers!=0 || !battlefield.RewardSummaryText.Contains("At risk: 0 gold",System.StringComparison.Ordinal) ||
+                session.Fingerprint()!=beforePreview)
+            {
+                GD.PushError("Expedition withdrawal summary or settlement isolation smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            battlefield.ActivateReturnControl();
+            if (expedition != null || !world.WorldInteractionEnabled || !world.HasCurrentCamera ||
+                !hud.Visible || session.Fingerprint() != beforePreview)
+            {
+                GD.PushError("Expedition return smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            var linkedBattle=expedition;
+            if(linkedBattle==null || !linkedBattle.Run.Auto)
+            {
+                GD.PushError("Auto preference across expedition smoke failed.");GetTree().Quit(1);return;
+            }
+            linkedBattle.SetAutoControl(false);
+            if(linkedBattle==null || !linkedBattle.StartWave())
+            {
+                GD.PushError("Connected expedition reentry failed.");
+                GetTree().Quit(1);return;
+            }
+            // Industrial time is independent of expedition speed and pause.
+            linkedBattle.SetSpeed(0);
+            long woodBeforeLinked=session.Inventory.Get("wood").Quantity;
+            world.AdvanceIndustrialSecond();world.AdvanceIndustrialSecond();
+            if(session.Inventory.Get("wood").Quantity<=woodBeforeLinked || session.Experience!=0)
+            {
+                GD.PushError("Connected background industrial production failed.");
+                GetTree().Quit(1);return;
+            }
+            linkedBattle.SetSpeed(1);
+            linkedBattle.AdvancePreview(System.TimeSpan.FromSeconds(30));
+            if(session.Inventory.Get("gold").Quantity!=21 || session.Experience!=5 ||
+                linkedBattle.Run.Phase!=ExpeditionPhase.Preparation || linkedBattle.HeadquartersHealthValue!=linkedBattle.Run.Health || !session.ManagementLocked)
+            {
+                GD.PushError("Connected completed-wave settlement failed.");
+                GetTree().Quit(1);return;
+            }
+            linkedBattle.ActivateReturnControl();linkedBattle.ConfirmWithdrawalControl();linkedBattle.ActivateReturnControl();
+            research.EmitSignal(Button.SignalName.Pressed);
+            if(expedition!=null || session.ManagementLocked || !researchBuy.Visible || researchBuy.Disabled)
+            {
+                GD.PushError("Connected research access failed.");
+                GetTree().Quit(1);return;
+            }
+            researchBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.StarterUnlocks.A!=1 || session.Inventory.Get("gold").Quantity!=11 || session.Experience!=10 || session.PlayerLevel!=2 || !levelLabel.Text.Contains("2",System.StringComparison.Ordinal))
+            {
+                GD.PushError("Connected combat-to-research purchase failed.");
+                GetTree().Quit(1);return;
+            }
+            expeditionButton.EmitSignal(Button.SignalName.Pressed);
+            if(expedition==null || expedition.Run.UnlockedTiers(BattleTowerCatalog.Starter.Id).A!=1)
+            {
+                GD.PushError("Connected research-to-combat snapshot failed.");
+                GetTree().Quit(1);return;
+            }
+            if(expedition.PlaceTower(new BattlefieldPoint(2000,4500),StarterCommander.Id)!=TowerPlacementResult.Allowed || expedition.Run.Coins!=120 ||
+                expedition.PlaceTower(new BattlefieldPoint(4000,4500),StarterCommander.Id)!=TowerPlacementResult.CommanderAlreadyPlaced || expedition.SellTower(expedition.Run.Towers[0].Id))
+            {
+                GD.PushError("Single free commander deployment smoke failed.");GetTree().Quit(1);return;
+            }
+            expedition.ActivateReturnControl();expedition.ConfirmWithdrawalControl();expedition.ActivateReturnControl();
+            // Isolated world-reticle smoke: center on free ground, place,
+            // inspect, and return to GUI without synthesizing a mouse event.
+            var cursorView=new ExpeditionView();
+            world.SetWorldInteraction(false);
+            AddChild(cursorView);
+            cursorView.SetPlacementMode(true);
+            if(!cursorView.HandleWorldGamepad(JoyButton.Y) || !cursorView.WorldCursorActive ||
+                !cursorView.HandleWorldGamepad(JoyButton.A) || cursorView.Run.Towers.Count!=1 ||
+                cursorView.Run.Towers[0].Position!=new BattlefieldPoint(12000,8000))
+            {
+                GD.PushError("Expedition gamepad world reticle placement smoke failed.");GetTree().Quit(1);return;
+            }
+            cursorView.SetPlacementMode(false);
+            if(!cursorView.HandleWorldGamepad(JoyButton.A) || !cursorView.UpgradeControlsVisible ||
+                !cursorView.HandleWorldGamepad(JoyButton.B) || cursorView.WorldCursorActive)
+            {
+                GD.PushError("Expedition gamepad world reticle inspection smoke failed.");GetTree().Quit(1);return;
+            }
+            RemoveChild(cursorView);cursorView.QueueFree();
+            world.SetWorldInteraction(true);
+            // Actual rendered wave intelligence: mixed flight, deploy/sell advice,
+            // active remaining counts, and removal of the next-wave label at final.
+            var airSmokeWaves=new System.Collections.Generic.List<ExpeditionEncounter>();
+            for(int i=0;i<10;i++) airSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"winged-scout"),new(12,"guard")}));
+            airSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));
+            var airSmokePlan=new ExpeditionPlan(BattlefieldRoute.Starter,ExpeditionPlan.StarterTierTwo.Enemies.Values,airSmokeWaves);
+            world.SetWorldInteraction(false);
+            var noAirView=new ExpeditionView();
+            noAirView.ConfigureDefenseSmoke(airSmokePlan);
+            AddChild(noAirView);
+            if(!noAirView.CompositionText.Contains(Tr("expedition.upcoming")) ||
+                !noAirView.CompositionText.Contains(Tr("expedition.air_research_advice")) ||
+                noAirView.CompositionText.Contains(Tr("expedition.air_deploy_advice")))
+            {
+                GD.PushError("Mixed wave intelligence missing-air-loadout smoke failed.");
+                GetTree().Quit(1);return;
+            }
+            RemoveChild(noAirView);noAirView.QueueFree();
+            var airView=new ExpeditionView();
+            airView.ConfigureDefenseSmoke(airSmokePlan,BattleTowerCatalog.AntiAir.Id);
+            AddChild(airView);
+            if(!airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
+                !airView.CompositionText.Contains(Tr("expedition.enemy_winged")+" × 1") ||
+                airView.PlaceTower(new BattlefieldPoint(2000,4500),BattleTowerCatalog.AntiAir.Id)!=TowerPlacementResult.Allowed ||
+                airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
+                !airView.SellTower(airView.Run.Towers[0].Id) ||
+                !airView.CompositionText.Contains(Tr("expedition.air_deploy_advice")) ||
+                !airView.StartWave())
+            {
+                GD.PushError("Mixed wave intelligence or air defense advice smoke failed.");
+                GetTree().Quit(1);return;
+            }
+            airView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            if(!airView.CompositionText.Contains(Tr("expedition.remaining")) ||
+                !airView.CompositionText.Contains(Tr("expedition.next_wave")) ||
+                !airView.CompositionText.Contains(Tr("expedition.enemy_guard")+" × 1"))
+            {
+                GD.PushError("Active wave intelligence smoke failed.");
+                GetTree().Quit(1);return;
+            }
+            RemoveChild(airView);airView.QueueFree();
+            world.SetWorldInteraction(true);
+            var shieldSmokeWaves = new System.Collections.Generic.List<ExpeditionEncounter>();
+            for (int i=0;i<10;i++) shieldSmokeWaves.Add(new(false,new ScheduledEnemy[]{new(0,"guard")}));
+            shieldSmokeWaves.Add(new(true,new ScheduledEnemy[]{new(0,"guard"),new(1,"final-guardian")}));
+            var shieldSmokePlan = new ExpeditionPlan(BattlefieldRoute.Starter, ExpeditionPlan.Starter.Enemies.Values, shieldSmokeWaves);
+            var shieldView = new ExpeditionView();
+            shieldView.ConfigureDefenseSmoke(shieldSmokePlan);
+            world.SetWorldInteraction(false);
+            AddChild(shieldView);
+            bool defensePlaced = shieldView.PlaceTower(new BattlefieldPoint(2000,4500)) == TowerPlacementResult.Allowed;
+            shieldView.StartWave();
+            shieldView.AdvancePreview(System.TimeSpan.FromSeconds(.1));
+            if (!defensePlaced || shieldView.Run.ActiveEnemies.Count != 1 ||
+                shieldView.Run.ActiveEnemies[0].Health != 24 || shieldView.Run.ActiveEnemies[0].Shield != 3 ||
+                !shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
+            {
+                GD.PushError("Shield damage and indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            shieldView.AdvancePreview(System.TimeSpan.FromSeconds(.8));
+            if (shieldView.Run.ActiveEnemies.Count != 1 || shieldView.Run.ActiveEnemies[0].Shield != 0 ||
+                shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
+            {
+                GD.PushError("Shield depletion indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            // Repeated guard spawns must reuse geometry/materials, while each
+            // spawned enemy still starts with its own full shield and health.
+            var guardResources=shieldView.SharedVisualResourceCounts;
+            // The direct damage seam is available only in this non-reward test
+            // fixture. Drive the actual final encounter and its master bar.
+            shieldView.Run.ApplyDamage(shieldView.Run.ActiveEnemies[0].Id,int.MaxValue);
+            shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            for(int i=1;i<10;i++)
+            {
+                shieldView.StartWave();
+                shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+                if(shieldView.SharedVisualResourceCounts!=guardResources ||
+                    shieldView.Run.ActiveEnemies.Count!=1 ||
+                    shieldView.Run.ActiveEnemies[0].Health!=24 ||
+                    !shieldView.ShieldVisible(shieldView.Run.ActiveEnemies[0].Id))
+                {
+                    GD.PushError("Repeated guard visual resource reuse or independent health/shield smoke failed.");
+                    GetTree().Quit(1);return;
+                }
+                shieldView.Run.ApplyDamage(shieldView.Run.ActiveEnemies[0].Id,int.MaxValue);
+                shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            }
+            if(!shieldView.StartWave() || shieldView.AdvancePreview(System.TimeSpan.FromMilliseconds(200))!=2 ||
+                !shieldView.BossBarVisible || shieldView.Run.EncounterIndex!=10 ||
+                !shieldView.CompositionText.Contains(Tr("expedition.remaining")) ||
+                shieldView.CompositionText.Contains(Tr("expedition.next_wave")))
+            {
+                GD.PushError("Final boss master health bar smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            RemoveChild(shieldView);
+            shieldView.QueueFree();
+            // Actual tower damage, not ApplyDamage, completes a small reward-enabled
+            // fixture. Verify the final tick opens the results and preserves payout.
+            var resultEnemies=new ExpeditionEnemyDefinition[]{
+                new("scout",1,100,1),new("final-guardian",1,100,1,true,0)};
+            var resultWaves=new System.Collections.Generic.List<ExpeditionEncounter>();
+            for(int i=0;i<10;i++) resultWaves.Add(new(false,new ScheduledEnemy[]{new(0,"scout")},completionCoins:10));
+            // Standard final encounters must contain ordinary enemies as well
+            // as exactly one final boss. Preserve the production validator.
+            resultWaves.Add(new(true,new ScheduledEnemy[]{new(0,"scout"),new(10,"final-guardian")}));
+            var resultPlan=new ExpeditionPlan(BattlefieldRoute.Starter,resultEnemies,resultWaves);
+            var resultRun=new ExpeditionRun(resultPlan,previewRewards:true);
+            var resultView=new ExpeditionView();
+            resultView.ConfigureOwnedRun(resultRun);
+            AddChild(resultView);
+            bool returned=false;
+            resultView.ReturnRequested+=()=>returned=true;
+            if(resultView.ResultsVisible || resultView.PlaceTower(new BattlefieldPoint(2000,4500))!=TowerPlacementResult.Allowed)
+            {
+                GD.PushError("Victory screen initial state failed.");GetTree().Quit(1);return;
+            }
+            for(int i=0;i<11;i++)
+            {
+                if(!resultView.StartWave())
+                {GD.PushError("Victory fixture wave start failed.");GetTree().Quit(1);return;}
+                resultView.AdvancePreview(System.TimeSpan.FromSeconds(30));
+                if(i<10 && resultView.ResultsVisible)
+                {GD.PushError("Victory screen opened prematurely.");GetTree().Quit(1);return;}
+            }
+            var expectedTotal=resultRun.BankedRewards+resultRun.CompletionRewards;
+            string totalText=string.Format(Tr("expedition.gold_reward_line"),Tr("expedition.result_total"),
+                expectedTotal.Resources,expectedTotal.Xp,expectedTotal.Keys,expectedTotal.Gems);
+            if(resultRun.Phase!=ExpeditionPhase.Completed || resultRun.CompletedEncounters!=11 ||
+                resultRun.BankedRewards!=new PreviewRewards(200,50,0,0) ||
+                resultRun.CompletionRewards!=new PreviewRewards(40,20,1,3) ||
+                !resultView.ResultsVisible || resultView.ResultsTitle!=Tr("expedition.victory_title") ||
+                resultView.ResultsTotal!=totalText || resultView.BossBarVisible ||
+                resultView.AdvancePreview(System.TimeSpan.FromSeconds(1))!=0)
+            {
+                GD.PushError("Victory screen final tick or reward total failed.");GetTree().Quit(1);return;
+            }
+            resultView.ActivateReturnControl();
+            if(!returned){GD.PushError("Victory return control failed.");GetTree().Quit(1);return;}
+            RemoveChild(resultView);resultView.QueueFree();
+            // Reopening a terminal checkpoint uses the same ready-time results
+            // path; no reward is created by rendering it a second time.
+            var reopenedResult=new ExpeditionView();
+            reopenedResult.ConfigureOwnedRun(resultRun);
+            AddChild(reopenedResult);
+            if(!reopenedResult.ResultsVisible || reopenedResult.ResultsTotal!=totalText ||
+                resultRun.BankedRewards+resultRun.CompletionRewards!=expectedTotal)
+            {GD.PushError("Terminal result reopen failed.");GetTree().Quit(1);return;}
+            RemoveChild(reopenedResult);reopenedResult.QueueFree();
+            var defeatRun=new ExpeditionRun(resultPlan,maximumHealth:1,previewRewards:true);
+            var defeatView=new ExpeditionView();
+            defeatView.ConfigureOwnedRun(defeatRun);
+            AddChild(defeatView);
+            defeatView.StartWave();defeatView.AdvancePreview(System.TimeSpan.FromSeconds(100));
+            if(defeatRun.Phase!=ExpeditionPhase.Failed || !defeatView.ResultsVisible ||
+                defeatView.ResultsTitle!=Tr("expedition.defeat_title") || defeatRun.CompletionRewards!=default)
+            {GD.PushError("Defeat result screen failed.");GetTree().Quit(1);return;}
+            RemoveChild(defeatView);defeatView.QueueFree();
+            GD.Print("TOWER_TERMINAL_RESULTS_OK victory=240gold/70xp/1key/3gems defeat=verified withdrawal=verified");
+            world.SetWorldInteraction(true);
+            var effectView=new ExpeditionView();
+            string burnSmokeId=BattleTowerCatalog.BurnPreview.Id;
+            effectView.ConfigureDefenseSmoke(shieldSmokePlan,burnSmokeId);
+            world.SetWorldInteraction(false);
+            AddChild(effectView);
+            if(effectView.PlaceTower(new BattlefieldPoint(2000,4500),burnSmokeId)!=TowerPlacementResult.Allowed ||
+                !effectView.StartWave())
+            {
+                GD.PushError("Status preview fixture placement failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            effectView.AdvancePreview(System.TimeSpan.FromMilliseconds(100));
+            if(effectView.Run.ActiveEnemies.Count!=1 || !effectView.EffectVisible(effectView.Run.ActiveEnemies[0].Id,StatusKind.Burn))
+            {
+                GD.PushError("Status effect indicator smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            long effectEnemy=effectView.Run.ActiveEnemies[0].Id;
+            effectView.SellTower(effectView.Run.Towers[0].Id);
+            effectView.AdvancePreview(System.TimeSpan.FromSeconds(3));
+            if(effectView.Run.ActiveEnemies.Count!=1 || effectView.EffectVisible(effectEnemy,StatusKind.Burn))
+            {
+                GD.PushError("Status effect indicator expiration smoke failed.");
+                GetTree().Quit(1);
+                return;
+            }
+            RemoveChild(effectView);
+            effectView.QueueFree();
+            world.SetWorldInteraction(false);
+            var starSession=new SettlementSession();
+            var starWorld=new SettlementView {Session=starSession};
+            AddChild(starWorld);
+            starWorld.SelectBuildType("lumber");starWorld.InspectTile(new(4,3));
+            bool starOk=starWorld.BuildSelected()==BuildResult.Allowed;
+            long starBuilding=starSession.BuildingAt(new(4,3))?.Id??0;
+            starOk &= starWorld.BuildingStarCount(starBuilding)==0;
+            starWorld.SelectBuildType("quarry");starWorld.InspectTile(new(13,3));
+            starOk &= starWorld.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<24;sec++)starWorld.AdvanceIndustrialSecond();
+            starWorld.SelectBuildType(null);starWorld.InspectTile(new(4,3));
+            starOk &= starWorld.UpgradeSelected()==UpgradeResult.Allowed && starWorld.BuildingStarCount(starBuilding)==1;
+            starOk &= starWorld.UpgradeSelected()==UpgradeResult.HeadquartersTier && starWorld.BuildingStarCount(starBuilding)==1;
+            starOk &= starWorld.BeginMove();starWorld.InspectTile(new(3,4));
+            starOk &= starWorld.ConfirmMove() && starWorld.BuildingStarCount(starBuilding)==1;
+            RemoveChild(starWorld);starWorld.QueueFree();
+            var reopenedStars=new SettlementView{Session=starSession};AddChild(reopenedStars);
+            starOk &= reopenedStars.BuildingStarCount(starBuilding)==1;
+            reopenedStars.InspectTile(new(3,4));
+            starOk &= reopenedStars.DemolishSelected(starBuilding) && reopenedStars.BuildingStarCount(starBuilding)==0;
+            RemoveChild(reopenedStars);reopenedStars.QueueFree();
+            var tierRun=new ExpeditionRun(ExpeditionPlan.Starter,
+                permanentTierSnapshot:new System.Collections.Generic.Dictionary<string,TowerTiers>
+                    {[BattleTowerCatalog.Starter.Id]=new(5,5,5)},previewRewards:true);
+            var tierView=new ExpeditionView();tierView.ConfigureOwnedRun(tierRun);AddChild(tierView);
+            starOk &= tierView.PlaceTower(new BattlefieldPoint(3000,6000))==TowerPlacementResult.Allowed;
+            long tierTower=tierRun.Towers.Single().Id;
+            starOk &= tierView.TowerStarCount(tierTower)==0;
+            if(!tierView.VerifyTowerAim(tierTower))
+            {GD.PushError("Tower foundation stationary attachment aim smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_STATIONARY_BASE_AIM_OK");
+            for(int i=0;i<2;i++)
+                starOk &= tierView.UpgradeTower(tierTower,1)==TowerUpgradeResult.Allowed && tierView.TowerStarCount(tierTower)==i+1;
+            for(int i=0;i<5;i++)
+                starOk &= tierView.UpgradeTower(tierTower,0)==TowerUpgradeResult.Allowed &&
+                    tierView.TowerStarCount(tierTower)==System.Math.Max(2,i+1);
+            starOk &= tierRun.Towers.Single().Tiers==new TowerTiers(5,2,0);
+            starOk &= tierView.UpgradeTower(tierTower,0)!=TowerUpgradeResult.Allowed && tierView.TowerStarCount(tierTower)==5;
+            RemoveChild(tierView);tierView.QueueFree();
+            var reopenedTierView=new ExpeditionView();reopenedTierView.ConfigureOwnedRun(tierRun);AddChild(reopenedTierView);
+            starOk &= reopenedTierView.TowerStarCount(tierTower)==5 && reopenedTierView.SellTower(tierTower) &&
+                reopenedTierView.TowerStarCount(tierTower)==0;
+            RemoveChild(reopenedTierView);reopenedTierView.QueueFree();
+            if(!starOk){GD.PushError("Tier star upgrade/relocation/reopen/removal smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_TIER_STARS_OK building=1 tower=5 branch=5-2-0");
+            var plantSession=new SettlementSession();
+            var plantView=new SettlementView{Session=plantSession};AddChild(plantView);
+            plantView.SelectBuildType("lumber");plantView.InspectTile(new(4,3));
+            bool plantOk=plantView.BuildSelected()==BuildResult.Allowed;
+            plantView.SelectBuildType("quarry");plantView.InspectTile(new(13,3));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<16;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType(SettlementManufacturing.StonePlantId);plantView.InspectTile(new(6,5));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long plantId=plantSession.BuildingAt(new(6,5))?.Id??0;
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get(SettlementManufacturing.ProcessedStoneId).Quantity==4;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(plantId);
+            plantView.SelectBuildType("coal-mine");plantView.InspectTile(new(1,14));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long coalId=plantSession.BuildingAt(new(1,14))?.Id??0;
+            for(int sec=0;sec<35;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("coal").Quantity==6;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(coalId);
+            if(plantOk)GD.Print("TOWER_P1_COAL_MINE_OK");
+            plantView.SelectBuildType("oil-pump");plantView.InspectTile(new(15,1));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long oilId=plantSession.BuildingAt(new(15,1))?.Id??0;
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("oil").Quantity==0 && plantSession.Inventory.Get("oil").Capacity==0;
+            plantView.SelectBuildType("liquid-storage-tank");plantView.InspectTile(new(6,6));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long tankId=plantSession.BuildingAt(new(6,6))?.Id??0;
+            for(int sec=0;sec<60;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("oil").Quantity==8;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(oilId) && plantView.HasBuildingModel(tankId);
+            if(plantOk)GD.Print("TOWER_P1_OIL_STORAGE_OK");
+            plantView.SelectBuildType("copper-mine");plantView.InspectTile(new(4,12));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("iron-mine");plantView.InspectTile(new(13,12));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<20;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("smelter");plantView.InspectTile(new(6,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long smelterId=plantSession.BuildingAt(new(6,4))?.Id??0;
+            plantOk &= plantSession.TrySetManufacturingOrder(smelterId,"smelt-copper",ProductionMode.Quantity,1);
+            for(int sec=0;sec<15;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("copper-ingot").Quantity==1;
+            plantOk &= plantSession.TrySetManufacturingOrder(smelterId,"smelt-iron",ProductionMode.Quantity,1);
+            for(int sec=0;sec<15;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("iron-ingot").Quantity==1;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(smelterId);
+            if(plantOk)GD.Print("TOWER_P1_SMELTER_OK");
+            plantView.SelectBuildType(SettlementManufacturing.RefineryId);plantView.InspectTile(new(5,5));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long refineryId=plantSession.BuildingAt(new(5,5))?.Id??0;
+            plantOk &= plantSession.TrySetManufacturingOrder(refineryId,"refine-fuel",ProductionMode.Quantity,2);
+            for(int sec=0;sec<35;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("refined-fuel").Quantity==2 &&
+                plantSession.Inventory.Get("refined-fuel").Capacity==8 &&
+                plantSession.CheckManufacturing(refineryId)==ManufacturingStatus.OrderComplete;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(refineryId);
+            if(plantOk)GD.Print("TOWER_P1_REFINERY_OK");
+            plantOk &= plantSession.TrySetManufacturingOrder(smelterId,"smelt-iron",ProductionMode.Quantity,1);
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType(SettlementManufacturing.FactoryId);plantView.InspectTile(new(7,5));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long factoryId=plantSession.BuildingAt(new(7,5))?.Id??0;
+            plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-copper-wire",ProductionMode.Quantity,1);
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("copper-wire").Quantity==1 &&
+                plantSession.Inventory.Get("copper-ingot").Quantity==0;
+            plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-iron-plate",ProductionMode.Quantity,1);
+            for(int sec=0;sec<15;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("iron-plate").Quantity==1 &&
+                plantSession.Inventory.Get("iron-ingot").Quantity==0;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(factoryId);
+            if(plantOk)GD.Print("TOWER_P1_MANUFACTURING_PLANT_OK");
+            // Let the unpowered construction supply chain replenish after
+            // the factory build; every generator is still constructed at cost.
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("basic-generator");plantView.InspectTile(new(8,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long basicId=plantSession.BuildingAt(new(8,4))?.Id??0;
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("solar-panel-station");plantView.InspectTile(new(9,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long solarId=plantSession.BuildingAt(new(9,4))?.Id??0;
+            for(int sec=0;sec<40;sec++)plantView.AdvanceIndustrialSecond();
+            plantView.SelectBuildType("oil-power-plant");plantView.InspectTile(new(10,4));
+            plantOk &= plantView.BuildSelected()==BuildResult.Allowed;
+            long oilPowerId=plantSession.BuildingAt(new(10,4))?.Id??0;
+            string displayFingerprint=plantSession.Fingerprint();
+            var idlePreview=plantSession.PowerPreview();
+            plantOk &= idlePreview.Demand==0 && GridText(plantSession,idlePreview)=="Power idle · Capacity 80" &&
+                RecipePowerText(40,idlePreview)=="Recipe power: 40 · Grid idle" &&
+                plantSession.Fingerprint()==displayFingerprint;
+            plantOk &= plantSession.TrySetManufacturingOrder(factoryId,"make-gears",ProductionMode.Quantity,1);
+            var activePreview=plantSession.PowerPreview();
+            plantOk &= activePreview.Efficiency==SettlementPower.FullEfficiency &&
+                GridText(plantSession,activePreview)=="Power 40/40 · 100% · Capacity 80" &&
+                RecipePowerText(40,activePreview)=="Recipe power: 40 · Grid 40/40 · 100%";
+            for(int sec=0;sec<12;sec++)plantView.AdvanceIndustrialSecond();
+            plantOk &= plantSession.Inventory.Get("gears").Quantity==1;
+            if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required")
+                plantOk &= plantView.HasBuildingModel(basicId) && plantView.HasBuildingModel(solarId) && plantView.HasBuildingModel(oilPowerId);
+            if(plantOk)GD.Print("TOWER_P4_GENERATION_OK");
+            plantOk &= plantSession.InstalledPowerCapacity==80 &&
+                plantSession.LastPowerTick is { } finalPower && finalPower.Delivery.Served==40 &&
+                finalPower.Delivery.RenewableUsed==20 &&
+                GridText(plantSession)=="Power idle · Capacity 80" && GridActualText(plantSession).Contains("20");
+            if(plantOk)GD.Print("TOWER_POWER_MONITOR_OK");
+            // Reuse this validated fixture for the later contextual research UI smoke.
+            plantView.Visible=false;plantView.SetWorldInteraction(false);
+            if(!plantOk){GD.PushError("P1 stone-processing construction/model/production smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_P1_STONE_PLANT_OK");
+            var sampleCosts=new MaterialAmount[]{new("wood",2),new("processed-stone",3),new("copper",1)};
+            string sampleOwned=OwnedMaterialCost(sampleCosts);
+            if(MaterialCost(sampleCosts)!="Wood 2 · Processed stone 3 · Copper 1" ||
+                !sampleOwned.Contains("Processed stone "+session.Inventory.Get("processed-stone").Quantity+"/3") ||
+                RefundText(System.Array.Empty<MaterialAmount>())!=Tr("settlement.no_refund").ToString() ||
+                RefundText(new MaterialAmount[]{new("processed-stone",1)})!="Processed stone 1")
+            {GD.PushError("Generic industrial material cost/refund smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_GENERIC_CONSTRUCTION_COST_OK");
+            GD.Print("TOWER_INDUSTRIAL_INVENTORY_SCROLL_OK");
+            world.SetWorldInteraction(true);
+            // Exercise the actual settlement management controls, rather than
+            // only applying production orders through the isolated core fixture.
+            world.SelectBuildType(SettlementManufacturing.StonePlantId);world.InspectTile(new(6,6));
+            bool recipeUiOk=world.BuildSelected()==BuildResult.Allowed;
+            for(int sec=0;sec<48;sec++)world.AdvanceIndustrialSecond();
+            world.SelectBuildType(SettlementManufacturing.SmelterId);world.InspectTile(new(6,4));
+            recipeUiOk &= world.BuildSelected()==BuildResult.Allowed;
+            long uiSmelterId=session.BuildingAt(new(6,4))?.Id??0;
+            recipeUiOk &= uiSmelterId>0 && center.Visible && recipeChoice.Visible &&
+                recipeChoice.ItemCount==2 && recipeChoice.Selected==0 && !recipePreview.Visible;
+            if(!recipeUiOk){GD.PushError("Smelter management UI setup failed.");GetTree().Quit(1);return;}
+            string beforeDraft=session.Fingerprint();
+            recipeUiOk &= dependencyButton.Visible && OpenDependencies() &&
+                dependencyLabel.Text.Contains("Copper ingot 1") &&
+                dependencyLabel.Text.Contains("Copper 2") && dependencyLabel.Text.Contains("Coal 1") &&
+                session.Fingerprint()==beforeDraft;
+            dependencyDialog.Hide();
+            recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
+            recipeUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Iron 2") &&
+                recipePreview.Text.Contains("Iron ingot 1") &&
+                session.Fingerprint()==beforeDraft && stats.Text.Contains("Copper 2");
+            RefreshManagement();
+            recipeUiOk &= recipeChoice.Selected==1 && recipePreview.Visible;
+            recipeUiOk &= OpenDependencies() && dependencyLabel.Text.Contains("Iron ingot 1") &&
+                dependencyLabel.Text.Contains("Iron 2") && !dependencyLabel.Text.Contains("Copper 2") &&
+                session.Fingerprint()==beforeDraft;
+            dependencyDialog.Hide();
+            string gearTree=DependencyText(SettlementManufacturing.GearRecipe);
+            recipeUiOk &= gearTree.Contains("Gears 1") && gearTree.Contains("Iron plate 1") &&
+                gearTree.Contains("Iron ingot 1") && gearTree.Contains("Iron 2") &&
+                gearTree.Contains("Coal 1") && gearTree.Contains("Power demand: 40");
+
+            productionChoice.Select((int)ProductionMode.Paused);
+            center.Visible=false;
+            applyProduction.EmitSignal(Button.SignalName.Pressed);
+            recipeUiOk &= session.Fingerprint()==beforeDraft;
+            center.Visible=true;
+            applyProduction.EmitSignal(Button.SignalName.Pressed);
+            var selectedSmelter=session.BuildingAt(new(6,4));
+            recipeUiOk &= selectedSmelter?.RecipeId=="smelt-iron" &&
+                selectedSmelter?.Mode==ProductionMode.Paused && !recipePreview.Visible &&
+                stats.Text.Contains("Iron 2");
+            world.SelectBuildType(null);world.ClearInspection();RefreshManagement();
+            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && !ApplyProduction() &&
+                !dependencyButton.Visible && !OpenDependencies();
+            world.InspectTile(new(6,5));
+            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && recipeChoice.ItemCount==1;
+            world.InspectTile(new(6,4));
+            recipeUiOk &= recipeChoice.Visible && recipeChoice.Selected==1 && !recipePreview.Visible &&
+                productionChoice.Selected==(int)ProductionMode.Paused;
+            if(!recipeUiOk){GD.PushError("Manufacturing recipe draft/apply/reselection smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_MANUFACTURING_RECIPE_UI_OK");
+            GD.Print("TOWER_INDUSTRIAL_DEPENDENCY_UI_OK");
+            // Reuse the fully earned industrial fixture instead of creating
+            // another native model tree. Actual controls and payment reducer.
+            RemoveChild(world);world.QueueFree();
+            session=plantSession;world=plantView;world.Visible=true;
+            world.TileSelected+=OnTileSelected;world.InventoryChanged+=RefreshStock;
+            world.InventoryChanged+=RefreshProgress;world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
+            world.GamepadMenuFocus=buildToggle;world.SetWorldInteraction(true);
+            for(int sec=0;sec<120 && session.CheckPowerResearch(factoryId)!=UpgradeResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.SelectBuildType(null);world.InspectTile(new(7,5));
+            bool powerUiOk=center.Visible && upgradeOverview.Visible && !upgradeBranch.Visible;
+            upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            powerUiOk &= upgradeBranch.Visible && upgradeBranch.Selected==0;
+            upgradeBranch.Select(1);upgradeBranch.EmitSignal("item_selected",1L);
+            powerUiOk &= upgradeDetails.Text.Contains("Power savings: 0%") &&
+                upgradeDetails.Text.Contains("Next: 10%") && !upgrade.Disabled;
+            string beforePowerUi=session.Fingerprint();
+            center.Visible=false;upgrade.EmitSignal(Button.SignalName.Pressed);
+            powerUiOk &= session.Fingerprint()==beforePowerUi;
+            center.Visible=true;upgrade.EmitSignal(Button.SignalName.Pressed);
+            var paidFactory=session.BuildingAt(new(7,5));
+            powerUiOk &= paidFactory?.PowerEfficiencyNodes==1 && paidFactory.PurchasedNodes==0 &&
+                upgradeDetails.Text.Contains("Power savings: 10%") &&
+                upgradeDetails.Text.Contains("Next: 20%") && upgrade.Disabled &&
+                world.BuildingStarCount(factoryId)==1 && stats.Text.Contains("Recipe power: 36");
+            string lockedPowerUi=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            powerUiOk &= session.Fingerprint()==lockedPowerUi;
+            world.InspectTile(new(6,4));
+            powerUiOk &= !upgradeBranch.Visible && upgradeBranch.Selected==0 && !upgrade.Visible;
+            if(!powerUiOk){GD.PushError("Facility electricity research UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_POWER_RESEARCH_UI_OK");
+            for(int sec=0;sec<120 && session.CheckMaterialResearch(factoryId)!=UpgradeResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.InspectTile(new(7,5));upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            upgradeBranch.Select(2);upgradeBranch.EmitSignal("item_selected",2L);
+            bool materialUiOk=upgradeBranch.Visible && !upgrade.Disabled &&
+                upgradeDetails.Text.Contains("Material savings: 0%") && upgradeDetails.Text.Contains("Next: 10%");
+            string beforeMaterialUi=session.Fingerprint();
+            center.Visible=false;upgrade.EmitSignal(Button.SignalName.Pressed);
+            materialUiOk &= session.Fingerprint()==beforeMaterialUi;
+            center.Visible=true;upgrade.EmitSignal(Button.SignalName.Pressed);
+            var paidMaterial=session.BuildingAt(new(7,5))!;
+            materialUiOk &= paidMaterial.MaterialEfficiencyNodes==1 && paidMaterial.PowerEfficiencyNodes==1 &&
+                paidMaterial.PurchasedNodes==0 && IndustrialResearch.DisplayLevel(paidMaterial)==3 &&
+                upgradeDetails.Text.Contains("Material savings: 10%") && upgrade.Disabled &&
+                stats.Text.Contains("10% material savings") && world.BuildingStarCount(factoryId)==1;
+            materialUiOk &= NextIngredientText(paidMaterial with {RecipeId="make-gears",MaterialEpochBatches=9})=="Prepaid (no new ingredients)";
+            string beforeLockedMaterial=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            materialUiOk &= session.Fingerprint()==beforeLockedMaterial;
+            recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
+            materialUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Changing recipes resets prepaid rounding") &&
+                session.Fingerprint()==beforeLockedMaterial;
+            world.InspectTile(new(6,4));upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            materialUiOk &= upgradeBranch.Visible && upgradeBranch.Selected==0 && upgradeBranch.IsItemDisabled(1) &&
+                !upgradeBranch.IsItemDisabled(2);
+            upgradeBranch.Select(2);upgradeBranch.EmitSignal("item_selected",2L);
+            materialUiOk &= upgradeDetails.Text.Contains("Material savings: 0%");
+            if(!materialUiOk){GD.PushError("Facility material research UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_MATERIAL_RESEARCH_UI_OK");
+            var coalUi=session.Buildings.Single(b=>b.TypeId=="basic-generator");
+            for(int sec=0;sec<120 && session.CheckFuelResearch(coalUi.Id)!=UpgradeResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.InspectTile(coalUi.Tile);upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            bool fuelUiOk=upgradeBranch.Visible && upgradeBranch.Selected==0 &&
+                upgradeBranch.IsItemDisabled(1) && upgradeBranch.IsItemDisabled(2) &&
+                !upgradeBranch.IsItemDisabled(3);
+            upgradeBranch.Select(3);upgradeBranch.EmitSignal("item_selected",3L);
+            fuelUiOk &= !upgrade.Disabled && upgradeDetails.Text.Contains("Fuel yield: 120") &&
+                upgradeDetails.Text.Contains("Next yield: 132");
+            var fuelUiStock=session.Inventory;
+            string beforeFuelUi=session.Fingerprint();
+            long beforeFuelCapacity=session.InstalledPowerCapacity;
+            center.Visible=false;upgrade.EmitSignal(Button.SignalName.Pressed);
+            fuelUiOk &= session.Fingerprint()==beforeFuelUi;
+            center.Visible=true;upgrade.EmitSignal(Button.SignalName.Pressed);
+            var paidFuel=session.Buildings.Single(b=>b.Id==coalUi.Id);
+            fuelUiOk &= paidFuel.FuelEfficiencyNodes==1 && paidFuel.PurchasedNodes==coalUi.PurchasedNodes &&
+                stats.Text.Contains("Yield: 132") && upgradeDetails.Text.Contains("Fuel yield: 132") &&
+                upgradeDetails.Text.Contains("Next yield: 144") && upgrade.Disabled &&
+                world.BuildingStarCount(coalUi.Id)==1 && session.InstalledPowerCapacity==beforeFuelCapacity;
+            foreach(var ingredient in IndustrialResearch.FuelNodeCost(1))
+                fuelUiOk &= session.Inventory.Get(ingredient.ResourceId).Quantity==
+                    fuelUiStock.Get(ingredient.ResourceId).Quantity-ingredient.Quantity;
+            string lockedFuelUi=session.Fingerprint();
+            upgrade.EmitSignal(Button.SignalName.Pressed);
+            fuelUiOk &= session.Fingerprint()==lockedFuelUi;
+            var solarUi=session.Buildings.Single(b=>b.TypeId=="solar-panel-station");
+            world.InspectTile(solarUi.Tile);upgradeOverview.EmitSignal(Button.SignalName.Pressed);
+            fuelUiOk &= !upgradeBranch.Visible && upgradeBranch.Selected==0 && upgradeBranch.IsItemDisabled(3);
+            if(!fuelUiOk){GD.PushError("Generator fuel research UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_FUEL_RESEARCH_UI_OK");
+            string beforeIndustryUi=session.Fingerprint();
+            bool industryUiOk=OpenIndustryMonitor() && statistics.Visible && monitorTabs.GetTabCount()==5 &&
+                monitorOverview.Text.Contains("Observed:") && monitorResources.Text.Contains("Wood") &&
+                monitorResources.Text.Contains("Actual/min") && monitorFacilities.Text.Contains("Basic Generator") && monitorFacilities.Text.Contains("Projected generation:") &&
+                monitorLifetime.Text.Length>0 && monitorAdvice.Text.Contains("Suggestions only");
+            monitorTabs.CurrentTab=4;
+            monitorRefresh.EmitSignal(Button.SignalName.Pressed);
+            industryUiOk &= monitorTabs.CurrentTab==4 && monitorAdvice.Text.Length>0 && session.Fingerprint()==beforeIndustryUi;
+            statistics.Hide();
+            industryUiOk &= !RefreshIndustryMonitor() && session.Fingerprint()==beforeIndustryUi;
+            var reportFixture=new OfflineProductionReport(60,60,0,System.Array.Empty<OfflineMaterialChange>(),
+                System.Array.Empty<OfflineWorkshopStatus>(),System.Array.Empty<string>())
+                {GrossMaterialFlow=new[]{new IndustrialMaterialFlow("coal",3,3)},PowerShortageSeconds=4};
+            string formattedReport=OfflineSummaryText(reportFixture);
+            industryUiOk &= formattedReport.Contains("Coal: +3 / -3 / net 0") &&
+                formattedReport.Contains("Power shortage duration:");
+            if(!industryUiOk){GD.PushError("Industry monitoring and offline report UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_INDUSTRIAL_MONITOR_UI_OK");
+            // Real paid road construction via the catalog and contextual
+            // removal handlers, without altering the earlier industrial tests.
+            var roadTile=new SettlementTile(8,6);
+            for(int sec=0;sec<120 && session.CheckRoad(roadTile)!=BuildResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            categoryChoice.Select(4);PopulateCategory(4);
+            buildPanel.Visible=true;
+            catalogButtons[SettlementView.RoadBuildType].EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(roadTile);
+            var beforeRoad=session.Inventory;
+            bool roadOk=!build.Disabled && cost.Text.Contains("Wood");
+            build.EmitSignal(Button.SignalName.Pressed);
+            roadOk &= session.HasRoad(roadTile) && world.RenderedRoads==1 && build.Disabled &&
+                session.Inventory.Get("wood").Quantity==beforeRoad.Get("wood").Quantity-1 &&
+                session.Inventory.Get("stone").Quantity==beforeRoad.Get("stone").Quantity-1;
+            world.SelectBuildType(null);world.InspectTile(roadTile);
+            roadOk &= center.Visible && removeRoad.Visible && stats.Text.Contains("Connected");
+            removeRoad.EmitSignal(Button.SignalName.Pressed);
+            roadOk &= roadDialog.Visible && roadDialog.DialogText.Contains("Road tiles disconnected:") &&
+                roadDialog.DialogText.Contains("Manufacturers losing bonus:") &&
+                session.HasRoad(roadTile);
+            roadDialog.EmitSignal("confirmed");roadDialog.Hide();
+            roadOk &= !session.HasRoad(roadTile) && world.RenderedRoads==0 &&
+                !removeRoad.Visible && session.Inventory.Get("wood").Quantity==beforeRoad.Get("wood").Quantity-1;
+            categoryChoice.Select(0);PopulateCategory(0);buildPanel.Visible=false;
+            if(!roadOk){GD.PushError("Optional road construction UI smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ROAD_UI_OK");
+            // Cosmetic road activity must not affect the settlement reducer.
+            // A single connected tile has no edge to animate.
+            var cartA=new SettlementTile(8,6);
+            var cartB=new SettlementTile(9,6);
+            if(!world.VerifyRoadMeshVariants()){GD.PushError("Road grid mesh variants failed.");GetTree().Quit(1);return;}
+            bool cartOk=world.RenderedRoadVehicles==0;
+            foreach(var tile in new[]{cartA,cartB})
+            {
+                for(int sec=0;sec<240 && session.CheckRoad(tile)!=BuildResult.Allowed;sec++)
+                    world.AdvanceIndustrialSecond();
+                world.SelectBuildType(SettlementView.RoadBuildType);world.InspectTile(tile);
+                cartOk &= world.BuildSelected()==BuildResult.Allowed;
+            }
+            world.SelectBuildType(null);
+            if(!world.RoadMeshesMeet(cartA,cartB)){GD.PushError("Real road cells do not meet at shared edge.");GetTree().Quit(1);return;}
+            string cartBefore=session.Fingerprint();
+            var cartStart=world.FirstRoadVehiclePosition;
+            world.UpdateRoadVehicles(1);
+            cartOk &= world.RenderedRoadVehicles==1 && world.RenderedRoadVehicleStyle==session.InspectTransportVehicleStyle() && cartStart.HasValue &&
+                world.FirstRoadVehiclePosition.HasValue && cartStart!=world.FirstRoadVehiclePosition &&
+                session.Fingerprint()==cartBefore;
+            world.SetWorldInteraction(false);
+            var hiddenCart=world.FirstRoadVehiclePosition;
+            world.UpdateRoadVehicles(1);
+            cartOk &= world.FirstRoadVehiclePosition==hiddenCart && session.Fingerprint()==cartBefore;
+            world.SetWorldInteraction(true);
+            world.InspectTile(cartB);
+            cartOk &= world.RemoveSelectedRoad(cartB) && world.RenderedRoadVehicles==0;
+            if(!world.RoadMeshHasClosedEdge(cartA,1)){GD.PushError("Road edge still open after removing its neighbor.");GetTree().Quit(1);return;}
+            world.InspectTile(cartA);
+            cartOk &= world.RemoveSelectedRoad(cartA) && world.RenderedRoads==0;
+            if(!cartOk){GD.PushError("Cosmetic connected road activity smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ROAD_ACTIVITY_UI_OK");
+            GD.Print("TOWER_ROAD_EXACT_GRID_SEAMS_OK");
+            var existingCamera=GetViewport().GetCamera3D();
+            var frontier=new SettlementView{Session=new SettlementSession(expandedWorld:true,riverFrontier:true),Visible=false};
+            AddChild(frontier);
+            bool riverViewOk=frontier.IsReady && frontier.RenderedRiverChunks==10 &&
+                frontier.VerifyRiverSeam(new(0,-2),new(1,-2)) &&
+                frontier.VerifyRiverSeam(new(-1,-1),new(0,-1)) &&
+                frontier.VerifyRiverSeam(new(0,-2),new(0,-1)) &&
+                !frontier.VerifyRiverSeam(new(0,-2),new(0,0)) && frontier.VerifyBridgeArt() && frontier.VerifyRiverMaterialFit();
+            bool hydroViewOk=frontier.VerifyHydroModelFootprint();
+            bool bridgePreviewOk=frontier.VerifyBridgePlacementPreview();
+            bool hydroOutlineOk=frontier.VerifyHydroSelectionOutline();
+            bool biomeFit=frontier.VerifyBiomeFit();
+            bool knollFit=frontier.VerifyRockKnolls();
+            bool depositsFit=frontier.VerifyDepositFallbackFit();
+            bool vegetationFit=frontier.VerifyVegetationArtFit();
+            RemoveChild(frontier);frontier.QueueFree();existingCamera?.MakeCurrent();
+            if(!riverViewOk){GD.PushError("Settlement frontier river mesh/flow seam smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
+            if(!SettlementRiverBendMesh.Verify()){GD.PushError("Settlement bend mesh grid proof failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_RIVER_BEND_MESH_NATIVE_OK");
+            var bendView=new SettlementView{Session=new SettlementSession(expandedWorld:true,
+                riverFrontier:true,riverBends:true),Visible=false};
+            AddChild(bendView);
+            bool bentWorldOk=bendView.VerifyBentRenderFit() && bendView.VerifyHydroSelectionOutline();
+            RemoveChild(bendView);bendView.QueueFree();existingCamera?.MakeCurrent();
+            if(!bentWorldOk){GD.PushError("Playable bend terrain fit failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_RIVER_BEND_WORLD_NATIVE_OK");
+            GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
+            if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");
+            if(!bridgePreviewOk || !hydroOutlineOk)
+            {GD.PushError($"Placement preview verification failed: bridge={bridgePreviewOk}, hydro={hydroOutlineOk}.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_BRIDGE_PLACEMENT_NATIVE_OK");
+            GD.Print("TOWER_HYDRO_SELECTION_NATIVE_OK");
+            if(!biomeFit || !knollFit || !depositsFit || !vegetationFit)
+            {GD.PushError($"Terrain asset fit failed: biome={biomeFit}, knolls={knollFit}, deposits={depositsFit}, vegetation={vegetationFit}.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_GRID_FIT_BIOMES_OK");
+            GD.Print("TOWER_GRID_FIT_KNOLLS_OK");
+            GD.Print("TOWER_DEPOSIT_ASSET_FIT_OK");
+            GD.Print("TOWER_VEGETATION_ART_FIT_OK");
+            // Final isolated native purchase witness. Earn the same real T1
+            // victory as the deterministic campaign checks, without grants.
+            // Replace the disposable smoke world only after all earlier tests.
+            {
+                var landBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123);
+                bool landOk=landBuyer.TryBuild("lumber",new(4,3))==BuildResult.Allowed &&
+                    landBuyer.TryBuild("quarry",new(13,3))==BuildResult.Allowed;
+                var seedBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory seed expedition refused.");
+                for(int i=0;i<2;i++)
+                {
+                    landOk &= seedBattle.StartWave();
+                    seedBattle.AdvanceHost(System.TimeSpan.FromSeconds(30));
+                    landOk &= landBuyer.SyncExpeditionRewards();
+                }
+                seedBattle.Withdraw();landOk &= landBuyer.FinishExpedition();
+                for(int branch=0;branch<2;branch++)
+                {
+                    landBuyer.AdvanceOffline(30);
+                    landOk &= landBuyer.TryResearchStarter(branch)==UpgradeResult.Allowed;
+                }
+                landBuyer.AdvanceOffline(30);
+                landOk &= landBuyer.TryUpgradeHeadquarters()==UpgradeResult.Allowed;
+                foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+                    HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+                    HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+                {
+                    landBuyer.AdvanceOffline(30);
+                    landOk &= landBuyer.TryUpgradeCombat(attribute)==UpgradeResult.Allowed;
+                }
+                var landBattle=landBuyer.BeginStarterExpedition()??throw new System.InvalidOperationException("Territory earning expedition refused.");
+                var positions=new BattlefieldPoint[]{new(2000,4500),new(4000,1500),new(6000,4500),new(6500,8500),
+                    new(9500,8500),new(9500,10500),new(12000,10500),new(14500,13500),
+                    new(16500,10500),new(19500,9500),new(19500,5500),new(22000,5500),
+                    new(22000,8500),new(10000,13500),new(4500,1500),new(2000,1500),new(6000,1500),new(6500,6500)};
+                int nextPosition=0;
+                for(int waveIndex=0;waveIndex<11 && !landBattle.IsTerminal;waveIndex++)
+                {
+                    while(landBattle.Coins>=BattleTowerCatalog.Starter.Cost && nextPosition<positions.Length)
+                        landBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,positions[nextPosition++]);
+                    foreach(var tower in landBattle.Towers.ToArray())
+                        for(int branch=0;branch<2;branch++)
+                            if(landBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                                landBattle.TryUpgradeTower(tower.Id,branch);
+                    landOk &= landBattle.StartWave();
+                    landBattle.AdvanceHost(System.TimeSpan.FromSeconds(100));
+                    landBuyer.SyncExpeditionRewards();
+                }
+                landOk &= landBattle.Phase==ExpeditionPhase.Completed && landBuyer.Gems==3 && landBuyer.HighestStarterVictory==1;
+                landOk &= landBuyer.FinishExpedition();
+                if(!landOk){GD.PushError("Territory earned-victory fixture failed.");GetTree().Quit(1);return;}
+                RemoveChild(world);world.QueueFree();
+                session=landBuyer;
+                world=new SettlementView {Session=session};
+                AddChild(world);
+                world.TileSelected+=OnTileSelected;
+                world.InventoryChanged+=RefreshStock;
+                world.InventoryChanged+=RefreshProgress;
+                world.IndustrialSecondAdvanced+=RefreshSettlementEvent;
+                world.GamepadMenuFocus=buildToggle;
+                RefreshStock();RefreshProgress();RefreshSettlementEvent();
+                string beforeBiomeInspection=session.Fingerprint();
+                // Use the existing earned native fixture to avoid adding a
+                // second expanded scene or an extra large asset allocation.
+                var expectedTrees=0;
+                for(int z=session.Region.MinimumTile;z<session.Region.MaximumTileExclusive;z++)
+                    for(int x=session.Region.MinimumTile;x<session.Region.MaximumTileExclusive;x++)
+                        if(session.Region.TerrainAt(new(x,z))==SettlementTerrain.Vegetation)expectedTrees++;
+                bool expandedViewOk=world.IsReady && world.RenderedGroundPlots==25 && world.RenderedBiomeSurfaces==25 &&
+                    world.BiomeSurfaceBuilds==25 && world.RenderedDeposits==30 && world.RenderedVegetation==expectedTrees;
+                world.PanCameraTo(new Vector3(-1000,0,1000));
+                expandedViewOk &= world.CameraFocus==new Vector3(-24,0,40);
+                world.PanCameraTo(new Vector3(1000,0,-1000));
+                expandedViewOk &= world.CameraFocus==new Vector3(40,0,-24);
+                world.SetCameraZoom(1000);expandedViewOk &= world.CameraZoom==76f;
+                world.SetCameraZoom(1);expandedViewOk &= world.CameraZoom==8f;
+                world.ResetCamera();expandedViewOk &= world.CameraFocus==new Vector3(8,0,8) && world.CameraZoom==24f;
+                foreach(var corner in new[]{new SettlementTile(-32,-32),new SettlementTile(47,-32),
+                    new SettlementTile(-32,47),new SettlementTile(47,47)})
+                    expandedViewOk &= world.InspectTile(corner)==PlacementResult.Unowned && world.SelectionOutlineVisible &&
+                        world.SelectedTerritory?.Plot==StartingRegion.PlotOf(corner);
+                expandedViewOk &= world.InspectTile(new(48,47))==PlacementResult.OutsidePreview &&
+                    !world.SelectionOutlineVisible && world.SelectedTerritory==null;
+                expandedViewOk &= world.InspectTile(new(-33,-32))==PlacementResult.OutsidePreview &&
+                    !world.SelectionOutlineVisible && world.SelectedTerritory==null;
+                expandedViewOk &= session.Fingerprint()==beforeBiomeInspection;
+                if(!expandedViewOk){GD.PushError("Expanded settlement surface/deposit/camera/boundary smoke failed.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_EXPANDED_WORLD_VIEW_OK plots=25 deposits=30");
+                world.InspectTile(new(-8,-8));
+                landOk &= center.Visible && territoryInfo.Text.Contains("Frozen uplands") && territoryInfo.Text.Contains(pinNames["coal"]) &&
+                    territoryBuy.Disabled && session.Territories.Plots.Single(p=>p.Plot==new SettlementTile(-1,-1)).RequiredLevel==4;
+                world.InspectTile(new(-8,24));
+                landOk &= center.Visible && territoryInfo.Text.Contains("Arid plains") && territoryInfo.Text.Contains(pinNames["oil"]) &&
+                    territoryBuy.Disabled && session.Territories.Plots.Single(p=>p.Plot==new SettlementTile(-1,1)).RequiredLevel==5 &&
+                    session.Fingerprint()==beforeBiomeInspection && world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==25;
+                world.InspectTile(new(16,5));
+                var beforePurchase=session.Fingerprint();
+                landOk &= center.Visible && territoryBuy.Visible && !territoryBuy.Disabled && world.RenderedOwnedPlots==1 &&
+                    world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==25;
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                landOk &= territoryDialog.Visible && territoryDialog.DialogText.Contains("No keys or collectible rewards") && pendingTerritory==new SettlementTile(1,0);
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);territoryDialog.Hide();
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                landOk &= pendingTerritory==null && session.Fingerprint()==beforePurchase;
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                world.InspectTile(new(-1,5));
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
+                landOk &= session.Fingerprint()==beforePurchase && pendingTerritory==null;
+                world.InspectTile(new(16,5));
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);territoryDialog.Hide();
+                landOk &= session.Territories.PolicyVersion==TerritoryLedger.ExpandedWorldVersion &&
+                    session.Territories.Reveal(new(1,0)) is TerritoryReveal nativeBiomeReveal &&
+                    nativeBiomeReveal.RichnessPercent>=110 && nativeBiomeReveal.RichnessPercent<=150 &&
+                    territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_owned"),nativeBiomeReveal.RichnessPercent)) &&
+                    session.Gems==2 && session.Territories.Owns(new(1,0)) && world.RenderedOwnedPlots==2 &&
+                    session.Region.OwnsTile(new(16,5)) && territoryInfo.Text.Contains("Richness") && !territoryBuy.Visible &&
+                    currencyLabel.Text==string.Format(Tr("settlement.earned_currencies"),session.Experience,session.Keys,session.Gems);
+                string afterPurchase=session.Fingerprint();
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                world.RefreshTerritoryArt();world.RefreshTerritoryArt();
+                landOk &= session.Fingerprint()==afterPurchase && world.RenderedOwnedPlots==2 &&
+                    world.RenderedBiomeSurfaces==25 && world.BiomeSurfaceBuilds==26;
+                if(!landOk){GD.PushError("Territory successful purchase/cancel/stale selection/visual refresh smoke failed.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_TERRITORY_PURCHASE_OK earned=3 spent=1 remaining=2 owned=2");
+                var outerUiPlot=new SettlementTile(2,0);
+                var outerUiPreview=session.Territories.Plots.Single(p=>p.Plot==outerUiPlot);
+                var outerUiDeposit=outerUiPreview.Deposit;
+                var outerUiSite=new SettlementTile(outerUiDeposit.Tile.X+1,outerUiDeposit.Tile.Z);
+                world.InspectTile(outerUiDeposit.Tile);
+                bool outerLocked=territoryInfo.Visible && territoryBuy.Visible && territoryBuy.Disabled &&
+                    territoryInfo.Text.Contains(pinNames[outerUiDeposit.ResourceId]) &&
+                    territoryInfo.Text.Contains(string.Format(Tr("settlement.territory_victory"),2)) &&
+                    !territoryInfo.Text.Contains("Richness") && session.Territories.Reveal(outerUiPlot)==null &&
+                    session.CheckBuild(outerUiDeposit.ResourceId=="wood"?"lumber":"quarry",outerUiSite)==BuildResult.InvalidTerrain;
+                territoryBuy.EmitSignal(Button.SignalName.Pressed);
+                territoryDialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
+                outerLocked &= pendingTerritory==null && session.Fingerprint()==afterPurchase;
+                if(!outerLocked){GD.PushError("Outer territory locked preview smoke failed.");GetTree().Quit(1);return;}
+                // Advance the disposable session to the next event, including
+                // full storage where InventoryChanged need not fire.
                 long toNext=SettlementEvents.IntervalSeconds-session.EventElapsedSeconds%SettlementEvents.IntervalSeconds;
                 session.AdvanceOffline(toNext-1);
                 RefreshSettlementEvent();
