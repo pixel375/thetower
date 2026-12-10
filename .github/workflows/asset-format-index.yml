@@ -1,0 +1,90 @@
+name: Tower asset formats (read-only index)
+
+on:
+  push:
+    branches: [qa/asset-format-index-20261210]
+    paths: ['.github/workflows/asset-format-index.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    steps:
+      - name: Encrypt a filename-only art inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "${RUNNER_TEMP}/tower-formats.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIELzCCApegAwIBAgIUMdHnrPXeUo7iTAQ+5qjixve6SgIwDQYJKoZIhvcNAQEL
+          BQAwJzElMCMGA1UEAwwcVG93ZXIgc2NvcGVkIGFzc2V0IGludmVudG9yeTAeFw0y
+          NjEyMTAwNTAxNDVaFw0yNjEyMTIwNTAxNDVaMCcxJTAjBgNVBAMMHFRvd2VyIHNj
+          b3BlZCBhc3NldCBpbnZlbnRvcnkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
+          AoIBgQC8E7tEIFRr6vOl24Nvc69c7IqlJ78nHxTlRqbTfGIq0paJrmAl5lVDWkGL
+          HSHu/urfn+IFNAnhWmn1E6nKChZZAOYLrXzAYOXkN6H/UKpwmzVB59zd49eS9wME
+          3eqlZyPw/giskdTcn/BcvCv1nOLozDN31RwtIQkKwGyFgl3K9sLCYG0Z0nsDZfBA
+          m/yESjZEUBsHEYZ8FN+a/E0CnDfLPz2XOai0s+SlQqFlyseDzjASGX/mngQMlWrU
+          ObAyi6/PfIUqqWu1mid6l1PXBpxV4/TfSJDe1eG7yt/EwWZRWMR19kXbBpiIByur
+          IdoYSb/tsKzbHJ7UkqtvI7/I+ijBhWNyXyZJ4F5qenzEiSgpUdUtYSXKDyUy9qZ1
+          IiUCA/fp+ezPVHybKPJqPrOUwaRva08tmPCVDLyw3NltqNAVcBg3F5Xpz47TAncB
+          R3IJtRfHc89fQ80h42qqCaAAcIDTiPbgNUTqGikz628iO8sgquu+YCbfAIgGh7zj
+          abjoOGECAwEAAaNTMFEwHQYDVR0OBBYEFG+PeCzbgS2ZFlrZ5Fkmq5ePQWtiMB8G
+          A1UdIwQYMBaAFG+PeCzbgS2ZFlrZ5Fkmq5ePQWtiMA8GA1UdEwEB/wQFMAMBAf8w
+          DQYJKoZIhvcNAQELBQADggGBADfWg6ybjQbea2LjJZDvagoN6BpbyTzjp87psNvL
+          2Kld3e2ALvrj8sijWKTmkxvc87vIfWdg4CoaKAWczUetWalbLu7hL9jhRHTEXckj
+          n7lwHo0rqGxRMF/g19YDhuhPzK+uFPb9fZq8SRM/bigd3sYSnhoEBhHAUncvhCGM
+          bmcr3E4omkYJ0KvQmeJbp3bmErj9uKmgTucbFklJxmecKOWOqSioJehyXpziRJJF
+          /R9d4fMd9SH85cqzhX1jKikJyK8l7d65UEL1BJ1LDUOA8PwGVKpHfSmJaSjuTASb
+          LXaW6+xtwe/IYeLqhrjQsHjMZbOLWmp049EcQsEApNf1K03xkTDxwK178KsCiV7J
+          KwkLDV/cmwB9TA8iXmf33r7P/xRKu6z1dBg+t31qBV+DT0abkS6U7NJgKR+xfh94
+          jLKWdakUhEPXkNEq7EorAlhq/L6b6s1oBHHnqJztaW0J+MSF6gVdWMSjAnWnV3Se
+          vghLXvbu2uCGitZWKr5081rWDQ==
+          -----END CERTIFICATE-----
+          TOWER_RECIPIENT
+          python3 - "$work/inventory.json" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          root = Path("/home/deck/Downloads/The Tower Assets")
+          allowed = {".png", ".jpg", ".jpeg", ".webp", ".glb", ".gltf", ".blend", ".obj", ".fbx", ".svg"}
+          files = []
+
+          def stop(_error):
+              raise SystemExit("The runner cannot list part of the designated asset folder.")
+
+          if not root.is_dir() or root.is_symlink():
+              raise SystemExit("The designated asset folder is not readable on this runner.")
+
+          for folder, subdirs, filenames in os.walk(root, onerror=stop, followlinks=False):
+              subdirs[:] = sorted(d for d in subdirs if not d.startswith(".") and not Path(folder, d).is_symlink())
+              for name in sorted(filenames):
+                  p = Path(folder, name)
+                  if name.startswith(".") or p.suffix.lower() not in allowed or p.is_symlink() or not p.is_file():
+                      continue
+                  files.append({"relative_path": p.relative_to(root).as_posix(), "format": p.suffix.lower()[1:]})
+                  if len(files) > 3000:
+                      raise SystemExit("The asset directory exceeds the scoped index limit.")
+
+          Path(sys.argv[1]).write_text(json.dumps({"assets": files}, ensure_ascii=True), encoding="utf-8")
+          print("Scoped filename-only inventory created; no asset contents read.")
+          PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/inventory.json" \
+            -out "$RUNNER_TEMP/tower-asset-formats-${GITHUB_RUN_ID}.der" "$work/public-recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-asset-format-index
+          path: ${{ runner.temp }}/tower-asset-formats-${{ github.run_id }}.der
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove the encrypted temporary file
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/tower-asset-formats-${GITHUB_RUN_ID}.der"
