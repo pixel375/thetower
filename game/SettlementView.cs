@@ -73,9 +73,9 @@ public partial class SettlementView : Node3D
         tool.Begin(Mesh.PrimitiveType.Triangles);
         int size=StartingRegion.PlotSize,ox=plot.X*size,oz=plot.Z*size;
         int step=BentRiverLayout?1:2;
-        var grass=new Color("#6e9758");
-        var woodland=new Color("#587b4e");
-        var rocky=new Color("#8d9278");
+        var grass=new Color("#688652");
+        var woodland=new Color("#4e6b49");
+        var rocky=new Color("#8c8b73");
         var frozen=new Color("#a9c2cd");
         var arid=new Color("#c3a36b");
         var lockTint=new Color("#263b30");
@@ -85,10 +85,11 @@ public partial class SettlementView : Node3D
             var color=new Color((grass.R*w.Grassland+woodland.R*w.Woodland+rocky.R*w.RockyUplands+frozen.R*w.Frozen+arid.R*w.Arid)/10000f,
                 (grass.G*w.Grassland+woodland.G*w.Woodland+rocky.G*w.RockyUplands+frozen.G*w.Frozen+arid.G*w.Arid)/10000f,
                 (grass.B*w.Grassland+woodland.B*w.Woodland+rocky.B*w.RockyUplands+frozen.B*w.Frozen+arid.B*w.Arid)/10000f);
-            if(!owned)color=color.Lerp(lockTint,.46f);
+            if(!owned)color=color.Lerp(lockTint,.30f);
             // Use the same actual grid coordinates on both plots. The cover sits
             // 0.001 above the slab and meets the bank without an inset strip.
             tool.SetUV(new Vector2(x,z));
+            tool.SetUV2(new Vector2((w.Grassland+w.Woodland)/10000f,w.RockyUplands/10000f));
             tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(x,-.029f,z));
         }
         int riverStart=0,riverEnd=0;

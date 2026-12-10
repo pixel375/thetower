@@ -22,14 +22,32 @@ float terrain_noise(vec2 p) {
 		mix(terrain_hash(i + vec2(0.0, 1.0)), terrain_hash(i + vec2(1.0)), t.x), t.y);
 }
 
+// Sparse clustered strokes, in world units rather than tile-local islands.
+float grass_strokes(vec2 world) {
+	vec2 tile = floor(world);
+	float chance = terrain_hash(tile + vec2(17.0, 31.0));
+	vec2 offset = vec2(terrain_hash(tile + 71.0), terrain_hash(tile + 49.0)) - 0.5;
+	vec2 p = fract(world) - 0.5 - offset * 0.26;
+	p.x += (chance - 0.5) * p.y * 1.6;
+	float center = length((p + vec2(0.0, 0.025)) * vec2(11.8, 4.0));
+	float left = length(vec2(p.x + p.y * 0.57 + 0.12, p.y + 0.03) * vec2(13.0, 5.3));
+	float right = length(vec2(p.x - p.y * 0.53 - 0.12, p.y) * vec2(13.0, 5.3));
+	return (1.0 - smoothstep(0.43, 1.0, min(center,min(left,right)))) * smoothstep(0.51,0.84,chance);
+}
+
 void fragment() {
 	vec2 p = UV;
 	float pixel_width = max(length(dFdx(p)), length(dFdy(p)));
 	float broad = terrain_noise(p * vec2(0.24, 0.30)) - 0.5;
 	float mottling = terrain_noise(p * 1.15 + 24.0) - 0.5;
-	float grit = terrain_noise(p * 8.5 + 91.0) - 0.5;
-	float mask_detail = 1.0 - smoothstep(0.033, 0.12, pixel_width);
-	vec3 surface = biome_tint * (1.0 + 0.18 * broad + 0.11 * mottling + 0.11 * grit * mask_detail);
+	float grit = terrain_noise(p * 7.0 + 91.0) - 0.5;
+	float mask_detail = 1.0 - smoothstep(0.029, 0.10, pixel_width);
+	vec3 surface = biome_tint * (1.0 + 0.27 * broad + 0.055 * mottling + 0.075 * grit * mask_detail);
+	float green = clamp(UV2.x,0.0,1.0);
+	vec2 patch = p * 2.85;
+	float tufts = grass_strokes(patch) * smoothstep(0.32,0.67,terrain_noise(p * 0.61 + 9.0));
+	float flecks = smoothstep(0.19,0.40,grit) * clamp(UV2.y,0.0,1.0);
+	surface += mask_detail * (green * tufts * vec3(0.12,0.10,0.035) + flecks * vec3(0.022,0.019,0.012));
 	ALBEDO = surface;
 	ROUGHNESS = 0.94;
 }
