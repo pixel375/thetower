@@ -10,6 +10,7 @@ internal sealed class ResourceIconQa
     internal static readonly string[] Expected={"copper","iron","coal","oil","copper-ingot","iron-ingot","copper-wire","iron-plate","wood","stone","plank","gears","refined-fuel","gold","processed-stone"};
     private readonly Dictionary<string,Texture2D> art=new();
     internal bool Enabled => art.Count != 0;
+    internal int LoadedCount => art.Count;
     internal ResourceIconQa()
     {
         var root=LocalUiArtPack.Root("resources","TOWER_RESOURCE_UI_QA_ROOT");

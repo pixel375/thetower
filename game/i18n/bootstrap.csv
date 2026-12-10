@@ -421,3 +421,5 @@ settlement.bridge,Timber Bridge
 settlement.bridge_remove,Remove Bridge
 settlement.bridge_remove_confirm,Remove the entire crossing? Materials will not be refunded.
 settlement.bridge_invalid,Select water with clear dry landings on both owned riverbanks.
+settlement.build_local,local
+settlement.build_art_status,Build {0} | Inventory art {1}/{2}
