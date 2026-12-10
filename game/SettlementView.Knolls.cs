@@ -6,8 +6,8 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
-    private const int RockSides=24;
-    private const int RockRings=8;
+    private const int RockSides=26;
+    private const int RockRings=9;
     private const float MaxKnollRadius=.455f;
     private readonly Dictionary<int,ArrayMesh> rockKnollMeshes=new();
     private readonly StandardMaterial3D rockKnollMaterial=new()
@@ -45,16 +45,16 @@ public partial class SettlementView
         // Hills.png: a connected olive ridge, a tall rounded crown and
         // lower offset shoulder. Localized soil windows never form a track.
         var rows=new Vector3[RockRings,RockSides];
-        float peak=shape switch {0=>.81f,1=>.72f,_=>.89f};
+        float peak=shape switch {0=>.58f,1=>.54f,_=>.63f};
         float mirror=shape==1?-1f:1f;
         float Elevation(float x,float z,float radius)
         {
             float u=x*mirror, v=z;
-            float Crown(float cx,float cz,float wx,float wz)=>Mathf.Exp(
-                -(Mathf.Pow((u-cx)/wx,2)+Mathf.Pow((v-cz)/wz,2)));
-            float shelf=Crown(-.20f,.116f,.125f,.168f)*.49f;
-            float crest=Crown(.108f,-.088f,.182f,.224f);
-            float body=Crown(.002f,.03f,.279f,.308f)*.18f;
+            float Crown(float cx,float cz,float wx,float wz)=>Mathf.Exp(-Mathf.Pow(
+                Mathf.Pow((u-cx)/wx,2)+Mathf.Pow((v-cz)/wz,2),1.28f));
+            float shelf=Crown(-.185f,.117f,.141f,.188f)*.57f;
+            float crest=Crown(.108f,-.088f,.221f,.251f);
+            float body=Crown(.002f,.03f,.279f,.308f)*.20f;
             float collar=1f-Mathf.SmoothStep(.32f,.446f,radius);
             return (Mathf.Max(shelf,crest)*.88f+body)*collar*peak-.038f;
         }
@@ -69,10 +69,10 @@ public partial class SettlementView
         }
         float Oval(Vector3 p,float x,float z,float rx,float rz)
             => Mathf.Pow((p.X*mirror-x)/rx,2)+Mathf.Pow((p.Z-z)/rz,2);
-        var meadow=new Color("#786c32");
-        var litGrass=new Color("#a18d42");
-        var exposed=new Color("#915c3a");
-        var earth=new Color("#6f5744");
+        var meadow=new Color("#566137");
+        var litGrass=new Color("#848646");
+        var exposed=new Color("#795137");
+        var earth=new Color("#645943");
         void Tri(Vector3 a,Vector3 b,Vector3 c)
         {
             var normal=(c-a).Cross(b-a).Normalized();
@@ -88,7 +88,16 @@ public partial class SettlementView
             float radial=new Vector2(p.X,p.Z/.96f).Length();
             // Break up the perimeter so the hill reads as land, not a raised coin.
             face=face.Lerp(earth,Mathf.SmoothStep(.381f,.454f,radial)*(.76f+.12f*grain));
-            foreach(var v in new[]{a,b,c}){mesh.SetColor(face);mesh.SetNormal(normal);mesh.AddVertex(v);}
+            // Grade the facets to a broad rounded crest while retaining
+            // crisp facets where small erosion windows interrupt the cover.
+            float H(float x,float z)=>Elevation(x,z,new Vector2(x,z/.96f).Length());
+            foreach(var v in new[]{a,b,c})
+            {
+                const float d=.008f;
+                var smooth=new Vector3(H(v.X-d,v.Z)-H(v.X+d,v.Z),d*2f,
+                    H(v.X,v.Z-d)-H(v.X,v.Z+d)).Normalized();
+                mesh.SetColor(face);mesh.SetNormal(normal.Lerp(smooth,.76f).Normalized());mesh.AddVertex(v);
+            }
         }
         var middle=new Vector3(0,Elevation(0,0,0),0);
         for(int k=0;k<RockSides;k++)
@@ -124,7 +133,7 @@ public partial class SettlementView
         {
             var mesh=GetRockKnoll(shape);
             var box=mesh.GetAabb();
-            if(box.Size.X<.66f || box.Size.Z<.66f || box.Size.Y<.63f || box.Size.Y>.98f ||
+            if(box.Size.X<.66f || box.Size.Z<.66f || box.Size.Y<.48f || box.Size.Y>.73f ||
                 box.Position.Y>-.02f || box.Position.Y<-.06f)return false;
             heights.Add(Mathf.RoundToInt(box.Size.Y*100f));
             var vertices=mesh.GetFaces();

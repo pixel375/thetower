@@ -36,7 +36,7 @@ public partial class SettlementView
             {tool.SetNormal(normal);tool.SetColor(color);tool.AddVertex(v);}
         }
         void Ring(float x,float z,float width,float depth,float yaw,int seed,int count,
-            (float Y,float Radius,string Tone)[] levels)
+            (float Y,float Radius,string Tone)[] levels,bool fractured=false)
         {
             Vector3 V(int side,(float Y,float Radius,string Tone) level)
             {
@@ -44,7 +44,14 @@ public partial class SettlementView
                 float squash=1f+.058f*Mathf.Sin(angle*3f+seed)+.028f*Mathf.Cos(angle*2f-seed);
                 float u=Mathf.Cos(angle)*width*level.Radius*squash;
                 float v=Mathf.Sin(angle)*depth*level.Radius*squash;
-                return new Vector3(x+u*Mathf.Cos(yaw)-v*Mathf.Sin(yaw),level.Y,z+u*Mathf.Sin(yaw)+v*Mathf.Cos(yaw));
+                if(fractured)
+                {
+                    u *= 1f+.12f*Mathf.Cos(angle*3f+level.Y*6f+seed);
+                    v *= 1f+.10f*Mathf.Sin(angle*4f-level.Y*8f+seed*.3f);
+                }
+                float relief=fractured && level.Y>.04f?.023f*Mathf.Cos(angle*2f+seed)
+                    +.018f*Mathf.Sin(angle+level.Y*4f):0f;
+                return new Vector3(x+u*Mathf.Cos(yaw)-v*Mathf.Sin(yaw),level.Y+relief,z+u*Mathf.Sin(yaw)+v*Mathf.Cos(yaw));
             }
             for(int ring=0;ring<levels.Length-1;ring++)
                 for(int side=0;side<count;side++)
@@ -53,11 +60,12 @@ public partial class SettlementView
                     var lower=levels[ring];var upper=levels[ring+1];
                     var tone=new Color(lower.Tone).Lerp(new Color("#383b35"),.17f*(.5f+.5f*Mathf.Sin(side*2.31f+seed)));
                     Triangle(V(side,lower),V(next,lower),V(next,upper),tone);
-                    Triangle(V(side,lower),V(next,upper),V(side,upper),tone);
+                    Triangle(V(side,lower),V(next,upper),V(side,upper),fractured?tone.Lightened(.085f):tone);
                 }
             var top=levels[^1];
             for(int side=0;side<count;side++)
-                Triangle(new Vector3(x,top.Y,z),V(side,top),V((side+1)%count,top),new Color(top.Tone));
+                Triangle(new Vector3(x,top.Y,z),V(side,top),V((side+1)%count,top),
+                    fractured?new Color(top.Tone).Darkened(.13f*(.5f+.5f*Mathf.Sin(side*2.6f+seed))):new Color(top.Tone));
         }
         void Boulder(float x,float z,float w,float d,float h,float yaw,int seed,string flank,string face,string cap)
             =>Ring(x,z,w,d,yaw,seed,7,new[]{(.003f,.62f,flank),(.16f*h,1f,flank),(.69f*h,.86f,face),(h,.41f,cap)});
@@ -85,12 +93,24 @@ public partial class SettlementView
                 void Slab(float x,float z,float w,float d,float h,float yaw,int seed)
                    =>Ring(x,z,w,d,yaw,seed,9,new[]{(.012f,.71f,"#45404a"),
                      (h*.19f,1f,"#514956"),(h*.61f,1f,"#635a65"),
-                     (h*.69f,.96f,"#403944"),(h*.80f,.97f,"#746a75"),
-                     (h*.93f,.94f,"#a0949c"),(h,.78f,"#958991")});
+                     (h*.70f,.96f,"#514a51"),(h*.86f,.97f,"#80767b"),
+                     (h,.85f,"#948a8e")},fractured:true);
                 Slab(-.057f,-.151f,.259f,.157f,.50f,-.16f,9);
                 Slab(-.106f,.020f,.265f,.178f,.388f,-.16f,12);
                 Slab(.128f,.129f,.222f,.165f,.268f,-.16f,20);
-                Slab(.168f,-.099f,.168f,.141f,.317f,-.16f,5);
+                Slab(.168f,-.099f,.159f,.131f,.317f,-.16f,5);
+                foreach(var at in new Vector2[]{new(-.281f,.207f),new(.308f,.077f),new(.111f,.322f)})
+                    for(int blade=0;blade<5;blade++)
+                    {
+                        float a=blade*Mathf.Tau/5f;
+                        var root=new Vector3(at.X,.022f,at.Y);
+                        var outwards=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                        var side=new Vector3(-outwards.Z,0,outwards.X)*.010f;
+                        var tip=root+outwards*.039f+Vector3.Up*(.056f+.014f*(blade%2));
+                        var middle=root+outwards*.019f+Vector3.Up*.035f;
+                        Triangle(root,middle+side,tip,new("#777544"));
+                        Triangle(root,tip,middle-side,new("#9b914e"));
+                    }
                 Boulder(-.274f,.201f,.107f,.085f,.122f,-.22f,7,"#5b525a","#7c7079","#9b8b91");
                 Boulder(.205f,.294f,.105f,.065f,.095f,.22f,11,"#554d55","#766871","#96888c");
                 break;
