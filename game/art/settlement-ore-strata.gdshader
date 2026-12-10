@@ -34,8 +34,8 @@ void fragment() {
 	float micro = veined_noise(p * 3.1 + vec3(1.7, 7.1, 2.0));
 	micro = mix(micro, 0.50, smoothstep(0.053, 0.29, footprint));
 	float cleavage = smoothstep(0.05, 0.16, abs(medium - 0.48));
-	float tint = (0.89 + 0.24 * medium + 0.18 * (micro - 0.5)) * (0.94 + 0.06 * cleavage);
-	ALBEDO = pow(max(pigment, vec3(0.001)), vec3(1.67)) * tint;
+	float tint = (0.93 + 0.18 * medium + 0.18 * (micro - 0.5)) * (0.94 + 0.06 * cleavage);
+	ALBEDO = pow(max(pigment, vec3(0.001)), vec3(1.43)) * tint;
 	ROUGHNESS = 0.91 - 0.19 * medium;
 	SPECULAR = 0.27 + micro * 0.09;
 }
