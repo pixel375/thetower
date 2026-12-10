@@ -37,18 +37,40 @@ public partial class SettlementView
         if(DisplayServer.GetName()!="headless"||!Session.Region.HasRiverFrontier)return false;
         var original=Session;
         var priorSelection=SelectedTile;
-        var fixture=new SettlementSession(expandedWorld:true,riverFrontier:true);
+        bool bends=original.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion;
+        var fixture=new SettlementSession(expandedWorld:true,worldSeed:1000,riverFrontier:true,riverBends:bends);
+        var anchor=new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
+        int south=StartingRegion.FrontierRiverEndZ;
+        if(bends)
+        {
+            bool found=false;
+            for(int x=0;x<fixture.Region.MaximumTileExclusive-1;x++)
+            {
+                if(!fixture.Region.TryGetRiverCrossSection(x,out int north,out south)||
+                    !fixture.Region.TryGetRiverCrossSection(x+1,out int nextNorth,out int nextSouth)||
+                    north==StartingRegion.FrontierRiverStartZ||north!=nextNorth||south!=nextSouth)continue;
+                anchor=new(x,north);found=true;break;
+            }
+            if(!found)return false;
+        }
         var methods=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|
             System.Reflection.BindingFlags.Static;
-        var anchor=new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
+        bool createdSyntheticArt=false;
         try
         {
             var sessionType=typeof(SettlementSession);
             if(sessionType.GetMethod("CaptureSaveState",methods)?.Invoke(fixture,null) is not SettlementSaveState raw ||
                 raw.Territory is not { } territories)return false;
             raw.Quantities["wood"]=20;raw.Quantities["processed-stone"]=12;raw.Quantities["copper-wire"]=6;
+            var ownedPlots=new HashSet<SettlementTile>{new(0,0)};
+            for(int dx=0;dx<SettlementHydro.Width;dx++)
+            {
+                var plot=StartingRegion.PlotOf(new(anchor.X+dx,anchor.Z));
+                for(int x=0;x<=plot.X;x++)ownedPlots.Add(new(x,0));
+                for(int z=plot.Z;z<0;z++)ownedPlots.Add(new(plot.X,z));
+            }
             var owned=raw with { Experience=70, HeadquartersLevel=3, HighestStarterVictory=2,
-                Territory=territories with {OwnedPlots=new[] {new SettlementTile(0,0),new SettlementTile(0,-1),new SettlementTile(0,-2)}}};
+                Territory=territories with {OwnedPlots=System.Linq.Enumerable.ToArray(ownedPlots)}};
             if(sessionType.GetMethod("RestoreSaveState",methods)?.Invoke(null,new object[]{owned}) is not SettlementSession test)
                 return false;
             Session=test;
@@ -63,11 +85,21 @@ public partial class SettlementView
             string before=test.Fingerprint();
             InspectTile(anchor);
             if(test.CheckHydro(anchor)!=BuildResult.Allowed||!Drawn(anchor,HydroBuildableColor))return false;
-            var dryEdge=new SettlementTile(0,StartingRegion.FrontierRiverEndZ-1);
+            var dryEdge=new SettlementTile(anchor.X,south-1);
             InspectTile(dryEdge);
             if(test.CheckHydro(dryEdge)!=BuildResult.InvalidTerrain||!Drawn(dryEdge,HydroBlockedColor)||
                 before!=test.Fingerprint())return false;
-            if(test.TryBuildHydro(anchor)!=BuildResult.Allowed)return false;
+            if(bends)
+            {
+                InspectTile(anchor);
+                if(hydroArt.ContainsKey(anchor))return false;
+                var result=BuildSelectedHydro(anchor);
+                createdSyntheticArt=hydroArt.ContainsKey(anchor);
+                if(result!=BuildResult.Allowed||!createdSyntheticArt)return false;
+                string built=test.Fingerprint();
+                if(!VerifyHydroModelFootprint(actualStation:anchor)||built!=test.Fingerprint())return false;
+            }
+            else if(test.TryBuildHydro(anchor)!=BuildResult.Allowed)return false;
             string installed=test.Fingerprint();
             InspectTile(new SettlementTile(anchor.X+1,anchor.Z+1));
             if(!Drawn(anchor,HydroSelectedColor)||test.Fingerprint()!=installed)return false;
@@ -77,6 +109,7 @@ public partial class SettlementView
         }
         finally
         {
+            if(createdSyntheticArt)DestroyHydroArt(anchor);
             Session=original;
             if(priorSelection is SettlementTile tile)InspectTile(tile);else ClearInspection();
         }
@@ -119,16 +152,33 @@ public partial class SettlementView
     // Development-only native witness. Check actual mesh vertices through each
     // node’s transform and the wheel's complete rotational envelope, not just
     // four sample frames. No gameplay or saved-state mutation.
-    internal bool VerifyHydroModelFootprint()
+    internal bool VerifyHydroModelFootprint(SettlementTile? actualStation=null)
     {
         if(DisplayServer.GetName()!="headless")return false;
-        var anchor=new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
-        if(hydroArt.ContainsKey(anchor))return false;
-        DrawHydroPlant(anchor);
+        var anchor=actualStation??new SettlementTile(0,StartingRegion.FrontierRiverStartZ);
+        if(actualStation.HasValue)
+        {
+            if(!hydroArt.ContainsKey(anchor)||
+                !Session.Region.TryGetRiverCrossSection(anchor.X,out int north,out _)||
+                (Session.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion&&
+                    north==StartingRegion.FrontierRiverStartZ))return false;
+            for(int dx=0;dx<SettlementHydro.Width;dx++)
+            for(int dz=0;dz<SettlementHydro.Depth;dz++)
+            {
+                var tile=new SettlementTile(anchor.X+dx,anchor.Z+dz);
+                if(!Session.Region.OwnsTile(tile)||!Session.Region.IsRiverTile(tile)||
+                    Session.HydroAt(tile)!=anchor)return false;
+            }
+        }
+        else
+        {
+            if(hydroArt.ContainsKey(anchor))return false;
+            DrawHydroPlant(anchor);
+        }
         var visual=hydroArt[anchor];
         try
         {
-            if(visual.Root.Position!=new Vector3(1,0,StartingRegion.FrontierRiverStartZ+1))return false;
+            if(visual.Root.Position!=new Vector3(anchor.X+SettlementHydro.Width*.5f,0,anchor.Z+SettlementHydro.Depth*.5f))return false;
             bool sawFixed=false,sawMoving=false;
             bool Check(Node3D node,Transform3D parent,bool rotating)
             {
@@ -169,10 +219,10 @@ public partial class SettlementView
             float wakeAfter=wakeMaterial.GetShaderParameter("wheel_phase").AsSingle();
             bool animated=sawFixed && sawMoving && !Mathf.IsEqualApprox(before,visual.Rotor.Rotation.Z) &&
                 !Mathf.IsEqualApprox(wakeBefore,wakeAfter) && Mathf.IsEqualApprox(wakeAfter,visual.Rotor.Rotation.Z);
-            if(animated)GD.Print("TOWER_HYDRO_WAKE_NATIVE_OK");
+            if(animated)GD.Print(actualStation.HasValue?"TOWER_HYDRO_INSTALLED_WAKE_NATIVE_OK":"TOWER_HYDRO_WAKE_NATIVE_OK");
             return animated;
         }
-        finally { DestroyHydroArt(anchor); }
+        finally { if(!actualStation.HasValue)DestroyHydroArt(anchor); }
     }
 
     private const float HydroWakeSurfaceY=RiverLevel+.008f;

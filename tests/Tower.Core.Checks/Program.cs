@@ -61,20 +61,32 @@ var riverSaveDir=Path.Combine(Path.GetTempPath(),"tower-river-layout-"+Guid.NewG
 try
 {
     Directory.CreateDirectory(riverSaveDir);
-    foreach(var test in new[]{oldTerrain,riverTerrain})
+    var bentTerrain=new SettlementSession(expandedWorld:true,worldSeed:907,riverFrontier:true,riverBends:true);
+    Throws<ArgumentException>(()=>new SettlementSession(expandedWorld:true,riverBends:true),"bent session requires river");
+    Throws<ArgumentException>(()=>new SettlementSession(riverFrontier:true,riverBends:true),"bent session requires expanded territory");
+    foreach(var test in new[]{oldTerrain,riverTerrain,bentTerrain})
     {
-        var store=new SettlementSaveStore(Path.Combine(riverSaveDir,test.Region.LayoutVersion+".json"));
+        var path=Path.Combine(riverSaveDir,test.Region.LayoutVersion+".json");
+        var store=new SettlementSaveStore(path);
         store.Save(test,DateTimeOffset.UnixEpoch,0);
+        var storedBytes=File.ReadAllBytes(path);
         var reopened=store.Load()!.Session;
+        Equal(true,storedBytes.SequenceEqual(File.ReadAllBytes(path)),"reading does not rewrite original layout bytes");
         Equal(test.Region.LayoutVersion,reopened.Region.LayoutVersion,"layout round-trip");
         Equal(test.Fingerprint(),reopened.Fingerprint(),"save restores the exact grid");
+        Equal(test.Territories.Seed,reopened.Territories.Seed,"layout round-trip restores world seed");
+        for(int x=test.Region.MinimumTile;x<test.Region.MaximumTileExclusive;x++)
+        {
+            bool wet=test.Region.TryGetRiverCrossSection(x,out int north,out int south);
+            Equal(wet,reopened.Region.TryGetRiverCrossSection(x,out int actualNorth,out int actualSouth),"restored column has same channel");
+            if(wet)Equal((north,south),(actualNorth,actualSouth),"restored column profile matches");
+        }
     }
 }
 finally { Directory.Delete(riverSaveDir,true); }
 Console.WriteLine("TOWER_RIVER_TERRAIN_CORE_OK");
 
-// A dormant route proof tests the real terrain grid without changing the game's
-// v1 new-world default, or accepting a novel saved layout before renderer support.
+// Exercise the versioned bend terrain independently of the game’s new-world preset.
 Equal(false,oldTerrain.Region.TryGetRiverCrossSection(0,out _,out _),"dry world has no river cross section");
 Equal(false,riverTerrain.Region.TryGetRiverCrossSection(riverTerrain.Region.MaximumTileExclusive,out _,out _),"out of world has no cross section");
 Equal(true,riverTerrain.Region.IsStraightRiverStation(riverTerrain.Region.MinimumTile),"straight station valid at west edge");
@@ -3506,57 +3518,101 @@ try
 
     // Fresh v4 earns its own legitimate combat progress. No edited save
     // or pre-owned outer land is used for this live ownership witness.
-    var expansionBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123,riverFrontier:true);
-    Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("lumber",new(4,3)),"v4 earned lumber");
-    Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("quarry",new(13,3)),"v4 earned quarry");
-    var expansionSeedRun=expansionBuyer.BeginStarterExpedition()!;
-    for(int wave=0;wave<2;wave++)
+    SettlementSession EarnFrontierAccess(bool riverBends)
     {
-        Equal(true,expansionSeedRun.StartWave(),"v4 seed wave");
-        expansionSeedRun.AdvanceHost(TimeSpan.FromSeconds(30));
-        Equal(true,expansionBuyer.SyncExpeditionRewards(),"v4 earned wave receipt");
-    }
-    expansionSeedRun.Withdraw();
-    Equal(true,expansionBuyer.FinishExpedition(),"v4 seed return");
-    for(int branch=0;branch<2;branch++)
-    {
+        var expansionBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123,riverFrontier:true,riverBends:riverBends);
+        Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("lumber",new(4,3)),"v4 earned lumber");
+        Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("quarry",new(13,3)),"v4 earned quarry");
+        var expansionSeedRun=expansionBuyer.BeginStarterExpedition()!;
+        for(int wave=0;wave<2;wave++)
+        {
+            Equal(true,expansionSeedRun.StartWave(),"v4 seed wave");
+            expansionSeedRun.AdvanceHost(TimeSpan.FromSeconds(30));
+            Equal(true,expansionBuyer.SyncExpeditionRewards(),"v4 earned wave receipt");
+        }
+        expansionSeedRun.Withdraw();
+        Equal(true,expansionBuyer.FinishExpedition(),"v4 seed return");
+        for(int branch=0;branch<2;branch++)
+        {
+            expansionBuyer.AdvanceOffline(30);
+            Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryResearchStarter(branch),"v4 paid tower research");
+        }
         expansionBuyer.AdvanceOffline(30);
-        Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryResearchStarter(branch),"v4 paid tower research");
+        Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryUpgradeHeadquarters(),"v4 paid HQ2");
+        foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
+            HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
+            HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+        {
+            expansionBuyer.AdvanceOffline(30);
+            Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryUpgradeCombat(attribute),"v4 paid combat attribute");
+        }
+        var expansionBattle=expansionBuyer.BeginStarterExpedition()!;
+        int expansionPosition=0;
+        for(int wave=0;wave<11 && !expansionBattle.IsTerminal;wave++)
+        {
+            while(expansionBattle.Coins>=BattleTowerCatalog.Starter.Cost && expansionPosition<campaignPositions.Length)
+                expansionBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,campaignPositions[expansionPosition++]);
+            foreach(var tower in expansionBattle.Towers.ToArray())
+                for(int branch=0;branch<2;branch++)
+                    if(expansionBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
+                        expansionBattle.TryUpgradeTower(tower.Id,branch);
+            Equal(true,expansionBattle.StartWave(),"v4 victory wave");
+            expansionBattle.AdvanceHost(TimeSpan.FromSeconds(100));
+            Equal(true,expansionBuyer.SyncExpeditionRewards(),"v4 victory receipt");
+        }
+        Equal((int)ExpeditionPhase.Completed,(int)expansionBattle.Phase,"v4 actual authored victory");
+        Equal(true,expansionBuyer.FinishExpedition(),"v4 victory return");
+        Equal(3L,expansionBuyer.Gems,"v4 earned gems");
+        expansionBuyer.AdvanceOffline(120);
+        Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryResearchAntiAir(),"v4 paid anti-air");
+        var expansionT2=PlayCampaign(2,settlement:expansionBuyer);
+        Equal((int)ExpeditionPhase.Completed,(int)expansionT2.Phase,"v4 earned T2 victory");
+        Equal(true,expansionBuyer.FinishExpedition(),"v4 T2 return");
+        Equal(7L,expansionBuyer.Gems,"v4 earned seven gems");
+        Equal(3L,expansionBuyer.Keys,"v4 earned three keys");
+        Equal(true,expansionBuyer.PlayerLevel>=5,"v4 earned expansion level");
+        return expansionBuyer;
     }
-    expansionBuyer.AdvanceOffline(30);
-    Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryUpgradeHeadquarters(),"v4 paid HQ2");
-    foreach(var attribute in new[]{HeadquartersAttribute.MaximumHealth,HeadquartersAttribute.Regeneration,
-        HeadquartersAttribute.TowerDamage,HeadquartersAttribute.TowerAttackSpeed,
-        HeadquartersAttribute.ResourceYield,HeadquartersAttribute.EnemyCoins})
+    var expansionBuyer=EarnFrontierAccess(riverBends:false);
+    var bentBuyer=EarnFrontierAccess(riverBends:true);
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)bentBuyer.TryPurchaseTerritory(new(0,-1),true),"v2 earns south bank");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)bentBuyer.TryPurchaseTerritory(new(0,-2),true),"v2 earns north bank");
+    var bentColumns=Enumerable.Range(0,StartingRegion.PlotSize).Select(x=>
     {
-        expansionBuyer.AdvanceOffline(30);
-        Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryUpgradeCombat(attribute),"v4 paid combat attribute");
-    }
-    var expansionBattle=expansionBuyer.BeginStarterExpedition()!;
-    int expansionPosition=0;
-    for(int wave=0;wave<11 && !expansionBattle.IsTerminal;wave++)
-    {
-        while(expansionBattle.Coins>=BattleTowerCatalog.Starter.Cost && expansionPosition<campaignPositions.Length)
-            expansionBattle.TryPlaceTower(BattleTowerCatalog.Starter.Id,campaignPositions[expansionPosition++]);
-        foreach(var tower in expansionBattle.Towers.ToArray())
-            for(int branch=0;branch<2;branch++)
-                if(expansionBattle.CheckTowerUpgrade(tower.Id,branch)==TowerUpgradeResult.Allowed)
-                    expansionBattle.TryUpgradeTower(tower.Id,branch);
-        Equal(true,expansionBattle.StartWave(),"v4 victory wave");
-        expansionBattle.AdvanceHost(TimeSpan.FromSeconds(100));
-        Equal(true,expansionBuyer.SyncExpeditionRewards(),"v4 victory receipt");
-    }
-    Equal((int)ExpeditionPhase.Completed,(int)expansionBattle.Phase,"v4 actual authored victory");
-    Equal(true,expansionBuyer.FinishExpedition(),"v4 victory return");
-    Equal(3L,expansionBuyer.Gems,"v4 earned gems");
-    expansionBuyer.AdvanceOffline(120);
-    Equal((int)UpgradeResult.Allowed,(int)expansionBuyer.TryResearchAntiAir(),"v4 paid anti-air");
-    var expansionT2=PlayCampaign(2,settlement:expansionBuyer);
-    Equal((int)ExpeditionPhase.Completed,(int)expansionT2.Phase,"v4 earned T2 victory");
-    Equal(true,expansionBuyer.FinishExpedition(),"v4 T2 return");
-    Equal(7L,expansionBuyer.Gems,"v4 earned seven gems");
-    Equal(3L,expansionBuyer.Keys,"v4 earned three keys");
-    Equal(true,expansionBuyer.PlayerLevel>=5,"v4 earned expansion level");
+        if(!bentBuyer.Region.TryGetRiverCrossSection(x,out int n,out int s))
+            throw new InvalidOperationException("Owned river column missing");
+        return (X:x,North:n,South:s);
+    }).ToArray();
+    var bend=bentColumns.First(c=>!bentBuyer.Region.IsStraightRiverStation(c.X) &&
+        bentBuyer.Region.CheckPlacement(new(c.X,c.North-1),1,1)==PlacementResult.Allowed &&
+        bentBuyer.Region.CheckPlacement(new(c.X,c.South),1,1)==PlacementResult.Allowed);
+    var beforeBend=bentBuyer.Fingerprint();
+    Equal((int)BuildResult.InvalidTerrain,(int)bentBuyer.TryBuildBridge(new(bend.X,bend.North+1)),
+        "v2 bend rejects crossing despite owned dry approaches");
+    Equal(beforeBend,bentBuyer.Fingerprint(),"rejected v2 bridge spends nothing");
+    var shifted=bentColumns.First(c=>c.North!=riverNorth && bentBuyer.Region.IsStraightRiverStation(c.X) &&
+        bentBuyer.Region.CheckPlacement(new(c.X,c.North-1),1,1)==PlacementResult.Allowed &&
+        bentBuyer.Region.CheckPlacement(new(c.X,c.South),1,1)==PlacementResult.Allowed);
+    bentBuyer.AdvanceOffline(90);
+    Equal((int)BuildResult.Allowed,(int)bentBuyer.TryBuildBridge(new(shifted.X,shifted.North+1)),
+        "v2 bridge paid placement at a straight shifted station");
+    var shiftedAnchor=new SettlementTile(shifted.X,shifted.North);
+    Equal(shiftedAnchor,bentBuyer.Bridges.Single(),"v2 stores actual shifted north row");
+    var exposedVegetation=bentColumns.Where(c=>c.North>riverNorth)
+        .Select(c=>new SettlementTile(c.X,riverNorth))
+        .First(t=>bentBuyer.Region.OwnsTile(t) && bentBuyer.Region.TerrainAt(t)==SettlementTerrain.Vegetation);
+    Equal((int)SettlementTerrain.Water,(int)expansionBuyer.Region.TerrainAt(exposedVegetation),
+        "original straight river covers the newly exposed v2 vegetation");
+    Equal(true,bentBuyer.TryClear(exposedVegetation),"v2 newly exposed vegetation can be cleared");
+    var bentStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"bent-bridge-evidence.json"));
+    bentStore.Save(bentBuyer,DateTimeOffset.UnixEpoch,0);
+    var reopenedBend=bentStore.Load()!.Session;
+    Equal((int)SettlementTerrain.Grass,(int)reopenedBend.Region.TerrainAt(exposedVegetation),
+        "v2 preserves clearing on its exposed river bank");
+    Equal(bentBuyer.Fingerprint(),reopenedBend.Fingerprint(),"v2 restores purchased land and its paid bridge");
+    Equal(6,SettlementSession.BridgeFootprint(shiftedAnchor).Count(reopenedBend.HasBridge),
+        "v2 restores bridge in its six actual cells");
+    Console.WriteLine("TOWER_BENT_BRIDGE_SAVE_OK");
     var bridgeStore=new SettlementSaveStore(Path.Combine(territorySaveDir,"bridge-evidence.json"));
     bridgeStore.Save(expansionBuyer,DateTimeOffset.UnixEpoch,0);
     var bridgeBuyer=bridgeStore.Load()!.Session;

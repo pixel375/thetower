@@ -145,8 +145,8 @@ public sealed class StartingRegion
                 foreach(var feature in generated.Features)terrain.Add(feature.Key,feature.Value);
             }
         PreviewDeposits = preview.AsReadOnly();
-        // Experimental topology exercised directly in tests, not selected by
-        // SettlementSession or accepted by save loading before native art fits.
+        // Historical layouts never use the offset map; the explicit v2 layout
+        // reconstructs it from the same saved seed and protected settlements.
         if(riverBends)offsetColumns=CreateBendColumns(preview);
     }
 

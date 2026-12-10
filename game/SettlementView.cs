@@ -48,6 +48,11 @@ public partial class SettlementView : Node3D
             if(!owned || !griddedPlots.Add(pair.Key))continue;
             int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
             var line=new Color("#617b4f");
+            if(BentRiverLayout)
+            {
+                DrawBentGrid(pair.Key,line);
+                continue;
+            }
             bool wet=region.TryGetRiverSpan(pair.Key,out int riverStart,out int riverEnd);
             int dryStart=wet && riverStart==oz?riverEnd:oz;
             int dryEnd=wet && riverEnd==oz+16?riverStart:oz+16;
@@ -67,7 +72,7 @@ public partial class SettlementView : Node3D
         using var tool=new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         int size=StartingRegion.PlotSize,ox=plot.X*size,oz=plot.Z*size;
-        const int step=2;
+        int step=BentRiverLayout?1:2;
         var grass=new Color("#6e9758");
         var woodland=new Color("#587b4e");
         var rocky=new Color("#8d9278");
@@ -86,11 +91,12 @@ public partial class SettlementView : Node3D
             tool.SetUV(new Vector2(x,z));
             tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(x,-.029f,z));
         }
-        bool wet=region.TryGetRiverSpan(plot,out int riverStart,out int riverEnd);
+        int riverStart=0,riverEnd=0;
+        bool wet=!BentRiverLayout && region.TryGetRiverSpan(plot,out riverStart,out riverEnd);
         for(int z=oz;z<oz+size;z+=step)
             for(int x=ox;x<ox+size;x+=step)
             {
-                if(wet && z>=riverStart && z<riverEnd)continue;
+                if(BentRiverLayout?region.IsRiverTile(new(x,z)):wet && z>=riverStart && z<riverEnd)continue;
                 Vertex(x,z);Vertex(x+step,z);Vertex(x+step,z+step);
                 Vertex(x,z);Vertex(x+step,z+step);Vertex(x,z+step);
             }

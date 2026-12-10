@@ -3,6 +3,7 @@ render_mode cull_disabled;
 
 uniform float north_bank = -18.0;
 uniform float south_bank = -14.0;
+uniform bool bent_layout = false;
 uniform vec4 deep_water : source_color = vec4(0.108, 0.288, 0.325, 1.0);
 uniform vec4 current_water : source_color = vec4(0.204, 0.430, 0.442, 1.0);
 uniform vec4 river_shallows : source_color = vec4(0.363, 0.486, 0.398, 1.0);
@@ -31,12 +32,24 @@ void fragment() {
 	// Independent slow-bank and faster-core translations sample the same
 	// world coordinates on every plot without cross-channel time shear.
 	vec2 bed = UV;
-	vec2 current = vec2(bed.x - TIME * 1.18, bed.y);
-	vec2 shore_flow = vec2(bed.x - TIME * 0.43, bed.y);
+	// Bent meshes store signed bank distance and relative stream center in UV2.
+	float flow_across = bent_layout ? UV2.y : bed.y;
+	vec2 current = vec2(bed.x - TIME * 1.18, flow_across);
+	vec2 shore_flow = vec2(bed.x - TIME * 0.43, flow_across);
 	float bank_distance = max(0.0, min(bed.y - north_bank - bank_profile(bed.x, 0.54),
 		south_bank - bed.y - bank_profile(bed.x, 2.13)));
 	float half_wet_width = max(0.1, (south_bank - north_bank) * 0.5 - 0.29);
 	float across = bank_distance / half_wet_width;
+	if (bent_layout) {
+		bank_distance = max(0.0, UV2.x);
+		half_wet_width = max(0.1, (south_bank - north_bank) * 0.5 - 0.23657491);
+		// The short sculpted shoulder has an exact distance; blend to the
+		// broader center lane only where the shoulder field saturates.
+		float inner_distance = max(0.0, half_wet_width - abs(flow_across));
+		float toward_core = smoothstep(0.19, 0.31, bank_distance);
+		across = mix(bank_distance, max(bank_distance, inner_distance), toward_core) / half_wet_width;
+	}
+
 	float core = smoothstep(0.29, 0.88, across);
 	float shallow = 1.0 - smoothstep(0.06, 0.43, across);
 	float pixel_width = max(fwidth(bed.x), fwidth(bed.y));
@@ -62,7 +75,7 @@ void fragment() {
 
 	// Break foam into slow curls along the actual carved bank.
 	float foam_edge = 1.0 - smoothstep(0.050, 0.14 + fwidth(bank_distance), bank_distance);
-	float foam_nodes = river_noise(vec2(shore_flow.x * 2.3, bed.y * 2.7));
+	float foam_nodes = river_noise(vec2(shore_flow.x * 2.3, shore_flow.y * 2.7));
 	float break_mask = smoothstep(0.50, 0.80, foam_nodes);
 	float foam = foam_edge * break_mask * (0.16 + detail * 0.41);
 	color = mix(color, foam_color.rgb, foam);

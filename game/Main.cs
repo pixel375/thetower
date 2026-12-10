@@ -69,7 +69,8 @@ public partial class Main : Control
         bool settlementMenuQa=userArgs.Contains("--settlement-menu-smoke");
         if(settlementMenuQa && (smoke || qaMode!=null || DisplayServer.GetName()!="headless"))
         {GD.PushError("Invalid settlement menu smoke arguments.");GetTree().Quit(1);return;}
-        SettlementSession FreshSettlement()=>new(stagedIndustrialUnlocks:true,expandedWorld:true,riverFrontier:true);
+        SettlementSession FreshSettlement()=>new(stagedIndustrialUnlocks:true,expandedWorld:true,
+            riverFrontier:true,riverBends:true);
 
         void QaTrace(string stage)
         {
@@ -86,9 +87,12 @@ public partial class Main : Control
         // staged progression and the expanded v4 world. Keep the established
         // default seed for this rollout. The historical smoke fixture remains
         // unchanged; an existing save replaces this candidate before rendering.
-        // The river layout is only the default for fresh ordinary worlds.
-        var session = !smoke && qaMode==null?FreshSettlement():
-            new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke);
+        // Only new ordinary worlds start with bends. Seed the menu QA's
+        // original slot with v1 so switching back proves it stays untouched.
+        var session = settlementMenuQa && settlementMenuQaStep==0
+            ?new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,riverFrontier:true)
+            :!smoke && qaMode==null?FreshSettlement():
+                new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke);
         SettlementSlots? slots=!smoke && qaMode==null?new(settlementMenuQa?
             SettlementMenuQaRoot:ProjectSettings.GlobalizePath("user://")):null;
         int activeSlot=0;
@@ -1592,15 +1596,18 @@ public partial class Main : Control
                         Check(menuPanel.Visible && startSettlement.IsVisibleInTree(),"New Settlement is available from Menu.");
                         if(settlementMenuQaStep==0)
                         {
-                            Check(activeSlot==0 && menuSlots.List().Count==1,"Original settlement must load first.");
+                            Check(activeSlot==0 && menuSlots.List().Count==1 &&
+                                session.Region.LayoutVersion==StartingRegion.RiverLayoutVersion,
+                                "Original straight-river settlement must load first.");
                             Check(session.TryBuild("lumber",new(4,3))==BuildResult.Allowed,"Mark original with paid construction.");
                             settlementMenuQaStep=1;
                             startSettlement.EmitSignal(Button.SignalName.Pressed);
                         }
                         else if(settlementMenuQaStep==1)
                         {
-                            Check(activeSlot==1 && session.BuildingAt(new(4,3))==null && session.Region.HasRiverFrontier,
-                                "Reload opens a distinct new river settlement.");
+                            Check(activeSlot==1 && session.BuildingAt(new(4,3))==null &&
+                                session.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion && world.RenderedRiverChunks>0,
+                                "Reload opens a distinct rendered settlement with river bends.");
                             Check(session.TryBuild("quarry",new(13,3))==BuildResult.Allowed,"Mark second save independently.");
                             switchSettlement.EmitSignal(Button.SignalName.Pressed);
                             Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0,"Switch offers the original settlement.");
@@ -1610,10 +1617,12 @@ public partial class Main : Control
                         else
                         {
                             Check(activeSlot==0 && session.BuildingAt(new(4,3))?.TypeId=="lumber" &&
-                                session.BuildingAt(new(13,3))==null,"Original settlement and progress restored.");
+                                session.BuildingAt(new(13,3))==null && session.Region.LayoutVersion==StartingRegion.RiverLayoutVersion,
+                                "Original straight river and progress restored.");
                             var alternate=new SettlementSaveStore(menuSlots.SavePath(1)).Load()!.Session;
-                            Check(alternate.BuildingAt(new(13,3))?.TypeId=="quarry" && menuSlots.List().Count==2,
-                                "Alternate progress survives the switch back.");
+                            Check(alternate.BuildingAt(new(13,3))?.TypeId=="quarry" && menuSlots.List().Count==2 &&
+                                alternate.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion,
+                                "Alternate progress and river bends survive the switch back.");
                             System.IO.Directory.Delete(SettlementMenuQaRoot,true);
                             GD.Print("TOWER_NEW_SETTLEMENT_MENU_OK");
                             GetTree().AutoAcceptQuit=true;
@@ -3242,6 +3251,13 @@ public partial class Main : Control
             GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
             if(!SettlementRiverBendMesh.Verify()){GD.PushError("Settlement bend mesh grid proof failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_BEND_MESH_NATIVE_OK");
+            var bendView=new SettlementView{Session=new SettlementSession(expandedWorld:true,
+                riverFrontier:true,riverBends:true),Visible=false};
+            AddChild(bendView);
+            bool bentWorldOk=bendView.VerifyBentRenderFit() && bendView.VerifyHydroSelectionOutline();
+            RemoveChild(bendView);bendView.QueueFree();existingCamera?.MakeCurrent();
+            if(!bentWorldOk){GD.PushError("Playable bend terrain fit failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_RIVER_BEND_WORLD_NATIVE_OK");
             GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
             if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");

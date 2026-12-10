@@ -18,6 +18,7 @@ public partial class SettlementView
 
     private MeshInstance3D DrawPlotSlab(SettlementTile plot,int ox,int oz)
     {
+        if(BentRiverLayout)return DrawBentPlot(plot,ox,oz);
         Color soil=new("#465b48");
         if(!region.TryGetRiverSpan(plot,out int start,out int end))
             return Box(new(ox+8,-.18f,oz+8),new(15.94f,.3f,15.94f),soil);
