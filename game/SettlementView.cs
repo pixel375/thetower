@@ -366,17 +366,123 @@ public partial class SettlementView : Node3D
         }
     }
     public bool SelectedRoad=>selected is SettlementTile tile && Session.HasRoad(tile);
+    // The simulation still owns 1×1 roads. Each rendered arm only reaches an edge
+    // shared with another paid road; hinge/surface details stay inside its cell.
+    private static readonly SettlementTile[] RoadDirections={new(0,-1),new(1,0),new(0,1),new(-1,0)};
+    private const float RoadHalfWidth=.375f;
+    private const float RoadShoulderInner=.28125f;
+    private const float RoadY=.0425f;
+    private readonly Dictionary<int,ArrayMesh> roadMeshes=new();
+    private readonly StandardMaterial3D roadMaterial=new(){VertexColorUseAsAlbedo=true,Roughness=1};
+
+    private static SettlementTile RoadNeighbor(SettlementTile cell,int edge)
+        => new(cell.X+RoadDirections[edge].X,cell.Z+RoadDirections[edge].Z);
+
+    private ArrayMesh GetRoadMesh(int mask)
+    {
+        if(roadMeshes.TryGetValue(mask,out var cached))return cached;
+        using var builder=new SurfaceTool();
+        builder.Begin(Mesh.PrimitiveType.Triangles);
+        var dirt=new Color("#a18560");
+        var shoulder=new Color("#897556");
+        void Patch(float x0,float z0,float x1,float z1,Color color)
+        {
+            void Vertex(float x,float z)
+            {builder.SetColor(color);builder.SetNormal(Vector3.Up);builder.AddVertex(new(x,RoadY,z));}
+            Vertex(x0,z0);Vertex(x1,z0);Vertex(x1,z1);
+            Vertex(x0,z0);Vertex(x1,z1);Vertex(x0,z1);
+        }
+        var edge=new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};
+        for(int x=0;x<3;x++)
+        for(int z=0;z<3;z++)
+        {
+            // Fade the closed ends into the terrain; keep road surface continuous
+            // through an open mouth across all four orientations.
+            bool border=(z==0 && (mask&1)==0)||(x==2 && (mask&2)==0)||
+                (z==2 && (mask&4)==0)||(x==0 && (mask&8)==0);
+            Patch(edge[x],edge[z],edge[x+1],edge[z+1],border?shoulder:dirt);
+        }
+        for(int i=0;i<3;i++)
+        {
+            var color=i==1?dirt:shoulder;
+            if((mask&1)!=0)Patch(edge[i],-.5f,edge[i+1],-RoadHalfWidth,color);
+            if((mask&2)!=0)Patch(RoadHalfWidth,edge[i],.5f,edge[i+1],color);
+            if((mask&4)!=0)Patch(edge[i],RoadHalfWidth,edge[i+1],.5f,color);
+            if((mask&8)!=0)Patch(-.5f,edge[i],-RoadHalfWidth,edge[i+1],color);
+        }
+        var mesh=builder.Commit();
+        roadMeshes.Add(mask,mesh);
+        return mesh;
+    }
+
     private void DrawRoad(SettlementTile tile)
     {
-        if(roadArt.ContainsKey(tile))return;
-        var mesh=Box(new Vector3(tile.X+.5f,.025f,tile.Z+.5f),new Vector3(1f,.035f,1f),new Color("#a38a65"));
-        mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-        roadArt.Add(tile,mesh);
+        if(!Session.HasRoad(tile))return;
+        int mask=0;
+        for(int edge=0;edge<4;edge++)
+            if(Session.HasRoad(RoadNeighbor(tile,edge)))mask|=1<<edge;
+        if(!roadArt.TryGetValue(tile,out var node))
+        {
+            node=new MeshInstance3D{
+                Position=new(tile.X+.5f,0,tile.Z+.5f),MaterialOverride=roadMaterial,
+                CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+            AddChild(node);
+            roadArt.Add(tile,node);
+        }
+        node.Mesh=GetRoadMesh(mask);
     }
+
+    private void RefreshRoadTileAndNeighbors(SettlementTile tile)
+    {
+        DrawRoad(tile);
+        for(int i=0;i<4;i++)DrawRoad(RoadNeighbor(tile,i));
+    }
+
+    private static Vector3[] RoadEdgeVertices(Mesh mesh,int edge)
+        =>mesh.GetFaces().Where(p=>edge switch{
+            0=>p.Z==-.5f,1=>p.X==.5f,2=>p.Z==.5f,_=>p.X==-.5f}).Distinct().ToArray();
+
+    // These native smoke witnesses inspect generated vertices, not the logical mask.
+    internal bool VerifyRoadMeshVariants()
+    {
+        for(int mask=0;mask<16;mask++)
+        {
+            var mesh=GetRoadMesh(mask);
+            if(mesh.GetFaces().Any(p=>Mathf.Abs(p.X)>.5f||Mathf.Abs(p.Z)>.5f||!Mathf.IsEqualApprox(p.Y,RoadY)))return false;
+            for(int i=0;i<4;i++)
+            {
+                var actual=RoadEdgeVertices(mesh,i)
+                    .Select(p=>i%2==0?p.X:p.Z).OrderBy(v=>v).ToArray();
+                var expected=(mask&(1<<i))==0?Array.Empty<float>():
+                    new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};
+                // Godot GetFaces() snaps interior vertices to 0.0001 units.
+                // Compare the designed width with that precision; adjoining
+                // world-space profiles below must still be exactly equal.
+                if(actual.Length!=expected.Length||actual.Where((v,j)=>Mathf.Abs(v-expected[j])>.0001f).Any())
+                {GD.PushError($"Road mask {mask} edge {i} has an unexpected rendered profile.");return false;}
+            }
+        }
+        return true;
+    }
+
+    internal bool RoadMeshesMeet(SettlementTile a,SettlementTile b)
+    {
+        if(!roadArt.TryGetValue(a,out var one) || !roadArt.TryGetValue(b,out var two) ||
+            one.Mesh is not Mesh ma || two.Mesh is not Mesh mb)return false;
+        int edge=Array.FindIndex(RoadDirections,d=>a.X+d.X==b.X && a.Z+d.Z==b.Z);
+        if(edge<0)return false;
+        var first=RoadEdgeVertices(ma,edge).Select(p=>one.Position+p).ToHashSet();
+        var second=RoadEdgeVertices(mb,(edge+2)%4).Select(p=>two.Position+p);
+        return first.Count==4 && first.SetEquals(second);
+    }
+    internal bool RoadMeshHasClosedEdge(SettlementTile a,int edge)
+        => roadArt.TryGetValue(a,out var node)&&node.Mesh is Mesh mesh&&RoadEdgeVertices(mesh,edge).Length==0;
+
     public bool RemoveSelectedRoad(SettlementTile expected)
     {
         if(IsMoving || buildType!=null || selected!=expected || !Session.TryRemoveRoad(expected))return false;
         if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
+        RefreshRoadTileAndNeighbors(expected);
         RefreshRoadVehicles();
         InventoryChanged?.Invoke();
         InspectTile(expected);
@@ -410,7 +516,7 @@ public partial class SettlementView : Node3D
         var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):
             specialization is RegionalSpecialization kind?Session.TryBuildRegionalCenter(tile,kind):Session.TryBuild(buildType,tile);
         if (result != BuildResult.Allowed) return result;
-        if(buildType==RoadBuildType){DrawRoad(tile);RefreshRoadVehicles();}
+        if(buildType==RoadBuildType){RefreshRoadTileAndNeighbors(tile);RefreshRoadVehicles();}
         else if(specialization is RegionalSpecialization regional)DrawRegionalCenter(new(tile,regional));
         else
         {

@@ -3060,6 +3060,7 @@ public partial class Main : Control
             // A single connected tile has no edge to animate.
             var cartA=new SettlementTile(8,6);
             var cartB=new SettlementTile(9,6);
+            if(!world.VerifyRoadMeshVariants()){GD.PushError("Road grid mesh variants failed.");GetTree().Quit(1);return;}
             bool cartOk=world.RenderedRoadVehicles==0;
             foreach(var tile in new[]{cartA,cartB})
             {
@@ -3069,6 +3070,7 @@ public partial class Main : Control
                 cartOk &= world.BuildSelected()==BuildResult.Allowed;
             }
             world.SelectBuildType(null);
+            if(!world.RoadMeshesMeet(cartA,cartB)){GD.PushError("Real road cells do not meet at shared edge.");GetTree().Quit(1);return;}
             string cartBefore=session.Fingerprint();
             var cartStart=world.FirstRoadVehiclePosition;
             world.UpdateRoadVehicles(1);
@@ -3082,10 +3084,12 @@ public partial class Main : Control
             world.SetWorldInteraction(true);
             world.InspectTile(cartB);
             cartOk &= world.RemoveSelectedRoad(cartB) && world.RenderedRoadVehicles==0;
+            if(!world.RoadMeshHasClosedEdge(cartA,1)){GD.PushError("Road edge still open after removing its neighbor.");GetTree().Quit(1);return;}
             world.InspectTile(cartA);
             cartOk &= world.RemoveSelectedRoad(cartA) && world.RenderedRoads==0;
             if(!cartOk){GD.PushError("Cosmetic connected road activity smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_ROAD_ACTIVITY_UI_OK");
+            GD.Print("TOWER_ROAD_EXACT_GRID_SEAMS_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
