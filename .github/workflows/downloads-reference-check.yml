@@ -1,8 +1,8 @@
-name: Check Tower Downloads for bridge and conveyor
+name: Check Tower Downloads for forest and copper
 
 on:
   push:
-    branches: [qa/downloads-bridge-conveyor-20261210]
+    branches: [qa/downloads-forest-copper-20261210]
     paths: ['.github/workflows/downloads-reference-check.yml']
 
 permissions:
@@ -13,7 +13,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
     steps:
-      - name: Check only Bridge and ConveyorBelt PNGs and encrypt selected originals
+      - name: Check only LumberForest and CopperDeposit PNGs and encrypt selected originals
         shell: bash
         run: |
           set -euo pipefail
@@ -22,29 +22,29 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
           -----BEGIN CERTIFICATE-----
-          MIIEOTCCAqGgAwIBAgIUN8VUGos5X1FkufUkzTIq1Ozih5swDQYJKoZIhvcNAQEL
-          BQAwLDEqMCgGA1UEAwwhVG93ZXIgc2NvcGVkIHR3by1maWxlIGFydCBoYW5kb2Zm
-          MB4XDTI2MTIxMDA1NTYxOVoXDTI2MTIxMTA1NTYxOVowLDEqMCgGA1UEAwwhVG93
-          ZXIgc2NvcGVkIHR3by1maWxlIGFydCBoYW5kb2ZmMIIBojANBgkqhkiG9w0BAQEF
-          AAOCAY8AMIIBigKCAYEAnZi1AuRvwEBfE2yCu6OPA6lajBbp3zOahZ0ZS6xti5hz
-          d4VQN9oHacofA5A3KEAq91H8vgqhp+SC937+pYFWA/TMjxWWlFOwhzjCmqT9P3gK
-          zw4YrJKfpk3g+rj/705Of4L2xLRtgsJjfFnrZvs1sYv/2MWyLLA7MngdJX9wqoT1
-          +54Kgy0wfpUALJxkCe4/2BQTWVzR1Og62MhsZFkFRg6MezRl9Jk1HMpmTcr+Yyol
-          V3RAeJ2R94Pk0iU8SENW59pHUs4h/A/ImleRvftTww61+dZztf707/G+QYE4u6tq
-          qvgPZEunfY0iSBWU7NdlKn/MmWeeWhx2nHBE/eLtn9myBH27Z3bJTOpA9xhsaNM1
-          Pi0V7+EOPQIlOaJ3VbRKD0Ki3Dh1iwdpLSrjs5j+8t/EbNDbcWuwXMoZDXq0U8vT
-          yyqGpoEDGs8nVfIh1TyOod2wFA9jWv/nyM/H+yGbqR8GjpRa4NiFVHqYBpBB+MRE
-          htP+05eUyXF+KcfCCT2FAgMBAAGjUzBRMB0GA1UdDgQWBBTxtlI4YBnyiWGSalq/
-          /a14eTm3xzAfBgNVHSMEGDAWgBTxtlI4YBnyiWGSalq//a14eTm3xzAPBgNVHRMB
-          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAwmTHlxXbdTOi62rCEijJmW6WS
-          wR6XzBLTiU4m+73UD1REUBgG+o+mC+tZA5lq/5C9vkemwiBQ1QV+aT1kgs0aBYFS
-          cod86Ze2ax8lNU5hIdlaxDEPlobSO7NsfqGFlEHmzJaQT3a/xMm5qpPuy2eeGEXP
-          Wgzhn2FB/7Y4O1iW8CGQcqEutw+Fq4zGXtnEdJTop2WhtbkpvVKJr4UYZ8s6fIaf
-          Osi97qGS+jfj0gYltgZ2mkk76R8dKHFkSctFeM3FR5NRsIs1ohhpyP5e9EZagfMV
-          kKA8kst1uquAwA2hbe2MJqKy+B0p7xkx1+Xn+c/Xo56vNiZySQb7+tYj5cIlA83y
-          5Kr499xeBEbxVRTOXC4WPWVBfvTrkOs09xRXYKE89wahotaDbLj4eLzqFvFlOzBb
-          z5uRGGihH3i23kfARhXNrd5AV3vdsxBsvY7lUO8r+qmgLUzbvKfl+r5nmyowvt7B
-          iy8smkSIVxqvMkeMOKrnp8avi2S3UbwpuXi8wyc=
+          MIIESTCCArGgAwIBAgIUInuLRFjuCccY1dy11wdtWuHDoFAwDQYJKoZIhvcNAQEL
+          BQAwNDEyMDAGA1UEAwwpVG93ZXIgc2NvcGVkIGZvcmVzdCBhbmQgY29wcGVyIHJl
+          ZmVyZW5jZXMwHhcNMjYxMjEwMDYyMDA3WhcNMjYxMjExMDYyMDA3WjA0MTIwMAYD
+          VQQDDClUb3dlciBzY29wZWQgZm9yZXN0IGFuZCBjb3BwZXIgcmVmZXJlbmNlczCC
+          AaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAKyTz3ByS3UTwqnUdi4rlz7+
+          alfkWKhm7ji5vELTXcImMXkzV4qPFlaYAAGVoMyFMfgGd7L2ov55xTkVIrk/bdO3
+          WWglN3jlW0hKWhfkOhsXE7rcNU7xynGbx2vQTLAw3gOW9yO/1mfHgsSyzIcTiVAC
+          Rh3L6hZvbzSO8DBCuC3KMNqF9OFUDikMP4xC0OKfvef9XiG3wvn9PGunqrZc+eqr
+          u1B/7eQEkmREMWxRtu0CFEcD7ZwYOO94sJ8IrqTVhietaZmAycktstrfWnEYK2Ic
+          xszkBjXEZIuHM5jwtAWKXCIte3tyq3Fr2TqcQT+oYEvM9c4f6UTHmFQV7UeOsq49
+          GWZWhpRAqdzFO0tqi6ipw8pC/NqmA4LP/ASLFro6fV4eTZ/8nP6MFFGUvrAAk5gP
+          jka9LDn138mE7TgAmyf9snw3d1MYiF0qpcraLkuP3o94cfO0drHrHo8ejB1uHIb2
+          cGiE5yuNwtlHWPFX5YHgqGc+FioLjOx88EP/Q0lmLwIDAQABo1MwUTAdBgNVHQ4E
+          FgQUEoQhlU5V8X8witC+QtOZ6Pvj4iUwHwYDVR0jBBgwFoAUEoQhlU5V8X8witC+
+          QtOZ6Pvj4iUwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEACIpv
+          LMnP/GTazsdiA3w+18syocNKCTxZS/sBTOEjOz61Q1TURQ4er08Qo2+IqWMOA1te
+          n+wx8tcL+ORm04OjdenTPo1+uW1CE0T+oBQngpCtJ9z0pybfe/8x387VYWEHckZZ
+          urFFQ7Ehguc023DDcD8f+2KF7/xH/zejhJMUiXXziUY+hhRiv00eSuhQxGZakPrC
+          PurjrkboP9GzXjBrKa9MNkhVReBB7GeeJz8OkPhGtduCHepC3Ng37z7ya731B+IA
+          Wp/9jCuUl1XQMxcxhKEhm5HbJ6nU4EZ/u50wA4evXQJa44kGP0oMo+66SPnQTs8l
+          DeyaRa2E/UAx7YuQOCSQVsmGfYXGTsfzfGewgf6fRXsa15j3D4VXm8NPNRcbd1Dq
+          j59uAQD9PbHHYsRWShrsaDwz6j6H09KQU5SMLZGT3L9FSG2tu4PB0NKd/2/fKe4y
+          lMzUABsinMn+SJhN0CBxFWQzJOjkykvRIJTOJO3FNHatEU91fC7A0KCP4+rt
           -----END CERTIFICATE-----
           TOWER_RECIPIENT
           python3 - "$work/selected.tar" <<'PY'
@@ -53,7 +53,7 @@ jobs:
           root = Path("/home/deck/Downloads/The Tower Assets")
           if root.is_symlink() or not root.is_dir():
               raise SystemExit("The designated art folder is unavailable.")
-          names = {"bridge.png", "conveyorbelt.png"}
+          names = {"lumberforest.png", "copperdeposit.png"}
           pairs = []
           def stop(_):
               raise SystemExit("Unable to check the designated art folder.")
