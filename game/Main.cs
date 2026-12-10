@@ -58,6 +58,11 @@ public partial class Main : Control
         var english = GD.Load<Translation>("res://i18n/bootstrap.en.translation");
         if (english != null) TranslationServer.AddTranslation(english);
         var userArgs=OS.GetCmdlineUserArgs();
+        if(userArgs.Contains("--terrain-art-qa"))
+        {
+            TerrainArtCapture.Start(this);
+            return;
+        }
         bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
         string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
         string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
