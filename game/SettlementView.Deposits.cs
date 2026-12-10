@@ -86,7 +86,12 @@ public partial class SettlementView
                 float f=layer/5f;
                 float y=height*(.34f+.548f*f);
                 float radius=spread*(1f-.81f*f);
-                int lobes=layer<3?7:6;
+                int lobes=layer<3?8:7;
+                // Dense internal foliage fills the gaps between the
+                // modeled branch fans without flattening their outer edges.
+                Ring(x,z,radius*.72f,radius*.72f,seed*.37f+layer*.39f,seed+layer,11,
+                    new[]{(y-height*.026f,.91f,"#343d29"),(y+height*.019f,1f,"#405030"),
+                      (y+height*.093f,.80f,"#4d5c36"),(y+height*.175f,.13f,"#58653a")});
                 for(int l=0;l<lobes;l++)
                 {
                     float a=(l+layer*.43f)*Mathf.Tau/lobes+seed*.53f;
@@ -95,14 +100,14 @@ public partial class SettlementView
                     Vector3 dir=new(Mathf.Cos(a),0,Mathf.Sin(a)),perp=new(-dir.Z,0,dir.X);
                     var c=new Vector3(x,y,z);
                     var apex=c+Vector3.Up*height*(layer==5?.114f:.221f);
-                    var nearL=c+dir*(r*.54f)+perp*(r*.31f)+Vector3.Up*(height*.059f);
-                    var nearR=c+dir*(r*.54f)-perp*(r*.31f)+Vector3.Up*(height*.059f);
-                    var endL=c+dir*(r*.90f)+perp*(r*.162f)-Vector3.Up*(height*.017f);
-                    var endR=c+dir*(r*.90f)-perp*(r*.162f)-Vector3.Up*(height*.020f);
+                    var nearL=c+dir*(r*.54f)+perp*(r*.39f)+Vector3.Up*(height*.059f);
+                    var nearR=c+dir*(r*.54f)-perp*(r*.39f)+Vector3.Up*(height*.059f);
+                    var endL=c+dir*(r*.90f)+perp*(r*.213f)-Vector3.Up*(height*.017f);
+                    var endR=c+dir*(r*.90f)-perp*(r*.213f)-Vector3.Up*(height*.020f);
                     var keel=c+dir*(r*.63f)+Vector3.Up*(height*.080f);
                     var tip=c+dir*(r*1.065f);
                     var medium=new Color("#4a592e").Lerp(new Color("#5d6b34"),mottling*.48f);
-                    var tipTone=medium.Lerp(new Color("#798747"),.43f+.23f*f);
+                    var tipTone=medium.Lerp(new Color("#798747"),.54f+.27f*f);
                     var bottom=new Color("#2b3926").Lerp(medium,.27f);
                     Triangle(apex,nearR,keel,medium);Triangle(apex,keel,nearL,medium.Darkened(.06f));
                     Triangle(nearR,endR,keel,medium);Triangle(endR,tip,keel,tipTone);
@@ -125,10 +130,11 @@ public partial class SettlementView
                 var p=corners[i];
                 float mul=k is 0 or 3?.86f:1f;
                 float u=p.X*length*mul, v=widthCenter+p.Y*width*mul;
-                float x=u*.81f-v*.58f,z=u*.58f+v*.81f;
-                float lift=Mathf.Max(.004f,baseY+(u+length)*.38f);
+                float x=u*.58f+v*.81f,z=-u*.81f+v*.58f;
+                float lift=Mathf.Max(.004f,baseY+(u+length)*.14f);
                 float rough=(Mathf.Sin(i*2.49f+bank)*.024f+Mathf.Cos(i*1.3f)*.009f);
-                float y=k switch{0=>lift,1=>lift+thickness*.23f,2=>lift+thickness*.83f,_=>lift+thickness};
+                float mass=thickness*Mathf.Lerp(.30f,1.15f,Mathf.Clamp((u+length)/(length*2f),0,1));
+                float y=k switch{0=>lift,1=>lift+mass*.23f,2=>lift+mass*.83f,_=>lift+mass};
                 rings[k,i]=new(x,Mathf.Max(.003f,y+(k==0?0:rough)),z);
             }
             var shale=new Color("#655e66");
@@ -147,7 +153,7 @@ public partial class SettlementView
                 Triangle(rings[j,i],rings[j,range],rings[j+1,range],c);
                 Triangle(rings[j,i],rings[j+1,range],rings[j+1,i],c.Lightened(.055f));
             }
-            Vector3 middle=new(-widthCenter*.58f,Mathf.Max(.004f,baseY+length*.38f)+thickness,widthCenter*.81f);
+            Vector3 middle=new(widthCenter*.81f,Mathf.Max(.004f,baseY+length*.14f)+thickness*.71f,widthCenter*.58f);
             for(int i=0;i<corners.Length;i++)
             {
                 var c=seam?copperTop:bright;
@@ -159,7 +165,7 @@ public partial class SettlementView
         switch(id)
         {
             case "wood":
-                Ring(0,0,.375f,.331f,.11f,17,12,new[]{(.002f,.94f,"#69503b"),(.016f,1f,"#805941"),(.027f,.88f,"#977051")});
+                Ring(0,0,.354f,.310f,.11f,17,15,new[]{(.002f,.94f,"#5c5d39"),(.016f,1f,"#705a40"),(.027f,.88f,"#7c593e")});
                 ReferenceFir(-.153f,.010f,.206f,.80f,3);
                 ReferenceFir(.113f,-.095f,.235f,1.105f,7);
                 ReferenceFir(.055f,.162f,.170f,.59f,5);
@@ -172,10 +178,10 @@ public partial class SettlementView
                 Boulder(-.043f,.238f,.154f,.126f,.18f,.42f,7,"#626760","#818980","#9aa093");
                 break;
             case "copper":
-                Ring(0,0,.406f,.317f,.30f,18,12,new[]{(.002f,.91f,"#615043"),(.018f,1f,"#7c604e"),(.027f,.95f,"#8c6c55")});
-                CopperLayer(-.142f,.315f,.139f,.046f,.274f,-1);
-                CopperLayer(.005f,.330f,.082f,.024f,.231f,0);
-                CopperLayer(.147f,.300f,.100f,.004f,.137f,1);
+                Ring(0,0,.406f,.317f,.30f,18,12,new[]{(.002f,.91f,"#5d5741"),(.018f,1f,"#68513e"),(.027f,.95f,"#775b45")});
+                CopperLayer(-.139f,.337f,.151f,.023f,.329f,-1);
+                CopperLayer(.006f,.352f,.083f,.012f,.260f,0);
+                CopperLayer(.142f,.320f,.119f,.003f,.189f,1);
                 Boulder(-.212f,.220f,.065f,.051f,.055f,.54f,1,"#635761","#7d7379","#948981");
                 Boulder(.253f,-.184f,.073f,.049f,.062f,.1f,9,"#5e555c","#756a75","#8d8287");
                 break;
