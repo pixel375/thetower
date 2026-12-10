@@ -109,17 +109,18 @@ public partial class SettlementView
         void Ramp(float z0,float z1,float y0,float y1)
         {
             using var tool=new SurfaceTool();tool.Begin(Mesh.PrimitiveType.Triangles);
-            void V(float dx,float y,float z){tool.AddVertex(new(x+dx,y,z));}
+            void V(float dx,float y,float z,Color tint){tool.SetColor(tint);tool.AddVertex(new(x+dx,y,z));}
             // Use the identical four mouth vertices (including shoulder
             // breaks) emitted by an ordinary road; avoid a junction T-seam.
             var edge=new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};
             for(int i=0;i<3;i++)
             {
-                V(edge[i],y0,z0);V(edge[i+1],y0,z0);V(edge[i+1],y1,z1);
-                V(edge[i],y0,z0);V(edge[i+1],y1,z1);V(edge[i],y1,z1);
+                var tint=i==1?RoadDirtTint:RoadShoulderTint;
+                V(edge[i],y0,z0,tint);V(edge[i+1],y0,z0,tint);V(edge[i+1],y1,z1,tint);
+                V(edge[i],y0,z0,tint);V(edge[i+1],y1,z1,tint);V(edge[i],y1,z1,tint);
             }
             tool.GenerateNormals();
-            node.AddChild(new MeshInstance3D{Name=z0<north?"Grid approach north":"Grid approach south",Mesh=tool.Commit(),MaterialOverride=Material(wood)});
+            node.AddChild(new MeshInstance3D{Name=z0<north?"Grid approach north":"Grid approach south",Mesh=tool.Commit(),MaterialOverride=roadMaterial});
         }
     }
 
@@ -152,6 +153,7 @@ public partial class SettlementView
                 if(visual.Name.ToString().StartsWith("Grid approach",System.StringComparison.Ordinal))
                 {
                     ramps++;
+                    exact &= visual.MaterialOverride==roadMaterial;
                     exact &= Mathf.IsEqualApprox(min.Y,RoadY) && Mathf.IsEqualApprox(max.Y,BridgeDeckY);
                     bool north=Mathf.IsEqualApprox(min.Z,start-1);
                     float join=north?min.Z:max.Z;
