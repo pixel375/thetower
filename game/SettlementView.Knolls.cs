@@ -43,8 +43,20 @@ public partial class SettlementView
 
         // Rounded octagonal toe, split shoulder, steep exposed rock face,
         // and a small beveled cap; all silhouettes stay inside the blocked cell.
-        float[] widths={.415f,.445f,.345f,.246f,.126f};
-        float[] levels={-.038f,.083f,.309f,.489f,.593f};
+        float[] widths=shape switch
+        {
+            0 => [.411f,.443f,.384f,.261f,.117f],
+            1 => [.420f,.441f,.393f,.325f,.158f],
+            _ => [.415f,.442f,.319f,.217f,.104f]
+        };
+        // Broad broken shale shelf, low sedimentary steps, and a narrow
+        // exposed spine. Keep ledges irregular rather than stacking rings.
+        float[] levels=shape switch
+        {
+            0 => [-.038f,.095f,.212f,.445f,.588f],
+            1 => [-.038f,.080f,.175f,.330f,.548f],
+            _ => [-.038f,.112f,.278f,.476f,.607f]
+        };
         var levelsScale=shape switch {0=>1.19f,1=>.98f,_=>1.36f};
         Color shale=new(shape switch {0=>"#777c77",1=>"#8b8171",_=>"#747e83"});
         Color darker=new(shape==1?"#5d594f":"#535d5d");
@@ -79,9 +91,9 @@ public partial class SettlementView
             float value=(k%3-1)*.045f;
             var face=r switch
             {
-                0=>darker.Lerp(lichen,(k+shape)%3==0?.30f:.08f),
-                1=>shale.Lerp(darker,.23f),
-                2=>shale.Lerp(band,(k+shape)%4==1?.67f:.18f),
+                0=>darker.Lerp(lichen,(k+shape)%3==0?.36f:.10f),
+                1=>shale.Lerp(darker,shape==1?.42f:.27f),
+                2=>shale.Lerp(band,(k+shape)%4==1?.70f:shape==1?.47f:.19f),
                 _=>shale.Lerp(band,.32f)
             };
             face=value<0?face.Darkened(-value):face.Lightened(value);

@@ -57,12 +57,12 @@ public partial class SettlementView
         }
         void Trunk(float x,float z,float h,int seed)=>Cluster(x,z,.079f,.072f,seed,6,
             new[]{(0f,1f,"#69513e"),(.21f*h,.69f,"#785e46"),(h,.48f,"#826750")});
-        void Pine(float h,float w,int seed,bool frost)
+        void Pine(float h,float w,int seed,bool frost,float x=0,float z=0)
         {
-            Trunk(0,0,.66f*h,seed);
-            Cluster(0,0,w,w*.91f,seed,7,new[]{(.24f*h,.65f,"#33493d"),(.34f*h,1f,"#435e4b"),
+            Trunk(x,z,.66f*h,seed);
+            Cluster(x,z,w,w*.91f,seed,7,new[]{(.24f*h,.65f,"#33493d"),(.34f*h,1f,"#435e4b"),
                 (.56f*h,.50f,frost?"#85958a":"#5b6c53"),(.70f*h,.13f,frost?"#a5b2a5":"#617456")});
-            Cluster(-.02f,.022f,w*.80f,w*.78f,seed+3,7,new[]{(.49f*h,.67f,"#394f40"),
+            Cluster(x-.02f,z+.022f,w*.80f,w*.78f,seed+3,7,new[]{(.49f*h,.67f,"#394f40"),
                 (.55f*h,1f,"#4b6450"),(.77f*h,.51f,frost?"#9aa99c":"#63795a"),(h,.08f,frost?"#c4c9bd":"#789066")});
         }
         void Shrub(float x,float z,float radius,float h,int seed,bool dry)
@@ -72,7 +72,11 @@ public partial class SettlementView
         switch(biome)
         {
             case TerritoryBiome.Woodland:
-                Pine(1.42f,.314f,3,false);Shrub(-.235f,.165f,.14f,.22f,6,false);break;
+                // A taller spruce with a shorter offset neighbor reads as
+                // woodland from the play camera; both share the same tile.
+                Pine(1.54f,.257f,3,false,-.124f,.032f);
+                Pine(1.02f,.162f,13,false,.198f,-.138f);
+                Shrub(-.118f,.248f,.122f,.26f,6,false);break;
             case TerritoryBiome.Frozen:
                 Pine(1.20f,.308f,8,true);Shrub(.242f,-.13f,.122f,.19f,4,false);break;
             case TerritoryBiome.RockyUplands:
@@ -93,6 +97,11 @@ public partial class SettlementView
 
     internal bool VerifyVegetationArtFit()
     {
+        // The woodland family has a second modeled canopy, not just a
+        // recolor of the single-pine snow shape.
+        int woodlandVertices=VegetationMesh(TerritoryBiome.Woodland).GetFaces().Length;
+        int frozenVertices=VegetationMesh(TerritoryBiome.Frozen).GetFaces().Length;
+        if(woodlandVertices*2<frozenVertices*3)return false;
         foreach(var profile in Enum.GetValues<TerritoryBiome>())
         {
             var model=VegetationMesh(profile);
