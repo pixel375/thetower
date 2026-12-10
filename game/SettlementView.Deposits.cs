@@ -8,14 +8,17 @@ public partial class SettlementView
     private static readonly string[] DepositFallbackIds={"wood","stone","copper","iron","coal","oil"};
     private readonly Dictionary<string,ArrayMesh> depositFallbackMeshes=new();
     private StandardMaterial3D? depositMatte,depositGloss;
+    private ShaderMaterial? oreStrataMatte;
 
     private MeshInstance3D DrawDepositFallback(string resource,Vector3 tileCenter)
     {
         depositMatte??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.91f};
         depositGloss??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.32f};
+        if(resource is "iron" or "coal")
+            oreStrataMatte??=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/settlement-ore-strata.gdshader")};
         var node=new MeshInstance3D{
             Mesh=GetDepositFallbackMesh(resource),
-            MaterialOverride=resource=="oil"?depositGloss:depositMatte,
+            MaterialOverride=resource is "iron" or "coal"?oreStrataMatte:resource=="oil"?depositGloss:depositMatte,
             Position=tileCenter
         };
         AddChild(node);
@@ -72,6 +75,73 @@ public partial class SettlementView
             Ring(x,z,w*.81f,w*.81f,.16f*seed+.19f,seed+3,7,new[]{(.43f*h,.54f,"#354c41"),
                 (.50f*h,1f,"#49634e"),(.80f*h,.30f,"#617652"),(h,.065f,"#758460")});
         }
+        // Reference-led large masses: iron has tall shale fins with a muted
+        // red band; coal reads as one long black bed under a low overhang.
+        // Fine paint is object-space and independent of the tessellation.
+        void OreLedge(float u0,float v0,float width,float depth,float height,float tilt,
+                      int seed,bool coal,bool debris=false)
+        {
+            const int count=14;
+            float[] y={.003f,.07f,.24f,.30f,.57f,.64f,.80f,.94f,1f};
+            float[] scale=coal?new[]{.78f,.88f,.92f,.89f,.895f,1f,1f,.94f,.73f}
+                :new[]{.90f,1f,.99f,.965f,.86f,.84f,.77f,.73f,.50f};
+            float angle=-.735f;
+            var co=Mathf.Cos(angle); var si=Mathf.Sin(angle);
+            Vector3 V(float u,float z,float level)=>new(u*co-z*si,level,u*si+z*co);
+            var rings=new Vector3[y.Length,count];
+            for(int j=0;j<y.Length;j++)
+            for(int k=0;k<count;k++)
+            {
+                float a=k*Mathf.Tau/count+.12f;
+                float wobble=1f+.062f*Mathf.Sin(a*3f+seed)+.043f*Mathf.Cos(a*5f-j*.62f+seed);
+                float ahead=coal?.025f:.11f;
+                float u=u0+Mathf.Cos(a)*width*scale[j]*wobble+y[j]*ahead;
+                float v=v0+Mathf.Sin(a)*depth*scale[j]*wobble-y[j]*(coal?.02f:.045f);
+                float extra=j==0?0:(Mathf.Sin(k*2.71f+seed)*.014f+Mathf.Cos(k*1.48f+j*.61f)*.009f)
+                    *Mathf.Min(1f,height/.22f);
+                float h=Mathf.Max(.003f,y[j]*height+y[j]*tilt*Mathf.Cos(a)+extra);
+                rings[j,k]=V(u,v,h);
+            }
+            var slate=new Color(coal?"#796358":"#534e59");
+            var cap=new Color(coal?"#a88b80":"#8b8593");
+            var deep=new Color(coal?"#25232a":"#745055");
+            var weathered=new Color(coal?"#49454f":"#885e60");
+            var darkCrease=new Color(coal?"#332f36":"#484347");
+            for(int j=0;j<y.Length-1;j++)
+            for(int k=0;k<count;k++)
+            {
+                int l=(k+1)%count;
+                float v=.5f+.5f*Mathf.Sin(k*2.69f+seed);
+                bool seam=!debris && j is 3 or 4;
+                var c=seam?deep.Lerp(weathered,v*.46f):slate.Lerp(cap,j>=6?.52f:.13f);
+                if(j==5 && !debris)c=c.Lerp(darkCrease,.24f);
+                // Insert a chipped midpoint rather than stretching one flat
+                // quadrilateral across a whole tall side.
+                var a=rings[j,k];var b=rings[j,l];var d=rings[j+1,k];var e=rings[j+1,l];
+                var h=(a+b+d+e)*.25f;
+                var radial=V(h.X*co+h.Z*si-u0,-h.X*si+h.Z*co-v0,0).Normalized();
+                h+=radial*(v-.40f)*.027f;
+                Triangle(a,b,h,c.Darkened(v*.105f));Triangle(b,e,h,c.Lightened(v*.075f));
+                Triangle(e,d,h,c.Lightened(v*.04f));Triangle(d,a,h,c);
+            }
+            var center=V(u0+(coal?.025f:.11f),v0-(coal?.02f:.045f),height*.998f);
+            for(int k=0;k<count;k++)
+            {
+                var a=rings[y.Length-1,k];var b=rings[y.Length-1,(k+1)%count];
+                var middle=(center+a+b)/3f+Vector3.Up*(.005f*Mathf.Sin(k*4.13f+seed));
+                var tone=cap.Lerp(slate,.05f+.23f*(.5f+.5f*Mathf.Sin(k*1.66f+seed)));
+                Triangle(center,a,middle,tone);Triangle(a,b,middle,tone.Lightened(.045f));
+                Triangle(b,center,middle,tone.Darkened(.035f));
+            }
+        }
+        void OreDebris(bool coal)
+        {
+            Ring(0,0,.413f,.330f,-.66f,17,17,new[]{(.002f,.94f,"#524537"),
+                (.018f,1f,"#66503d"),(.026f,.92f,"#765941")});
+            OreLedge(-.257f,.101f,.100f,.074f,.091f,.018f,3,coal,true);
+            OreLedge(.169f,.220f,.093f,.066f,.084f,.020f,8,coal,true);
+            OreLedge(-.160f,-.235f,.068f,.068f,.103f,.024f,7,coal,true);
+        }
         switch(id)
         {
             case "wood":
@@ -89,14 +159,17 @@ public partial class SettlementView
                 Boulder(-.06f,.278f,.09f,.074f,.104f,.3f,5,"#725a49","#a06144","#b57e54");
                 break;
             case "iron":
-                Strata(-.143f,-.025f,.185f,.17f,.47f,-.03f,7,"#555950","#8c5849","#747970");
-                Strata(.110f,-.089f,.164f,.181f,.56f,.19f,13,"#565c56","#9a6651","#868983");
-                Strata(.069f,.19f,.165f,.143f,.34f,.27f,4,"#565b52","#805044","#757b70");
+                OreDebris(false);
+                OreLedge(-.156f,-.059f,.158f,.116f,.62f,.115f,11,false);
+                OreLedge(.002f,-.008f,.183f,.129f,.88f,.143f,3,false);
+                OreLedge(.201f,.030f,.125f,.119f,.51f,.104f,6,false);
+                OreLedge(.032f,.183f,.121f,.125f,.28f,.044f,9,false,true);
                 break;
             case "coal":
-                Strata(-.062f,-.023f,.313f,.172f,.27f,.32f,13,"#555b56","#292e30","#828680");
-                Strata(.112f,.14f,.24f,.137f,.18f,.28f,9,"#505451","#262c30","#727770");
-                Boulder(-.255f,.158f,.104f,.088f,.113f,-.12f,3,"#333a3b","#44494a","#59605c");
+                OreDebris(true);
+                OreLedge(-.074f,-.085f,.304f,.168f,.394f,.089f,3,true);
+                OreLedge(.151f,-.031f,.201f,.172f,.429f,.063f,6,true);
+                OreLedge(-.015f,.143f,.290f,.123f,.216f,.038f,9,true);
                 break;
             case "oil":
                 Ring(0,0,.40f,.316f,.26f,22,12,new[]{(.004f,.84f,"#5e5848"),(.022f,1f,"#746953"),

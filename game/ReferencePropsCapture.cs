@@ -18,6 +18,12 @@ internal static class ReferencePropsCapture
             string output=OS.GetEnvironment("TOWER_ART_CAPTURE")??"";
             if(!Path.IsPathFullyQualified(output))throw new InvalidOperationException("An isolated capture folder is required.");
             Directory.CreateDirectory(output);
+            if(OS.GetEnvironment("TOWER_REFERENCE_ORE")=="1")
+            {
+                await CaptureOre();
+                tree.Quit(0);
+                return;
+            }
             const BindingFlags access=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
             var type=typeof(SettlementSession);
             var seed=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
@@ -49,6 +55,31 @@ internal static class ReferencePropsCapture
                 throw new InvalidOperationException("An art-only fixture affected gameplay state.");
             GD.Print("TOWER_REFERENCE_PROPS_RENDER_OK placed_bridge=true tread_animation=true gameplay_unchanged=true");
             tree.Quit(0);
+
+            async System.Threading.Tasks.Task CaptureOre()
+            {
+                var terrain=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
+                var before=terrain.Fingerprint();
+                var view=new SettlementView{Session=terrain};
+                root.AddChild(view);
+                view.SetProcess(false);
+                if(!view.IsReady||!view.VerifyDepositFallbackFit())
+                    throw new InvalidOperationException("Native resource mesh did not pass footprint checks.");
+                foreach(var resource in new[]{"iron","coal"})
+                {
+                    var source=terrain.Region.Deposits.Single(d=>d.ResourceId==resource);
+                    if(terrain.Region.TerrainAt(source.Tile)!=SettlementTerrain.Deposit)
+                        throw new InvalidOperationException("Expected native ore deposit.");
+                    view.PanCameraTo(new(source.Tile.X+.5f,0,source.Tile.Z+.5f));
+                    view.SetCameraZoom(8);
+                    await Capture(resource+"-grid");
+                    root.GetViewport().GetCamera3D().Size=2.75f;
+                    await Capture(resource+"-close");
+                }
+                if(terrain.Fingerprint()!=before)
+                    throw new InvalidOperationException("An art render changed gameplay.");
+                GD.Print("TOWER_REFERENCE_ORE_RENDER_OK iron=true coal=true real_deposits=true");
+            }
 
             async System.Threading.Tasks.Task Capture(string name)
             {
