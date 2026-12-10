@@ -27,15 +27,8 @@ public partial class SettlementView
         AddChild(cap);
 
         if(SettlementRiverBendMesh.Bake(region,plot) is not { } channel)return cap;
-        if(riverMaterial==null)
-        {
-            riverMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/settlement-current.gdshader")};
-            riverMaterial.SetShaderParameter("bent_layout",true);
-            riverMaterial.SetShaderParameter("north_bank",(float)StartingRegion.FrontierRiverStartZ);
-            riverMaterial.SetShaderParameter("south_bank",(float)StartingRegion.FrontierRiverEndZ);
-        }
         riverBankMaterial??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.93f};
-        var water=new MeshInstance3D{Mesh=channel.Water,MaterialOverride=riverMaterial,
+        var water=new MeshInstance3D{Mesh=channel.Water,MaterialOverride=RiverMaterial(),
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         var bank=new MeshInstance3D{Mesh=channel.Bank,MaterialOverride=riverBankMaterial};
         waterChunks.Add(plot,water);bankChunks.Add(plot,bank);

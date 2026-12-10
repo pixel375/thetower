@@ -1,0 +1,54 @@
+name: Authored Terrain Grid Review
+
+on:
+  push:
+    branches: [qa/authored-terrain-grid]
+
+permissions:
+  contents: read
+
+jobs:
+  terrain-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_ART_CAPTURE: ${{ github.workspace }}/captures
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install open-source software display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+      - name: Verify and unpack pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Import and compile isolated native game
+        run: |
+          "$GODOT_BIN" --headless --editor --path game --import
+          dotnet build game/Tower.Game.csproj
+      - name: Render actual settlement terrain into PNGs
+        run: |
+          set -o pipefail
+          timeout 120s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --terrain-art-qa | tee "$RUNNER_TEMP/terrain-render.log"
+          grep 'TOWER_AUTHORED_TERRAIN_RENDER_OK' "$RUNNER_TEMP/terrain-render.log"
+          test -s "$TOWER_ART_CAPTURE/01-grassland-grid.png"
+          test -s "$TOWER_ART_CAPTURE/02-dirt-network.png"
+          test -s "$TOWER_ART_CAPTURE/03-river-current-a.png"
+          test -s "$TOWER_ART_CAPTURE/04-river-current-b.png"
+          cmp -s "$TOWER_ART_CAPTURE/03-river-current-a.png" "$TOWER_ART_CAPTURE/04-river-current-b.png" && exit 1 || test "$?" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authored-terrain-grid-captures
+          path: captures/*.png
+          if-no-files-found: error
+          retention-days: 1

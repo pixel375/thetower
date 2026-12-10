@@ -1,5 +1,8 @@
 shader_type spatial;
 
+uniform sampler2D dirt_path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool has_dirt_path_albedo = false;
+
 varying vec2 ground_position;
 varying vec3 clay_tint;
 
@@ -20,15 +23,42 @@ float soil_noise(vec2 p) {
 		mix(soil_hash(i + vec2(0.0, 1.0)), soil_hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+vec3 packed_earth(vec2 world_position) {
+	// One texture repeat per 3 by 3 settlement cells, independent of node
+	// transforms or joins between the sixteen one-cell road mesh shapes.
+	vec2 uv = world_position / 3.0;
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	vec2 base = fract(uv);
+	vec2 offset = fract(uv + vec2(0.5));
+	// Fade each unshifted axis out near its wrapping edge, where the
+	// half-period alternative is interior. All four combinations are
+	// blended near corners. Explicit gradients ignore the wrap reset.
+	vec2 edge = min(base, 1.0 - base);
+	vec2 weight = smoothstep(vec2(0.0), vec2(0.16), edge);
+	vec3 a = textureGrad(dirt_path_albedo, base, dx, dy).rgb;
+	vec3 b = textureGrad(dirt_path_albedo, vec2(offset.x, base.y), dx, dy).rgb;
+	vec3 c = textureGrad(dirt_path_albedo, vec2(base.x, offset.y), dx, dy).rgb;
+	vec3 d = textureGrad(dirt_path_albedo, offset, dx, dy).rgb;
+	return mix(mix(d, c, weight.x), mix(b, a, weight.x), weight.y);
+}
+
 void fragment() {
-	// Broad packed-earth patches read from play distance. Close-up grit
-	// fades with pixel footprint instead of flickering during camera zoom.
-	vec2 ground = ground_position;
-	float pixel = max(length(dFdx(ground)), length(dFdy(ground)));
-	float patches = soil_noise(ground * 2.1) - 0.5;
-	float grit = (soil_noise(ground * 19.0) - 0.5) * (1.0 - smoothstep(0.022, 0.062, pixel));
-	float stones = smoothstep(0.70, 0.89, soil_noise(ground * 6.0));
-	vec3 albedo = clay_tint * (1.0 + patches * 0.16 + grit * 0.075);
-	ALBEDO = mix(albedo, vec3(0.49, 0.43, 0.32), stones * 0.15);
+	if (has_dirt_path_albedo) {
+		// Retain readable center/shoulder modulation without recoloring
+		// the authored earth with the old placeholder.
+		float shoulder = smoothstep(0.50, 0.63, clay_tint.r);
+		ALBEDO = packed_earth(ground_position) * mix(0.85, 1.0, shoulder);
+	} else {
+		// Broad packed-earth patches read from play distance. Close-up grit
+		// fades with pixel footprint instead of flickering during camera zoom.
+		vec2 ground = ground_position;
+		float pixel = max(length(dFdx(ground)), length(dFdy(ground)));
+		float patches = soil_noise(ground * 2.1) - 0.5;
+		float grit = (soil_noise(ground * 19.0) - 0.5) * (1.0 - smoothstep(0.022, 0.062, pixel));
+		float stones = smoothstep(0.70, 0.89, soil_noise(ground * 6.0));
+		vec3 albedo = clay_tint * (1.0 + patches * 0.16 + grit * 0.075);
+		ALBEDO = mix(albedo, vec3(0.49, 0.43, 0.32), stones * 0.15);
+	}
 	ROUGHNESS = 0.94;
 }

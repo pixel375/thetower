@@ -17,6 +17,9 @@ public partial class SettlementView : Node3D
     private readonly Dictionary<SettlementTile,MeshInstance3D> plotGround=new();
     private readonly Dictionary<SettlementTile,(MeshInstance3D Node,bool Owned)> biomeSurfaces=new();
     private readonly ShaderMaterial biomeSurfaceMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-biomes.gdshader")};
+    internal const string GrasslandAlbedoPath="res://art/terrain_materials/GrasslandAlbedo.png";
+    internal bool HasAuthoredGrassland=>biomeSurfaceMaterial.GetShaderParameter("has_grassland_albedo").AsBool();
+
     public int RenderedBiomeSurfaces=>biomeSurfaces.Count;
     public int RenderedGroundPlots=>plotGround.Count;
     internal bool SelectionOutlineVisible=>outline.Visible;
@@ -89,6 +92,7 @@ public partial class SettlementView : Node3D
             // Use the same actual grid coordinates on both plots. The cover sits
             // 0.001 above the slab and meets the bank without an inset strip.
             tool.SetUV(new Vector2(x,z));
+            tool.SetUV2(new Vector2(w.Grassland/10000f,owned?1:0));
             tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(x,-.029f,z));
         }
         int riverStart=0,riverEnd=0;
@@ -383,7 +387,21 @@ public partial class SettlementView : Node3D
     private const float RoadShoulderInner=.28125f;
     private const float RoadY=.0425f;
     private readonly Dictionary<int,ArrayMesh> roadMeshes=new();
-    private readonly ShaderMaterial roadMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-road.gdshader")};
+    private readonly ShaderMaterial roadMaterial=CreateRoadMaterial();
+
+    private static ShaderMaterial CreateRoadMaterial()
+    {
+        var material=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/settlement-road.gdshader")};
+        const string source="res://art/terrain_materials/DirtPathAlbedo.png";
+        if(ResourceLoader.Exists(source,"Texture2D") && GD.Load<Texture2D>(source) is Texture2D albedo)
+        {
+            material.SetShaderParameter("dirt_path_albedo",albedo);
+            material.SetShaderParameter("has_dirt_path_albedo",true);
+        }
+        return material;
+    }
+
+    internal bool HasAuthoredDirtPath=>roadMaterial.GetShaderParameter("has_dirt_path_albedo").AsBool();
 
     private static SettlementTile RoadNeighbor(SettlementTile cell,int edge)
         => new(cell.X+RoadDirections[edge].X,cell.Z+RoadDirections[edge].Z);
@@ -725,6 +743,12 @@ public partial class SettlementView : Node3D
 
     public override void _Ready()
     {
+        if(ResourceLoader.Exists(GrasslandAlbedoPath,"Texture2D") &&
+            GD.Load<Texture2D>(GrasslandAlbedoPath) is { } authoredGrass && authoredGrass.GetWidth()>=256)
+        {
+            biomeSurfaceMaterial.SetShaderParameter("grassland_albedo",authoredGrass);
+            biomeSurfaceMaterial.SetShaderParameter("has_grassland_albedo",true);
+        }
         daylight=WorldLighting.CreateSun(-35f);
         AddChild(daylight);
         for(int z=-region.PlotRadius;z<=region.PlotRadius;z++)

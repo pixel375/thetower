@@ -4,6 +4,8 @@ render_mode cull_disabled;
 uniform float north_bank = -18.0;
 uniform float south_bank = -14.0;
 uniform bool bent_layout = false;
+uniform bool has_authored_current = false;
+uniform sampler2D authored_current : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 deep_water : source_color = vec4(0.108, 0.288, 0.325, 1.0);
 uniform vec4 current_water : source_color = vec4(0.204, 0.430, 0.442, 1.0);
 uniform vec4 river_shallows : source_color = vec4(0.363, 0.486, 0.398, 1.0);
@@ -26,6 +28,21 @@ float river_noise(vec2 p) {
 float bank_profile(float x, float phase) {
 	// Matches world-space section 3 of SettlementView.River.Bank().
 	return 0.29 + 0.065 * sin(x * 1.4 + phase) + 0.032 * sin(x * 3.61 - phase);
+}
+
+vec3 authored_flow(float flow_x, float across_center, vec2 footprint) {
+	// Two overlapping phases hide the longitudinal repeat boundary even if the
+	// source image is not pixel-perfect tileable. Avoid sampling its outer trim.
+	// Explicit texture gradients stay smooth across the fract discontinuity.
+	float phase = fract(flow_x);
+	float secondary = fract(flow_x + 0.5);
+	float primary_weight = smoothstep(0.0, 0.19, min(phase, 1.0 - phase));
+	vec2 base_uv = vec2(mix(0.035, 0.965, phase), across_center);
+	vec2 blend_uv = vec2(mix(0.035, 0.965, secondary), across_center);
+	vec2 dx = dFdx(footprint);
+	vec2 dy = dFdy(footprint);
+	return mix(textureGrad(authored_current, blend_uv, dx, dy).rgb,
+		textureGrad(authored_current, base_uv, dx, dy).rgb, primary_weight);
 }
 
 void fragment() {
@@ -67,6 +84,17 @@ void fragment() {
 	vec3 water_base = deep_water.rgb * mix(0.98, 0.77, core) * (0.93 + 0.13 * ambient);
 	vec3 color = mix(water_base, current_water.rgb, 0.10 + ribbons * (0.34 + core * 0.20));
 	color = mix(color, foam_color.rgb, flecks * 0.16);
+	if (has_authored_current) {
+		// UVs are world-anchored and continuous across chunk edges, including
+		// turns. Preserve the existing bank, bed and gameplay silhouette.
+		float center = bent_layout ? flow_across : bed.y - (north_bank + south_bank) * 0.5;
+		float channel_width = max(0.1, south_bank - north_bank);
+		float texture_x = current.x * (1.0 / 14.0);
+		float texture_y = mix(0.10, 0.90, clamp(0.5 + center / channel_width, 0.0, 1.0));
+		vec3 authored = authored_flow(texture_x, texture_y, vec2(texture_x * 0.93, texture_y));
+		float art_weight = smoothstep(0.07, 0.59, across) * 0.72;
+		color = mix(color, authored, art_weight);
+	}
 
 	float slow_silt = river_noise(shore_flow * vec2(1.8, 3.9));
 	float bed_grain = river_noise(bed * vec2(5.8, 7.4));

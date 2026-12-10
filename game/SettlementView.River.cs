@@ -12,6 +12,27 @@ public partial class SettlementView
     private const float GroundTop=-.03f;
     private readonly Dictionary<SettlementTile,MeshInstance3D> waterChunks=new();
     private ShaderMaterial? riverMaterial;
+    private const string AuthoredRiverPath="res://art/terrain_materials/RiverCurrentAlbedo.png";
+
+    internal bool HasAuthoredRiverCurrent=>riverMaterial?.GetShaderParameter("has_authored_current").AsBool()==true &&
+        riverMaterial.GetShaderParameter("authored_current").AsGodotObject() is Texture2D art &&
+        art.ResourcePath==AuthoredRiverPath;
+
+    private ShaderMaterial RiverMaterial()
+    {
+        if(riverMaterial!=null)return riverMaterial;
+        var material=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/settlement-current.gdshader")};
+        material.SetShaderParameter("bent_layout",BentRiverLayout);
+        material.SetShaderParameter("north_bank",(float)StartingRegion.FrontierRiverStartZ);
+        material.SetShaderParameter("south_bank",(float)StartingRegion.FrontierRiverEndZ);
+        if(ResourceLoader.Exists(AuthoredRiverPath))
+        {
+            var art=GD.Load<Texture2D>(AuthoredRiverPath);
+            material.SetShaderParameter("authored_current",art);
+            material.SetShaderParameter("has_authored_current",art!=null);
+        }
+        return riverMaterial=material;
+    }
     private readonly Dictionary<SettlementTile,MeshInstance3D> bankChunks=new();
     private StandardMaterial3D? riverBankMaterial;
     private static readonly Color[] RiverBankTones={new("#817751"),new("#a48a60"),new("#937657"),new("#746d50"),new("#524f40")};
@@ -30,10 +51,7 @@ public partial class SettlementView
         int dryEnd=wetAtNorth?oz+StartingRegion.PlotSize:start;
         var cap=Box(new(ox+8,-.18f,(dryStart+dryEnd)*.5f),new(16,.3f,dryEnd-dryStart),soil);
         Box(new(ox+8,-.59f,(start+end)*.5f),new(16,.36f,end-start),new Color("#665c4d"));
-        riverMaterial??=new ShaderMaterial {Shader=GD.Load<Shader>("res://art/settlement-current.gdshader")};
-        riverMaterial.SetShaderParameter("north_bank",(float)StartingRegion.FrontierRiverStartZ);
-        riverMaterial.SetShaderParameter("south_bank",(float)StartingRegion.FrontierRiverEndZ);
-        waterChunks.Add(plot,WaterSheet(ox,start,end,riverMaterial));
+        waterChunks.Add(plot,WaterSheet(ox,start,end,RiverMaterial()));
         if(start==StartingRegion.FrontierRiverStartZ)
             bankChunks.Add(plot,Bank(ox,start,1));
         if(end==StartingRegion.FrontierRiverEndZ)
