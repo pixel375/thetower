@@ -27,7 +27,7 @@ public sealed partial class SettlementSession
     {
         // Bank completed receipts before capturing both sides in one generation.
         SyncExpeditionRewards();
-        var original=new StartingRegion(Territories.SpecializedResources,Territories.ExpandedWorld,Territories.Seed);
+        var original=new StartingRegion(Territories.SpecializedResources,Territories.ExpandedWorld,Territories.Seed,Region.HasRiverFrontier);
         var cleared=new List<SettlementTile>();
         for(int z=Region.MinimumTile;z<Region.MaximumTileExclusive;z++)
             for(int x=Region.MinimumTile;x<Region.MaximumTileExclusive;x++)
@@ -36,7 +36,7 @@ public sealed partial class SettlementSession
                 if(Region.OwnsTile(tile) && original.TerrainAt(tile)==SettlementTerrain.Vegetation && Region.TerrainAt(tile)==SettlementTerrain.Grass)
                     cleared.Add(tile);
             }
-        return new(RulesVersion,StartingRegion.Version,Inventory.Version,Experience,Keys,Gems,HeadquartersLevel,
+        return new(RulesVersion,Region.LayoutVersion,Inventory.Version,Experience,Keys,Gems,HeadquartersLevel,
             CombatTiers,StarterUnlocks,HighestStarterVictory,starterMiningAssigned,starterMiningSeconds,
             nextId,lastWorkshopServed,buildings.ToArray(),cleared.ToArray(),
             Inventory.Materials.Values.ToDictionary(s=>s.Id,s=>s.Quantity,StringComparer.Ordinal),
@@ -48,12 +48,15 @@ public sealed partial class SettlementSession
     internal static SettlementSession RestoreSaveState(SettlementSaveState state)
     {
         ArgumentNullException.ThrowIfNull(state);
+        bool rivers=state.RegionVersion==StartingRegion.RiverLayoutVersion;
+        if(rivers && state.Territory?.Version!=TerritoryLedger.ExpandedWorldVersion)
+            throw new FormatException("River layout requires expanded territory.");
         var s=new SettlementSession(state.StagedIndustrialUnlocks,
             biomeRichness:state.Territory?.Version==TerritoryLedger.BiomeRichnessVersion,
             specializedResources:state.Territory?.Version==TerritoryLedger.SpecializedBiomeVersion,
             expandedWorld:state.Territory?.Version==TerritoryLedger.ExpandedWorldVersion,
-            worldSeed:state.Territory?.Seed??1000);
-        if(state.Rules!=RulesVersion || state.RegionVersion!=StartingRegion.Version || state.InventoryVersion!=s.Inventory.Version)
+            worldSeed:state.Territory?.Seed??1000,riverFrontier:rivers);
+        if(state.Rules!=RulesVersion || state.RegionVersion!=s.Region.LayoutVersion || state.InventoryVersion!=s.Inventory.Version)
             throw new NotSupportedException("Unsupported settlement content version.");
         if(state.Experience<0 || state.Keys<0 || state.Gems<0 || state.HeadquartersLevel<1 ||
             state.HeadquartersLevel>Math.Min(int.MaxValue,1+state.Experience/10) ||

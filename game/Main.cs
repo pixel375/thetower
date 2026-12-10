@@ -78,7 +78,8 @@ public partial class Main : Control
         // staged progression and the expanded v4 world. Keep the established
         // default seed for this rollout. The historical smoke fixture remains
         // unchanged; an existing save replaces this candidate before rendering.
-        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke);
+        // The river layout is only the default for fresh ordinary worlds.
+        var session = new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke,riverFrontier:!smoke && qaMode==null);
         SettlementSaveStore? saveStore=null;
         long saveRevision=0;
         var qaEpoch=new System.DateTimeOffset(2026,1,1,0,0,0,System.TimeSpan.Zero);
@@ -3090,6 +3091,17 @@ public partial class Main : Control
             if(!cartOk){GD.PushError("Cosmetic connected road activity smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_ROAD_ACTIVITY_UI_OK");
             GD.Print("TOWER_ROAD_EXACT_GRID_SEAMS_OK");
+            var existingCamera=GetViewport().GetCamera3D();
+            var frontier=new SettlementView{Session=new SettlementSession(expandedWorld:true,riverFrontier:true),Visible=false};
+            AddChild(frontier);
+            bool riverViewOk=frontier.IsReady && frontier.RenderedRiverChunks==10 &&
+                frontier.VerifyRiverSeam(new(0,-2),new(1,-2)) &&
+                frontier.VerifyRiverSeam(new(-1,-1),new(0,-1)) &&
+                frontier.VerifyRiverSeam(new(0,-2),new(0,-1)) &&
+                !frontier.VerifyRiverSeam(new(0,-2),new(0,0));
+            RemoveChild(frontier);frontier.QueueFree();existingCamera?.MakeCurrent();
+            if(!riverViewOk){GD.PushError("Settlement frontier river mesh/flow seam smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.

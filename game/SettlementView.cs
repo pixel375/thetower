@@ -48,11 +48,13 @@ public partial class SettlementView : Node3D
             if(!owned || !griddedPlots.Add(pair.Key))continue;
             int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
             var line=new Color("#617b4f");
+            bool wet=region.TryGetRiverSpan(pair.Key,out int riverStart,out int riverEnd);
+            int dryStart=wet && riverStart==oz?riverEnd:oz;
+            int dryEnd=wet && riverEnd==oz+16?riverStart:oz+16;
             for(int i=0;i<=StartingRegion.PlotSize;i++)
-            {
-                Box(new Vector3(ox+i,.002f,oz+8),new Vector3(.022f,.008f,16),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-                Box(new Vector3(ox+8,.003f,oz+i),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-            }
+                Box(new Vector3(ox+i,.002f,(dryStart+dryEnd)*.5f),new Vector3(.022f,.008f,dryEnd-dryStart),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            for(int z=dryStart;z<=dryEnd;z++)
+                Box(new Vector3(ox+8,.003f,z),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         }
     }
 
@@ -84,9 +86,11 @@ public partial class SettlementView : Node3D
             float vz=z==oz?z+.03f:z==oz+size?z-.03f:z;
             tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(vx,-.029f,vz));
         }
+        bool wet=region.TryGetRiverSpan(plot,out int riverStart,out int riverEnd);
         for(int z=oz;z<oz+size;z+=step)
             for(int x=ox;x<ox+size;x+=step)
             {
+                if(wet && z>=riverStart && z<riverEnd)continue;
                 Vertex(x,z);Vertex(x+step,z);Vertex(x+step,z+step);
                 Vertex(x,z);Vertex(x+step,z+step);Vertex(x,z+step);
             }
@@ -713,7 +717,7 @@ public partial class SettlementView : Node3D
             for(int x=-region.PlotRadius;x<=region.PlotRadius;x++)
             {
                 int ox=x*StartingRegion.PlotSize,oz=z*StartingRegion.PlotSize;
-                plotGround.Add(new(x,z),Box(new Vector3(ox+8,-.18f,oz+8),new Vector3(15.94f,.3f,15.94f),new Color("#465b48")));
+                plotGround.Add(new(x,z),DrawPlotSlab(new(x,z),ox,oz));
             }
         RefreshTerritoryArt();
         for (int z = region.MinimumTile; z < region.MaximumTileExclusive; z++)

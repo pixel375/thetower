@@ -2,7 +2,7 @@ namespace Tower.Core;
 
 public readonly record struct SettlementTile(int X, int Z);
 public readonly record struct SettlementDeposit(string Id, string ResourceId, SettlementTile Tile);
-public enum SettlementTerrain { Grass, Vegetation, Rock, Deposit, Headquarters, ManagementCenter }
+public enum SettlementTerrain { Grass, Vegetation, Rock, Deposit, Headquarters, ManagementCenter, Water }
 public enum PlacementResult { Allowed, OutsidePreview, Unowned, Occupied, ProtectedDeposit, Unsuitable, NeedsClearing, InvalidFootprint }
 
 /// <summary>Versioned authored starting-region prototype. Dimensions, deposit positions and
@@ -11,6 +11,24 @@ public sealed class StartingRegion
 {
     public const int PlotSize = 16;
     public const string Version = "settlement-region-v4";
+    public const string RiverLayoutVersion = "settlement-region-river-v1";
+    // This corridor straddles the northern frontier plot boundary. Deposits
+    // are generated 3+ cells in from every edge so their cardinal approaches
+    // remain dry. Never apply this overlay to an existing layout version.
+    public const int FrontierRiverStartZ=-18, FrontierRiverEndZ=-14;
+    public bool HasRiverFrontier {get;}
+    public string LayoutVersion=>HasRiverFrontier?RiverLayoutVersion:Version;
+
+    public bool TryGetRiverSpan(SettlementTile plot,out int startZ,out int endZ)
+    {
+        startZ=endZ=0;
+        if(!HasRiverFrontier || plot.X < -PlotRadius || plot.X > PlotRadius ||
+            plot.Z < -PlotRadius || plot.Z > PlotRadius)return false;
+        int baseZ=plot.Z*PlotSize;
+        startZ=Math.Max(baseZ,FrontierRiverStartZ);
+        endZ=Math.Min(baseZ+PlotSize,FrontierRiverEndZ);
+        return endZ>startZ;
+    }
     public static readonly SettlementTile HeadquartersOrigin = new(7, 7);
     private readonly Dictionary<SettlementTile, SettlementTerrain> terrain = new();
     private TerritoryLedger? territories;
@@ -45,8 +63,10 @@ public sealed class StartingRegion
 
     public IReadOnlyList<SettlementDeposit> PreviewDeposits { get; }
 
-    public StartingRegion(bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000)
+    public StartingRegion(bool specializedResources=false,bool expandedWorld=false,ulong worldSeed=1000,bool riverFrontier=false)
     {
+        if(riverFrontier && !expandedWorld)throw new ArgumentException("River layout requires the expanded region.",nameof(riverFrontier));
+        HasRiverFrontier=riverFrontier;
         PlotRadius=expandedWorld?OuterWorldGeneration.MaximumRadius:1;
         specializedResources|=expandedWorld;
         foreach (var deposit in Deposits) terrain.Add(deposit.Tile, SettlementTerrain.Deposit);
@@ -120,6 +140,8 @@ public sealed class StartingRegion
     public SettlementTerrain TerrainAt(SettlementTile tile)
     {
         if (!ContainsTile(tile)) throw new ArgumentOutOfRangeException(nameof(tile));
+        if(HasRiverFrontier && tile.Z>=FrontierRiverStartZ && tile.Z<FrontierRiverEndZ)
+            return SettlementTerrain.Water;
         return terrain.TryGetValue(tile, out var kind) ? kind : SettlementTerrain.Grass;
     }
 
@@ -144,6 +166,7 @@ public sealed class StartingRegion
                     case SettlementTerrain.Headquarters:
                     case SettlementTerrain.ManagementCenter: return PlacementResult.Occupied;
                     case SettlementTerrain.Deposit: return PlacementResult.ProtectedDeposit;
+                    case SettlementTerrain.Water:
                     case SettlementTerrain.Rock: return PlacementResult.Unsuitable;
                     case SettlementTerrain.Vegetation: clearing = true; break;
                 }
@@ -152,7 +175,7 @@ public sealed class StartingRegion
 
     public string Fingerprint() => CanonicalState.Digest(w =>
     {
-        w.Id(Version); w.Count(PlotSize);
+        w.Id(LayoutVersion); w.Count(PlotSize);
         for (int z = MinimumTile; z < MaximumTileExclusive; z++)
             for (int x = MinimumTile; x < MaximumTileExclusive; x++)
                 w.Int64((int)TerrainAt(new(x, z)));

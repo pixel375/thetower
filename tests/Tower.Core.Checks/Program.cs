@@ -30,6 +30,49 @@ void Throws<T>(Action action, string label) where T : Exception
     throw new InvalidOperationException($"{label}: expected {typeof(T).Name}");
 }
 
+// The live new-world preset must have no overlay on historical layout or
+// protected deposits, and both layouts must round-trip with the same identity.
+var oldTerrain = new SettlementSession(expandedWorld:true);
+var riverTerrain = new SettlementSession(expandedWorld:true,riverFrontier:true);
+Equal("settlement-region-v4",oldTerrain.Region.LayoutVersion,"legacy expanded layout id");
+Equal("settlement-region-river-v1",riverTerrain.Region.LayoutVersion,"river layout id");
+const int riverNorth=-18, riverSouth=-14;
+for(int x=riverTerrain.Region.MinimumTile;x<riverTerrain.Region.MaximumTileExclusive;x++)
+for(int z=riverNorth-1;z<=riverSouth;z++)
+{
+    var t = new SettlementTile(x,z);
+    Equal(z>=riverNorth && z<riverSouth,riverTerrain.Region.TerrainAt(t)==SettlementTerrain.Water,"continuous four-cell frontage");
+    Equal(false,oldTerrain.Region.TerrainAt(t)==SettlementTerrain.Water,"legacy map remains dry");
+}
+for(ulong seed=0;seed<64;seed++)
+{
+    var profile = new StartingRegion(expandedWorld:true,worldSeed:seed,riverFrontier:true);
+    var legacy = new StartingRegion(expandedWorld:true,worldSeed:seed);
+    Equal(true,legacy.PreviewDeposits.SequenceEqual(profile.PreviewDeposits),"protected deposit identity, material and position");
+    foreach(var d in profile.PreviewDeposits)
+    {
+        Equal(true,profile.TerrainAt(d.Tile)==SettlementTerrain.Deposit,"protected deposit not overwritten");
+        Equal(false,new[]{new SettlementTile(d.Tile.X-1,d.Tile.Z),new SettlementTile(d.Tile.X+1,d.Tile.Z),
+            new SettlementTile(d.Tile.X,d.Tile.Z-1),new SettlementTile(d.Tile.X,d.Tile.Z+1)}
+            .Any(t=>profile.ContainsTile(t)&&profile.TerrainAt(t)==SettlementTerrain.Water),"extractor approach remains dry");
+    }
+}
+var riverSaveDir=Path.Combine(Path.GetTempPath(),"tower-river-layout-"+Guid.NewGuid().ToString("N"));
+try
+{
+    Directory.CreateDirectory(riverSaveDir);
+    foreach(var test in new[]{oldTerrain,riverTerrain})
+    {
+        var store=new SettlementSaveStore(Path.Combine(riverSaveDir,test.Region.LayoutVersion+".json"));
+        store.Save(test,DateTimeOffset.UnixEpoch,0);
+        var reopened=store.Load()!.Session;
+        Equal(test.Region.LayoutVersion,reopened.Region.LayoutVersion,"layout round-trip");
+        Equal(test.Fingerprint(),reopened.Fingerprint(),"save restores the exact grid");
+    }
+}
+finally { Directory.Delete(riverSaveDir,true); }
+Console.WriteLine("TOWER_RIVER_TERRAIN_CORE_OK");
+
 var rng = new DeterministicRandom(0);
 Equal(0xE220A8397B1DCDAFUL, rng.NextUInt64(), "RNG golden 1");
 Equal(0x6E789E6AA1B965F4UL, rng.NextUInt64(), "RNG golden 2");
@@ -3368,7 +3411,7 @@ try
 
     // Fresh v4 earns its own legitimate combat progress. No edited save
     // or pre-owned outer land is used for this live ownership witness.
-    var expansionBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123);
+    var expansionBuyer=new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,worldSeed:123,riverFrontier:true);
     Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("lumber",new(4,3)),"v4 earned lumber");
     Equal((int)BuildResult.Allowed,(int)expansionBuyer.TryBuild("quarry",new(13,3)),"v4 earned quarry");
     var expansionSeedRun=expansionBuyer.BeginStarterExpedition()!;
@@ -3447,6 +3490,12 @@ try
     expansionRestored.AdvanceOffline(9);
     Equal(expansionBuyer.Fingerprint(),expansionRestored.Fingerprint(),"v4 active offline parity");
     Console.WriteLine("TOWER_M05_EXPANDED_WORLD_LIVE_OK");
+    Equal((int)TerritoryPurchaseStatus.Allowed,(int)expansionRestored.TryPurchaseTerritory(new(0,-1),true),"river bank purchased with earned gems");
+    var ownedWet=new SettlementTile(3,-16);
+    Equal(true,expansionRestored.Region.OwnsTile(ownedWet),"wet cell owned after real purchase");
+    Equal((int)PlacementResult.Unsuitable,(int)expansionRestored.Region.CheckPlacement(ownedWet,1,1),"owned wet cell rejects land construction");
+    Equal((int)BuildResult.InvalidTerrain,(int)expansionRestored.CheckRoad(ownedWet),"ordinary paid road rejects owned water");
+    Equal((int)PlacementResult.Unsuitable,(int)expansionRestored.Region.CheckPlacement(ownedWet,2,4),"whole footprint checks owned water");
 
 
     Equal(buyerXp,buyer.Experience,"territory no provisional XP grant");
