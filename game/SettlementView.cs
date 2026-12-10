@@ -398,10 +398,20 @@ public partial class SettlementView : Node3D
             material.SetShaderParameter("dirt_path_albedo",albedo);
             material.SetShaderParameter("has_dirt_path_albedo",true);
         }
+        const string paving="res://art/terrain_materials/PavedRoadAlbedo.png";
+        if(ResourceLoader.Exists(paving,"Texture2D") && GD.Load<Texture2D>(paving) is { } paved)
+            material.SetShaderParameter("paved_road_albedo",paved);
         return material;
     }
 
     internal bool HasAuthoredDirtPath=>roadMaterial.GetShaderParameter("has_dirt_path_albedo").AsBool();
+    internal bool SetPavedRoadPreview(bool enabled)
+    {
+        if(enabled && roadMaterial.GetShaderParameter("paved_road_albedo").AsGodotObject() is not Texture2D)
+            return false;
+        roadMaterial.SetShaderParameter("preview_paved_surface",enabled);
+        return true;
+    }
 
     private static SettlementTile RoadNeighbor(SettlementTile cell,int edge)
         => new(cell.X+RoadDirections[edge].X,cell.Z+RoadDirections[edge].Z);

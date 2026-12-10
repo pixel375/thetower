@@ -40,16 +40,20 @@ internal static class AuthoredTerrainCapture
             root.AddChild(world);
             world.SetProcess(false);
             if(!world.IsReady || !world.HasAuthoredGrassland || !world.HasAuthoredDirtPath ||
-                !world.HasAuthoredRiverCurrent || world.RenderedRoads!=9)
+                !world.HasAuthoredRiverCurrent || !world.HasAuthoredRiverbank || world.RenderedRoads!=9)
                 throw new InvalidOperationException("An authored material was not imported and bound, or the dirt network failed.");
             var views=new List<(string Name,float X,float Z,float Zoom)>{
                 ("01-grassland-grid",4,3,9),
                 ("02-dirt-network",8.5f,12.4f,9),
+                ("05-paved-network",8.5f,12.4f,9),
                 ("03-river-current-a",8,-15.8f,14),
                 ("04-river-current-b",8,-15.8f,14)
             };
             foreach(var (name,x,z,zoom) in views)
             {
+                string unchanged=session.Fingerprint();
+                if(!world.SetPavedRoadPreview(name=="05-paved-network") || session.Fingerprint()!=unchanged)
+                    throw new InvalidOperationException("Paving did not bind or changed gameplay state.");
                 world.PanCameraTo(new Vector3(x,0,z));
                 world.SetCameraZoom(zoom);
                 if(name=="04-river-current-b")await root.ToSignal(tree.CreateTimer(.6),SceneTreeTimer.SignalName.Timeout);
@@ -61,7 +65,7 @@ internal static class AuthoredTerrainCapture
                     throw new InvalidOperationException("A terrain capture failed.");
                 GD.Print($"TOWER_AUTHORED_CAPTURE {name} {image.GetWidth()}x{image.GetHeight()} xz={x},{z} ortho={zoom}");
             }
-            GD.Print("TOWER_AUTHORED_TERRAIN_RENDER_OK grass=true dirt=true flowing_river=true dirt_cells=9");
+            GD.Print("TOWER_AUTHORED_TERRAIN_RENDER_OK grass=true dirt=true flowing_river=true bank=true paved_preview=true road_cells=9");
             tree.Quit(0);
         }
         catch(Exception ex){GD.PushError(ex.ToString());tree.Quit(1);}

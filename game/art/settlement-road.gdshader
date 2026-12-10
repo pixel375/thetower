@@ -2,6 +2,8 @@ shader_type spatial;
 
 uniform sampler2D dirt_path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool has_dirt_path_albedo = false;
+uniform sampler2D paved_road_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool preview_paved_surface = false;
 
 varying vec2 ground_position;
 varying vec3 clay_tint;
@@ -36,15 +38,32 @@ vec3 packed_earth(vec2 world_position) {
 	// blended near corners. Explicit gradients ignore the wrap reset.
 	vec2 edge = min(base, 1.0 - base);
 	vec2 weight = smoothstep(vec2(0.0), vec2(0.16), edge);
-	vec3 a = textureGrad(dirt_path_albedo, base, dx, dy).rgb;
-	vec3 b = textureGrad(dirt_path_albedo, vec2(offset.x, base.y), dx, dy).rgb;
-	vec3 c = textureGrad(dirt_path_albedo, vec2(base.x, offset.y), dx, dy).rgb;
-	vec3 d = textureGrad(dirt_path_albedo, offset, dx, dy).rgb;
+	vec3 a;
+	vec3 b;
+	vec3 c;
+	vec3 d;
+	if (preview_paved_surface) {
+		a = textureGrad(paved_road_albedo, base, dx, dy).rgb;
+		b = textureGrad(paved_road_albedo, vec2(offset.x, base.y), dx, dy).rgb;
+		c = textureGrad(paved_road_albedo, vec2(base.x, offset.y), dx, dy).rgb;
+		d = textureGrad(paved_road_albedo, offset, dx, dy).rgb;
+	} else {
+		a = textureGrad(dirt_path_albedo, base, dx, dy).rgb;
+		b = textureGrad(dirt_path_albedo, vec2(offset.x, base.y), dx, dy).rgb;
+		c = textureGrad(dirt_path_albedo, vec2(base.x, offset.y), dx, dy).rgb;
+		d = textureGrad(dirt_path_albedo, offset, dx, dy).rgb;
+	}
 	return mix(mix(d, c, weight.x), mix(b, a, weight.x), weight.y);
 }
 
 void fragment() {
-	if (has_dirt_path_albedo) {
+	if (preview_paved_surface) {
+		float shoulder = smoothstep(0.50, 0.63, clay_tint.r);
+		float aggregate = soil_noise(ground_position * 5.4);
+		vec3 asphalt = packed_earth(ground_position) * vec3(0.95,0.96,0.98);
+		vec3 edge = mix(vec3(0.27,0.245,0.21),vec3(0.33,0.31,0.26),aggregate);
+		ALBEDO = mix(edge,asphalt,0.35+0.65*shoulder);
+	} else if (has_dirt_path_albedo) {
 		// Retain readable center/shoulder modulation without recoloring
 		// the authored earth with the old placeholder.
 		float shoulder = smoothstep(0.50, 0.63, clay_tint.r);

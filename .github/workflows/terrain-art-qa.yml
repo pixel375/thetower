@@ -43,6 +43,7 @@ jobs:
           grep 'TOWER_AUTHORED_TERRAIN_RENDER_OK' "$RUNNER_TEMP/terrain-render.log"
           test -s "$TOWER_ART_CAPTURE/01-grassland-grid.png"
           test -s "$TOWER_ART_CAPTURE/02-dirt-network.png"
+          test -s "$TOWER_ART_CAPTURE/05-paved-network.png"
           test -s "$TOWER_ART_CAPTURE/03-river-current-a.png"
           test -s "$TOWER_ART_CAPTURE/04-river-current-b.png"
           cmp -s "$TOWER_ART_CAPTURE/03-river-current-a.png" "$TOWER_ART_CAPTURE/04-river-current-b.png" && exit 1 || test "$?" -eq 1

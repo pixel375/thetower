@@ -27,7 +27,7 @@ public partial class SettlementView
         AddChild(cap);
 
         if(SettlementRiverBendMesh.Bake(region,plot) is not { } channel)return cap;
-        riverBankMaterial??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.93f};
+        riverBankMaterial??=CreateRiverbankMaterial();
         var water=new MeshInstance3D{Mesh=channel.Water,MaterialOverride=RiverMaterial(),
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         var bank=new MeshInstance3D{Mesh=channel.Bank,MaterialOverride=riverBankMaterial};

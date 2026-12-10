@@ -34,7 +34,24 @@ public partial class SettlementView
         return riverMaterial=material;
     }
     private readonly Dictionary<SettlementTile,MeshInstance3D> bankChunks=new();
-    private StandardMaterial3D? riverBankMaterial;
+    private Material? riverBankMaterial;
+    internal const string RiverbankAlbedoPath="res://art/terrain_materials/RiverbankAlbedo.png";
+    internal bool HasAuthoredRiverbank=>riverBankMaterial is ShaderMaterial authored &&
+        authored.GetShaderParameter("riverbank_albedo").AsGodotObject() is Texture2D;
+
+    private static Material CreateRiverbankMaterial()
+    {
+        if(ResourceLoader.Exists(RiverbankAlbedoPath,"Texture2D") &&
+            GD.Load<Texture2D>(RiverbankAlbedoPath) is { } albedo &&
+            GD.Load<Shader>("res://art/settlement-riverbank.gdshader") is { } shader)
+        {
+            var material=new ShaderMaterial{Shader=shader};
+            material.SetShaderParameter("riverbank_albedo",albedo);
+            material.SetShaderParameter("water_level",RiverLevel);
+            return material;
+        }
+        return new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.93f};
+    }
     private static readonly Color[] RiverBankTones={new("#817751"),new("#a48a60"),new("#937657"),new("#746d50"),new("#524f40")};
 
     private MeshInstance3D DrawPlotSlab(SettlementTile plot,int ox,int oz)
@@ -123,7 +140,7 @@ public partial class SettlementView
                 }
             }
         }
-        riverBankMaterial??=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.93f};
+        riverBankMaterial??=CreateRiverbankMaterial();
         var bank=new MeshInstance3D {Mesh=mesh.Commit(),MaterialOverride=riverBankMaterial};
         AddChild(bank);
         return bank;
@@ -133,6 +150,7 @@ public partial class SettlementView
 
     internal bool VerifyRiverMaterialFit()
     {
+        if(ResourceLoader.Exists(RiverbankAlbedoPath,"Texture2D") && !HasAuthoredRiverbank)return false;
         if(riverMaterial?.Shader?.ResourcePath!="res://art/settlement-current.gdshader" ||
             !Mathf.IsEqualApprox(riverMaterial.GetShaderParameter("north_bank").AsSingle(),StartingRegion.FrontierRiverStartZ) ||
             !Mathf.IsEqualApprox(riverMaterial.GetShaderParameter("south_bank").AsSingle(),StartingRegion.FrontierRiverEndZ))return false;
