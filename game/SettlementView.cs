@@ -382,6 +382,8 @@ public partial class SettlementView : Node3D
     private const float RoadHalfWidth=.375f;
     private const float RoadShoulderInner=.28125f;
     private const float RoadY=.0425f;
+    private static readonly Color RoadDirtTint=new("#a18560");
+    private static readonly Color RoadShoulderTint=new("#897556");
     private readonly Dictionary<int,ArrayMesh> roadMeshes=new();
     private readonly ShaderMaterial roadMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-road.gdshader")};
 
@@ -393,8 +395,8 @@ public partial class SettlementView : Node3D
         if(roadMeshes.TryGetValue(mask,out var cached))return cached;
         using var builder=new SurfaceTool();
         builder.Begin(Mesh.PrimitiveType.Triangles);
-        var dirt=new Color("#a18560");
-        var shoulder=new Color("#897556");
+        var dirt=RoadDirtTint;
+        var shoulder=RoadShoulderTint;
         void Patch(float x0,float z0,float x1,float z1,Color color)
         {
             void Vertex(float x,float z)

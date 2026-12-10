@@ -1,0 +1,59 @@
+name: Bridge approaches visual A/B
+on:
+  push:
+    branches: [qa/approach-main-visual-20261210]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [baseline, candidate]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_ART_CAPTURE: ${{ github.workspace }}/captures
+      VARIANT: ${{ matrix.scene }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Use synthetic settlement and render the installed plant
+        run: |
+          set -euo pipefail
+          if [[ "$VARIANT" == baseline ]]; then git show HEAD^:game/SettlementView.cs > game/SettlementView.cs; git show HEAD^:game/SettlementView.Bridge.cs > game/SettlementView.Bridge.cs; fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker="        var userArgs=OS.GetCmdlineUserArgs();"
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,marker+"\n        if(userArgs.Contains(\"--approach-art-capture\")){ApproachArtCapture.Start(this);return;}",1))
+          PY
+          "$GODOT_BIN" --headless --path game --editor --import
+          dotnet build game/Tower.Game.csproj
+          timeout 90s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --approach-art-capture | tee "$RUNNER_TEMP/approach.log"
+          grep -F 'TOWER_APPROACH_REAL_RENDER_OK' "$RUNNER_TEMP/approach.log"
+          test -s "$TOWER_ART_CAPTURE/01-approach.png" && test -s "$TOWER_ART_CAPTURE/02-approach.png"
+          ! cmp -s "$TOWER_ART_CAPTURE/01-approach.png" "$TOWER_ART_CAPTURE/02-approach.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approach-${{ matrix.scene }}
+          path: captures/*.png
+          retention-days: 1
+          if-no-files-found: error
