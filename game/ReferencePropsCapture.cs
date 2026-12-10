@@ -18,6 +18,12 @@ internal static class ReferencePropsCapture
             string output=OS.GetEnvironment("TOWER_ART_CAPTURE")??"";
             if(!Path.IsPathFullyQualified(output))throw new InvalidOperationException("An isolated capture folder is required.");
             Directory.CreateDirectory(output);
+            if(OS.GetEnvironment("TOWER_REFERENCE_LAND")=="1")
+            {
+                await CaptureLand();
+                tree.Quit(0);
+                return;
+            }
             const BindingFlags access=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
             var type=typeof(SettlementSession);
             var seed=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
@@ -49,6 +55,35 @@ internal static class ReferencePropsCapture
                 throw new InvalidOperationException("An art-only fixture affected gameplay state.");
             GD.Print("TOWER_REFERENCE_PROPS_RENDER_OK placed_bridge=true tread_animation=true gameplay_unchanged=true");
             tree.Quit(0);
+
+            async System.Threading.Tasks.Task CaptureLand()
+            {
+                var land=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:true);
+                var terrain=land.Region;
+                var home=Enumerable.Range(0,StartingRegion.PlotSize)
+                    .SelectMany(x=>Enumerable.Range(0,StartingRegion.PlotSize).Select(z=>new SettlementTile(x,z)));
+                var hill=home.First(t=>terrain.TerrainAt(t)==SettlementTerrain.Rock &&
+                    terrain.CheckPlacement(t,1,1)==PlacementResult.Unsuitable);
+                var stone=terrain.Deposits.First(d=>d.ResourceId=="stone").Tile;
+                var before=land.Fingerprint();
+                var view=new SettlementView{Session=land};
+                root.AddChild(view);
+                view.SetProcess(false);
+                if(terrain.TerrainAt(stone)!=SettlementTerrain.Deposit || !view.IsReady ||
+                    !view.VerifyRockKnolls() || !view.VerifyDepositFallbackFit())
+                    throw new InvalidOperationException("Native hill or deposit mesh did not pass bounds verification.");
+                view.PanCameraTo(new(hill.X+.5f,0,hill.Z+.5f));
+                view.SetCameraZoom(8);
+                await Capture("01-hill-grid");
+                root.GetViewport().GetCamera3D().Size=2.7f;
+                await Capture("02-hill-material");
+                view.PanCameraTo(new(stone.X+.5f,0,stone.Z+.5f));
+                root.GetViewport().GetCamera3D().Size=2.7f;
+                await Capture("03-stone-material");
+                if(land.Fingerprint()!=before)
+                    throw new InvalidOperationException("An art-only render changed gameplay.");
+                GD.Print("TOWER_REFERENCE_LAND_RENDER_OK hill_rock_tile=true stone_deposit=true exact_one_cell=true");
+            }
 
             async System.Threading.Tasks.Task Capture(string name)
             {

@@ -79,9 +79,20 @@ public partial class SettlementView
                 Cedar(-.20f,.12f,.174f,.69f,3);Cedar(.149f,.025f,.187f,.94f,7);Cedar(-.047f,-.189f,.155f,.78f,5);
                 break;
             case "stone":
-                Boulder(-.10f,-.06f,.256f,.213f,.45f,-.33f,5,"#636962","#828984","#a1a89a");
-                Boulder(.198f,.063f,.151f,.159f,.27f,.19f,11,"#6e7369","#8d9188","#a6ab9d");
-                Boulder(-.043f,.238f,.154f,.126f,.18f,.42f,7,"#626760","#818980","#9aa093");
+                // StoneDeposit.png: broad violet-gray layered shelves with
+                // a dark cut below each pale fractured cap, not a pebble pile.
+                Ring(0,0,.421f,.355f,.14f,7,13,new[]{(.002f,.90f,"#72523e"),(.018f,1f,"#8a6349"),(.026f,.89f,"#997758")});
+                void Slab(float x,float z,float w,float d,float h,float yaw,int seed)
+                   =>Ring(x,z,w,d,yaw,seed,9,new[]{(.012f,.71f,"#45404a"),
+                     (h*.19f,1f,"#514956"),(h*.61f,1f,"#635a65"),
+                     (h*.69f,.96f,"#403944"),(h*.80f,.97f,"#746a75"),
+                     (h*.93f,.94f,"#a0949c"),(h,.78f,"#958991")});
+                Slab(-.057f,-.151f,.259f,.157f,.50f,-.16f,9);
+                Slab(-.106f,.020f,.265f,.178f,.388f,-.16f,12);
+                Slab(.128f,.129f,.222f,.165f,.268f,-.16f,20);
+                Slab(.168f,-.099f,.168f,.141f,.317f,-.16f,5);
+                Boulder(-.274f,.201f,.107f,.085f,.122f,-.22f,7,"#5b525a","#7c7079","#9b8b91");
+                Boulder(.205f,.294f,.105f,.065f,.095f,.22f,11,"#554d55","#766871","#96888c");
                 break;
             case "copper":
                 Strata(-.087f,.071f,.27f,.147f,.32f,-.53f,9,"#665747","#ad6f4d","#8e7b66");

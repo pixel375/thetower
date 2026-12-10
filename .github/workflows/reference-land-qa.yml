@@ -1,0 +1,55 @@
+name: Tower Hills and Stone visual review
+
+on:
+  push:
+    branches: [qa/downloads-hills-stone-20261210]
+    paths: ['game/**', '.github/workflows/reference-land-qa.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  terrain-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_REFERENCE_LAND: '1'
+      TOWER_P0_MODE: off
+      TOWER_ART_CAPTURE: ${{ github.workspace }}/captures
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install open-source software display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+      - name: Verify and unpack pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Import and compile isolated native game
+        run: |
+          "$GODOT_BIN" --headless --editor --path game --import
+          dotnet build game/Tower.Game.csproj
+      - name: Render actual settlement terrain into PNGs
+        run: |
+          set -o pipefail
+          timeout 120s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --reference-props-qa | tee "$RUNNER_TEMP/terrain-render.log"
+          grep 'TOWER_REFERENCE_LAND_RENDER_OK' "$RUNNER_TEMP/terrain-render.log"
+          test -s "$TOWER_ART_CAPTURE/01-hill-grid.png"
+          test -s "$TOWER_ART_CAPTURE/02-hill-material.png"
+          test -s "$TOWER_ART_CAPTURE/03-stone-material.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference-land-captures
+          path: captures/*.png
+          if-no-files-found: error
+          retention-days: 1
