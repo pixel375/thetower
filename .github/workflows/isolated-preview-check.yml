@@ -1,0 +1,24 @@
+name: Check isolated Tower preview capabilities
+on:
+  push:
+    branches: [qa/downloads-iron-coal-20261210]
+    paths: ['.github/workflows/isolated-preview-check.yml']
+permissions:
+  contents: read
+jobs:
+  capability:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 3
+    steps:
+      - name: Check renderer binaries and Python modules without starting any user session
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dependency in Xvfb xvfb-run weston godot dotnet blender; do
+            if command -v "$dependency" >/dev/null 2>&1; then printf '%s present\n' "$dependency"; else printf '%s unavailable\n' "$dependency"; fi
+          done
+          python3 - <<'PY'
+          from importlib.util import find_spec
+          for module in ("numpy","scipy","PIL"):
+              print(module, "present" if find_spec(module) else "unavailable")
+          PY
