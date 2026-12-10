@@ -11,6 +11,8 @@ public partial class SettlementView
 
     private MeshInstance3D DrawDepositFallback(string resource,Vector3 tileCenter)
     {
+        if(TryLocalDepositArt(resource,tileCenter) is { } authored)
+            return authored;
         depositMatte??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.91f};
         depositGloss??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.32f};
         var node=new MeshInstance3D{

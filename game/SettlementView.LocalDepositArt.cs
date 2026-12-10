@@ -1,0 +1,101 @@
+using Godot;
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+
+namespace Tower.Game;
+
+public partial class SettlementView
+{
+    private readonly Dictionary<string,(ArrayMesh Mesh,StandardMaterial3D Material)?> localDepositArt=new();
+
+    private MeshInstance3D? TryLocalDepositArt(string id, Vector3 center)
+    {
+        var stem=id switch {"iron"=>"Iron","coal"=>"Coal","oil"=>"Oil","stone"=>"Stone",_=>null};
+        if(stem==null)return null;
+        if(!localDepositArt.TryGetValue(id,out var asset))
+            localDepositArt[id]=asset=ReadLocalDeposit(stem);
+        if(asset is not {} model)return null;
+        var node=new MeshInstance3D{Mesh=model.Mesh,MaterialOverride=model.Material,Position=center};
+        AddChild(node);
+        return node;
+    }
+
+    private static (ArrayMesh, StandardMaterial3D)? ReadLocalDeposit(string stem)
+    {
+        const string name="The Tower Terrain Art Pack.zip";
+        var folder=OS.GetSystemDir(OS.SystemDir.Downloads);
+        var home=OS.GetEnvironment("HOME");
+        var path=Path.IsPathFullyQualified(folder)?Path.Combine(folder,name):"";
+        if(!File.Exists(path) && Path.IsPathFullyQualified(home))
+            path=Path.Combine(home,"Downloads",name);
+        if(!Path.IsPathFullyQualified(path))return null;
+        try
+        {
+            var input=new FileInfo(path);
+            if(!input.Exists || input.Length is <64 or >8388608 ||
+                (input.Attributes & FileAttributes.ReparsePoint)!=0)return null;
+            using var stream=new FileStream(path,FileMode.Open,System.IO.FileAccess.Read,FileShare.Read);
+            using var zip=new ZipArchive(stream,ZipArchiveMode.Read);
+            var shape=ReadEntry(zip,stem+".tower-relief",500000);
+            var png=ReadEntry(zip,stem+"-source-cutout.png",2500000);
+            if(shape==null || shape.Length<8 || png==null || png.Length<32 ||
+                png[0]!=137 || png[1]!=80 || png[2]!=78 || png[3]!=71)return null;
+            var width=BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16,4));
+            var height=BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20,4));
+            if(width is <1024 or >2048 || height is <512 or >2048)return null;
+            using var reader=new BinaryReader(new MemoryStream(shape,false));
+            int n=reader.ReadInt32(),m=reader.ReadInt32();
+            if(n is <1000 or >11000 || m is <3000 or >52000 || m%3!=0 ||
+                shape.Length!=8L+20L*n+4L*m)return null;
+            var positions=new Vector3[n];var uvs=new Vector2[n];var triangles=new int[m];
+            for(int i=0;i<n;i++)
+            {
+                var p=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                var uv=new Vector2(reader.ReadSingle(),reader.ReadSingle());
+                if(!p.IsFinite() || p.X*p.X+p.Z*p.Z>.48f*.48f || p.Y<.001f || p.Y>.78f ||
+                    !uv.IsFinite() || uv.X<0 || uv.X>1 || uv.Y<0 || uv.Y>1)return null;
+                positions[i]=p;uvs[i]=uv;
+            }
+            for(int i=0;i<m;i++)
+            {
+                int index=reader.ReadInt32();
+                if(index<0 || index>=n)return null;
+                triangles[i]=index;
+            }
+            using var image=new Image();
+            if(image.LoadPngFromBuffer(png)!=Error.Ok || image.GetWidth()!=width || image.GetHeight()!=height)return null;
+            image.GenerateMipmaps();
+            var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex]=positions;
+            arrays[(int)Mesh.ArrayType.TexUV]=uvs;
+            arrays[(int)Mesh.ArrayType.Index]=triangles;
+            var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+            var material=new StandardMaterial3D{
+                TextureFilter=BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                AlbedoTexture=ImageTexture.CreateFromImage(image),
+                ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
+                CullMode=BaseMaterial3D.CullModeEnum.Disabled,
+                Transparency=BaseMaterial3D.TransparencyEnum.AlphaScissor,
+                AlphaScissorThreshold=.40f
+            };
+            if(Array.IndexOf(OS.GetCmdlineUserArgs(),"--smoke-test")>=0)
+                GD.Print($"TOWER_LOCAL_DEPOSIT_ART_OK {stem} vertices={n} triangles={m/3}");
+            return (mesh,material);
+        }
+        catch(InvalidDataException){return null;}
+        catch(IOException){return null;}
+        catch(UnauthorizedAccessException){return null;}
+    }
+
+    private static byte[]? ReadEntry(ZipArchive zip,string name,int maxLength)
+    {
+        var entry=zip.GetEntry(name);
+        if(entry==null || entry.Length<8 || entry.Length>maxLength)return null;
+        using var data=entry.Open();
+        var bytes=new byte[(int)entry.Length];data.ReadExactly(bytes);
+        return data.ReadByte()==-1?bytes:null;
+    }
+}
