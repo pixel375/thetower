@@ -313,6 +313,10 @@ public partial class Main : Control
         stockRows.AddChild(gridActual);
         stockRows.AddChild(new Label { Text = Tr("settlement.raw_materials") });
         var stockLabels = new System.Collections.Generic.Dictionary<string, Label>();
+        var resourceArt=new ResourceIconQa();
+        var resourceArtSlots=new System.Collections.Generic.Dictionary<string,TextureRect>();
+        var resourceArtRows=new System.Collections.Generic.Dictionary<string,HBoxContainer>();
+
         foreach (string id in new[] { "wood", "stone", "copper", "iron", "coal", "plank", "processed-stone", "copper-ingot", "iron-ingot", "copper-wire", "iron-plate", "gears", "oil", "refined-fuel", "gold" })
         {
             var stock = session.Inventory.Get(id);
@@ -339,6 +343,12 @@ public partial class Main : Control
                 _ => Tr("settlement.mat_plank")
             };
             var row = new HBoxContainer();
+            if(resourceArt.Enabled)
+            {
+                var slot=resourceArt.AddSlot(row,id);
+                resourceArtRows.Add(id,row);
+                resourceArtSlots.Add(id,slot);
+            }
             row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(104, 0) });
             var amount = new Label { Text = stock.Capacity==null?stock.Quantity.ToString("N0"):string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:N0} / {1:N0}", stock.Quantity, stock.Capacity) };
             row.AddChild(amount);
@@ -2108,6 +2118,26 @@ public partial class Main : Control
             panelSwitching &= buildScroll.GetParent()==buildPanel && buildColumn.GetParent()==buildScroll &&
                 buildScroll.FollowFocus && buildPanel.OffsetBottom<buildTogglePanel.OffsetTop;
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
+            if(resourceArt.Enabled || System.IO.Path.IsPathFullyQualified(OS.GetEnvironment("TOWER_RESOURCE_UI_QA_ROOT")))
+            {
+                bool artOk=resourceArtRows.Count==stockLabels.Count
+                    && resourceArtSlots.Where(x=>x.Value.Texture!=null).Select(x=>x.Key).ToHashSet().SetEquals(ResourceIconQa.Expected);
+                foreach(var pair in resourceArtRows)
+                {
+                    var slot=resourceArtSlots[pair.Key];
+                    var row=pair.Value;
+                    artOk &= slot.FocusMode==FocusModeEnum.None && slot.MouseFilter==MouseFilterEnum.Ignore
+                        && slot.CustomMinimumSize==new Vector2(24,24) && row.GetChild(0)==slot
+                        && row.GetChild(1) is Label materialName && materialName.Text==pinNames[pair.Key]
+                        && row.GetChild(2)==stockLabels[pair.Key] && row.GetChild(3) is CheckButton;
+                    artOk &= row.GetCombinedMinimumSize().X<=308;
+                }
+                if(!artOk)
+                    GD.PushError("Private resource art changed inventory row text, input or size.");
+                else
+                    GD.Print("TOWER_PRIVATE_RESOURCE_UI_OK icons=15 processed_stone_candidate=true unchanged_labels_pins=true max_row_width=308");
+                panelSwitching &= artOk;
+            }
             panelSwitching = panelSwitching && stockPanel.Visible && !buildPanel.Visible && world.SelectedBuildType == null;
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
         }
@@ -2774,7 +2804,7 @@ public partial class Main : Control
                 resultRun.BankedRewards!=new PreviewRewards(200,50,0,0) ||
                 resultRun.CompletionRewards!=new PreviewRewards(40,20,1,3) ||
                 !resultView.ResultsVisible || resultView.ResultsTitle!=Tr("expedition.victory_title") ||
-                resultView.ResultsTotal!=totalText || resultView.BossBarVisible ||
+                resultView.ResultsTotal!=totalText || resultView.BossBarVisible || !resultView.VerifyResultArt("coin,key,gem") ||
                 resultView.AdvancePreview(System.TimeSpan.FromSeconds(1))!=0)
             {
                 GD.PushError("Victory screen final tick or reward total failed.");GetTree().Quit(1);return;
@@ -2788,7 +2818,7 @@ public partial class Main : Control
             reopenedResult.ConfigureOwnedRun(resultRun);
             AddChild(reopenedResult);
             if(!reopenedResult.ResultsVisible || reopenedResult.ResultsTotal!=totalText ||
-                resultRun.BankedRewards+resultRun.CompletionRewards!=expectedTotal)
+                resultRun.BankedRewards+resultRun.CompletionRewards!=expectedTotal || !reopenedResult.VerifyResultArt("coin,key,gem"))
             {GD.PushError("Terminal result reopen failed.");GetTree().Quit(1);return;}
             RemoveChild(reopenedResult);reopenedResult.QueueFree();
             var defeatRun=new ExpeditionRun(resultPlan,maximumHealth:1,previewRewards:true);
@@ -2797,9 +2827,11 @@ public partial class Main : Control
             AddChild(defeatView);
             defeatView.StartWave();defeatView.AdvancePreview(System.TimeSpan.FromSeconds(100));
             if(defeatRun.Phase!=ExpeditionPhase.Failed || !defeatView.ResultsVisible ||
-                defeatView.ResultsTitle!=Tr("expedition.defeat_title") || defeatRun.CompletionRewards!=default)
+                defeatView.ResultsTitle!=Tr("expedition.defeat_title") || defeatRun.CompletionRewards!=default || !defeatView.VerifyResultArt(""))
             {GD.PushError("Defeat result screen failed.");GetTree().Quit(1);return;}
             RemoveChild(defeatView);defeatView.QueueFree();
+            if(resultView.ResultArtEnabled)
+                GD.Print("TOWER_PRIVATE_REWARD_UI_OK connected_gold_keys_gems=true victory_reopen_stable=true no_empty_payout_icons=true");
             GD.Print("TOWER_TERMINAL_RESULTS_OK victory=240gold/70xp/1key/3gems defeat=verified withdrawal=verified");
             world.SetWorldInteraction(true);
             var effectView=new ExpeditionView();

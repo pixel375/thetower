@@ -93,6 +93,10 @@ public partial class ExpeditionView : Control
     private Control resultOverlay=null!;
     private Label resultTitle=null!,resultSubtitle=null!,resultStats=null!,resultBank=null!,resultBonus=null!,resultTotal=null!;
     private Button resultReturn=null!;
+    private ExpeditionRewardArtQa? resultArt;
+    internal bool ResultArtEnabled=>resultArt!=null;
+    internal bool VerifyResultArt(string visibleIds)=>resultArt?.Verify(visibleIds) ?? true;
+
     public bool ResultsVisible=>resultOverlay!=null && resultOverlay.Visible;
     public string ResultsTitle=>resultTitle.Text;
     public string ResultsSubtitle=>resultSubtitle.Text;
@@ -729,6 +733,7 @@ public partial class ExpeditionView : Control
         resultBank=TextLine(17,new Color("#c7d7d8"));
         resultBonus=TextLine(17,new Color("#c7d7d8"));
         resultTotal=TextLine(20,new Color("#a7ddb0"));
+        resultArt=ExpeditionRewardArtQa.Attach(rows,resultTotal);
         rows.AddChild(new HSeparator());
         resultReturn=new Button {Text=Tr("expedition.return"),CustomMinimumSize=new Vector2(0,48)};
         resultReturn.Pressed+=()=>ReturnRequested?.Invoke();
@@ -761,6 +766,7 @@ public partial class ExpeditionView : Control
         resultTotal.Text=Line(Tr("expedition.result_total"),Run.BankedRewards+Run.CompletionRewards);
         resultBank.Visible=resultTotal.Visible=Run.RewardPreviewEnabled;
         resultBonus.Visible=won && Run.RewardPreviewEnabled;
+        resultArt?.Refresh(Run.RewardPreviewEnabled,connected,Run.BankedRewards+Run.CompletionRewards);
         // Preview fixtures without reward accounting must not imply payout.
         resultOverlay.Visible=true;
         resultReturn.GrabFocus();
