@@ -40,27 +40,68 @@ public partial class SettlementView
         AddChild(node);bridgeArt.Add(anchor,node);
         float x=anchor.X+.5f;
         float north=anchor.Z,south=north+SettlementSession.BridgeDeckWidth;
-        var wood=new Color("#877055");
-        var edge=new Color("#625143");
-        var stone=new Color("#77756a");
-        var boards=new[]{new Color("#a38b68"),new Color("#997c59"),new Color("#94785c")};
-        // Blocky stone shoes meet the slopes without claiming additional cells.
-        foreach(float z in new[]{north+.15f,south-.15f})
+        // Visual reconstruction from the verified owner Bridge.png: two
+        // honey-timber rails, faceted posts and rivets, and a violet-grey
+        // masonry arch below it. The road/cart surface itself stays flat.
+        var wood=new Color("#ad784a");
+        var rail=new Color("#aa693b");
+        var bracket=new Color("#655467");
+        var rivet=new Color("#988994");
+        var stone=new[]{new Color("#746b73"),new Color("#807681"),new Color("#8c7d84")};
+        var cap=new Color("#9e8e94");
+        var boards=new[]{new Color("#be874e"),new Color("#ac713d"),new Color("#b88047"),new Color("#c48c52")};
+        float span=south-north;
+        // End masonry remains physically inside the established footprint.
+        foreach(float z in new[]{north+.18f,south-.18f})
         {
-            Box(new(x,.005f,z),new(.77f,.49f,.26f),stone,node);
-            Box(new(x,.238f,z),new(.81f,.10f,.31f),new Color("#8e8876"),node);
+            ReferenceChamfer(node,new(x,-.045f,z),new(.91f,.27f,.44f),.055f,stone[0]);
+            ReferenceChamfer(node,new(x,.105f,z),new(.82f,.15f,.35f),.042f,stone[1]);
+            foreach(float side in new[]{-.355f,.355f})
+            {
+                ReferenceChamfer(node,new(x+side,.277f,z),new(.23f,.19f,.26f),.047f,stone[1]);
+                ReferenceChamfer(node,new(x+side,.409f,z),new(.247f,.095f,.277f),.029f,cap);
+            }
         }
-        foreach(float side in new[]{-.32f,.32f})
+        foreach(float side in new[]{-.345f,.345f})
         {
-            Box(new(x+side,.218f,(north+south)*.5f),new(.12f,.14f,south-north),edge,node);
-            Box(new(x+side,.49f,(north+south)*.5f),new(.08f,.09f,south-north),wood,node);
-            for(int i=0;i<=4;i++)
-                Box(new(x+side,.424f,north+.12f+i*.94f),new(.095f,.27f,.105f),edge,node);
+            // Each tapered arch stone meets its neighbor without crossing into
+            // a neighboring station or plugging the middle of the channel.
+            for(int i=0;i<12;i++)
+            {
+                float frac=(i+.5f)/12f;
+                float arc=Mathf.Sin(frac*Mathf.Pi);
+                var block=ReferenceChamfer(node,new(x+side,.235f-.30f*(1-arc),north+span*frac),
+                    new(.143f,.12f,span/12f-.007f),.020f,stone[i%3]);
+                block.Rotation=new(Mathf.Cos(frac*Mathf.Pi)*.22f,0,0);
+            }
+            Box(new(x+side,.235f,(north+south)*.5f),new(.14f,.105f,span),rail,node);
+            for(int i=0;i<3;i++)
+            {
+                float t0=.13f+i*(span-.26f)/3f,t1=.13f+(i+1)*(span-.26f)/3f;
+                float Lift(float t)=>.052f*Mathf.Sin(t/span*Mathf.Pi);
+                float angle=-Mathf.Atan2(Lift(t1)-Lift(t0),t1-t0);
+                foreach(float lift in new[]{.443f,.588f})
+                {
+                    float y=lift+(Lift(t0)+Lift(t1))*.5f;
+                    var beam=ReferenceChamfer(node,new(x+side,y,north+(t0+t1)*.5f),
+                        new(.074f,.071f,t1-t0),.018f,rail);
+                    beam.Rotation=new(angle,0,0);
+                }
+            }
+            for(int i=0;i<4;i++)
+            {
+                float z=north+.13f+i*(span-.26f)/3f;
+                float lift=.052f*Mathf.Sin((z-north)/span*Mathf.Pi);
+                ReferenceChamfer(node,new(x+side,.522f+lift,z),new(.137f,.262f,.163f),.032f,wood);
+                float sign=Mathf.Sign(side);
+                ReferenceChamfer(node,new(x+side+sign*.074f,.475f+lift,z),new(.025f,.096f,.084f),.012f,bracket);
+                ReferenceRivet(node,new(x+side+sign*.095f,.475f+lift,z),.029f,rivet);
+            }
         }
-        Box(new(x,BridgeDeckY-.0645f,(north+south)*.5f),new(RoadHalfWidth*2,.125f,south-north),wood,node);
+        Box(new(x,BridgeDeckY-.0645f,(north+south)*.5f),new(RoadHalfWidth*2,.125f,span),wood,node);
         for(int i=0;i<16;i++)
-            Box(new(x+(i%2==0?.004f:-.004f),BridgeDeckY-.020f,north+(i+.5f)*.25f),
-                new(.745f,.040f,.236f),boards[i%boards.Length],node);
+            ReferenceChamfer(node,new(x,BridgeDeckY-.020f,north+(i+.5f)*.25f),
+                new(.745f,.040f,.238f),.010f,boards[i%boards.Length]);
         Ramp(north-1,north,RoadY,BridgeDeckY);
         Ramp(south,south+1,BridgeDeckY,RoadY);
         foreach(var tile in SettlementSession.BridgeFootprint(anchor))RefreshRoadTileAndNeighbors(tile);
@@ -78,7 +119,7 @@ public partial class SettlementView
                 V(edge[i],y0,z0);V(edge[i+1],y1,z1);V(edge[i],y1,z1);
             }
             tool.GenerateNormals();
-            node.AddChild(new MeshInstance3D{Mesh=tool.Commit(),MaterialOverride=Material(wood)});
+            node.AddChild(new MeshInstance3D{Name=z0<north?"Grid approach north":"Grid approach south",Mesh=tool.Commit(),MaterialOverride=Material(wood)});
         }
     }
 
@@ -101,7 +142,7 @@ public partial class SettlementView
                 var max=bounds.End+visual.Position;
                 exact &= min.X>=stationX && max.X<=stationX+1 &&
                     min.Z>=start-1 && max.Z<=end+1;
-                if(visual.Mesh is ArrayMesh)
+                if(visual.Name.ToString().StartsWith("Grid approach",System.StringComparison.Ordinal))
                 {
                     ramps++;
                     exact &= Mathf.IsEqualApprox(min.Y,RoadY) && Mathf.IsEqualApprox(max.Y,BridgeDeckY);
