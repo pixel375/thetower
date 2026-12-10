@@ -1,4 +1,4 @@
-name: Check Tower Downloads for oil and stone
+name: Check Tower Downloads for four resource icons
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
     steps:
-      - name: Check only OilDeposit and StoneDeposit PNGs and encrypt selected originals
+      - name: Check only IronOre, Coal, CrudeOil and CopperOre PNGs and encrypt selected originals
         shell: bash
         run: |
           set -euo pipefail
@@ -22,38 +22,37 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
           -----BEGIN CERTIFICATE-----
-          MIIEJTCCAo2gAwIBAgIUQ8IxoEw9LPAfkXVowqsJF/cI17IwDQYJKoZIhvcNAQEL
-          BQAwIjEgMB4GA1UEAwwXVG93ZXIgc2NvcGVkIHJlZmVyZW5jZXMwHhcNMjYxMjEw
-          MDcyMDAwWhcNMjYxMjExMDcyMDAwWjAiMSAwHgYDVQQDDBdUb3dlciBzY29wZWQg
-          cmVmZXJlbmNlczCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBALDBNyan
-          Myd4t9do/nv9gk14scXgwM0noQ4EYvn9uQZ3tsBmAqQW9Roe1V35sW6dHXIrzFZ6
-          FEMVG3Sw2UE1hmIOfNFqR/CO9fFtHsNxyKLYeEx61t+eQhY4Jk2XhsvF7rhcxl5y
-          CfMX6Zs2O01sYQajuduT9r2E5Poz4a8rXdOCLIVQKcQ1o5DLwBaB+KhtWUlERsVd
-          Ut2QYzlL41s+CxGqE+bTJkHAuAngBbbpCwCzwiUf9eT9OmWKq1Kzoqv9TABFUIVX
-          fO8BEN3ejc/AXYvsnsJwHwncJBoZCxJbBmeLujkvIuht5RswOQPhHcLVtO7GG1UY
-          WIlZ+qrxbCEqDIX9ngC8aIm6JhtFpyYT8Edt3eibc8CiZCzexq1pofZVclumC9Up
-          VQNp/80dLf237pXyf5rXXZop/mnfG6k3rfOWgSLegYCgjpYsSx6X9E1QE7TRS1hM
-          M1JB7l5VTsv0A3QpQhiJtCRrn2TBTysGPZGLRBEx79/BxPhm6kJmdTkW1QIDAQAB
-          o1MwUTAdBgNVHQ4EFgQUFoydaEgoTfAIJ+NAg4W84Wa9YocwHwYDVR0jBBgwFoAU
-          FoydaEgoTfAIJ+NAg4W84Wa9YocwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0B
-          AQsFAAOCAYEALrJt4Qs6PzGFbaoQBysBMeqsipxHgW5y+pEZHDCbtsONC7qwf5tI
-          3XJn2Gb/s+ISiYt11AzsC9Ve4TCFOqNGv9tsGpBQbsals5iBtWRaRGRP3uvF+zBv
-          oY4XJkl2sybBn7Av+XHRWTPctyQ6ek8EZUGY8SAlUhn8ARKaJmAyZzBRL6tRO1AV
-          iCndKoJtsc0c831P8jJnQLUeqY4DJprd7hBAyOj7Szz9DGPG+FRiDFiKMqZYCGdi
-          QpNS02cQiCR9w+yIoJpMMaHzRoestl5lBed8iuVYz/2uqLeCOPVRUzGsjX/yyR6p
-          +AaWcWqKNt8gYaXxK+YgXjQNIX9Lnc7vleY5/oLPxKZ7n4yhAXuj0nVM1XK2Nyqr
-          qkhVF23iCUi1k3kVbbJ7bWaJdUzE3ZDrwqY7j8uvEvEkUUja+QGZW2Ok1405SwjG
-          mZ+a6vjGY5OYpIvkuFig3YT1S8l/41rv0hi+TkeWJQC/z5T91L8+B/JBcmr/MJzw
-          4nYQuqPYXDub
+          MIIEGzCCAoOgAwIBAgIUI5xFNBFGDQ4YAUX/70yZG2/4D+gwDQYJKoZIhvcNAQEL
+          BQAwHTEbMBkGA1UEAwwSVG93ZXIgcmVzb3VyY2UgYXJ0MB4XDTI2MTIxMDA3NTAw
+          MVoXDTI2MTIxMTA3NTAwMVowHTEbMBkGA1UEAwwSVG93ZXIgcmVzb3VyY2UgYXJ0
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA10b6+tLyoDz5DAkh6ycJ
+          oQHz8Xvq9kAybSQckkjLQeMe1HW1Ao8XhnTBBjK+TH7T1xnnwCKhbVi7XpDUwiD3
+          cKZ5Cy2HSghdsr+krZVchr8eV+ubIo7MQDg6ZLqGYRh5QeKJ580U9wQNaXxLE6Ql
+          V61uYDXqA31blwfZkaAG2EflGwTnV4BPSrsa2rHOtwXGVEOrMIjR4mYZXXLahDO3
+          vJ0Z4SW86qnbkyON4I4GGaKCUURHjPxd336sLHoFKCpQe/e3f4Bu1E+aI1rBz1bH
+          iHRGA1X+tEEbFc0FGDomFncJ6pmTBIroJqacnrT9tiAju/C0F59TRPT3kMXQtnat
+          WUt2pne419TOPBowy+DYpJbNX8dft6TLKw3kaMwQzOaPJYpbZA1s610COhWYROb0
+          yFQ84owOc+lzxsOfBq+Y8lp5Qd+ZjxnXHgpjF1XXPLli1HsFHyidbI54jVuHWCgi
+          G2U4ja2ldq3ryeC/5nJICkt27b+9Hdl6/bYvRDyuOn5VAgMBAAGjUzBRMB0GA1Ud
+          DgQWBBTn3RBDi+nwNmUhKJDg3nxuy2tHaTAfBgNVHSMEGDAWgBTn3RBDi+nwNmUh
+          KJDg3nxuy2tHaTAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQDF
+          aJ1w94mvt1TGjKk254p9VRuykfktrCHtWwoLdPO/rrxNEIJkoQ1QAzPUZy04I7QA
+          v22ZLu4vzf5LWDuKQ8hh8RQOLNQKc7ACdoNbS0p3JdumwCVRpJz5YWyxyCnCyilX
+          GU8nRVvp6UQLlOWFX+8HRkfRke5dUKTZcWmTbI6vK8qprX2qlIqdfqkD16GMlNme
+          M3sE6eM0qTOtqRcwLifdk9waYiBtvtTKicVxG2PLOFOmoneJ5IL5EcN7/ocxqTMz
+          LnCZpvrtbCkHn32JRxIdrmtBVBbnto+YmzmkId9kZaaPHn4rSqjbPlUIy+oLP+vj
+          n64EPQE2hDksOyu7n0Ymp2A7fC1ugKQKIAfpbu6FavM8rz3RvuG6lMyfxAXBzaT9
+          aZ6e3QbJ22HimE4ks/XYDsGuiyx5zJl8lFysT1NfZLHtB//aW8EjSKtg7opOvYch
+          3UZ7VJZmqrjRWA3LAdU5Pa0qExuTa4BOhZFgOZbjggiQLr220uTSERvMIQITtiw=
           -----END CERTIFICATE-----
           TOWER_RECIPIENT
           python3 - "$work/selected.tar" <<'PY'
           import hashlib, io, json, os, stat, sys, tarfile
           from pathlib import Path
-          root = Path("/home/deck/Downloads/The Tower Assets")
+          root = Path("/home/deck/Downloads/The Tower Assets/Shared/Resources")
           if root.is_symlink() or not root.is_dir():
               raise SystemExit("The designated art folder is unavailable.")
-          names = {"oildeposit.png", "stonedeposit.png"}
+          names = {"ironore.png", "coal.png", "crudeoil.png", "copperore.png"}
           pairs = []
           def stop(_):
               raise SystemExit("Unable to check the designated art folder.")
