@@ -1,4 +1,4 @@
-name: Check Tower Downloads for four processed stock icons
+name: Check Tower Downloads for remaining inventory icons
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
     steps:
-      - name: Check only CopperIngot, IronIngot, CopperWire and IronPlates PNGs and encrypt selected originals
+      - name: Check only the seven specific remaining inventory originals PNGs and encrypt selected originals
         shell: bash
         run: |
           set -euo pipefail
@@ -22,29 +22,29 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           cat > "$work/public-recipient.pem" <<'TOWER_RECIPIENT'
           -----BEGIN CERTIFICATE-----
-          MIIELzCCApegAwIBAgIUK5ViocE0BG1CHdMDU61ahyfCvfQwDQYJKoZIhvcNAQEL
-          BQAwJzElMCMGA1UEAwwcVG93ZXIgcHJvY2Vzc2VkIHJlc291cmNlIGFydDAeFw0y
-          NjEyMTAwODIwNDVaFw0yNjEyMTEwODIwNDVaMCcxJTAjBgNVBAMMHFRvd2VyIHBy
-          b2Nlc3NlZCByZXNvdXJjZSBhcnQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
-          AoIBgQCRmOkUblRcP3JNpD/D8EYakwWm1NqgxKjgsYpi0U8Lq5WUmB616U7Voh3Q
-          sOBhNRJsLUQgmMu5nav2Ji208MarJZzilyWrrowqp4aWFU09t+HXRisKOIYCR9tt
-          H9bjP6osFScoRj4Zn76H5D/QAXFjuXxpSoABmvy7WUHSR8viDQ+1BWRtDbdnZsIT
-          P2I4Y4nzVivv2ZY4sNx8AQC4ixJgU/EqXp+WD2FXAf7It7dyzOJKkfZrtlVWS/Sw
-          0Q5In3AEf/CDMYfpyp1JCilvayZtB5RxzRQEfjJNFqR3sVJLf8v23e8kBi1YU8fR
-          37XM6382EnzMc6AszCLSKGzdY0dHieCESeS9k2cXS6NglhwMCZBtSfKKh4FOHreV
-          /MOovDzy6JGWcbFXXk+kf8ZBVGI5n5A2mnlKQcMh8Tqd74PS/DO7wFVRVbQ6SGDo
-          ZFoJafwvNC6cUNEj+tv8ea+093ILgtm1JnBWuYKbxmqCkaMcpAu/RjIUe8DgAqCB
-          kh4LX18CAwEAAaNTMFEwHQYDVR0OBBYEFMHZu/T7VdNy47Yh/zbxu4N7kyE1MB8G
-          A1UdIwQYMBaAFMHZu/T7VdNy47Yh/zbxu4N7kyE1MA8GA1UdEwEB/wQFMAMBAf8w
-          DQYJKoZIhvcNAQELBQADggGBAD5SjUfTUAQTAO/DB4NN6tAOKEQ4Nc9eTUIl0bjU
-          mZrSFjv7JMG4wI/lNJRFdpVUfymehyMxXvh5QxQie5QUOTY32ux3wIVJA7vuTvVu
-          0b2X/WUMPBXskcQcVduziyu+FaBK9KJMcmSqsxXo919zWci58yNTKr0P3oSPdiL7
-          qUEYiEMxwKgLNxNiBqhcD73tz+wBZ2BCG9g5KH9cUZe/EbHl14zSLY94Mqc7rJNe
-          1NvwMaVxgPMCspmWfMU2QW1ySl5O798HlTcBrm+PF+GoylELYAx8P8zS69wp5TPn
-          LQLZci/f17uzILEG3gY+nE1s+sADUnCtoTRDLpWD/2hJo91kPQS+prGeFfG0W5Jn
-          yFOq8/J07kGZxzBxlDFhYVolv8oX9KvS6P7hikvSEzS3EccACXcUqAKO1jtw+Vik
-          vWHwu0tmJv11hn/l3WT0fKz1ENZw9kQuC3JgTx0+P/j0Dx1xgFaiuqLo8QZVk4Jw
-          RomTJTXe4pkI0AH2WtG4nfFg3Q==
+          MIIEITCCAomgAwIBAgIUEdUSekKNCHRc2ZTGbCV/1GsYoNswDQYJKoZIhvcNAQEL
+          BQAwIDEeMBwGA1UEAwwVVG93ZXIgZmluYWwgc3RvY2sgYXJ0MB4XDTI2MTIxMDA4
+          NTAwOFoXDTI2MTIxMTA4NTAwOFowIDEeMBwGA1UEAwwVVG93ZXIgZmluYWwgc3Rv
+          Y2sgYXJ0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuHmh5yS/qNj+
+          EFKhgznGjBo9R68qBKqd6u5PG76V/1m7K3huPBmGmfJabW/ieVmFAP0mdUR+jOh4
+          1bSiaXUo2eiiokWXAdVhC6w53xq7tu1OL6w5FMrQh2EdNh0c3547VFCh3q/Yse0a
+          ohGUfxxDqmwpfHYYKqHrt/zyBkD4sy3OJUyaXPrZGhp9jw9dpeXF/ET3PTuDsUdl
+          IXp3xqxHUuIsMmthsOfFb7oKZizFWMflCRsUJIhnQira9yn37hH7HQuyn/zuDF59
+          HLr31rYeszDjKO7rnZ+REgXkJKheNsSYdZShPCpLCYkF/pv0QuhTn8ihghR7wZBQ
+          CG/iNr61YkRJvMFGpAaCdOfIfBxYAjpk2m4jQ5XClYf2QExGxAGC+a6Eh6xjycN+
+          Oq1w55PTOYDkMLLiyClI8PRFnp6qTLOuTsiM6f6zXkZyJuJ7OBFQw++S55DmjRDP
+          3SXK5pr0gfzNcwOiBaCqPNsU5fOEVjY8Bi7M18dK2hvt8+fXPTtzAgMBAAGjUzBR
+          MB0GA1UdDgQWBBScAjAN4/xSGrxUAklz+/Y9dttIYTAfBgNVHSMEGDAWgBScAjAN
+          4/xSGrxUAklz+/Y9dttIYTAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUA
+          A4IBgQCAmIBdDVY8G5PM9CX4lu8EtGLetYcnFsQejFwv2dGlkxfYhzZrq8A421LZ
+          NfrK14cOlnGgQPOWuFPr0LTgqXOkWJDRdKmo76fg+qhxoFoVuLSyhbibnP+8A7wZ
+          M4lQ1MT5ooEJ/IzXAQY0pUZcs3YAUC+49OQ8WtufJmBmhMzShMpmgZI7d/VLYk8l
+          stNfGvi0w3/MwT+Cmp9OcIX15mjmuIzjj+x6R4007xrXUW7o74etjGieZg33OsFI
+          dyjqVzsYVmXfs1wfaE+OQtCt2LrHSyn9x5nSnnEcQDDPmTc6P5mzYBEwiSGtyPhk
+          ogGWDuVz/d/CMiq+4nsUx9mAOYe+Cii0pl8XcGqdm6QSoJ46EjXPHafHMSFl483y
+          2KuVMc6d0nCphJnywnpFIkCkFb3A74wc8Bpw32Hs2017IqGXCcp1zgBFHWHOgDZW
+          IeMFkzd4Aux6C7pimMq8Kmc6PvRsfEv/3tFHd7BwP6Ca87JZL+u2V3Dlxpf44alU
+          TDRtgNA=
           -----END CERTIFICATE-----
           TOWER_RECIPIENT
           python3 - "$work/selected.tar" <<'PY'
@@ -53,7 +53,7 @@ jobs:
           root = Path("/home/deck/Downloads/The Tower Assets/Shared/Resources")
           if root.is_symlink() or not root.is_dir():
               raise SystemExit("The designated art folder is unavailable.")
-          names = {"copperingot.png", "ironingot.png", "copperwire.png", "ironplates.png"}
+          names = {"wood.png", "stone.png", "woodenplanks.png", "gears.png", "refinedfuel.png", "gold.png", "processedstone.png"}
           pairs = []
           def stop(_):
               raise SystemExit("Unable to check the designated art folder.")
@@ -63,7 +63,7 @@ jobs:
                   if name.casefold() not in names or Path(folder,name).is_symlink():
                       continue
                   pairs.append(Path(folder,name))
-          if len(pairs) > 6:
+          if len(pairs) > 7:
               raise SystemExit("Too many same-name candidates; select a narrower path.")
           manifest = []
           with tarfile.open(sys.argv[1], "w") as archive:
