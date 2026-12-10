@@ -13,7 +13,7 @@ public partial class SettlementView
     private readonly Dictionary<SettlementTile,MeshInstance3D> waterChunks=new();
     private ShaderMaterial? riverMaterial;
     private readonly Dictionary<SettlementTile,MeshInstance3D> bankChunks=new();
-    private StandardMaterial3D? riverBankMaterial;
+    private ShaderMaterial? riverBankMaterial;
     private static readonly Color[] RiverBankTones={new("#817751"),new("#a48a60"),new("#937657"),new("#746d50"),new("#524f40")};
 
     private MeshInstance3D DrawPlotSlab(SettlementTile plot,int ox,int oz)
@@ -105,7 +105,7 @@ public partial class SettlementView
                 }
             }
         }
-        riverBankMaterial??=new StandardMaterial3D {VertexColorUseAsAlbedo=true,Roughness=.93f};
+        riverBankMaterial??=new ShaderMaterial {Shader=GD.Load<Shader>("res://art/settlement-bank.gdshader")};
         var bank=new MeshInstance3D {Mesh=mesh.Commit(),MaterialOverride=riverBankMaterial};
         AddChild(bank);
         return bank;
