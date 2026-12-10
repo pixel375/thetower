@@ -27,8 +27,12 @@ float grass_strokes(vec2 world) {
 	vec2 tile = floor(world);
 	float chance = terrain_hash(tile + vec2(17.0, 31.0));
 	vec2 offset = vec2(terrain_hash(tile + 71.0), terrain_hash(tile + 49.0)) - 0.5;
-	vec2 p = fract(world) - 0.5 - offset * 0.26;
-	p.x += (chance - 0.5) * p.y * 1.6;
+	vec2 p = fract(world) - 0.5 - offset * 0.34;
+	float angle = terrain_hash(tile + vec2(11.0,9.0)) * 6.2831853;
+	float c = cos(angle);
+	float a = sin(angle);
+	p = vec2(p.x*c - p.y*a, p.x*a + p.y*c) * mix(0.92,1.38,chance);
+	p.x += offset.y * p.y;
 	float center = length((p + vec2(0.0, 0.025)) * vec2(11.8, 4.0));
 	float left = length(vec2(p.x + p.y * 0.57 + 0.12, p.y + 0.03) * vec2(13.0, 5.3));
 	float right = length(vec2(p.x - p.y * 0.53 - 0.12, p.y) * vec2(13.0, 5.3));
@@ -44,10 +48,12 @@ void fragment() {
 	float mask_detail = 1.0 - smoothstep(0.029, 0.10, pixel_width);
 	vec3 surface = biome_tint * (1.0 + 0.27 * broad + 0.055 * mottling + 0.075 * grit * mask_detail);
 	float green = clamp(UV2.x,0.0,1.0);
-	vec2 patch = p * 2.85;
-	float tufts = grass_strokes(patch) * smoothstep(0.32,0.67,terrain_noise(p * 0.61 + 9.0));
+	vec2 patch = p * 2.55;
+	float meadow = terrain_noise(p * vec2(0.72,0.57) + 9.0);
+	float tufts = grass_strokes(patch) * smoothstep(0.36,0.68,meadow);
+	surface += green * (meadow-0.5) * vec3(0.060,0.052,0.018);
 	float flecks = smoothstep(0.19,0.40,grit) * clamp(UV2.y,0.0,1.0);
-	surface += mask_detail * (green * tufts * vec3(0.12,0.10,0.035) + flecks * vec3(0.022,0.019,0.012));
+	surface += mask_detail * (green * tufts * vec3(0.034,0.033,0.012) + flecks * vec3(0.022,0.019,0.012));
 	ALBEDO = surface;
 	ROUGHNESS = 0.94;
 }
