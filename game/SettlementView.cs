@@ -16,7 +16,7 @@ public partial class SettlementView : Node3D
         ? Session.Territories.Plots.FirstOrDefault(p=>p.Plot==StartingRegion.PlotOf(tile)) : null;
     private readonly Dictionary<SettlementTile,MeshInstance3D> plotGround=new();
     private readonly Dictionary<SettlementTile,(MeshInstance3D Node,bool Owned)> biomeSurfaces=new();
-    private readonly StandardMaterial3D biomeSurfaceMaterial=new() {VertexColorUseAsAlbedo=true,Roughness=.9f};
+    private readonly ShaderMaterial biomeSurfaceMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-biomes.gdshader")};
     public int RenderedBiomeSurfaces=>biomeSurfaces.Count;
     public int RenderedGroundPlots=>plotGround.Count;
     internal bool SelectionOutlineVisible=>outline.Visible;
@@ -81,10 +81,10 @@ public partial class SettlementView : Node3D
                 (grass.G*w.Grassland+woodland.G*w.Woodland+rocky.G*w.RockyUplands+frozen.G*w.Frozen+arid.G*w.Arid)/10000f,
                 (grass.B*w.Grassland+woodland.B*w.Woodland+rocky.B*w.RockyUplands+frozen.B*w.Frozen+arid.B*w.Arid)/10000f);
             if(!owned)color=color.Lerp(lockTint,.46f);
-            // Inset to match existing slabs; sample the actual logical border.
-            float vx=x==ox?x+.03f:x==ox+size?x-.03f:x;
-            float vz=z==oz?z+.03f:z==oz+size?z-.03f:z;
-            tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(vx,-.029f,vz));
+            // Use the same actual grid coordinates on both plots. The cover sits
+            // 0.001 above the slab and meets the bank without an inset strip.
+            tool.SetUV(new Vector2(x,z));
+            tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(x,-.029f,z));
         }
         bool wet=region.TryGetRiverSpan(plot,out int riverStart,out int riverEnd);
         for(int z=oz;z<oz+size;z+=step)
@@ -736,7 +736,8 @@ public partial class SettlementView : Node3D
                     case SettlementTerrain.Vegetation: vegetation.Add(new(x, z), Tree(pos)); break;
                     case SettlementTerrain.Rock:
                         if(P0Art.Attach(this,"environment","rock",pos,.94f,.85f,emphasizeHeight:true)==null)
-                            Box(pos + new Vector3(0, .425f, 0), new Vector3(.94f, .85f, .94f), new Color("#66716e")); break;
+                            DrawRockKnoll(new(x,z),pos);
+                        break;
                 }
             }
         foreach (var deposit in region.PreviewDeposits)
@@ -745,13 +746,7 @@ public partial class SettlementView : Node3D
             if(P0Art.Attach(this,"environment",deposit.ResourceId,p,.96f,1.45f,
                 expansion:deposit.ResourceId is "coal" or "oil",emphasizeHeight:true)==null)
             {
-            if (deposit.ResourceId == "wood") Tree(p);
-            else
-            {
-                var color = deposit.ResourceId switch { "copper" => new Color("#c27b43"), "iron" => new Color("#858fa0"), "coal"=>new Color("#343a42"), "oil"=>new Color("#242b28"), _ => new Color("#a5a69c") };
-                Box(p + new Vector3(-.12f, .30f, 0), new Vector3(.65f, .60f, .75f), color);
-                Box(p + new Vector3(.23f, .18f, .2f), new Vector3(.38f, .36f, .42f), color);
-            }
+                DrawDepositFallback(deposit.ResourceId,p);
             }
             RenderedDeposits++;
         }

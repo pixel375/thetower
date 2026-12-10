@@ -3231,12 +3231,20 @@ public partial class Main : Control
                 frontier.VerifyRiverSeam(new(0,-2),new(0,-1)) &&
                 !frontier.VerifyRiverSeam(new(0,-2),new(0,0)) && frontier.VerifyBridgeArt();
             bool hydroViewOk=frontier.VerifyHydroModelFootprint();
+            bool biomeFit=frontier.VerifyBiomeFit();
+            bool knollFit=frontier.VerifyRockKnolls();
+            bool depositsFit=frontier.VerifyDepositFallbackFit();
             RemoveChild(frontier);frontier.QueueFree();existingCamera?.MakeCurrent();
             if(!riverViewOk){GD.PushError("Settlement frontier river mesh/flow seam smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_TERRAIN_NATIVE_OK");
             GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
             if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");
+            if(!biomeFit || !knollFit || !depositsFit)
+            {GD.PushError($"Terrain asset fit failed: biome={biomeFit}, knolls={knollFit}, deposits={depositsFit}.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_GRID_FIT_BIOMES_OK");
+            GD.Print("TOWER_GRID_FIT_KNOLLS_OK");
+            GD.Print("TOWER_DEPOSIT_ASSET_FIT_OK");
             // Final isolated native purchase witness. Earn the same real T1
             // victory as the deterministic campaign checks, without grants.
             // Replace the disposable smoke world only after all earlier tests.
