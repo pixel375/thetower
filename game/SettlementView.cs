@@ -843,11 +843,10 @@ public partial class SettlementView : Node3D
         foreach (var deposit in region.PreviewDeposits)
         {
             var p = new Vector3(deposit.Tile.X + .5f, 0, deposit.Tile.Z + .5f);
-            if(P0Art.Attach(this,"environment",deposit.ResourceId,p,.96f,1.45f,
-                expansion:deposit.ResourceId is "coal" or "oil",emphasizeHeight:true)==null)
-            {
-                DrawDepositFallback(deposit.ResourceId,p);
-            }
+            var model=P0Art.Attach(this,"environment",deposit.ResourceId,p,.96f,1.45f,
+                expansion:deposit.ResourceId is "coal" or "oil",emphasizeHeight:true);
+            if(model==null)DrawDepositFallback(deposit.ResourceId,p);
+            else if(DepositStem(deposit.ResourceId)!=null)optionalDepositModels[deposit.Tile]=model.Pivot;
             RenderedDeposits++;
         }
         RefreshHeadquartersArt();

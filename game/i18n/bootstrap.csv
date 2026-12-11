@@ -424,4 +424,6 @@ settlement.bridge_invalid,Select water with clear dry landings on both owned riv
 settlement.build_local,local
 settlement.build_art_status,Build {0} | Inventory art {1}/{2}
 settlement.deposit_extractor,Extractor: {0}
-settlement.deposit_art_status,Textured deposit types loaded: {0}
+settlement.deposit_art_status,Bundled deposits showing: {0}/{1} included
+settlement.compare_bundled_deposits,Preview bundled deposit art
+settlement.compare_bundled_deposits_hint,Compare the included iron coal oil and stone art with the installed models. This does not change your save.

@@ -10,7 +10,7 @@ public partial class SettlementView
     internal int CheckExportedDeposits(List<string> missing)
     {
         int loaded=0;
-        foreach(var (id,stem) in new[]{("iron","Iron"),("coal","Coal"),("oil","Oil"),("stone","Stone")})
+        foreach(var (id,stem) in bundledDepositKinds)
         {
             // Optional P0/expansion models can legitimately occupy these cells
             // instead. Decode the exported fallback directly in that case and

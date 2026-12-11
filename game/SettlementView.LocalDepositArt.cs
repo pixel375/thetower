@@ -24,11 +24,19 @@ public partial class SettlementView
         }
     }
 
-    private MeshInstance3D? TryLocalDepositArt(string id, Vector3 center)
+    private static readonly (string Id,string Stem)[] bundledDepositKinds=
+        {("iron","Iron"),("coal","Coal"),("oil","Oil"),("stone","Stone")};
+
+    private static string? DepositStem(string id) => id switch
+        {"iron"=>"Iron","coal"=>"Coal","oil"=>"Oil","stone"=>"Stone",_=>null};
+
+    private MeshInstance3D? TryLocalDepositArt(string id, Vector3 center, bool bundledOnly=false)
     {
-        var stem=id switch {"iron"=>"Iron","coal"=>"Coal","oil"=>"Oil","stone"=>"Stone",_=>null};
+        var stem=DepositStem(id);
         if(stem==null)return null;
-        if(!localDepositArt.TryGetValue(id,out var asset))
+        (ArrayMesh Mesh,StandardMaterial3D Material,DepositHitMesh Pick)? asset;
+        if(bundledOnly)asset=ReadLocalDeposit(stem,bundledOnly:true);
+        else if(!localDepositArt.TryGetValue(id,out asset))
             localDepositArt[id]=asset=ReadLocalDeposit(stem);
         if(asset is not {} model)return null;
         var node=new MeshInstance3D{Mesh=model.Mesh,MaterialOverride=model.Material,Position=center};

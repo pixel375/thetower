@@ -1605,8 +1605,21 @@ public partial class Main : Control
         var depositArtStatus=new Label{Name="DepositArtStatus",MouseFilter=MouseFilterEnum.Ignore};
         depositArtStatus.AddThemeFontSizeOverride("font_size",14);
         menuRows.AddChild(depositArtStatus);
-        void RefreshDepositArtStatus()=>depositArtStatus.Text=
-            string.Format(Tr("settlement.deposit_art_status"),world.LoadedDepositArtKindCount);
+        var compareDeposits=new CheckButton{Name="CompareBundledDeposits",Text=Tr("settlement.compare_bundled_deposits"),
+            TooltipText=Tr("settlement.compare_bundled_deposits_hint")};
+        menuRows.AddChild(compareDeposits);
+        void RefreshDepositArtStatus()
+        {
+            depositArtStatus.Text=string.Format(Tr("settlement.deposit_art_status"),
+                world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount);
+            compareDeposits.Visible=world.CanCompareBundledDeposits;
+            compareDeposits.SetPressedNoSignal(world.ComparingBundledDeposits);
+        }
+        compareDeposits.Toggled+=show=>
+        {
+            world.SetBundledDepositComparison(show);
+            RefreshDepositArtStatus();
+        };
         RefreshDepositArtStatus();
         var helpDialog = new AcceptDialog { Title = Tr("settlement.help") };
         AddChild(helpDialog);
@@ -2206,6 +2219,13 @@ public partial class Main : Control
             }
             if(!LocalUiArtPack.VerifyBundledFallback())
             {GD.PushError("A stale local art file displaced a bundled inventory or reward icon.");GetTree().Quit(1);return;}
+            menuButton.EmitSignal(Button.SignalName.Pressed);
+            bool compareOk=menuPanel.Visible && compareDeposits.Visible==world.CanCompareBundledDeposits &&
+                !compareDeposits.ButtonPressed && depositArtStatus.Text==string.Format(Tr("settlement.deposit_art_status"),
+                    world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount) &&
+                world.VerifyDepositComparison(compareDeposits,depositArtStatus);
+            menuButton.EmitSignal(Button.SignalName.Pressed);
+            if(!compareOk){GD.PushError("Deposit art menu comparison or save isolation failed.");GetTree().Quit(1);return;}
             var view=GetViewport();
             string beforeFocus=session.Fingerprint();
             bool focusOk=world.HandleWorldGamepad(JoyButton.Y) && world.WorldCursorActive &&
@@ -4182,9 +4202,10 @@ public partial class Main : Control
             {GD.PushError("Build and inventory art status is missing from the menu.");GetTree().Quit(1);return;}
             GD.Print($"TOWER_BUILD_ART_STATUS_OK build={shortRevision} inventory={resourceArt.LoadedCount}/{ResourceIconQa.Expected.Length}");
             RefreshDepositArtStatus();
-            if(depositArtStatus.GetParent()!=menuRows || !depositArtStatus.Text.Contains(world.LoadedDepositArtKindCount.ToString()))
+            if(depositArtStatus.GetParent()!=menuRows || depositArtStatus.Text!=string.Format(Tr("settlement.deposit_art_status"),
+                world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount))
             { GD.PushError("Deposit art menu status did not reflect the active scene.");GetTree().Quit(1);return; }
-            GD.Print($"TOWER_DEPOSIT_ART_MENU_OK kinds={world.LoadedDepositArtKindCount}");
+            GD.Print($"TOWER_DEPOSIT_ART_MENU_OK kinds={world.VisibleBundledDepositKindCount} packaged={SettlementView.PackagedDepositKindCount}");
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             FinishSmoke(GetTree(),this);
         }
