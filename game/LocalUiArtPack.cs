@@ -17,23 +17,29 @@ internal static class LocalUiArtPack
 
     internal static Texture2D? Load(string root, string group, string id)
     {
-        var path = Path.Combine(root, id + ".png");
+        // Only a usable candidate takes precedence; a broken local override
+        // must not hide the original shipped with the game.
+        return TryTexture(() => ReadLocalIcon(root, id)) ??
+            TryTexture(() => ReadBundledIcon(group, id)) ??
+            TryTexture(() => ReadDownloadsIcon(group, id));
+    }
+
+    private static byte[]? ReadLocalIcon(string root, string id)
+    {
+        var file = new FileInfo(Path.Combine(root, id + ".png"));
+        if (!file.Exists || file.Length is < 32 or > 131072 ||
+            (file.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+        return File.ReadAllBytes(file.FullName);
+    }
+
+    private static Texture2D? TryTexture(Func<byte[]?> source)
+    {
         try
         {
-            byte[]? bytes;
-            var file = new FileInfo(path);
-            if (file.Exists)
-            {
-                if (file.Length is < 32 or > 131072 ||
-                    (file.Attributes & FileAttributes.ReparsePoint) != 0) return null;
-                bytes = File.ReadAllBytes(path);
-            }
-            else
-                bytes = ReadBundledIcon(group, id) ?? ReadDownloadsIcon(group, id);
-            if (bytes == null) return null;
+            byte[]? bytes = source();
             // Fixed-size PNG header checked before the decoder can allocate an image.
-            if (bytes.Length is < 32 or > 131072 || bytes[0] != 137 || bytes[1] != 80 ||
-                bytes[2] != 78 || bytes[3] != 71 ||
+            if (bytes is null || bytes.Length is < 32 or > 131072 || bytes[0] != 137 ||
+                bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71 ||
                 System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16,4)) != 96 ||
                 System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20,4)) != 96) return null;
             using var icon = new Image();
@@ -42,7 +48,48 @@ internal static class LocalUiArtPack
         }
         catch (InvalidDataException) { return null; }
         catch (IOException) { return null; }
-        catch (System.UnauthorizedAccessException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    internal static bool VerifyBundledFallback()
+    {
+        if (!Godot.FileAccess.FileExists("res://art/packs/ui-v1.towerpack")) return true;
+        var temp = Directory.CreateTempSubdirectory("tower-icon-fallback-");
+        try
+        {
+            using var overrideImage = Image.CreateEmpty(96, 96, false, Image.Format.Rgba8);
+            overrideImage.Fill(new Color(0.87f, 0.11f, 0.39f));
+            byte[] validOverride = overrideImage.SavePngToBuffer();
+            using var wrongSize = Image.CreateEmpty(1, 1, false, Image.Format.Rgba8);
+            foreach (var (group, id) in new[] { ("resources", "wood"), ("rewards", "gem") })
+            {
+                var path = Path.Combine(temp.FullName, id + ".png");
+                using var bundled = Load(temp.FullName, group, id);
+                if (bundled == null) return false;
+                using var original = bundled.GetImage();
+                var pixels = original.GetData();
+                foreach (byte[] invalid in new[] { new byte[] { 1, 2, 3 }, wrongSize.SavePngToBuffer() })
+                {
+                    File.WriteAllBytes(path, invalid);
+                    using var recovered = Load(temp.FullName, group, id);
+                    if (recovered == null) return false;
+                    using var actual = recovered.GetImage();
+                    if (!actual.GetData().AsSpan().SequenceEqual(pixels)) return false;
+                    if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(invalid)) return false;
+                }
+                File.WriteAllBytes(path, validOverride);
+                using var custom = Load(temp.FullName, group, id);
+                if (custom == null) return false;
+                using var customPixels = custom.GetImage();
+                if (!customPixels.GetData().AsSpan().SequenceEqual(overrideImage.GetData())) return false;
+            }
+            GD.Print("TOWER_BUNDLED_ICON_FALLBACK_OK resources=true rewards=true valid_overrides_preserved=true");
+            return true;
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
     }
 
     private static byte[]? ReadBundledIcon(string group, string id)

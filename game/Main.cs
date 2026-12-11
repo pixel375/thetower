@@ -2193,6 +2193,8 @@ public partial class Main : Control
         }
         if (smoke)
         {
+            if(!LocalUiArtPack.VerifyBundledFallback())
+            {GD.PushError("A stale local art file displaced a bundled inventory or reward icon.");GetTree().Quit(1);return;}
             var view=GetViewport();
             string beforeFocus=session.Fingerprint();
             bool focusOk=world.HandleWorldGamepad(JoyButton.Y) && world.WorldCursorActive &&
