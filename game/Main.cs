@@ -3583,6 +3583,8 @@ public partial class Main : Control
             RemoveChild(bendView);bendView.QueueFree();existingCamera?.MakeCurrent();
             if(!bentWorldOk){GD.PushError("Playable bend terrain fit failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_BEND_WORLD_NATIVE_OK");
+            if(!SettlementView.VerifyCrossingTraffic(this,false) || !SettlementView.VerifyCrossingTraffic(this,true))
+            {GD.PushError("Connected bridge traffic regression.");GetTree().Quit(1);return;}
             GD.Print("TOWER_BRIDGE_ART_NATIVE_OK");
             if(!hydroViewOk){GD.PushError("Hydro footprint and rotor smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_HYDRO_MODEL_NATIVE_OK");

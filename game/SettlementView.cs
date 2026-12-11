@@ -277,7 +277,7 @@ public partial class SettlementView : Node3D
     public int RenderedRoads=>roadArt.Count;
     // Cosmetic only. Bound the scene cost independently of road count.
     private const int MaxRoadVehicles=3;
-    private readonly List<(Node3D Node,SettlementTile A,SettlementTile B)> roadVehicles=new();
+    private readonly List<(Node3D Node,SettlementTile[] Route)> roadVehicles=new();
     private double roadAnimationTime;
     private TransportVehicleStyle roadVehicleStyle;
     public TransportVehicleStyle? RenderedRoadVehicleStyle=>roadVehicles.Count==0?null:roadVehicleStyle;
@@ -287,22 +287,30 @@ public partial class SettlementView : Node3D
     private void RefreshRoadVehicles()
     {
         // Rebuild only on topology/installed industry changes or restoration.
-        // Use disjoint orthogonal edges of the HQ-connected component;
-        // this is ambient motion, not a simulated delivery route.
+        // Reserve one complete connected crossing, then fill the bounded
+        // fleet with disjoint ordinary edges. This remains cosmetic.
         var connected=Session.InspectTransport().HeadquartersConnectedRoads;
         var available=connected.ToHashSet();
         var used=new HashSet<SettlementTile>();
-        var edges=new List<(SettlementTile A,SettlementTile B)>();
+        var routes=new List<SettlementTile[]>(MaxRoadVehicles);
+        foreach(var bridge in Session.Bridges)
+        {
+            var crossing=SettlementSession.BridgeFootprint(bridge).ToArray();
+            if(!crossing.All(available.Contains))continue;
+            routes.Add(crossing);
+            used.UnionWith(crossing);
+            break;
+        }
         foreach(var tile in connected)
         {
             if(used.Contains(tile))continue;
             foreach(var neighbor in new[]{new SettlementTile(tile.X+1,tile.Z),new SettlementTile(tile.X,tile.Z+1)})
             {
                 if(!available.Contains(neighbor) || used.Contains(neighbor) || !OptionalTransport.CanTraverse(region,tile,neighbor))continue;
-                edges.Add((tile,neighbor));used.Add(tile);used.Add(neighbor);
+                routes.Add([tile,neighbor]);used.Add(tile);used.Add(neighbor);
                 break;
             }
-            if(edges.Count==MaxRoadVehicles)break;
+            if(routes.Count==MaxRoadVehicles)break;
         }
         var nextStyle=Session.InspectTransportVehicleStyle();
         // Replace only the bounded fleet when its cosmetic technology
@@ -314,18 +322,18 @@ public partial class SettlementView : Node3D
             roadVehicleStyle=nextStyle;
         }
         // Reuse existing vehicle nodes whenever possible.
-        while(roadVehicles.Count>edges.Count)
+        while(roadVehicles.Count>routes.Count)
         {
             var node=roadVehicles[^1].Node;
             roadVehicles.RemoveAt(roadVehicles.Count-1);
             RemoveChild(node);node.QueueFree();
         }
-        for(int i=0;i<edges.Count;i++)
+        for(int i=0;i<routes.Count;i++)
         {
-            var edge=edges[i];
+            var route=routes[i];
             if(i<roadVehicles.Count)
             {
-                roadVehicles[i]=(roadVehicles[i].Node,edge.A,edge.B);
+                roadVehicles[i]=(roadVehicles[i].Node,route);
                 continue;
             }
             var cart=new Node3D();
@@ -357,7 +365,7 @@ public partial class SettlementView : Node3D
             Part(new(.17f,.10f,-.13f),new(.075f,.14f,.14f),new Color("#38403d"));
             Part(new(-.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
             Part(new(.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
-            roadVehicles.Add((cart,edge.A,edge.B));
+            roadVehicles.Add((cart,route));
         }
         UpdateRoadVehicles(0);
     }
@@ -365,21 +373,35 @@ public partial class SettlementView : Node3D
     public void UpdateRoadVehicles(double delta)
     {
         if(!WorldInteractionEnabled || !Visible || Session.ManagementLocked || roadVehicles.Count==0)return;
-        roadAnimationTime=(roadAnimationTime+Math.Max(0,delta))%6.0;
+        // Every lane uses the same travel rate, including longer crossings.
+        const double secondsPerCell=3.0;
+        double crossingCycle=2*secondsPerCell*(SettlementSession.BridgeDeckWidth+1);
+        roadAnimationTime=(roadAnimationTime+Math.Max(0,delta))%crossingCycle;
         for(int i=0;i<roadVehicles.Count;i++)
         {
-            var (node,a,b)=roadVehicles[i];
-            float phase=(float)((roadAnimationTime+i*.8)%6.0/6.0);
-            bool forward=phase<.5f;
-            float t=forward?phase*2:(1-phase)*2;
-            // Stay on the two connected road cells, even at the turn.
+            var (node,route)=roadVehicles[i];
+            int length=route.Length-1;
+            double phase=((roadAnimationTime+i*.8)/secondsPerCell)%(2*length);
+            bool forward=phase<length;
+            float travel=(float)(forward?phase:2*length-phase);
+            int segment=Math.Min(length-1,(int)travel);
+            float t=travel-segment;
+            var a=route[segment];
+            var b=route[segment+1];
             Vector3 start=new(a.X+.5f,0,a.Z+.5f);
             Vector3 end=new(b.X+.5f,0,b.Z+.5f);
             var position=start.Lerp(end,t);
             position.Y=TransportSurfaceY(position,a,b)+.003f;
             node.Position=position;
+
+            // Sample the same deck/ramp/side-approach geometry the tires run
+            // on. A short wheelbase blends the transition onto the deck.
+            float tail=Mathf.Max(0,t-.13f), nose=Mathf.Min(1,t+.13f);
+            float rise=TransportSurfaceY(start.Lerp(end,nose),a,b)-
+                TransportSurfaceY(start.Lerp(end,tail),a,b);
             Vector3 d=forward?end-start:start-end;
-            node.Rotation=new Vector3(0,Mathf.Atan2(d.X,d.Z),0);
+            float pitch=-Mathf.Atan2(forward?rise:-rise,nose-tail);
+            node.Rotation=new Vector3(pitch,Mathf.Atan2(d.X,d.Z),0);
         }
     }
     public bool SelectedRoad=>selected is SettlementTile tile && Session.HasRoad(tile);
