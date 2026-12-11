@@ -1,0 +1,88 @@
+name: Reward total layout in a native window
+on:
+  push:
+    branches: [qa/reward-totals-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+      TOWER_P11_SCOUT: 'off'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Compare old and new result screens with only bundled sprites
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/reward-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export XDG_CONFIG_HOME="$HOME/.config"
+          export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures"
+          mkdir -p "$HOME"
+          cp tests/qa/RewardTotalsCapture.cs game/
+          for TOWER_REWARD_CAPTURE_OLD in 0 1; do
+            export TOWER_REWARD_CAPTURE_OLD
+            if [ "$TOWER_REWARD_CAPTURE_OLD" = 1 ]; then
+              git restore --source=HEAD^^ -- game/ExpeditionView.cs game/ExpeditionRewardArtQa.cs game/Main.cs game/i18n/bootstrap.csv
+            fi
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker='        var userArgs=OS.GetCmdlineUserArgs();'
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--reward-totals-capture")){RewardTotalsCapture.Run(this);return;}',1))
+          PY
+            "$GODOT_BIN" --headless --path game --editor --import
+            dotnet build game/Tower.Game.csproj
+            timeout 120s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility -- --reward-totals-capture 2>&1 | tee "$RUNNER_TEMP/rewards-$TOWER_REWARD_CAPTURE_OLD.log"
+            grep -F TOWER_REWARD_TOTALS_CAPTURE_OK "$RUNNER_TEMP/rewards-$TOWER_REWARD_CAPTURE_OLD.log"
+            if grep -Ei '^ERROR:|shader (compilation|error)' "$RUNNER_TEMP/rewards-$TOWER_REWARD_CAPTURE_OLD.log"; then exit 1; fi
+          done
+          test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 8
+          mkdir -p gallery
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          from pathlib import Path
+          import os, shutil
+          base = Path(os.environ['TOWER_ART_CAPTURE'])
+          files = [f'{a}-{b}-{n}.png' for a in ['before','after'] for b in ['victory','withdraw'] for n in [960,1280]]
+          for name in files:
+              with Image.open(base/name) as im:
+                  n=int(name.rsplit('-',1)[1].split('.')[0])
+                  assert im.size==(n,800 if n==1280 else 540), (name,im.size)
+              shutil.copyfile(base/name,Path('gallery')/name)
+          ft=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',17)
+          sheet=Image.new('RGB',(1220,500),'#192022')
+          draw=ImageDraw.Draw(sheet)
+          for col,phase in enumerate(('before','after')):
+              with Image.open(base/f'{phase}-victory-1280.png') as im:
+                  sheet.paste(im.crop((340,170,940,632)),(col*610+5,32))
+              draw.text((col*610+10,8),phase.title()+' / Same earned rewards',font=ft,fill='#d8e8e5')
+          sheet.save('gallery/reward-layout-comparison.jpg',quality=95)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reward-layout-visual
+          path: gallery/*
+          retention-days: 2
+          if-no-files-found: error
