@@ -23,22 +23,35 @@ public partial class SettlementView
         if(bridgePlacementGhost!=null)bridgePlacementGhost.Visible=false;
     }
 
-    // A real placement candidate, not an extra bridge entity or selectable
-    // floor. The same settlement gate drives the Build action and this color.
-    private bool UpdateBridgePlacementPreview(SettlementTile tile)
+    // Installed bridge inspection and prospective placement share the exact
+    // footprint. The installed view uses only the accents, leaving the deck
+    // material visible and avoiding the appearance of a second bridge.
+    private bool UpdateBridgeHighlight(SettlementTile tile)
     {
+        if(buildType==null && !IsMoving && Session.BridgeAt(tile) is SettlementTile installed)
+        {
+            ShowBridgeHighlight(installed,HydroSelectedColor,inspection:true);
+            return true;
+        }
         if(buildType!=BridgeBuildType || !region.ContainsTile(tile) ||
             !Session.TryGetBridgeCandidate(tile,out var anchor))
         {
             HideBridgePlacementPreview();
             return false;
         }
+        ShowBridgeHighlight(anchor,BridgePreviewTint(Session.CheckBridge(tile)),inspection:false);
+        return true;
+    }
+
+    private void ShowBridgeHighlight(SettlementTile anchor,Color tint,bool inspection)
+    {
         if(bridgePlacementGhost==null)CreateBridgePlacementPreview();
         var ghost=bridgePlacementGhost!;
         ghost.Position=new Vector3(anchor.X+.5f,0,anchor.Z);
-        var tint=BridgePreviewTint(Session.CheckBridge(tile));
         foreach(var (part,accent) in bridgeGhostPieces)
         {
+            part.Visible=!inspection || accent;
+            if(!part.Visible)continue;
             if(!bridgeGhostTints.TryGetValue((tint,accent),out var material))
             {
                 material=new StandardMaterial3D
@@ -52,7 +65,6 @@ public partial class SettlementView
             if(part.MaterialOverride!=material)part.MaterialOverride=material;
         }
         ghost.Visible=true;
-        return true;
     }
 
     private void CreateBridgePlacementPreview()
