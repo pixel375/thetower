@@ -451,3 +451,8 @@ settlement.road_run_straight,Pick an end tile in the same row or column within 1
 settlement.road_run_bridge,Choose a run on land; existing bridges are built separately.
 settlement.road_run_already,This stretch is already built. Pick an end tile farther along.
 settlement.road_existing_tile,A road is already built on this tile.
+settlement.road_run_turn,Preview a turn
+settlement.road_run_row_first,Flip turn (row first)
+settlement.road_run_column_first,Flip turn (column first)
+settlement.road_run_turn_ready,Valid turn · {0} new road tiles
+settlement.road_run_turn_hint,Pick an end in the same row or column or preview a turn.

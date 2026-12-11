@@ -614,21 +614,38 @@ public partial class SettlementView : Node3D
         return true;
     }
     public SettlementTile? RoadRunStart {get;private set;}
+    public SettlementSession.RoadRunTurn RoadRunCorner {get;private set;}
+    public bool CanTurnRoadRun=>!Session.ManagementLocked && RoadRunStart is SettlementTile start &&
+        selected is SettlementTile end && start.X!=end.X && start.Z!=end.Z &&
+        Math.Abs((long)start.X-end.X)+Math.Abs((long)start.Z-end.Z)+1<=SettlementSession.MaxRoadRunLength;
     private readonly List<MeshInstance3D> roadRunPieces=new();
     private readonly Dictionary<BuildResult,StandardMaterial3D> roadRunMaterials=new();
     internal int VisibleRoadRunPieces=>roadRunPieces.Count(n=>n.Visible);
     public SettlementSession.RoadRunPreview? SelectedRoadRun=>buildType==RoadBuildType &&
         RoadRunStart is SettlementTile start && selected is SettlementTile end ?
-        Session.PreviewRoadRun(start,end):null;
+        Session.PreviewRoadRun(start,end,RoadRunCorner):null;
     public bool CanStartRoadRun=>buildType==RoadBuildType && !Session.ManagementLocked &&
         selected is SettlementTile anchor && !Session.HasBridge(anchor) &&
         Session.PreviewRoadRun(anchor,anchor).Result is BuildResult.Allowed or
             BuildResult.NoSelection or BuildResult.InsufficientMaterials or BuildResult.StartingAccess;
     public void ToggleRoadRun()
     {
-        if(RoadRunStart!=null)RoadRunStart=null;
+        if(RoadRunStart!=null)ResetRoadRun();
         else if(CanStartRoadRun)RoadRunStart=selected;
         if(selected is SettlementTile tile)InspectTile(tile);
+    }
+    public void TurnRoadRun()
+    {
+        if(!CanTurnRoadRun || selected is not SettlementTile end)return;
+        RoadRunCorner=RoadRunCorner==SettlementSession.RoadRunTurn.RowFirst?
+            SettlementSession.RoadRunTurn.ColumnFirst:SettlementSession.RoadRunTurn.RowFirst;
+        InspectTile(end);
+    }
+    private void ResetRoadRun()
+    {
+        RoadRunStart=null;
+        RoadRunCorner=SettlementSession.RoadRunTurn.None;
+        HideRoadRunPreview();
     }
     private void HideRoadRunPreview()
     {
@@ -674,11 +691,11 @@ public partial class SettlementView : Node3D
     }
     private BuildResult BuildRoadRun(SettlementTile start,SettlementTile end)
     {
-        var run=Session.PreviewRoadRun(start,end);
+        var run=Session.PreviewRoadRun(start,end,RoadRunCorner);
         if(run.Result!=BuildResult.Allowed)return run.Result;
-        var result=Session.TryBuildRoadRun(start,end);
+        var result=Session.TryBuildRoadRun(start,end,RoadRunCorner);
         if(result!=BuildResult.Allowed)return result;
-        RoadRunStart=null;
+        ResetRoadRun();
         var touched=new HashSet<SettlementTile>();
         foreach(var cell in run.NewTiles)
         {
@@ -695,8 +712,7 @@ public partial class SettlementView : Node3D
     public void ClearInspection()
     {
         selected = null;
-        RoadRunStart=null;
-        HideRoadRunPreview();
+        ResetRoadRun();
         MovingBuildingId = null;
         MovingRegionalOrigin=null;
         RefreshRegionalCoverage();
@@ -714,7 +730,7 @@ public partial class SettlementView : Node3D
     public void SelectBuildType(string? type)
     {
         buildType = type;
-        if(type!=RoadBuildType){RoadRunStart=null;HideRoadRunPreview();}
+        if(type!=RoadBuildType)ResetRoadRun();
         if (type != null){MovingBuildingId=null;MovingRegionalOrigin=null;}
         if (selected is SettlementTile tile) InspectTile(tile);
     }
