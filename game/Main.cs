@@ -2373,6 +2373,37 @@ public partial class Main : Control
                 !resourceDetail.Text.Contains("Lumber") || resourceIcon.Visible!=(resourceArt.Find("wood")!=null))
             { GD.PushError("Deposit inspection cues or the unowned information guard failed.");GetTree().Quit(1);return; }
             GD.Print("TOWER_DEPOSIT_INSPECTION_UI_OK owned_details=true hidden_outside=true existing_resource_icon=true");
+            if(!SettlementView.VerifyTransparentDepositTarget())
+            {GD.PushError("A transparent deposit cutout intercepted the ray.");GetTree().Quit(1);return;}
+            if(world.LoadedDepositArtKindCount==4)
+            {
+                int distantChecked=0;
+                foreach(var (materialId,point) in SettlementView.DepositTargetWitnesses)
+                {
+                    var bundled=session.Region.PreviewDeposits.First(d=>d.ResourceId==materialId);
+                    bool disclosed=false;
+                    void Observe(SettlementTile tile,PlacementResult _)
+                    {
+                        if(world.SelectedDeposit.HasValue && !session.Region.OwnsTile(tile))
+                            disclosed|=resourceDetail.Visible || resourceDetail.Text.Length!=0;
+                    }
+                    world.TileSelected+=Observe;
+                    bool targets=world.VerifyBundledDepositTarget(bundled,point);
+                    var distant=session.Region.PreviewDeposits.FirstOrDefault(d=>d.ResourceId==materialId&&!session.Region.OwnsTile(d.Tile));
+                    if(distant.ResourceId!=null)
+                    {
+                        targets&=world.VerifyBundledDepositTarget(distant,point);
+                        distantChecked++;
+                    }
+                    world.TileSelected-=Observe;
+                    if(!targets||disclosed)
+                    {GD.PushError("Bundled deposit surface targeting smoke failed.");GetTree().Quit(1);return;}
+                }
+                if(distantChecked==0)
+                {GD.PushError("No unowned deposit targeting witness.");GetTree().Quit(1);return;}
+                GD.Print($"TOWER_BUNDLED_DEPOSIT_TARGETING_OK kinds=4 unowned={distantChecked} zooms=2 mouse=true controller=true build_grid=true");
+            }
+
             var inspectionResources=world.SharedVisualResourceCounts;
             for(int repeat=0;repeat<8;repeat++)
             {

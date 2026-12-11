@@ -76,7 +76,10 @@ public partial class SettlementView
             }
         }
         if(buildType==null && !IsMoving)
+        {
+            tile=PickBundledDeposit(top,ground,tile,ref nearest,minX,maxX,minZ,maxZ);
             tile=PickInstalledHydro(top,ground,tile,nearest);
+        }
         return tile;
     }
 
