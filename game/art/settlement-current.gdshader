@@ -28,14 +28,21 @@ float bank_profile(float x, float phase) {
 	return 0.29 + 0.065 * sin(x * 1.4 + phase) + 0.032 * sin(x * 3.61 - phase);
 }
 
+varying float travel_distance;
+
+void vertex() {
+	travel_distance = CUSTOM0.x;
+}
+
 void fragment() {
 	// Independent slow-bank and faster-core translations sample the same
 	// world coordinates on every plot without cross-channel time shear.
 	vec2 bed = UV;
 	// Bent meshes store signed bank distance and relative stream center in UV2.
 	float flow_across = bent_layout ? UV2.y : bed.y;
-	vec2 current = vec2(bed.x - TIME * 1.18, flow_across);
-	vec2 shore_flow = vec2(bed.x - TIME * 0.43, flow_across);
+	float flow_along = bent_layout ? travel_distance : bed.x;
+	vec2 current = vec2(flow_along - TIME * 1.18, flow_across);
+	vec2 shore_flow = vec2(flow_along - TIME * 0.43, flow_across);
 	float bank_distance = max(0.0, min(bed.y - north_bank - bank_profile(bed.x, 0.54),
 		south_bank - bed.y - bank_profile(bed.x, 2.13)));
 	float half_wet_width = max(0.1, (south_bank - north_bank) * 0.5 - 0.29);

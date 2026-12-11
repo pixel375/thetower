@@ -51,6 +51,30 @@ internal static class SettlementRiverBendMesh
     private static float StreamCenter(StartingRegion region,int x)=>
         region.TryGetRiverCrossSection(ClampedColumn(region,x),out int north,out int south)?(north+south)*.5f:0;
 
+    // Sample the continuous center at the same quarter-cell positions as
+    // the mesh. Measure travel distance through turns rather than making
+    // the shader move the same number of X tiles in a straight or a bend.
+    private static Vector2[] ComputeFlow(StartingRegion region)
+    {
+        var samples=new Vector2[(region.MaximumTileExclusive-region.MinimumTile)*Sections+1];
+        for(int index=0;index<samples.Length;index++)
+        {
+            float station=region.MinimumTile+index/(float)Sections-.5f;
+            int column=Mathf.FloorToInt(station);
+            float t=station-column;
+            float center=Mathf.Lerp(StreamCenter(region,column),StreamCenter(region,column+1),t*t*(3-2*t));
+            float along=region.MinimumTile;
+            if(index>0)
+            {
+                var previous=samples[index-1];
+                float offset=center-previous.Y;
+                along=previous.X+Mathf.Sqrt(1f/(Sections*Sections)+offset*offset);
+            }
+            samples[index]=new(along,center);
+        }
+        return samples;
+    }
+
     internal static (ArrayMesh Water,ArrayMesh Bank)? Bake(StartingRegion region,SettlementTile plot)
     {
         const int size=StartingRegion.PlotSize;
@@ -60,23 +84,26 @@ internal static class SettlementRiverBendMesh
         using var water=new SurfaceTool();
         using var bank=new SurfaceTool();
         water.Begin(Mesh.PrimitiveType.Triangles);
+        water.SetCustomFormat(0,SurfaceTool.CustomFormat.RFloat);
+        Vector2[]? flow=null;
         bank.Begin(Mesh.PrimitiveType.Triangles);
         for(int x=ox;x<ox+size;x++)
         {
             if(!region.TryGetRiverCrossSection(x,out int north,out int south))continue;
             for(int z=Math.Max(north,oz);z<Math.Min(south,oz+size);z++)
             {
+                flow??=ComputeFlow(region);
                 for(int row=0;row<=Sections;row++)
                 for(int column=0;column<=Sections;column++)
                 {
                     float vx=x+column/(float)Sections,vz=z+row/(float)Sections;
                     float distance=Distance(region,vx,vz);
-                    float station=vx-.5f;
-                    int i=Mathf.FloorToInt(station);
-                    float across=vz-Mathf.Lerp(StreamCenter(region,i),StreamCenter(region,i+1),station-i);
+                    var sample=flow[(x-region.MinimumTile)*Sections+column];
+                    float across=vz-sample.Y;
                     var worldUv=new Vector2(vx,vz);
                     water.SetUV(worldUv);
                     water.SetUV2(new(distance-WaterlineDistance,across));
+                    water.SetCustom(0,new Color(sample.X,0,0,0));
                     water.SetNormal(Vector3.Up);
                     water.AddVertex(new(vx,WaterY,vz));
                     bank.SetUV(worldUv);
@@ -104,6 +131,7 @@ internal static class SettlementRiverBendMesh
         var region=new StartingRegion(expandedWorld:true,riverFrontier:true,riverBends:true);
         var baked=new Dictionary<SettlementTile,(ArrayMesh Water,ArrayMesh Bank)>();
         int wetCells=0,insideTurns=0,acrossX=0,acrossZ=0;
+        var flowSamples=new Dictionary<float,(float Along,float Center)>();
         try
         {
             for(int z=-region.PlotRadius;z<=region.PlotRadius;z++)
@@ -138,6 +166,7 @@ internal static class SettlementRiverBendMesh
                     !Edge(entry.Value.Bank,Shared,false).SetEquals(Edge(adjacent.Bank,Shared,false)))return false;
                 if(xAxis)acrossX+=first.Count;else acrossZ+=first.Count;
             }
+            if(!VerifyFlow())return false;
             return wetCells==(region.MaximumTileExclusive-region.MinimumTile)*4 &&
                 insideTurns>0 && acrossX>0 && acrossZ>0;
         }
@@ -146,12 +175,45 @@ internal static class SettlementRiverBendMesh
             foreach(var mesh in baked.Values){mesh.Water.Dispose();mesh.Bank.Dispose();}
         }
 
+        bool VerifyFlow()
+        {
+            bool straight=false,bend=false, eased=false;
+            for(int station=region.MinimumTile*Sections;station<region.MaximumTileExclusive*Sections;station++)
+            {
+                var a=flowSamples[station/(float)Sections];
+                var b=flowSamples[(station+1)/(float)Sections];
+                float offset=Mathf.Abs(b.Center-a.Center), delta=b.Along-a.Along;
+                if(!Mathf.IsEqualApprox(delta,Mathf.Sqrt(1f/(Sections*Sections)+offset*offset)))return false;
+                straight|=offset==0 && Mathf.IsEqualApprox(delta,1f/Sections);
+                bend|=offset>.25f && delta>.35f;
+                eased|=offset is >0 and <.2f;
+            }
+            if(!straight||!bend||!eased)return false;
+            GD.Print("TOWER_RIVER_FLOW_GRID_OK continuous=true eased_turns=true fast_core_slow_shore=true");
+            return true;
+        }
+
         bool Fit(ArrayMesh mesh,bool water)
         {
             var arrays=mesh.SurfaceGetArrays(0);
             var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var uvs=arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
             var indices=arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if(water)
+            {
+                var flow=arrays[(int)Mesh.ArrayType.Custom0].AsFloat32Array();
+                var uv2=arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                if(flow.Length!=vertices.Length)
+                { GD.PushError("Bent water is missing the downstream travel coordinate.");return false; }
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    var v=vertices[i];
+                    var sample=(flow[i],v.Z-uv2[i].Y);
+                    if(!float.IsFinite(sample.Item1)||!float.IsFinite(sample.Item2))return false;
+                    if(flowSamples.TryGetValue(v.X,out var prior) && prior!=sample)return false;
+                    flowSamples[v.X]=sample;
+                }
+            }
             if(indices.Length==0||indices.Length%(6*Sections*Sections)!=0)return false;
             for(int j=0;j<indices.Length;j+=3)
             {
