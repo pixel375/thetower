@@ -42,7 +42,7 @@ jobs:
           for TOWER_REWARD_CAPTURE_OLD in 0 1; do
             export TOWER_REWARD_CAPTURE_OLD
             if [ "$TOWER_REWARD_CAPTURE_OLD" = 1 ]; then
-              git restore --source=HEAD^^ -- game/ExpeditionView.cs game/ExpeditionRewardArtQa.cs game/Main.cs game/i18n/bootstrap.csv
+              git restore --source=f2ee090579fde2ba1d347d8e3a60fde501f00fed -- game/ExpeditionView.cs game/ExpeditionRewardArtQa.cs game/Main.cs game/i18n/bootstrap.csv
             fi
             python3 - <<'PY'
           from pathlib import Path
@@ -69,7 +69,7 @@ jobs:
           for name in files:
               with Image.open(base/name) as im:
                   n=int(name.rsplit('-',1)[1].split('.')[0])
-                  assert im.size==(n,800 if n==1280 else 540), (name,im.size)
+                  assert im.size==((1280,800) if n==1280 else (864,540)), (name,im.size)
               shutil.copyfile(base/name,Path('gallery')/name)
           ft=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',17)
           sheet=Image.new('RGB',(1220,500),'#192022')
