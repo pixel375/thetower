@@ -9,7 +9,7 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
-    private readonly Dictionary<string,(ArrayMesh Mesh,StandardMaterial3D Material)?> localDepositArt=new();
+    private readonly Dictionary<string,(ArrayMesh Mesh,StandardMaterial3D Material,DepositHitMesh Pick)?> localDepositArt=new();
 
     internal int LoadedDepositArtKindCount
     {
@@ -30,10 +30,12 @@ public partial class SettlementView
         if(asset is not {} model)return null;
         var node=new MeshInstance3D{Mesh=model.Mesh,MaterialOverride=model.Material,Position=center};
         AddChild(node);
+        var tile=new Tower.Core.SettlementTile(Mathf.FloorToInt(center.X),Mathf.FloorToInt(center.Z));
+        depositTargets[tile]=(node,model.Pick);
         return node;
     }
 
-    private static (ArrayMesh, StandardMaterial3D)? ReadLocalDeposit(string stem)
+    private static (ArrayMesh,StandardMaterial3D,DepositHitMesh)? ReadLocalDeposit(string stem)
     {
         try
         {
@@ -68,6 +70,10 @@ public partial class SettlementView
             }
             using var image=new Image();
             if(image.LoadPngFromBuffer(png)!=Error.Ok || image.GetWidth()!=width || image.GetHeight()!=height)return null;
+            image.Convert(Image.Format.Rgba8);
+            var rgba=image.GetData();
+            var alpha=new byte[(int)(width*height)];
+            for(int i=0;i<alpha.Length;i++)alpha[i]=rgba[i*4+3];
             image.GenerateMipmaps();
             var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex]=positions;
@@ -80,11 +86,11 @@ public partial class SettlementView
                 ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
                 CullMode=BaseMaterial3D.CullModeEnum.Disabled,
                 Transparency=BaseMaterial3D.TransparencyEnum.AlphaScissor,
-                AlphaScissorThreshold=.40f
+                AlphaScissorThreshold=DepositAlphaThreshold
             };
             if(Array.IndexOf(OS.GetCmdlineUserArgs(),"--smoke-test")>=0)
                 GD.Print($"TOWER_LOCAL_DEPOSIT_ART_OK {stem} vertices={n} triangles={m/3}");
-            return (mesh,material);
+            return (mesh,material,new DepositHitMesh(positions,uvs,triangles,alpha,(int)width,(int)height));
         }
         catch(InvalidDataException){return null;}
         catch(IOException){return null;}
