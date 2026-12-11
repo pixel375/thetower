@@ -1798,6 +1798,10 @@ public partial class Main : Control
         RefreshStock();
         var expeditionButton = new Button { Text = Tr("expedition.open_preview") };
         var expeditionEntry = Corner(LayoutPreset.BottomRight, -286, -204, -16, -16);
+        // Both panels share the right edge. Leave the menu controls unobstructed
+        // and restore the expedition card when the player returns to the map.
+        menuPanel.VisibilityChanged += ()=>
+            expeditionEntry.Visible=topRight.IsVisibleInTree() && !menuPanel.Visible;
         var expeditionOptions=new VBoxContainer();
         expeditionEntry.AddChild(expeditionOptions);
         var expeditionTier=new OptionButton();
@@ -2220,11 +2224,14 @@ public partial class Main : Control
             if(!LocalUiArtPack.VerifyBundledFallback())
             {GD.PushError("A stale local art file displaced a bundled inventory or reward icon.");GetTree().Quit(1);return;}
             menuButton.EmitSignal(Button.SignalName.Pressed);
+            if(expeditionEntry.Visible){GD.PushError("Expedition card covers the open settlement menu.");GetTree().Quit(1);return;}
             bool compareOk=menuPanel.Visible && compareDeposits.Visible==world.CanCompareBundledDeposits &&
                 !compareDeposits.ButtonPressed && depositArtStatus.Text==string.Format(Tr("settlement.deposit_art_status"),
                     world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount) &&
                 world.VerifyDepositComparison(compareDeposits,depositArtStatus);
             menuButton.EmitSignal(Button.SignalName.Pressed);
+            if(!expeditionEntry.Visible){GD.PushError("Expedition card did not return on close.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_SETTLEMENT_MENU_CLEAR_OK card_restored=true");
             if(!compareOk){GD.PushError("Deposit art menu comparison or save isolation failed.");GetTree().Quit(1);return;}
             var view=GetViewport();
             string beforeFocus=session.Fingerprint();
