@@ -88,3 +88,70 @@ internal sealed class ExpeditionRewardArtQa
             i.MouseFilter==Control.MouseFilterEnum.Ignore && i.CustomMinimumSize==new Vector2(24,24)));
     }
 }
+
+// Same named values as the text-only ledger, decorated with released art
+// only for positive payout values. Battle-only wave coins remain distinct.
+internal sealed class ExpeditionLiveRewards
+{
+    internal RichTextLabel Display {get;}
+    private readonly Texture2D?[] art;
+    private (string Format,string BankedTitle,string RiskTitle,string BonusTitle,PreviewRewards Banked,
+        PreviewRewards Risk,PreviewRewards Bonus,string WaveCoins)? last;
+    internal string IconSequence {get;private set;}="";
+
+    private ExpeditionLiveRewards(RichTextLabel display,Texture2D?[] art)
+    {Display=display;this.art=art;}
+
+    internal static ExpeditionLiveRewards? Attach(VBoxContainer rows)
+    {
+        var source=LocalUiArtPack.Root("rewards","TOWER_REWARD_UI_QA_ROOT");
+        var art=new[]{"coin","key","gem"}.Select(id=>LocalUiArtPack.Load(source,"rewards",id)).ToArray();
+        if(art.All(i=>i==null))return null;
+        var control=new RichTextLabel{
+            Name="ConnectedRewardBreakdown",Visible=false,FitContent=true,ScrollActive=false,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(250,0),
+            CustomMaximumSize=new Vector2(280,-1),FocusMode=Control.FocusModeEnum.None,
+            MouseFilter=Control.MouseFilterEnum.Ignore
+        };
+        rows.AddChild(control);
+        return new(control,art);
+    }
+
+    internal void Refresh(string format,string bankedTitle,string riskTitle,string bonusTitle,
+        PreviewRewards banked,PreviewRewards risk,PreviewRewards bonus,string waveCoins)
+    {
+        var display=(format,bankedTitle,riskTitle,bonusTitle,banked,risk,bonus,waveCoins);
+        if(last==display)return;
+        last=display;
+        Display.Clear();
+        IconSequence="";
+        AppendRow(bankedTitle,banked);
+        AppendRow(riskTitle,risk);
+        AppendRow(bonusTitle,bonus);
+        Display.AddText(waveCoins);
+
+        void AppendRow(string title,PreviewRewards amounts)
+        {
+            // Mark the number positions, not translated names, so a locale can
+            // reorder arguments without associating the wrong icon or amount.
+            const char marker='\uE000';
+            var line=string.Format(format,title,marker,amounts.Xp,(char)(marker+1),(char)(marker+2));
+            long[] values={amounts.Resources,amounts.Keys,amounts.Gems};
+            int start=0;
+            for(int i=0;i<line.Length;i++)
+            {
+                int kind=line[i]-marker;
+                if(kind is <0 or >2)continue;
+                Display.AddText(line[start..i]);
+                if(values[kind]>0 && art[kind] is Texture2D icon)
+                {
+                    Display.AddImage(icon,16f,16f);
+                    IconSequence+="gkm"[kind];
+                }
+                Display.AddText(values[kind].ToString());
+                start=i+1;
+            }
+            Display.AddText(line[start..]+"\n");
+        }
+    }
+}

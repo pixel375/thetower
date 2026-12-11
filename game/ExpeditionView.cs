@@ -58,8 +58,9 @@ public partial class ExpeditionView : Control
     private DirectionalLight3D daylight = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
     private Label rewardSummary=null!, generalNotice=null!;
+    private ExpeditionLiveRewards? liveRewardArt;
     public bool GeneralWaveInfoVisible=>composition.Visible;
-    public bool GeneralRewardsVisible=>rewardSummary.Visible;
+    public bool GeneralRewardsVisible=>rewardSummary.Visible || liveRewardArt?.Display.Visible==true;
     public bool TowerDetailsVisible=>selectedDetails.Visible;
     public bool PersistentCombatControlsVisible=>health.IsVisibleInTree() && wave.IsVisibleInTree() &&
         coins.IsVisibleInTree() && pause.IsVisibleInTree() && back.IsVisibleInTree() &&
@@ -89,6 +90,7 @@ public partial class ExpeditionView : Control
     private int nextDamageLabel;
     public int VisibleDamageNumbers=>damageLabels.Count(n=>n.Visible);
     public bool BossBarVisible=>bossHealth.Visible;
+    internal string LiveRewardIconSequence=>liveRewardArt?.IconSequence??"";
     public string RewardSummaryText=>rewardSummary.Text;
     private Control resultOverlay=null!;
     private Label resultTitle=null!,resultSubtitle=null!,resultStats=null!,resultBank=null!,resultBonus=null!,resultTotal=null!;
@@ -315,6 +317,7 @@ public partial class ExpeditionView : Control
         rows.AddChild(composition);
         rewardSummary=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart, CustomMinimumSize=new Vector2(250,0) };
         rows.AddChild(rewardSummary);
+        if(connected)liveRewardArt=ExpeditionLiveRewards.Attach(rows);
         start = new Button { Text = Tr("expedition.start_wave") };
         start.Pressed += () => StartWave();
         rows.AddChild(start);
@@ -1072,10 +1075,15 @@ public partial class ExpeditionView : Control
         back.Text=Run.IsTerminal?Tr("expedition.return"):Tr("expedition.withdraw");
         string RewardLine(string name,PreviewRewards reward)=>string.Format(connected?Tr("expedition.gold_reward_line"):Tr("expedition.reward_line"),
             name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
-        rewardSummary.Text=RewardLine(connected?Tr("expedition.banked_connected"):Tr("expedition.banked"),Run.BankedRewards)+"\n"+
-            RewardLine(Tr("expedition.at_risk"),Run.AtRiskRewards+Run.PendingVictoryRewards)+"\n"+
-            RewardLine(Tr("expedition.completion"),Run.CompletionRewards)+"\n"+
-            string.Format(Tr("expedition.wave_coins"),Run.WaveCoinsEarned);
+        var atRisk=Run.AtRiskRewards+Run.PendingVictoryRewards;
+        string bankedTitle=connected?Tr("expedition.banked_connected"):Tr("expedition.banked");
+        string riskTitle=Tr("expedition.at_risk");
+        string bonusTitle=Tr("expedition.completion");
+        string waveCoins=string.Format(Tr("expedition.wave_coins"),Run.WaveCoinsEarned);
+        rewardSummary.Text=RewardLine(bankedTitle,Run.BankedRewards)+"\n"+
+            RewardLine(riskTitle,atRisk)+"\n"+RewardLine(bonusTitle,Run.CompletionRewards)+"\n"+waveCoins;
+        liveRewardArt?.Refresh(Tr("expedition.gold_reward_line"),bankedTitle,riskTitle,bonusTitle,
+            Run.BankedRewards,atRisk,Run.CompletionRewards,waveCoins);
         status.Text=Run.Phase switch
         {
             ExpeditionPhase.Completed=>Tr("expedition.completed"),
@@ -1123,7 +1131,9 @@ public partial class ExpeditionView : Control
         // Keep the top HUD and common battle controls available in either mode.
         generalNotice.Visible=!showTower;
         composition.Visible=!showTower && !terminal;
-        rewardSummary.Visible=!showTower && Run.RewardPreviewEnabled;
+        bool showRewards=!showTower && Run.RewardPreviewEnabled;
+        rewardSummary.Visible=showRewards && liveRewardArt==null;
+        if(liveRewardArt!=null)liveRewardArt.Display.Visible=showRewards;
         sellTower.Visible = showTower && selected?.TypeId!=StarterCommander.Id;
         selectedDetails.Visible = showTower;
         targeting.Visible = showTower;

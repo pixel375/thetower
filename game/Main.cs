@@ -3144,13 +3144,27 @@ public partial class Main : Control
             {
                 GD.PushError("Victory screen initial state failed.");GetTree().Quit(1);return;
             }
+            var liveArt=resultView.FindChild("ConnectedRewardBreakdown",true,false) as RichTextLabel;
+            if(resultView.ResultArtEnabled && (liveArt==null || !liveArt.IsVisibleInTree() ||
+                liveArt.FocusMode!=FocusModeEnum.None || liveArt.MouseFilter!=MouseFilterEnum.Ignore ||
+                liveArt.GetParsedText().Replace("\uFFFC","").Replace("  "," ")!=resultView.RewardSummaryText))
+            {GD.PushError("Owned expedition is missing readable live reward art and amounts.");GetTree().Quit(1);return;}
             for(int i=0;i<11;i++)
             {
                 if(!resultView.StartWave())
                 {GD.PushError("Victory fixture wave start failed.");GetTree().Quit(1);return;}
+                if(i==0 && resultView.ResultArtEnabled &&
+                    (resultView.LiveRewardIconSequence!="g" ||
+                        !liveArt!.GetParsedText().Replace("  "," ").Contains("At risk: 20 gold · 5 XP")))
+                {GD.PushError("Live reward art does not follow the active wave.");GetTree().Quit(1);return;}
                 resultView.AdvancePreview(System.TimeSpan.FromSeconds(30));
                 if(i<10 && resultView.ResultsVisible)
                 {GD.PushError("Victory screen opened prematurely.");GetTree().Quit(1);return;}
+                if(i==0 && resultView.ResultArtEnabled &&
+                    (resultView.LiveRewardIconSequence!="g" ||
+                     liveArt!.GetParsedText().Replace("\uFFFC","").Replace("  "," ")!=resultView.RewardSummaryText ||
+                     !liveArt.GetParsedText().Replace("  "," ").Contains("Banked: 20 gold · 5 XP")))
+                {GD.PushError($"Live reward icon and text do not match the completed wave: icons={resultView.LiveRewardIconSequence} rich=[{liveArt?.GetParsedText()}] plain=[{resultView.RewardSummaryText}].");GetTree().Quit(1);return;}
             }
             var expectedTotal=resultRun.BankedRewards+resultRun.CompletionRewards;
             string totalText=string.Format(Tr("expedition.gold_reward_line"),Tr("expedition.result_total"),
@@ -3170,6 +3184,10 @@ public partial class Main : Control
                 if(!resultView.VerifyNamedRewardTotals(namedRewardAmounts,"coin,key,gem") ||
                     !resultView.VerifyNamedRewardsWithMissingArt(namedRewardAmounts))
                 {GD.PushError("Expedition reward art is not adjacent to its named total or missing art obscures a reward.");GetTree().Quit(1);return;}
+                if(resultView.LiveRewardIconSequence!="ggkm" ||
+                    liveArt!.GetParsedText().Replace("\uFFFC","").Replace("  "," ")!=resultView.RewardSummaryText)
+                {GD.PushError("Live rewards do not match the banked and bonus art.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_EXPEDITION_LIVE_REWARDS_OK banked=true at_risk_text=true bonus=true wave_coins_text=true");
                 GD.Print("TOWER_NAMED_REWARD_TOTALS_OK adjacent=true xp_text=true missing_art_readable=true");
             }
             resultView.ActivateReturnControl();
