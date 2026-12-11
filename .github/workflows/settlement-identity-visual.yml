@@ -1,0 +1,78 @@
+name: Settlement identity from native Godot
+on:
+  push:
+    branches: [qa/settlement-identity-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Open the menu and switch dialog at Steam Deck resolution
+        run: |
+          set -euo pipefail
+          cp tests/qa/SettlementIdentityCapture.cs game/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          # Seed only the isolated capture HOME, not a player save.
+          marker='            switchSettlement.Disabled=menuSlots.List().Count<2;'
+          assert s.count(marker)==1
+          s=s.replace(marker,'            if(userArgs.Contains("--settlement-identity-capture"))menuSlots.Create(FreshSettlement(),startupObserved);\n'+marker,1)
+          marker='            if(settlementMenuQa)\n                Callable.From(()=>'
+          assert s.count(marker)==1
+          s=s.replace(marker,'            if(userArgs.Contains("--settlement-identity-capture"))SettlementIdentityCapture.Run(this,menuButton,switchSettlement,activeSettlement,chooseSettlement);\n'+marker,1)
+          p.write_text(s)
+          PY
+          export HOME="$RUNNER_TEMP/identity-capture-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export XDG_CONFIG_HOME="$HOME/.config"
+          export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures"
+          mkdir -p "$HOME" captures
+          "$GODOT_BIN" --headless --path game --editor --import
+          dotnet build game/Tower.Game.csproj
+          timeout 110s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --settlement-identity-capture 2>&1 | tee "$RUNNER_TEMP/capture.log"
+          grep -F TOWER_SETTLEMENT_IDENTITY_NATIVE_FIT_OK "$RUNNER_TEMP/capture.log"
+          if grep -Ei 'shader (compilation|error)|^ERROR:' "$RUNNER_TEMP/capture.log"; then exit 1; fi
+          /usr/bin/python3 - <<'PYIMG'
+          from pathlib import Path
+          from PIL import Image
+          import os
+          root=Path(os.environ["TOWER_ART_CAPTURE"])
+          canvas=Image.new("RGB",(900,340),"#192022")
+          for file,rect,out in [
+              ("current",(870,79,1278,419),(0,0)),
+              ("switch",(395,230,887,570),(408,0))]:
+              with Image.open(root/(file+".png")) as image:
+                  assert image.size==(1280,800), image.size
+                  canvas.paste(image.convert("RGB").crop(rect),out)
+          canvas.save("captures/settlement-identity.jpg",quality=97)
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settlement-identity
+          path: captures/*.jpg
+          retention-days: 2
+          if-no-files-found: error
