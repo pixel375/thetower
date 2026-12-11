@@ -62,31 +62,94 @@ public partial class SettlementView
         Add(x,z);Add(east,south);Add(x,south);
     }
 
-    private ArrayMesh BentGridMesh(SettlementTile plot)
+    private ArrayMesh OwnedGridMesh(SettlementTile plot)
     {
+        const int size=StartingRegion.PlotSize;
+        int west=plot.X*size,north=plot.Z*size,east=west+size,south=north+size;
         using var tool=new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         foreach(var tile in DryPlotTiles(plot))
         {
             int x=tile.X,z=tile.Z;
-            // One quad per eligible edge; render no grid crossing the channel.
-            // Strips stay on dry land even where a perpendicular bank turns.
+            // Internal lines have one owner. At a plot boundary each dry
+            // neighbor owns only its half, so buying either side closes that
+            // edge without overlapping meshes or rebuilding the first plot.
             if(!region.IsRiverTile(new(x-1,z)))
-                AddGroundQuad(tool,Mathf.Max(region.MinimumTile,x-GridHalfWidth),z,x+GridHalfWidth,z+1,.002f);
+                AddGroundQuad(tool,x==west?x:x-GridHalfWidth,z,x+GridHalfWidth,z+1,.002f);
             if(!region.IsRiverTile(new(x,z-1)))
-                AddGroundQuad(tool,x,Mathf.Max(region.MinimumTile,z-GridHalfWidth),x+1,z+GridHalfWidth,.003f);
-            if(x+1==region.MaximumTileExclusive)
-                AddGroundQuad(tool,x+1-GridHalfWidth,z,x+1,z+1,.002f);
-            if(z+1==region.MaximumTileExclusive)
-                AddGroundQuad(tool,x,z+1-GridHalfWidth,x+1,z+1,.003f);
+                AddGroundQuad(tool,x,z==north?z:z-GridHalfWidth,x+1,z+GridHalfWidth,.003f);
+            if(x+1==east && !region.IsRiverTile(new(x+1,z)))
+                AddGroundQuad(tool,east-GridHalfWidth,z,east,z+1,.002f);
+            if(z+1==south && !region.IsRiverTile(new(x,z+1)))
+                AddGroundQuad(tool,x,south-GridHalfWidth,x+1,south,.003f);
         }
         return tool.Commit();
     }
 
-    private void DrawBentGrid(SettlementTile plot,Color color)
+    private void DrawOwnedGrid(SettlementTile plot)
     {
-        AddChild(new MeshInstance3D{Mesh=BentGridMesh(plot),MaterialOverride=Material(color),
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+        var grid=new MeshInstance3D{Mesh=OwnedGridMesh(plot),MaterialOverride=Material(new Color("#4e6548")),
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+        ownedGridNodes.Add(plot,grid);
+        AddChild(grid);
+    }
+
+    internal bool VerifyOwnedGridSeams()
+    {
+        const int size=StartingRegion.PlotSize;
+        const float tolerance=.00011f;
+        int lines=0;
+        foreach(var plot in plotGround.Keys)
+        {
+            int ox=plot.X*size,oz=plot.Z*size;
+            bool installed=ownedGridNodes.TryGetValue(plot,out var actual);
+            if(installed!=Session.Territories.Owns(plot) ||
+                (installed && actual!.CastShadow!=GeometryInstance3D.ShadowCastingSetting.Off))return false;
+            using var generated=installed?null:OwnedGridMesh(plot);
+            var points=(generated??actual!.Mesh).GetFaces();
+            if(points.Length%6!=0 || points.Length==0)return false;
+            if(points.Any(v=>v.X<ox-tolerance || v.X>ox+size+tolerance ||
+                v.Z<oz-tolerance || v.Z>oz+size+tolerance))
+            { GD.PushError($"Grid crosses out of plot {plot}.");return false; }
+            // All 1:1 dry boundaries must include their inward half-strip,
+            // independent of which side was purchased first.
+            var strips=new HashSet<(bool Vertical,int Fixed,int Span)>();
+            for(int i=0;i<points.Length;i+=6)
+            {
+                float minX=points[i].X,maxX=minX,minZ=points[i].Z,maxZ=minZ;
+                for(int j=1;j<6;j++)
+                {
+                    var p=points[i+j];
+                    minX=Mathf.Min(minX,p.X);maxX=Mathf.Max(maxX,p.X);
+                    minZ=Mathf.Min(minZ,p.Z);maxZ=Mathf.Max(maxZ,p.Z);
+                }
+                bool vertical=maxZ-minZ>.9f;
+                if(vertical?(maxX-minX>.023f || maxX-minX<.01f):(maxZ-minZ>.023f || maxZ-minZ<.01f))return false;
+                int coord=Mathf.RoundToInt(vertical?(minX+maxX)*.5f:(minZ+maxZ)*.5f);
+                int span=Mathf.RoundToInt(vertical?minZ:minX);
+                bool border=vertical?(coord==ox || coord==ox+size):(coord==oz || coord==oz+size);
+                float width=vertical?maxX-minX:maxZ-minZ;
+                if(Mathf.Abs(width-(border?GridHalfWidth:GridHalfWidth*2))>tolerance)return false;
+                if(!strips.Add((vertical,coord,span)))return false;
+                // Check open interiors of both sides; touching an edge is not a crossing.
+                for(int z=Mathf.FloorToInt(minZ+tolerance);z<Mathf.CeilToInt(maxZ-tolerance);z++)
+                for(int x=Mathf.FloorToInt(minX+tolerance);x<Mathf.CeilToInt(maxX-tolerance);x++)
+                    if(region.IsRiverTile(new(x,z)))return false;
+            }
+            for(int i=0;i<size;i++)
+            {
+                var n=new SettlementTile(ox+i,oz);var s=new SettlementTile(ox+i,oz+size-1);
+                var w=new SettlementTile(ox,oz+i);var e=new SettlementTile(ox+size-1,oz+i);
+                bool At(SettlementTile a,SettlementTile b,bool v,int edge,int span)
+                    =>strips.Contains((v,edge,span))==(!region.IsRiverTile(a)&&!region.IsRiverTile(b));
+                if(!At(n,new(n.X,n.Z-1),false,oz,n.X) || !At(s,new(s.X,s.Z+1),false,oz+size,s.X) ||
+                    !At(w,new(w.X-1,w.Z),true,ox,w.Z) || !At(e,new(e.X+1,e.Z),true,ox+size,e.Z))
+                {GD.PushError($"Grid missing or extends dry plot edge at {plot}, offset {i}.");return false;}
+            }
+            lines+=strips.Count;
+        }
+        GD.Print($"TOWER_OWNED_GRID_SEAMS_OK bends={BentRiverLayout} strips={lines}");
+        return true;
     }
 
     internal bool VerifyBentRenderFit()
@@ -104,7 +167,7 @@ public partial class SettlementView
             bool wet=dry.Count<StartingRegion.PlotSize*StartingRegion.PlotSize;
             if(wet!=waterChunks.ContainsKey(plot) || wet!=bankChunks.ContainsKey(plot))return false;
             if(!wet)continue;
-            using var grid=BentGridMesh(plot);
+            using var grid=OwnedGridMesh(plot);
             var strips=grid.GetFaces();
             if(strips.Length==0)return false;
             for(int i=0;i<strips.Length;i+=3)

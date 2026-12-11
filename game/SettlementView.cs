@@ -24,8 +24,8 @@ public partial class SettlementView : Node3D
     internal float CameraZoom=>camera.Size;
     private float MaximumCameraZoom=>44f+(region.PlotRadius-1)*2*StartingRegion.PlotSize;
     public int BiomeSurfaceBuilds {get;private set;}
-    private readonly HashSet<SettlementTile> griddedPlots=new();
-    public int RenderedOwnedPlots=>griddedPlots.Count;
+    private readonly Dictionary<SettlementTile,MeshInstance3D> ownedGridNodes=new();
+    public int RenderedOwnedPlots=>ownedGridNodes.Count;
 
     public void RefreshTerritoryArt()
     {
@@ -45,21 +45,7 @@ public partial class SettlementView : Node3D
                 surface.Node.Mesh=CreateBiomeSurface(pair.Key,owned);
                 biomeSurfaces[pair.Key]=(surface.Node,owned);
             }
-            if(!owned || !griddedPlots.Add(pair.Key))continue;
-            int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
-            var line=new Color("#4e6548");
-            if(BentRiverLayout)
-            {
-                DrawBentGrid(pair.Key,line);
-                continue;
-            }
-            bool wet=region.TryGetRiverSpan(pair.Key,out int riverStart,out int riverEnd);
-            int dryStart=wet && riverStart==oz?riverEnd:oz;
-            int dryEnd=wet && riverEnd==oz+16?riverStart:oz+16;
-            for(int i=0;i<=StartingRegion.PlotSize;i++)
-                Box(new Vector3(ox+i,.002f,(dryStart+dryEnd)*.5f),new Vector3(.022f,.008f,dryEnd-dryStart),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-            for(int z=dryStart;z<=dryEnd;z++)
-                Box(new Vector3(ox+8,.003f,z),new Vector3(16,.008f,.022f),line).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            if(owned && !ownedGridNodes.ContainsKey(pair.Key))DrawOwnedGrid(pair.Key);
         }
     }
 
