@@ -14,6 +14,8 @@ public static class BuildSiteCapture
         {
             var dir=System.Environment.GetEnvironmentVariable("TOWER_ART_CAPTURE")!;
             Directory.CreateDirectory(dir);
+            // Freeze idle production and autosave while frames and layouts settle.
+            tree.Paused=true;
             await main.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
             toggle.EmitSignal(Button.SignalName.Pressed);
             world.SelectBuildType(SettlementView.RoadBuildType);
@@ -32,7 +34,7 @@ public static class BuildSiteCapture
                 var rect=status.GetGlobalRect();
                 if(!scroll.IsVisibleInTree() || !status.IsVisibleInTree() || before!=world.Session.Fingerprint() ||
                     clear.IsVisibleInTree()!=(name=="tree"))
-                    throw new InvalidOperationException($"Bad visible site {name}");
+                    throw new InvalidOperationException($"Bad visible site {name}: scroll={scroll.IsVisibleInTree()} status={status.IsVisibleInTree()} clear={clear.IsVisibleInTree()} unchanged={before==world.Session.Fingerprint()} pose={status.Text}");
                 if(main.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir,name+".png"))!=Error.Ok)
                     throw new IOException($"Failed to save {name}");
                 File.WriteAllText(Path.Combine(dir,name+".txt"),
