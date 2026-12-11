@@ -1006,7 +1006,7 @@ public partial class SettlementView : Node3D
         if (distance < 0) return;
         var point = origin + direction * distance;
         var tile = new SettlementTile(Mathf.FloorToInt(point.X), Mathf.FloorToInt(point.Z));
-        InspectTile(tile);
+        InspectTile(PickKnollOrGround(origin,direction,point,tile));
         GetViewport().SetInputAsHandled();
     }
 

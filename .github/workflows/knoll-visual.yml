@@ -1,0 +1,87 @@
+name: Rocky tile selection visual A/B
+on:
+  push:
+    branches: [qa/knoll-click-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Compare the same rocky cell and mouse target
+        run: |
+          set -euo pipefail
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker="        var userArgs=OS.GetCmdlineUserArgs();"
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--knoll-capture")){KnollArtCapture.Start(this);return;}',1))
+          PYFIX
+          for name in SettlementView SettlementView.Knolls; do
+            git show e3a30379393025f1fe2ebb98646ab686d08aa3ca:game/$name.cs > "$RUNNER_TEMP/$name-before.cs"
+            cp game/$name.cs "$RUNNER_TEMP/$name-after.cs"
+          done
+          for variant in before after; do
+            for name in SettlementView SettlementView.Knolls; do
+              cp "$RUNNER_TEMP/$name-$variant.cs" game/$name.cs
+            done
+            export TOWER_ART_CAPTURE="$RUNNER_TEMP/knoll-captures/$variant"
+            export TOWER_KNOLL_BASELINE=0
+            if [ "$variant" = before ]; then export TOWER_KNOLL_BASELINE=1; fi
+            "$GODOT_BIN" --headless --path game --editor --import
+            dotnet build game/Tower.Game.csproj
+            timeout 90s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --knoll-capture | tee "$RUNNER_TEMP/knoll-$variant.log"
+            grep -F TOWER_KNOLL_REAL_RENDER_OK "$RUNNER_TEMP/knoll-$variant.log"
+            test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 2
+          done
+          diff <(grep TOWER_KNOLL_RENDER_SHOT "$RUNNER_TEMP/knoll-before.log") <(grep TOWER_KNOLL_RENDER_SHOT "$RUNNER_TEMP/knoll-after.log")
+          mkdir -p captures
+          /usr/bin/python3 - <<'PYIMG'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageChops
+          import os,re
+          root=Path(os.environ["RUNNER_TEMP"])
+          log=(root/"knoll-after.log").read_text()
+          layout=Image.new("RGB",(960,674),"#181b22")
+          d=ImageDraw.Draw(layout)
+          for row,z in enumerate((8,14)):
+             pos=re.search(fr"TOWER_KNOLL_RENDER_SHOT zoom={z} pixel=(\d+),(\d+)",log)
+             x,y=map(int,pos.groups())
+             pair=[]
+             for col,variant in enumerate(("before","after")):
+                with Image.open(root/f"knoll-captures/{variant}/knoll-{z}.png") as im:
+                   pair.append(im.convert("RGB").crop((x-120,y-75,x+120,y+75)).resize((480,300),Image.Resampling.LANCZOS))
+                layout.paste(pair[-1],(col*480,row*337+27))
+                d.text((col*480+10,row*337+8),f"{variant.title()} | zoom {z}",fill="white")
+             assert ImageChops.difference(*pair).getbbox(), z
+          layout.save("captures/knoll-click-comparison.jpg",quality=93)
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knoll-selection-before-after
+          path: captures/*.jpg
+          retention-days: 2
+          if-no-files-found: error
