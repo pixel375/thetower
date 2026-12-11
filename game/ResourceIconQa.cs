@@ -22,13 +22,13 @@ internal sealed class ResourceIconQa
         }
     }
 
-    internal TextureRect AddSlot(HBoxContainer row,string id)
+    internal TextureRect AddSlot(HBoxContainer row,string id,int size=24)
     {
         art.TryGetValue(id,out var image);
         var slot=new TextureRect{
             Name="MaterialArt",
             Texture=image,
-            CustomMinimumSize=new Vector2(24,24),
+            CustomMinimumSize=new Vector2(size,size),
             FocusMode=Control.FocusModeEnum.None,
             MouseFilter=Control.MouseFilterEnum.Ignore,
             ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,

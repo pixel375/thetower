@@ -308,6 +308,8 @@ public partial class Main : Control
         var stockPanel = Corner(LayoutPreset.TopLeft, 16, 184, 348, 184);
         stockPanel.Visible = false;
         var pinLabels = new System.Collections.Generic.Dictionary<string, Label>();
+        var pinRows = new System.Collections.Generic.Dictionary<string, HBoxContainer>();
+        var pinControls = new System.Collections.Generic.Dictionary<string,CheckButton>();
         var pinNames = new System.Collections.Generic.Dictionary<string, string>();
         // The growing resource catalog must remain accessible on small screens.
         var stockScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
@@ -366,9 +368,14 @@ public partial class Main : Control
             pinNames.Add(id, name);
             var pin = new CheckButton { Text = Tr("settlement.pin"), ButtonPressed = id is "wood" or "stone" };
             row.AddChild(pin);
-            var pinLabel = new Label { Visible = pin.ButtonPressed };
-            pinLabels.Add(id, pinLabel);
-            pin.Toggled += enabled => pinLabel.Visible = enabled;
+            var pinRow = new HBoxContainer { Visible=pin.ButtonPressed, MouseFilter=MouseFilterEnum.Ignore };
+            if(resourceArt.Find(id)!=null)resourceArt.AddSlot(pinRow,id,16);
+            var pinLabel = new Label();
+            pinRow.AddChild(pinLabel);
+            pinRows.Add(id,pinRow);
+            pinControls.Add(id,pin);
+            pinLabels.Add(id,pinLabel);
+            pin.Toggled += enabled => pinRow.Visible = enabled;
             stockRows.AddChild(row);
         }
 
@@ -394,7 +401,7 @@ public partial class Main : Control
         var catalogButtons = new System.Collections.Generic.Dictionary<string, Button>();
         var inspectMode = new Button { Text = Tr("settlement.inspect_mode") };
         buildColumn.AddChild(inspectMode);
-        var cost = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        var cost = CostReadout("BuildMaterialCost");
         buildColumn.AddChild(cost);
         var buildStatus = new Label { Text = Tr("settlement.build_hint"), AutowrapMode=TextServer.AutowrapMode.WordSmart };
         buildColumn.AddChild(buildStatus);
@@ -524,7 +531,7 @@ public partial class Main : Control
         var hqMining=new VBoxContainer();
         hqTabs.AddChild(hqMining);
         hqTabs.SetTabTitle(0,Tr("settlement.hq_mining"));
-        var hqMiningCost=new Label();
+        var hqMiningCost=CostReadout("MiningMaterialCost");
         hqMining.AddChild(hqMiningCost);
         var hqMiningBuy=new Button { Text=Tr("settlement.upgrade_hq") };
         hqMining.AddChild(hqMiningBuy);
@@ -581,11 +588,50 @@ public partial class Main : Control
             amounts.Select(a=>$"{pinNames[a.ResourceId]} {a.Quantity}"));
         string OwnedMaterialCost(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>string.Join(" · ",
             amounts.Select(a=>$"{pinNames[a.ResourceId]} {session.Inventory.Get(a.ResourceId).Quantity}/{a.Quantity}"));
+        RichTextLabel CostReadout(string name)=>new()
+        {
+            Name=name,Visible=false,FitContent=true,ScrollActive=false,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart,
+            FocusMode=FocusModeEnum.None,MouseFilter=MouseFilterEnum.Ignore
+        };
+        void SetCost(RichTextLabel label,System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts,
+            bool compareOwned=false)
+        {
+            string plain=amounts.Count==0?"":compareOwned
+                ?string.Format(Tr("settlement.owned_cost"),OwnedMaterialCost(amounts)):MaterialCost(amounts);
+            if(label.AccessibilityName==plain)return;
+            label.AccessibilityName=plain;
+            label.Visible=plain.Length>0;
+            label.Clear();
+            if(!label.Visible)return;
+            const string marker="\u001f";
+            string format=compareOwned?string.Format(Tr("settlement.owned_cost"),marker):marker;
+            int split=format.IndexOf(marker,System.StringComparison.Ordinal);
+            if(split<0 || format.LastIndexOf(marker,System.StringComparison.Ordinal)!=split)
+            {
+                label.AddText(plain);
+                return;
+            }
+            label.AddText(format[..split]);
+            for(int i=0;i<amounts.Count;i++)
+            {
+                var amount=amounts[i];
+                if(i>0)label.AddText(" · ");
+                if(resourceArt.Find(amount.ResourceId) is Texture2D image)
+                {
+                    label.AddImage(image,width:16f,height:16f,inlineAlign:InlineAlignment.Center);
+                    label.AddText("\u00a0");
+                }
+                string quantity=compareOwned?$"{session.Inventory.Get(amount.ResourceId).Quantity}/{amount.Quantity}":$"{amount.Quantity}";
+                label.AddText($"{pinNames[amount.ResourceId]} {quantity}");
+            }
+            label.AddText(format[(split+marker.Length)..]);
+        }
         string RefundText(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>
             amounts.Count==0?Tr("settlement.no_refund").ToString():MaterialCost(amounts);
         void RefreshHeadquarters()
         {
-            hqMiningCost.Text=MaterialCost(SettlementProgression.HeadquartersCost(session.HeadquartersLevel));
+            SetCost(hqMiningCost,SettlementProgression.HeadquartersCost(session.HeadquartersLevel));
             var miningGate=session.CheckHeadquartersUpgrade();
             hqMiningBuy.Disabled=miningGate!=UpgradeResult.Allowed;
             hqMiningStats.Text=string.Format(Tr("settlement.hq_progress"),session.HeadquartersLevel,session.PlayerLevel,session.MaximumUpgradeTier)
@@ -656,12 +702,7 @@ public partial class Main : Control
                 pair.Value.Modulate = affordable && !locked ? Colors.White : new Color("#a1a7ad");
                 pair.Value.SetPressedNoSignal(world.SelectedBuildType == pair.Key);
             }
-            if (world.SelectedBuildType is string type)
-            {
-                var costs=BuildCosts(type);
-                cost.Text = string.Format(Tr("settlement.owned_cost"), OwnedMaterialCost(costs));
-            }
-            else cost.Text = "";
+            SetCost(cost,world.SelectedBuildType is string type?BuildCosts(type):[],compareOwned:true);
             bool selectedLocked=world.SelectedBuildType is string selectedType &&
                 selectedType!=SettlementView.RoadBuildType &&
                 session.HeadquartersLevel<BuildMinimum(selectedType);
@@ -1085,7 +1126,7 @@ public partial class Main : Control
             }
             else if (world.BeginMove())
             {
-                cost.Text = "";
+                SetCost(cost,[]);
                 RefreshManagement();
             }
         };
@@ -1390,7 +1431,7 @@ public partial class Main : Control
         var trackerToggle = new CheckButton { Text = Tr("settlement.tracked"), ButtonPressed = true };
         hudRows.AddChild(trackerToggle);
         trackerToggle.Toggled += enabled => tracked.Visible = enabled;
-        foreach (var pair in pinLabels) tracked.AddChild(pair.Value);
+        foreach (var pair in pinRows) tracked.AddChild(pair.Value);
         // Position detail panels below the current HUD height, not a fixed viewport pixel.
         void PositionInventory()
         {
@@ -2177,12 +2218,53 @@ public partial class Main : Control
             panelSwitching = panelSwitching && stockPanel.Visible && !buildPanel.Visible && world.SelectedBuildType == null;
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
         }
+        if (smoke)
+        {
+            bool trackerArt=pinLabels["wood"].GetParent() is HBoxContainer woodRow &&
+                woodRow.Visible && !pinLabels["copper"].GetParent<Control>().Visible &&
+                (resourceArt.Find("wood") is not Texture2D art
+                    ?woodRow.GetNodeOrNull<TextureRect>("MaterialArt")==null
+                    :woodRow.GetNodeOrNull<TextureRect>("MaterialArt") is TextureRect icon &&
+                     icon.Texture==art && icon.FocusMode==FocusModeEnum.None &&
+                     icon.MouseFilter==MouseFilterEnum.Ignore && icon.CustomMinimumSize==new Vector2(16,16));
+            pinControls["copper"].ButtonPressed=true;
+            trackerArt &= pinLabels["copper"].GetParent<Control>().Visible;
+            pinControls["copper"].ButtonPressed=false;
+            trackerArt &= !pinLabels["copper"].GetParent<Control>().Visible;
+            if(!trackerArt){GD.PushError("Tracked stock is missing compact, non-interactive resource art.");GetTree().Quit(1);return;}
+            bool costArt=buildColumn.GetNodeOrNull<RichTextLabel>("BuildMaterialCost") is { ScrollActive:false, FitContent:true } &&
+                hqMining.GetNodeOrNull<RichTextLabel>("MiningMaterialCost") is { ScrollActive:false, FitContent:true };
+            var fixtureCost=new[]{new MaterialAmount("wood",2),new MaterialAmount("processed-stone",3),new MaterialAmount("copper",1)};
+            var beforeReadouts=session.Fingerprint();
+            SetCost(cost,fixtureCost,compareOwned:true);
+            SetCost(hqMiningCost,fixtureCost);
+            costArt &= cost.FocusMode==FocusModeEnum.None && hqMiningCost.FocusMode==FocusModeEnum.None &&
+                cost.MouseFilter==MouseFilterEnum.Ignore && hqMiningCost.MouseFilter==MouseFilterEnum.Ignore &&
+                cost.AccessibilityName==string.Format(Tr("settlement.owned_cost"),OwnedMaterialCost(fixtureCost)) &&
+                hqMiningCost.AccessibilityName==MaterialCost(fixtureCost) &&
+                cost.GetParsedText().Contains("Processed stone ") &&
+                hqMiningCost.GetParsedText().Contains("Processed stone 3") &&
+                session.Fingerprint()==beforeReadouts;
+            var narrow=CostReadout("CostWidthProbe");
+            AddChild(narrow);
+            narrow.Size=new Vector2(176,0);
+            SetCost(narrow,fixtureCost,compareOwned:true);
+            int narrowLineCount=narrow.GetLineCount();
+            narrow.Size=new Vector2(640,0);
+            costArt &= narrowLineCount>1 && narrow.GetLineCount()==1;
+            narrow.QueueFree();
+            SetCost(cost,[]);
+            RefreshHeadquarters();
+            costArt &= !cost.Visible && cost.GetParsedText().Length==0;
+            if(!costArt){GD.PushError("Construction and HQ mining cost art changed text, focus or layout.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_TRACKED_AND_COST_ART_OK two_cost_panels=true narrow_wrap=true noninteractive=true");
+        }
         bool cleanHud = panelSwitching && !center.Visible && !stockPanel.Visible && !buildPanel.Visible && !menuPanel.Visible &&
             inventoryButton.GetParent() == hudButtons && buildToggle.GetParent() == buildTogglePanel &&
             stockRows.GetParent()==stockScroll && stockScroll.GetParent()==stockPanel && stockScroll.FollowFocus &&
             stockPanel.OffsetBottom-stockPanel.OffsetTop>=100 &&
             !eventIndicator.Visible && eventIndicator.Text.Length==0 &&
-            tracked.GetChildCount() == 15 && pinLabels["wood"].Visible && !pinLabels["copper"].Visible &&
+            tracked.GetChildCount() == 15 && pinRows["wood"].Visible && !pinRows["copper"].Visible &&
             catalogButtons.Count == 6 && !catalogButtons["lumber"].Disabled && !upgradeOverview.Visible;
 
 
@@ -3256,7 +3338,7 @@ public partial class Main : Control
             catalogButtons[SettlementView.RoadBuildType].EmitSignal(Button.SignalName.Pressed);
             world.InspectTile(roadTile);
             var beforeRoad=session.Inventory;
-            bool roadOk=!build.Disabled && cost.Text.Contains("Wood");
+            bool roadOk=!build.Disabled && cost.GetParsedText().Contains("Wood");
             build.EmitSignal(Button.SignalName.Pressed);
             roadOk &= session.HasRoad(roadTile) && world.RenderedRoads==1 && build.Disabled &&
                 session.Inventory.Get("wood").Quantity==beforeRoad.Get("wood").Quantity-1 &&
@@ -3630,7 +3712,7 @@ public partial class Main : Control
                     RequireStagedUi(catalogButtons.Values.All(c=>!c.Text.Contains("HQ 4")),"regional catalog unlocked");
                     catalogButtons[SettlementView.RegionalExtractionType].EmitSignal(Button.SignalName.Pressed);
                     world.InspectTile(regionalTile);
-                    RequireStagedUi(!build.Disabled && cost.Text.Contains("Iron ingot"),"regional construction ready");
+                    RequireStagedUi(!build.Disabled && cost.GetParsedText().Contains("Iron ingot"),"regional construction ready");
                     build.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(session.HasRegionalCenter(regionalTile) && world.RenderedRegionalCenters==1,"paid regional build via catalog");
                     world.SelectBuildType(null);world.InspectTile(regionalTile);
