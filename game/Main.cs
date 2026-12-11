@@ -1527,7 +1527,17 @@ public partial class Main : Control
         }
         var monitorOverview=MonitorTab(Tr("settlement.monitor_overview"));
         var monitorResources=MonitorTab(Tr("settlement.monitor_resources"));
-        var monitorFacilities=MonitorTab(Tr("settlement.monitor_facilities"));
+        var facilityTab=new VBoxContainer();
+        monitorTabs.AddChild(facilityTab);
+        monitorTabs.SetTabTitle(monitorTabs.GetTabCount()-1,Tr("settlement.monitor_facilities"));
+        var issuesOnly=new CheckButton {Name="ConstrainedFacilitiesOnly",Text=Tr("settlement.monitor_constrained_only")};
+        facilityTab.AddChild(issuesOnly);
+        var facilityScroll=new ScrollContainer {HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            FollowFocus=true,SizeFlagsVertical=SizeFlags.ExpandFill};
+        facilityTab.AddChild(facilityScroll);
+        var facilityRows=new VBoxContainer {SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        facilityScroll.AddChild(facilityRows);
+        var monitorFacilitySnapshot=System.Array.Empty<IndustrialFacilityMonitor>();
         var monitorLifetime=MonitorTab(Tr("settlement.monitor_lifetime"));
         var monitorAdvice=MonitorTab(Tr("settlement.monitor_advice"));
         string Rate(decimal? value)=>value?.ToString("0.##")??Tr("settlement.monitor_unknown").ToString();
@@ -1547,14 +1557,61 @@ public partial class Main : Control
             IndustrialFacilityCondition.StorageProvider=>Tr("settlement.category_storage"),
             _=>Tr("settlement.monitor_ready")
         };
+        bool IsConstrained(IndustrialFacilityMonitor row)=>row.Condition is
+            IndustrialFacilityCondition.MissingInputs or IndustrialFacilityCondition.StorageFull or
+            IndustrialFacilityCondition.StartingReserve or IndustrialFacilityCondition.SharedMaterialConstraint or
+            IndustrialFacilityCondition.PowerShortage or IndustrialFacilityCondition.FuelUnavailable;
+        void LocateFacility(long id)
+        {
+            if(!statistics.Visible || session.ManagementLocked || world.IsMoving || !world.WorldInteractionEnabled)return;
+            // Resolve against the live settlement, not the potentially stale snapshot.
+            var facility=session.Buildings.FirstOrDefault(b=>b.Id==id);
+            if(facility==null){RefreshIndustryMonitor();return;}
+            statistics.Hide();
+            CloseConstruction();
+            world.PanCameraTo(new Vector3(facility.Tile.X+.5f,0,facility.Tile.Z+.5f));
+            world.InspectTile(facility.Tile);
+        }
+        void RenderFacilityRows(bool resetScroll)
+        {
+            if(resetScroll)facilityScroll.ScrollVertical=0;
+            var focused=facilityScroll.GetViewport().GuiGetFocusOwner();
+            string? priorControl=focused!=null && facilityRows.IsAncestorOf(focused)?focused.Name.ToString():null;
+            foreach(var node in facilityRows.GetChildren()){facilityRows.RemoveChild(node);node.QueueFree();}
+            var visible=issuesOnly.ButtonPressed?monitorFacilitySnapshot.Where(IsConstrained).ToArray():monitorFacilitySnapshot;
+            if(visible.Length==0)
+                facilityRows.AddChild(new Label {Text=issuesOnly.ButtonPressed?
+                    Tr("settlement.monitor_no_constraints"):Tr("settlement.monitor_no_facilities")});
+            foreach(var row in visible)
+            {
+                var line=new HBoxContainer();
+                facilityRows.AddChild(line);
+                string name=BuildingName(row.TypeId)+" #"+row.FacilityId;
+                var details=new Label {SizeFlagsHorizontal=SizeFlags.ExpandFill,AutowrapMode=TextServer.AutowrapMode.WordSmart,
+                    Text=name
+                        +(row.RecipeId==null?"":" · "+pinNames[SettlementManufacturing.FindRecipe(row.TypeId,row.RecipeId)!.Output.ResourceId])
+                        +"\n"+MonitorCondition(row.Condition)
+                        +(row.MissingMaterialIds.Count==0?"":" · "+string.Join(", ",row.MissingMaterialIds.Select(id=>pinNames[id])))
+                        +(row.RequestedPower>0?"\n"+string.Format(Tr("settlement.dependency_power"),row.RequestedPower):"")
+                        +(row.ProjectedGeneration is long generation?"\n"+string.Format(Tr("settlement.monitor_generation"),generation):"")};
+                line.AddChild(details);
+                var locate=new Button {Name=$"LocateFacility{row.FacilityId}",Text=Tr("settlement.monitor_locate"),
+                    TooltipText=name,AccessibilityName=Tr("settlement.monitor_locate")+": "+name,
+                    SizeFlagsVertical=SizeFlags.ShrinkCenter};
+                line.AddChild(locate);
+                locate.Pressed+=()=>LocateFacility(row.FacilityId);
+                if(priorControl!=null && locate.Name.ToString()==priorControl)locate.GrabFocus();
+                facilityRows.AddChild(new HSeparator());
+            }
+            if(priorControl!=null && facilityRows.FindChild(priorControl,true,false)==null &&
+                issuesOnly.IsVisibleInTree())issuesOnly.GrabFocus();
+        }
+        issuesOnly.Toggled+=_=>RenderFacilityRows(true);
         bool RefreshIndustryMonitor()
         {
             if(session.ManagementLocked || !statistics.Visible)return false;
             var snapshot=session.InspectIndustry();
-            var constrained=snapshot.Facilities.Where(x=>x.Condition is
-                IndustrialFacilityCondition.MissingInputs or IndustrialFacilityCondition.StorageFull or
-                IndustrialFacilityCondition.StartingReserve or IndustrialFacilityCondition.SharedMaterialConstraint or
-                IndustrialFacilityCondition.PowerShortage or IndustrialFacilityCondition.FuelUnavailable).ToArray();
+            var constrained=snapshot.Facilities.Where(IsConstrained).ToArray();
             monitorOverview.Text=string.Format(Tr("settlement.monitor_observed"),snapshot.ObservedSeconds)
                 +"\n"+GridText(session,snapshot.CurrentPower)+"\n"+GridActualText(session)
                 +"\n\n"+string.Format(Tr("settlement.monitor_summary"),snapshot.Facilities.Count,constrained.Length)
@@ -1569,14 +1626,8 @@ public partial class Main : Control
                     Rate(row.NominalRecipeConsumptionPerMinute))
                 +(row.SecondsToFull is decimal full?"\n"+string.Format(Tr("settlement.monitor_full_estimate"),Rate(full/60m)):
                     row.SecondsToEmpty is decimal empty?"\n"+string.Format(Tr("settlement.monitor_empty_estimate"),Rate(empty/60m)):"")));
-            monitorFacilities.Text=snapshot.Facilities.Count==0?Tr("settlement.monitor_no_facilities").ToString():
-                string.Join("\n\n",snapshot.Facilities.Select(row=>
-                    BuildingName(row.TypeId)+" #"+row.FacilityId
-                    +(row.RecipeId==null?"":" · "+pinNames[SettlementManufacturing.FindRecipe(row.TypeId,row.RecipeId)!.Output.ResourceId])
-                    +"\n"+MonitorCondition(row.Condition)
-                    +(row.MissingMaterialIds.Count==0?"":" · "+string.Join(", ",row.MissingMaterialIds.Select(id=>pinNames[id])))
-                    +(row.RequestedPower>0?"\n"+string.Format(Tr("settlement.dependency_power"),row.RequestedPower):"")
-                    +(row.ProjectedGeneration is long generation?"\n"+string.Format(Tr("settlement.monitor_generation"),generation):"")));
+            monitorFacilitySnapshot=snapshot.Facilities.ToArray();
+            RenderFacilityRows(false);
             var advice=IndustrialRecommendations.Inspect(snapshot);
             string AdviceText(IndustrialRecommendation row)
             {
@@ -3624,7 +3675,8 @@ public partial class Main : Control
             string beforeIndustryUi=session.Fingerprint();
             bool industryUiOk=OpenIndustryMonitor() && statistics.Visible && monitorTabs.GetTabCount()==5 &&
                 monitorOverview.Text.Contains("Observed:") && monitorResources.Text.Contains("Wood") &&
-                monitorResources.Text.Contains("Actual/min") && monitorFacilities.Text.Contains("Basic Generator") && monitorFacilities.Text.Contains("Projected generation:") &&
+                monitorResources.Text.Contains("Actual/min") && facilityRows.GetChildren().OfType<HBoxContainer>().Any(line=>line.GetChild<Label>(0).Text.Contains("Basic Generator") &&
+                    line.GetChild<Label>(0).Text.Contains("Projected generation:")) &&
                 monitorLifetime.Text.Length>0 && monitorAdvice.Text.Contains("Suggestions only");
             monitorTabs.CurrentTab=4;
             monitorRefresh.EmitSignal(Button.SignalName.Pressed);
@@ -3637,8 +3689,49 @@ public partial class Main : Control
             string formattedReport=OfflineSummaryText(reportFixture);
             industryUiOk &= formattedReport.Contains("Coal: +3 / -3 / net 0") &&
                 formattedReport.Contains("Power shortage duration:");
+            industryUiOk &= OpenIndustryMonitor();
+            monitorTabs.CurrentTab=2;
+            var issueFilter=statistics.FindChild("ConstrainedFacilitiesOnly",true,false) as CheckButton;
+            Button? Locate(long id)=>statistics.FindChild($"LocateFacility{id}",true,false) as Button;
+            if(issueFilter==null || Locate(coalUi.Id)==null || Locate(solarUi.Id)==null)
+            {GD.PushError("Industry monitor lacks constraint filtering or facility map controls.");GetTree().Quit(1);return;}
+            var manualSnapshot=session.InspectIndustry();
+            var expectedConstrained=manualSnapshot.Facilities.Where(row=>row.Condition is
+                IndustrialFacilityCondition.MissingInputs or IndustrialFacilityCondition.StorageFull or
+                IndustrialFacilityCondition.StartingReserve or IndustrialFacilityCondition.SharedMaterialConstraint or
+                IndustrialFacilityCondition.PowerShortage or IndustrialFacilityCondition.FuelUnavailable)
+                .Select(row=>row.FacilityId).ToHashSet();
+            industryUiOk &= expectedConstrained.Count>0 && expectedConstrained.Count<manualSnapshot.Facilities.Count &&
+                manualSnapshot.Facilities.All(row=>Locate(row.FacilityId)!=null);
+            var accessibleLocator=Locate(coalUi.Id)!;
+            industryUiOk &= accessibleLocator.AccessibilityName.Contains("Basic Generator");
+            issueFilter.ButtonPressed=true;
+            industryUiOk &= manualSnapshot.Facilities.All(row=>
+                (Locate(row.FacilityId)!=null)==expectedConstrained.Contains(row.FacilityId));
+            monitorRefresh.EmitSignal(Button.SignalName.Pressed);
+            industryUiOk &= issueFilter.ButtonPressed && monitorTabs.CurrentTab==2 &&
+                manualSnapshot.Facilities.All(row=>(Locate(row.FacilityId)!=null)==expectedConstrained.Contains(row.FacilityId));
+            issueFilter.ButtonPressed=false;
+            buildPanel.Visible=true;
+            world.SelectBuildType("lumber");
+            world.PanCameraTo(new Vector3(-1000,0,-1000));
+            var activeCamera=world.GetViewport().GetCamera3D()!;
+            var previousCameraPosition=activeCamera.Position;
+            var previousZoom=activeCamera.Size;
+            Locate(coalUi.Id)!.EmitSignal(Button.SignalName.Pressed);
+            industryUiOk &= !statistics.Visible && !buildPanel.Visible && world.SelectedBuildType==null &&
+                world.SelectedBuilding?.Id==coalUi.Id && world.SelectedTile==coalUi.Tile &&
+                activeCamera.Position!=previousCameraPosition && activeCamera.Size==previousZoom &&
+                management.Text.Contains("Basic Generator") && session.Fingerprint()==beforeIndustryUi;
+            Locate(solarUi.Id)!.EmitSignal(Button.SignalName.Pressed);
+            industryUiOk &= world.SelectedBuilding?.Id==coalUi.Id && session.Fingerprint()==beforeIndustryUi;
+            industryUiOk &= OpenIndustryMonitor();
+            monitorTabs.CurrentTab=2;
+            Locate(solarUi.Id)!.EmitSignal(Button.SignalName.Pressed);
+            industryUiOk &= !statistics.Visible && world.SelectedBuilding?.Id==solarUi.Id &&
+                world.SelectedTile==solarUi.Tile && session.Fingerprint()==beforeIndustryUi;
             if(!industryUiOk){GD.PushError("Industry monitoring and offline report UI smoke failed.");GetTree().Quit(1);return;}
-            GD.Print("TOWER_INDUSTRIAL_MONITOR_UI_OK");
+            GD.Print($"TOWER_INDUSTRIAL_MONITOR_UI_OK mapped=2 constrained={expectedConstrained.Count} facilities={manualSnapshot.Facilities.Count}");
             // Real paid road construction via the catalog and contextual
             // removal handlers, without altering the earlier industrial tests.
             var roadTile=new SettlementTile(8,6);

@@ -381,6 +381,9 @@ settlement.monitor_refresh,Refresh snapshot
 settlement.monitor_overview,Overview
 settlement.monitor_resources,Resources
 settlement.monitor_facilities,Facilities
+settlement.monitor_constrained_only,Show only constrained facilities
+settlement.monitor_no_constraints,No constrained facilities in this snapshot
+settlement.monitor_locate,Show on map
 settlement.monitor_lifetime,Lifetime
 settlement.monitor_unknown,—
 settlement.monitor_shared,Competing for shared inputs or output space
