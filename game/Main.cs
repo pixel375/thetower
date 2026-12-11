@@ -1651,9 +1651,20 @@ public partial class Main : Control
         {
             string SlotTitle(int slot)=>slot==0?Tr("settlement.slot_original"):
                 string.Format(Tr("settlement.slot_number"),slot);
+            string mapLabel=session.Region.LayoutVersion switch
+            {
+                StartingRegion.RiverBendLayoutVersion=>Tr("settlement.map_bends"),
+                StartingRegion.RiverLayoutVersion=>Tr("settlement.map_straight"),
+                _=>Tr("settlement.map_no_river")
+            };
+            string activeSummaryText=string.Format(Tr("settlement.slot_current"),SlotTitle(activeSlot),mapLabel);
+            var activeSettlement=new Label{Name="ActiveSettlement",Text=activeSummaryText,
+                AutowrapMode=TextServer.AutowrapMode.WordSmart,MouseFilter=MouseFilterEnum.Ignore};
+            menuRows.AddChild(activeSettlement);
+            menuRows.MoveChild(activeSettlement,2);
             var slotRow=new HBoxContainer();
             menuRows.AddChild(slotRow);
-            menuRows.MoveChild(slotRow,2);
+            menuRows.MoveChild(slotRow,3);
             var startSettlement=new Button{Text=Tr("settlement.new_settlement"),
                 TooltipText=Tr("settlement.new_settlement_hint")};
             var switchSettlement=new Button{Text=Tr("settlement.switch_settlement"),TooltipText=SlotTitle(activeSlot)};
@@ -1661,8 +1672,13 @@ public partial class Main : Control
             switchSettlement.Disabled=menuSlots.List().Count<2;
             var chooseSettlement=new ConfirmationDialog{Title=Tr("settlement.switch_settlement"),
                 OkButtonText=Tr("settlement.open_settlement")};
-            var slotOptions=new OptionButton{CustomMinimumSize=new Vector2(290,0)};
-            chooseSettlement.AddChild(slotOptions);
+            var switchBody=new VBoxContainer{CustomMinimumSize=new Vector2(290,0)};
+            var currentSettlement=new Label{Name="CurrentSettlement",Text=activeSummaryText,
+                AutowrapMode=TextServer.AutowrapMode.WordSmart,MouseFilter=MouseFilterEnum.Ignore};
+            switchBody.AddChild(currentSettlement);
+            var slotOptions=new OptionButton();
+            switchBody.AddChild(slotOptions);
+            chooseSettlement.AddChild(switchBody);
             AddChild(chooseSettlement);
             var slotError=new AcceptDialog{Title=Tr("settlement.save_error"),
                 DialogText=Tr("settlement.slot_failed")};
@@ -1703,6 +1719,11 @@ public partial class Main : Control
                 chooseSettlement.PopupCentered();
                 slotOptions.GrabFocus();
             };
+            chooseSettlement.Canceled+=()=>Callable.From(()=>
+            {
+                if(!chooseSettlement.Visible && switchSettlement.IsVisibleInTree() && !switchSettlement.Disabled)
+                    switchSettlement.GrabFocus();
+            }).CallDeferred();
             chooseSettlement.Confirmed+=()=>
             {
                 if(slotOptions.Selected>=0)ChangeSettlement(slotOptions.GetSelectedId());
@@ -1718,6 +1739,11 @@ public partial class Main : Control
                         }
                         menuButton.EmitSignal(Button.SignalName.Pressed);
                         Check(menuPanel.Visible && startSettlement.IsVisibleInTree(),"New Settlement is available from Menu.");
+                        var activeSummary=menuRows.GetNodeOrNull<Label>("ActiveSettlement");
+                        Check(activeSummary!=null && activeSummary.IsVisibleInTree() &&
+                            activeSummary.Text.Contains(SlotTitle(activeSlot)) &&
+                            activeSummary.Text.Contains(session.Region.LayoutVersion==StartingRegion.RiverBendLayoutVersion?
+                                "River bends":"Straight river"),"The menu must identify the loaded settlement and map.");
                         if(settlementMenuQaStep==0)
                         {
                             Check(activeSlot==0 && menuSlots.List().Count==1 &&
@@ -1734,7 +1760,17 @@ public partial class Main : Control
                                 "Reload opens a distinct rendered settlement with river bends.");
                             Check(session.TryBuild("quarry",new(13,3))==BuildResult.Allowed,"Mark second save independently.");
                             switchSettlement.EmitSignal(Button.SignalName.Pressed);
-                            Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0,"Switch offers the original settlement.");
+                            var currentHint=chooseSettlement.FindChild("CurrentSettlement",recursive:true,owned:false) as Label;
+                            Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0 && slotOptions.ItemCount==1 &&
+                                currentHint!=null && currentHint.IsVisibleInTree() && currentHint.Text==activeSummary!.Text,
+                                "Switch shows the active save without offering it as a destination.");
+                            var beforeCancel=session.Fingerprint();
+                            chooseSettlement.EmitSignal(ConfirmationDialog.SignalName.Canceled);
+                            chooseSettlement.Hide();
+                            Check(menuPanel.Visible && session.Fingerprint()==beforeCancel &&
+                                menuSlots.Active()==activeSlot,"Cancel keeps the current settlement and progress.");
+                            switchSettlement.EmitSignal(Button.SignalName.Pressed);
+                            Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0,"Switch can be reopened after cancel.");
                             settlementMenuQaStep=2;
                             chooseSettlement.EmitSignal(AcceptDialog.SignalName.Confirmed);
                         }

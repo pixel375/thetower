@@ -137,6 +137,10 @@ settlement.switch_settlement,Switch Settlement
 settlement.open_settlement,Open Settlement
 settlement.slot_original,Original settlement
 settlement.slot_number,Settlement {0}
+settlement.slot_current,Playing: {0} · {1}
+settlement.map_bends,River bends
+settlement.map_straight,Straight river
+settlement.map_no_river,No river
 settlement.slot_failed,Could not open the requested settlement. Your current save is still available.
 settlement.help,Help
 settlement.help_controls,CONTROLS: WASD or arrow keys pan the camera. Middle drag pans. Mouse wheel zooms. Left click selects. Reset camera returns to HQ. Arrow keys navigate focused menus.
