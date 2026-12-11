@@ -9,6 +9,44 @@ public partial class SettlementView
 {
     private readonly Dictionary<TerritoryBiome,ArrayMesh> vegetationMeshes=new();
     private StandardMaterial3D? vegetationMatte;
+    private const float VegetationPickHeight=1.65f;
+    private readonly Dictionary<ulong,Vector3[]> vegetationPickFaces=new();
+
+    private SettlementTile PickVegetation(Vector3 top,Vector3 ground,SettlementTile selected,ref float nearest,
+        int minX,int maxX,int minZ,int maxZ)
+    {
+        if(vegetation.Count==0)return selected;
+        for(int z=minZ;z<=maxZ;z++)
+        for(int x=minX;x<=maxX;x++)
+        {
+            var cell=new SettlementTile(x,z);
+            // Only the game's opaque mesh participates; optional overlays
+            // may have cutout leaves and different transparency rules.
+            if(!vegetation.TryGetValue(cell,out var tree) ||
+                tree.GetNodeOrNull<MeshInstance3D>("VegetationFallback") is not { } crown ||
+                !crown.IsVisibleInTree())continue;
+            var localTop=crown.ToLocal(top);
+            var localGround=crown.ToLocal(ground);
+            if(!crown.Mesh.GetAabb().IntersectsSegment(localTop,localGround))continue;
+            ulong mesh=crown.Mesh.GetInstanceId();
+            if(!vegetationPickFaces.TryGetValue(mesh,out var faces))
+            {
+                faces=crown.Mesh.GetFaces();
+                vegetationPickFaces.Add(mesh,faces);
+            }
+            for(int i=0;i<faces.Length;i+=3)
+            {
+                using var hit=Geometry3D.SegmentIntersectsTriangle(localTop,localGround,faces[i],faces[i+1],faces[i+2]);
+                if(hit.VariantType==Variant.Type.Nil)continue;
+                float distance=top.DistanceSquaredTo(crown.ToGlobal(hit.AsVector3()));
+                if(distance>=nearest)continue;
+                nearest=distance;
+                selected=cell;
+            }
+        }
+        return selected;
+    }
+
 
     private void AddVegetationFallback(Node3D tree,SettlementTile tile)
     {
@@ -97,7 +135,7 @@ public partial class SettlementView
         {
             var model=VegetationMesh(profile);
             var box=model.GetAabb();
-            if(!box.Position.IsFinite() || !box.Size.IsFinite() || box.Position.Y<0 || box.End.Y>1.65f ||
+            if(!box.Position.IsFinite() || !box.Size.IsFinite() || box.Position.Y<0 || box.End.Y>VegetationPickHeight ||
                 box.Size.X<.39f || box.Size.Z<.37f || (profile==TerritoryBiome.Arid?box.End.Y<.25f:box.End.Y<.85f))return false;
             var vertices=model.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             if(vertices.Length<36)return false;

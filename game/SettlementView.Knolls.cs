@@ -47,7 +47,9 @@ public partial class SettlementView
     private SettlementTile PickRaisedMeshOrGround(Vector3 origin,Vector3 direction,Vector3 ground,SettlementTile tile)
     {
         if(direction.Y>=0)return tile;
-        float distanceToTop=Mathf.Max(0,(RaisedPickHeight-origin.Y)/direction.Y);
+        bool inspecting=buildType==null && !IsMoving;
+        float pickHeight=inspecting?VegetationPickHeight:RaisedPickHeight;
+        float distanceToTop=Mathf.Max(0,(pickHeight-origin.Y)/direction.Y);
         var top=origin+distanceToTop*direction;
         int minX=Mathf.FloorToInt(Mathf.Min(top.X,ground.X)), maxX=Mathf.FloorToInt(Mathf.Max(top.X,ground.X));
         int minZ=Mathf.FloorToInt(Mathf.Min(top.Z,ground.Z)), maxZ=Mathf.FloorToInt(Mathf.Max(top.Z,ground.Z));
@@ -75,8 +77,9 @@ public partial class SettlementView
                 tile=candidate;
             }
         }
-        if(buildType==null && !IsMoving)
+        if(inspecting)
         {
+            tile=PickVegetation(top,ground,tile,ref nearest,minX,maxX,minZ,maxZ);
             tile=PickBundledDeposit(top,ground,tile,ref nearest,minX,maxX,minZ,maxZ);
             tile=PickInstalledHydro(top,ground,tile,nearest);
         }

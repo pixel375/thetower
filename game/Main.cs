@@ -3556,6 +3556,8 @@ public partial class Main : Control
             if(!cartOk){GD.PushError("Cosmetic connected road activity smoke failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_ROAD_ACTIVITY_UI_OK");
             GD.Print("TOWER_ROAD_EXACT_GRID_SEAMS_OK");
+            if(!SettlementView.VerifyVegetationTargeting(this))
+            {GD.PushError("Vegetation targeting regression.");GetTree().Quit(1);return;}
             var existingCamera=GetViewport().GetCamera3D();
             var frontier=new SettlementView{Session=new SettlementSession(expandedWorld:true,riverFrontier:true),Visible=false};
             AddChild(frontier);
