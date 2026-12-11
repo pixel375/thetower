@@ -75,8 +75,8 @@ public partial class SettlementView
             return false;
         }
         if(!bridgeAprons.TryGetValue((ramp,direction),out var apron) ||
-            apron.MaterialOverride!=roadMaterial || apron.Mesh.GetFaces().Length!=18)return false;
-        var triangles=apron.Mesh.GetFaces();
+            apron.Node.MaterialOverride!=roadMaterial || apron.Node.Mesh.GetFaces().Length!=18)return false;
+        var triangles=apron.Node.Mesh.GetFaces();
         if(!plannedRoadApron.SequenceEqual(triangles))return false;
         const float epsilon=.00022f;
         foreach(float offset in new[]{.39f,.4375f,.47f,.499f})
@@ -104,6 +104,33 @@ public partial class SettlementView
         // constrained to identical surface height from both directions.
         var seam=new Vector3(ramp.X+.5f+direction*.5f,0,ramp.Z+.5f);
         if(Mathf.Abs(TransportSurfaceY(seam,ramp,roadTile)-RoadY)>epsilon)return false;
+        // Building and removing a road one tile farther out changes the
+        // junction mask but shouldn't rebuild the unchanged bridge-side apron.
+        var extension=Enumerable.Range(0,4).Select(i=>RoadNeighbor(roadTile,i))
+            .Where(t=>Session.CheckRoad(t)==BuildResult.Allowed)
+            .Select(t=>(SettlementTile?)t).FirstOrDefault();
+        if(extension is not SettlementTile end)return false;
+        var originalRoadMesh=road.Mesh;
+        var originalApronMesh=apron.Node.Mesh;
+        // The bridge footprint refresh can visit the same ramp more than
+        // once while reconnecting roads. A second visit with identical
+        // neighbors must not dispose live geometry.
+        RefreshRoadTileAndNeighbors(roadTile);
+        if(!bridgeAprons.TryGetValue((ramp,direction),out var refreshed) ||
+            !ReferenceEquals(apron.Node,refreshed.Node) || !ReferenceEquals(originalApronMesh,refreshed.Node.Mesh))
+        { GD.PushError($"Refreshing an unchanged road replaced the bridge apron: {ramp}.");return false; }
+
+        SelectBuildType(RoadBuildType);InspectTile(end);
+        if(BuildSelected()!=BuildResult.Allowed || !RoadMeshesMeet(roadTile,end) ||
+            !ReferenceEquals(road,roadArt[roadTile]) || ReferenceEquals(originalRoadMesh,road.Mesh))return false;
+        if(!bridgeAprons.TryGetValue((ramp,direction),out var standing) ||
+            !ReferenceEquals(apron.Node,standing.Node) || !ReferenceEquals(originalApronMesh,standing.Node.Mesh))
+        { GD.PushError($"Building a nearby road replaced an unchanged bridge apron: {ramp}.");return false; }
+        SelectBuildType(null);InspectTile(end);
+        if(!RemoveSelectedRoad(end) || !ReferenceEquals(originalRoadMesh,road.Mesh) ||
+            !bridgeAprons.TryGetValue((ramp,direction),out standing) ||
+            !ReferenceEquals(apron.Node,standing.Node) || !ReferenceEquals(originalApronMesh,standing.Node.Mesh))return false;
+        GD.Print($"TOWER_TRANSPORT_DIRTY_REFRESH_OK bend={BentRiverLayout} apron_reused=true junction_rejoined=true");
         // Reverse construction order: a planned bridge beside a paid road
         // must show both halves of the exact future seam before spending.
         SelectBuildType(null);InspectTile(anchor);
@@ -123,7 +150,7 @@ public partial class SettlementView
         InspectTile(anchor);
         if(BuildSelected()!=BuildResult.Allowed || transportJoinPreview?.Visible==true ||
             !bridgeAprons.TryGetValue((ramp,direction),out var installedAgain) ||
-            !installedAgain.Mesh.GetFaces().SequenceEqual(triangles))return false;
+            !installedAgain.Node.Mesh.GetFaces().SequenceEqual(triangles))return false;
         SelectBuildType(null);InspectTile(roadTile);
         if(!RemoveSelectedRoad(roadTile) || bridgeAprons.ContainsKey((ramp,direction)))return false;
         GD.Print($"TOWER_TRANSPORT_JOIN_PREVIEW_OK bend={BentRiverLayout} orders=2 same_mesh=true save_unchanged=true");

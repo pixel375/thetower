@@ -100,7 +100,7 @@ public partial class SettlementView
                 new(.745f,.040f,.238f),.010f,boards[i%boards.Length]);
         Ramp(north-1,north,RoadY,BridgeDeckY);
         Ramp(south,south+1,BridgeDeckY,RoadY);
-        foreach(var tile in SettlementSession.BridgeFootprint(anchor))RefreshRoadTileAndNeighbors(tile);
+        RefreshBridgeFootprintAndNeighbors(anchor);
 
         void Ramp(float z0,float z1,float y0,float y1)
         {
@@ -174,6 +174,6 @@ public partial class SettlementView
     private void RemoveBridgeArt(SettlementTile anchor)
     {
         if(bridgeArt.Remove(anchor,out var node)){RemoveChild(node);node.QueueFree();}
-        foreach(var tile in SettlementSession.BridgeFootprint(anchor))RefreshRoadTileAndNeighbors(tile);
+        RefreshBridgeFootprintAndNeighbors(anchor);
     }
 }

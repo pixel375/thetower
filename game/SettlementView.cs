@@ -525,19 +525,34 @@ public partial class SettlementView : Node3D
             AddChild(node);
             roadArt.Add(tile,node);
         }
-        node.Mesh=GetRoadMesh(mask);
+        var mesh=GetRoadMesh(mask);
+        if(node.Mesh!=mesh)node.Mesh=mesh;
     }
 
     private void RefreshRoadTileAndNeighbors(SettlementTile tile)
     {
-        DrawRoad(tile);
-        RefreshBridgeAprons(tile);
+        RefreshTransportTile(tile);
         for(int i=0;i<4;i++)
         {
-            var neighbor=RoadNeighbor(tile,i);
-            DrawRoad(neighbor);
-            RefreshBridgeAprons(neighbor);
+            RefreshTransportTile(RoadNeighbor(tile,i));
         }
+    }
+
+    private void RefreshTransportTile(SettlementTile tile)
+    {
+        DrawRoad(tile);
+        RefreshBridgeAprons(tile);
+    }
+
+    private void RefreshBridgeFootprintAndNeighbors(SettlementTile anchor)
+    {
+        var touched=new HashSet<SettlementTile>();
+        foreach(var tile in SettlementSession.BridgeFootprint(anchor))
+        {
+            touched.Add(tile);
+            for(int i=0;i<4;i++)touched.Add(RoadNeighbor(tile,i));
+        }
+        foreach(var tile in touched)RefreshTransportTile(tile);
     }
 
     private static Vector3[] RoadEdgeVertices(Mesh mesh,int edge)
@@ -586,8 +601,11 @@ public partial class SettlementView : Node3D
         var anchor=Session.BridgeAt(expected);
         if(!Session.TryRemoveRoad(expected))return false;
         if(anchor is SettlementTile bridge)RemoveBridgeArt(bridge);
-        if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
-        RefreshRoadTileAndNeighbors(expected);
+        else
+        {
+            if(roadArt.Remove(expected,out var node)){RemoveChild(node);node.QueueFree();}
+            RefreshRoadTileAndNeighbors(expected);
+        }
         RefreshRoadVehicles();
         InventoryChanged?.Invoke();
         InspectTile(expected);

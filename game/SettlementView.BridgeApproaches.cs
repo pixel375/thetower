@@ -6,7 +6,8 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
-    private readonly Dictionary<(SettlementTile Tile,int Side),MeshInstance3D> bridgeAprons=new();
+    private readonly Dictionary<(SettlementTile Tile,int Side),
+        (MeshInstance3D Node,SettlementTile? Other)> bridgeAprons=new();
 
     private static float ApproachMouthY(SettlementTile? other,SettlementTile anchor,float z)
         =>other is SettlementTile neighbor
@@ -14,24 +15,42 @@ public partial class SettlementView
 
     private void RefreshBridgeAprons(SettlementTile tile)
     {
-        foreach(int side in new[]{-1,1})
+        var anchor=Session.BridgeAt(tile);
+        var root=anchor is SettlementTile bridge ? bridgeArt.GetValueOrDefault(bridge) : null;
+        for(int side=-1;side<=1;side+=2)
         {
             var key=(tile,side);
             var neighbor=new SettlementTile(tile.X+side,tile.Z);
-            if(bridgeAprons.Remove(key,out var stale))
+            if(root!=null && anchor is SettlementTile current &&
+                Session.HasRoad(neighbor) && OptionalTransport.CanTraverse(region,tile,neighbor))
             {
-                stale.GetParent()?.RemoveChild(stale);
-                stale.QueueFree();
+                var other=Session.BridgeAt(neighbor);
+                if(bridgeAprons.TryGetValue(key,out var existing) && existing.Node.GetParent()==root)
+                {
+                    // Same local ramp and opposite mouth means exactly the
+                    // same geometry; don't disturb the mounted surface.
+                    if(existing.Other!=other)
+                    {
+                        existing.Node.Mesh=MakeBridgeApron(tile,side,current,other);
+                        bridgeAprons[key]=(existing.Node,other);
+                    }
+                    continue;
+                }
+                RemoveApron(key);
+                var apron=new MeshInstance3D{Name="Grid approach side",
+                    Mesh=MakeBridgeApron(tile,side,current,other),MaterialOverride=roadMaterial,
+                    CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+                root.AddChild(apron);
+                bridgeAprons.Add(key,(apron,other));
             }
-            if(Session.BridgeAt(tile) is not SettlementTile anchor ||
-                !bridgeArt.TryGetValue(anchor,out var root) ||
-                !Session.HasRoad(neighbor) || !OptionalTransport.CanTraverse(region,tile,neighbor))
-                continue;
-            var apron=new MeshInstance3D{Name="Grid approach side",
-                Mesh=MakeBridgeApron(tile,side,anchor,Session.BridgeAt(neighbor)),MaterialOverride=roadMaterial,
-                CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
-            root.AddChild(apron);
-            bridgeAprons.Add(key,apron);
+            else RemoveApron(key);
+        }
+
+        void RemoveApron((SettlementTile Tile,int Side) key)
+        {
+            if(!bridgeAprons.Remove(key,out var stale))return;
+            stale.Node.GetParent()?.RemoveChild(stale.Node);
+            stale.Node.QueueFree();
         }
     }
 
