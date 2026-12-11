@@ -9,6 +9,9 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
+    // Only read-only exported resources have process lifetime. User-supplied
+    // legacy ZIPs retain the per-view lifetime and can be replaced between maps.
+    private static readonly Dictionary<string,(ArrayMesh Mesh,StandardMaterial3D Material,DepositHitMesh Pick)> shippedDepositArt=new();
     private readonly Dictionary<string,(ArrayMesh Mesh,StandardMaterial3D Material,DepositHitMesh Pick)?> localDepositArt=new();
 
     internal int LoadedDepositArtKindCount
@@ -37,9 +40,10 @@ public partial class SettlementView
 
     private static (ArrayMesh,StandardMaterial3D,DepositHitMesh)? ReadLocalDeposit(string stem)
     {
+        if(shippedDepositArt.TryGetValue(stem,out var shared))return shared;
         try
         {
-            using var stream=OpenDepositPack(stem);
+            using var stream=OpenDepositPack(stem,out bool shipped);
             if(stream==null)return null;
             using var zip=new ZipArchive(stream,ZipArchiveMode.Read);
             var shape=ReadEntry(zip,stem+".tower-relief",500000);
@@ -90,20 +94,27 @@ public partial class SettlementView
             };
             if(Array.IndexOf(OS.GetCmdlineUserArgs(),"--smoke-test")>=0)
                 GD.Print($"TOWER_LOCAL_DEPOSIT_ART_OK {stem} vertices={n} triangles={m/3}");
-            return (mesh,material,new DepositHitMesh(positions,uvs,triangles,alpha,(int)width,(int)height));
+            var model=(mesh,material,new DepositHitMesh(positions,uvs,triangles,alpha,(int)width,(int)height));
+            if(shipped)shippedDepositArt[stem]=model;
+            return model;
         }
         catch(InvalidDataException){return null;}
         catch(IOException){return null;}
         catch(UnauthorizedAccessException){return null;}
     }
 
-    private static Stream? OpenDepositPack(string stem)
+    private static Stream? OpenDepositPack(string stem,out bool shipped)
     {
+        shipped=false;
         var bundled=$"res://art/packs/{stem}.towerpack";
         if(Godot.FileAccess.FileExists(bundled))
         {
             var bytes=Godot.FileAccess.GetFileAsBytes(bundled);
-            if(bytes.Length is >=64 and <=3500000)return new MemoryStream(bytes,false);
+            if(bytes.Length is >=64 and <=3500000)
+            {
+                shipped=true;
+                return new MemoryStream(bytes,false);
+            }
         }
         const string name="The Tower Terrain Art Pack.zip";
         var folder=OS.GetSystemDir(OS.SystemDir.Downloads);

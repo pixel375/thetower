@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 namespace Tower.Game;
@@ -7,6 +8,14 @@ namespace Tower.Game;
 // Owner-local artwork is optional; never fetches art or modifies user data.
 internal static class LocalUiArtPack
 {
+    private const string BundledPath="res://art/packs/ui-v1.towerpack";
+    // Reuse the encoded payloads only. Callers still get their own Godot
+    // textures, and local overrides or legacy ZIPs are never cached here.
+    private static readonly Lazy<Dictionary<string,byte[]>> shippedIcons=new(ReadBundledSet);
+    private static readonly (string Group,string[] Ids)[] bundledGroups=
+    {
+        ("resources",ResourceIconQa.Expected),("rewards",new[]{"coin","key","gem"})
+    };
     internal static string Root(string group, string qaVariable)
     {
         var qa = OS.GetEnvironment(qaVariable);
@@ -53,7 +62,21 @@ internal static class LocalUiArtPack
 
     internal static bool VerifyBundledFallback()
     {
-        if (!Godot.FileAccess.FileExists("res://art/packs/ui-v1.towerpack")) return true;
+        if (!Godot.FileAccess.FileExists(BundledPath)) return true;
+        int images=0;
+        foreach(var (group,ids) in bundledGroups)
+        foreach(var id in ids)
+        {
+            var original=ReadBundledIcon(group,id);
+            var again=ReadBundledIcon(group,id);
+            if(original==null || !ReferenceEquals(original,again))
+            {
+                GD.PushError($"Bundled icon archive rebuilt payload {group}/{id}.");
+                return false;
+            }
+            images++;
+        }
+        GD.Print($"TOWER_UI_ARCHIVE_REUSE_OK images={images}");
         var temp = Directory.CreateTempSubdirectory("tower-icon-fallback-");
         try
         {
@@ -92,14 +115,38 @@ internal static class LocalUiArtPack
         }
     }
 
-    private static byte[]? ReadBundledIcon(string group, string id)
+    private static byte[]? ReadBundledIcon(string group,string id) =>
+        shippedIcons.Value.GetValueOrDefault(group+"/"+id);
+
+    private static Dictionary<string,byte[]> ReadBundledSet()
     {
-        const string path = "res://art/packs/ui-v1.towerpack";
-        if (!Godot.FileAccess.FileExists(path)) return null;
-        var pack = Godot.FileAccess.GetFileAsBytes(path);
-        if (pack.Length is < 32 or > 524288) return null;
-        using var input = new MemoryStream(pack, false);
-        return ReadIcon(input, group, id);
+        var icons=new Dictionary<string,byte[]>(StringComparer.Ordinal);
+        if(!Godot.FileAccess.FileExists(BundledPath))return icons;
+        var pack=Godot.FileAccess.GetFileAsBytes(BundledPath);
+        if(pack.Length is <32 or >524288)return icons;
+        try
+        {
+            using var input=new MemoryStream(pack,false);
+            using var zip=new ZipArchive(input,ZipArchiveMode.Read);
+            int total=0;
+            foreach(var (group,ids) in bundledGroups)
+            foreach(var id in ids)
+            {
+                try
+                {
+                    var entry=zip.GetEntry(group+"/"+id+".png");
+                    if(entry==null || entry.Length>524288-total)continue;
+                    if(ReadIcon(entry) is not { } png)continue;
+                    icons[group+"/"+id]=png;
+                    total+=png.Length;
+                }
+                catch(InvalidDataException) { }
+                catch(IOException) { }
+            }
+        }
+        catch(InvalidDataException) { }
+        catch(IOException) { }
+        return icons;
     }
 
     private static byte[]? ReadDownloadsIcon(string group, string id)
@@ -121,7 +168,11 @@ internal static class LocalUiArtPack
     private static byte[]? ReadIcon(Stream input, string group, string id)
     {
         using var zip = new ZipArchive(input, ZipArchiveMode.Read);
-        var entry = zip.GetEntry(group + "/" + id + ".png");
+        return ReadIcon(zip.GetEntry(group + "/" + id + ".png"));
+    }
+
+    private static byte[]? ReadIcon(ZipArchiveEntry? entry)
+    {
         if (entry == null || entry.Length is < 32 or > 131072) return null;
         using var data = entry.Open();
         var bytes = new byte[(int)entry.Length];

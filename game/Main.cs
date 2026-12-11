@@ -2373,6 +2373,8 @@ public partial class Main : Control
                 !resourceDetail.Text.Contains("Lumber") || resourceIcon.Visible!=(resourceArt.Find("wood")!=null))
             { GD.PushError("Deposit inspection cues or the unowned information guard failed.");GetTree().Quit(1);return; }
             GD.Print("TOWER_DEPOSIT_INSPECTION_UI_OK owned_details=true hidden_outside=true existing_resource_icon=true");
+            if(!world.VerifyBundledDepositReuse())
+            {GD.PushError("A new settlement rebuilt the shipped deposit art.");GetTree().Quit(1);return;}
             if(!SettlementView.VerifyTransparentDepositTarget())
             {GD.PushError("A transparent deposit cutout intercepted the ray.");GetTree().Quit(1);return;}
             if(world.LoadedDepositArtKindCount==4)
