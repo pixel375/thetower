@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
 using Tower.Core;
@@ -6,6 +7,22 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
+    internal int CheckExportedDeposits(List<string> missing)
+    {
+        int loaded=0;
+        foreach(var (id,stem) in new[]{("iron","Iron"),("coal","Coal"),("oil","Oil"),("stone","Stone")})
+        {
+            // Verify the actual scene used the decoded shipped mesh rather than
+            // an optional Downloads ZIP or a procedural deposit fallback.
+            if(!shippedDepositArt.TryGetValue(stem,out var shipped) ||
+                !localDepositArt.TryGetValue(id,out var current) ||
+                current is not { } art || !ReferenceEquals(art.Mesh,shipped.Mesh))
+                missing.Add("deposits/"+id);
+            else loaded++;
+        }
+        return loaded;
+    }
+
     internal bool VerifyBundledDepositReuse()
     {
         if(LoadedDepositArtKindCount!=4)return true;

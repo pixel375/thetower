@@ -2195,6 +2195,15 @@ public partial class Main : Control
         }
         if (smoke)
         {
+            if(!OS.HasFeature("editor"))
+            {
+                var missing=new System.Collections.Generic.List<string>();
+                int icons=LocalUiArtPack.CheckExportedIcons(missing);
+                int deposits=world.CheckExportedDeposits(missing);
+                if(missing.Count>0)
+                {GD.PushError("Exported build is missing bundled art: "+string.Join(", ",missing));GetTree().Quit(1);return;}
+                GD.Print($"TOWER_EXPORTED_ART_OK icons={icons} deposits={deposits}");
+            }
             if(!LocalUiArtPack.VerifyBundledFallback())
             {GD.PushError("A stale local art file displaced a bundled inventory or reward icon.");GetTree().Quit(1);return;}
             var view=GetViewport();

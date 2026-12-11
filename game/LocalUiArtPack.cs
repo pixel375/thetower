@@ -60,6 +60,20 @@ internal static class LocalUiArtPack
         catch (UnauthorizedAccessException) { return null; }
     }
 
+    // Export QA checks every actual texture, never the owner's override or legacy ZIP.
+    internal static int CheckExportedIcons(List<string> missing)
+    {
+        int loaded=0;
+        foreach(var (group,ids) in bundledGroups)
+        foreach(var id in ids)
+        {
+            using var texture=TryTexture(() => ReadBundledIcon(group,id));
+            if(texture==null) missing.Add(group+"/"+id);
+            else loaded++;
+        }
+        return loaded;
+    }
+
     internal static bool VerifyBundledFallback()
     {
         if (!Godot.FileAccess.FileExists(BundledPath)) return true;
