@@ -8,9 +8,9 @@ public partial class SettlementView
 {
     private readonly Dictionary<(SettlementTile Tile,int Side),MeshInstance3D> bridgeAprons=new();
 
-    private float ApproachMouthY(SettlementTile neighbor,SettlementTile anchor,float z)
-        =>Session.BridgeAt(neighbor) is SettlementTile other
-            ?(BridgeSurfaceY(anchor,z)+BridgeSurfaceY(other,z))*.5f:RoadY;
+    private static float ApproachMouthY(SettlementTile? other,SettlementTile anchor,float z)
+        =>other is SettlementTile neighbor
+            ?(BridgeSurfaceY(anchor,z)+BridgeSurfaceY(neighbor,z))*.5f:RoadY;
 
     private void RefreshBridgeAprons(SettlementTile tile)
     {
@@ -27,31 +27,37 @@ public partial class SettlementView
                 !bridgeArt.TryGetValue(anchor,out var root) ||
                 !Session.HasRoad(neighbor) || !OptionalTransport.CanTraverse(region,tile,neighbor))
                 continue;
-            using var surface=new SurfaceTool();surface.Begin(Mesh.PrimitiveType.Triangles);
-            var limits=new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};
-            float centerX=tile.X+.5f,centerZ=tile.Z+.5f;
-            for(int i=0;i<3;i++)
-            {
-                var color=i==1?RoadDirtTint:RoadShoulderTint;
-                float z0=centerZ+limits[i],z1=centerZ+limits[i+1];
-                var i0=new Vector3(centerX+side*RoadHalfWidth,BridgeSurfaceY(anchor,z0),z0);
-                var i1=new Vector3(centerX+side*RoadHalfWidth,BridgeSurfaceY(anchor,z1),z1);
-                var o0=new Vector3(centerX+side*.5f,ApproachMouthY(neighbor,anchor,z0),z0);
-                var o1=new Vector3(centerX+side*.5f,ApproachMouthY(neighbor,anchor,z1),z1);
-                Triangle(i0,o0,o1,color);Triangle(i0,o1,i1,color);
-            }
-            surface.GenerateNormals();
-            var apron=new MeshInstance3D{Name="Grid approach side",Mesh=surface.Commit(),MaterialOverride=roadMaterial,
+            var apron=new MeshInstance3D{Name="Grid approach side",
+                Mesh=MakeBridgeApron(tile,side,anchor,Session.BridgeAt(neighbor)),MaterialOverride=roadMaterial,
                 CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
             root.AddChild(apron);
             bridgeAprons.Add(key,apron);
+        }
+    }
 
-            void Triangle(Vector3 a,Vector3 b,Vector3 c,Color color)
-            {
-                if(side<0)(b,c)=(c,b);
-                foreach(var point in new[]{a,b,c})
-                {surface.SetColor(color);surface.AddVertex(point);}
-            }
+    private static ArrayMesh MakeBridgeApron(SettlementTile tile,int side,SettlementTile anchor,SettlementTile? other)
+    {
+        using var surface=new SurfaceTool();surface.Begin(Mesh.PrimitiveType.Triangles);
+        var limits=new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};
+        float centerX=tile.X+.5f,centerZ=tile.Z+.5f;
+        for(int i=0;i<3;i++)
+        {
+            var color=i==1?RoadDirtTint:RoadShoulderTint;
+            float z0=centerZ+limits[i],z1=centerZ+limits[i+1];
+            var i0=new Vector3(centerX+side*RoadHalfWidth,BridgeSurfaceY(anchor,z0),z0);
+            var i1=new Vector3(centerX+side*RoadHalfWidth,BridgeSurfaceY(anchor,z1),z1);
+            var o0=new Vector3(centerX+side*.5f,ApproachMouthY(other,anchor,z0),z0);
+            var o1=new Vector3(centerX+side*.5f,ApproachMouthY(other,anchor,z1),z1);
+            Triangle(i0,o0,o1,color);Triangle(i0,o1,i1,color);
+        }
+        surface.GenerateNormals();
+        return surface.Commit();
+
+        void Triangle(Vector3 a,Vector3 b,Vector3 c,Color color)
+        {
+            if(side<0)(b,c)=(c,b);
+            foreach(var point in new[]{a,b,c})
+            {surface.SetColor(color);surface.AddVertex(point);}
         }
     }
 
@@ -68,7 +74,8 @@ public partial class SettlementView
         float u=Mathf.Clamp((cross-RoadHalfWidth)/(.5f-RoadHalfWidth),0,1);
         float v=Mathf.Clamp((position.Z-z0)/(z1-z0),0,1);
         float i0=BridgeSurfaceY(anchor,z0),i1=BridgeSurfaceY(anchor,z1);
-        float o0=ApproachMouthY(neighbor,anchor,z0),o1=ApproachMouthY(neighbor,anchor,z1);
+        var other=Session.BridgeAt(neighbor);
+        float o0=ApproachMouthY(other,anchor,z0),o1=ApproachMouthY(other,anchor,z1);
         return v<=u?i0*(1-u)+o0*(u-v)+o1*v:i0*(1-v)+o1*u+i1*(v-u);
     }
 }

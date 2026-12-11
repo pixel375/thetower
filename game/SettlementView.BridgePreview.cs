@@ -28,6 +28,7 @@ public partial class SettlementView
     // material visible and avoiding the appearance of a second bridge.
     private bool UpdateBridgeHighlight(SettlementTile tile)
     {
+        HideTransportJoinPreview();
         if(buildType==null && !IsMoving && Session.BridgeAt(tile) is SettlementTile installed)
         {
             ShowBridgeHighlight(installed,HydroSelectedColor,inspection:true);
@@ -39,7 +40,11 @@ public partial class SettlementView
             HideBridgePlacementPreview();
             return false;
         }
-        ShowBridgeHighlight(anchor,BridgePreviewTint(Session.CheckBridge(tile)),inspection:false);
+        var status=Session.CheckBridge(tile);
+        var tint=BridgePreviewTint(status);
+        ShowBridgeHighlight(anchor,tint,inspection:false);
+        if(status is BuildResult.Allowed or BuildResult.InsufficientMaterials or BuildResult.StartingAccess)
+            ShowPlannedBridgeJoins(anchor,tint);
         return true;
     }
 

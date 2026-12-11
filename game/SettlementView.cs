@@ -465,21 +465,7 @@ public partial class SettlementView : Node3D
             {
                 int towardCandidate=(edge+2)%4;
                 var link=PreviewPart();
-                var faces=GetRoadMesh(1<<towardCandidate).GetFaces();
-                using var surface=new SurfaceTool();
-                surface.Begin(Mesh.PrimitiveType.Triangles);
-                for(int i=0;i<faces.Length;i+=3)
-                {
-                    var center=(faces[i]+faces[i+1]+faces[i+2])/3f;
-                    bool extension=towardCandidate switch
-                    {
-                        0=>center.Z < -RoadHalfWidth,1=>center.X > RoadHalfWidth,
-                        2=>center.Z > RoadHalfWidth,_=>center.X < -RoadHalfWidth
-                    };
-                    if(!extension)continue;
-                    for(int v=i;v<i+3;v++)surface.AddVertex(faces[v]);
-                }
-                link.Mesh=surface.Commit();
+                link.Mesh=GetRoadArmPreview(towardCandidate);
                 roadPreviewLinks[edge]=link;
             }
         }
@@ -509,6 +495,7 @@ public partial class SettlementView : Node3D
             link.MaterialOverride=material;
         }
         roadPlacementPreview.Visible=true;
+        ShowRoadBridgeJoins(tile,material);
         return tint;
 
         MeshInstance3D PreviewPart()
@@ -610,6 +597,7 @@ public partial class SettlementView : Node3D
         if (highlight != null) highlight.Visible = false;
         if (outline != null) outline.Visible = false;
         HideBridgePlacementPreview();
+        HideTransportJoinPreview();
         if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
         if(roadInspection!=null)roadInspection.Visible=false;
     }

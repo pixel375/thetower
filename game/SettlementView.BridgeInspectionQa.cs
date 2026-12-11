@@ -54,7 +54,16 @@ public partial class SettlementView
         var (ramp,roadTile,direction)=pair;
         SelectBuildType(RoadBuildType);
         InspectTile(roadTile);
-        if(BuildSelected()!=BuildResult.Allowed || !roadArt.TryGetValue(roadTile,out var road))return false;
+        if(GetNodeOrNull<Node3D>("Transport join preview") is not {Visible:true})
+        { GD.PushError("Planned side road does not show the bridge connection.");return false; }
+        var beforePreview=Session.Fingerprint();
+        var ghost=transportJoinPieces.Single(p=>p.Node.Visible && p.Key.Tile==ramp).Node;
+        var previewMesh=ghost.Mesh;
+        InspectTile(roadTile);
+        if(!ReferenceEquals(previewMesh,ghost.Mesh) || Session.Fingerprint()!=beforePreview)return false;
+        var plannedRoadApron=previewMesh.GetFaces();
+        if(BuildSelected()!=BuildResult.Allowed || !roadArt.TryGetValue(roadTile,out var road) ||
+            transportJoinPreview?.Visible==true)return false;
         int edge=direction>0?3:1;
         var mouth=RoadEdgeVertices(road.Mesh,edge).Select(p=>road.Position+p).ToHashSet();
         var bridgeMouth=bridgeArt[anchor].GetChildren().OfType<MeshInstance3D>()
@@ -68,6 +77,7 @@ public partial class SettlementView
         if(!bridgeAprons.TryGetValue((ramp,direction),out var apron) ||
             apron.MaterialOverride!=roadMaterial || apron.Mesh.GetFaces().Length!=18)return false;
         var triangles=apron.Mesh.GetFaces();
+        if(!plannedRoadApron.SequenceEqual(triangles))return false;
         const float epsilon=.00022f;
         foreach(float offset in new[]{.39f,.4375f,.47f,.499f})
         {
@@ -94,8 +104,29 @@ public partial class SettlementView
         // constrained to identical surface height from both directions.
         var seam=new Vector3(ramp.X+.5f+direction*.5f,0,ramp.Z+.5f);
         if(Mathf.Abs(TransportSurfaceY(seam,ramp,roadTile)-RoadY)>epsilon)return false;
+        // Reverse construction order: a planned bridge beside a paid road
+        // must show both halves of the exact future seam before spending.
+        SelectBuildType(null);InspectTile(anchor);
+        if(!RemoveSelectedRoad(anchor) || bridgeAprons.ContainsKey((ramp,direction)))return false;
+        var beforeBridge=Session.Fingerprint();
+        SelectBuildType(BridgeBuildType);InspectTile(anchor);
+        var bits=transportJoinPieces.Where(p=>p.Node.Visible).ToArray();
+        if(transportJoinPreview?.Visible!=true || bits.Length!=2 ||
+            !bits.Any(p=>p.Key.Tile==ramp && p.Node.Mesh.GetFaces().SequenceEqual(triangles)))return false;
+        var arm=bits.Single(p=>p.Key.RoadEdge==edge).Node;
+        var plannedMouth=RoadEdgeVertices(arm.Mesh,edge)
+            .Select(p=>p+arm.Position-new Vector3(0,.0275f,0)).ToArray();
+        if(plannedMouth.Length!=4 || !plannedMouth.All(p=>mouth.Any(x=>x.DistanceTo(p)<epsilon)) ||
+            Session.Fingerprint()!=beforeBridge)return false;
+        ClearInspection();
+        if(transportJoinPreview?.Visible==true)return false;
+        InspectTile(anchor);
+        if(BuildSelected()!=BuildResult.Allowed || transportJoinPreview?.Visible==true ||
+            !bridgeAprons.TryGetValue((ramp,direction),out var installedAgain) ||
+            !installedAgain.Mesh.GetFaces().SequenceEqual(triangles))return false;
         SelectBuildType(null);InspectTile(roadTile);
         if(!RemoveSelectedRoad(roadTile) || bridgeAprons.ContainsKey((ramp,direction)))return false;
+        GD.Print($"TOWER_TRANSPORT_JOIN_PREVIEW_OK bend={BentRiverLayout} orders=2 same_mesh=true save_unchanged=true");
         GD.Print($"TOWER_BRIDGE_SIDE_JOIN_OK bend={BentRiverLayout} mouth=4 cart_points=5 clear=true");
         ClearInspection();
         return true;
