@@ -47,7 +47,7 @@ public partial class SettlementView : Node3D
             }
             if(!owned || !griddedPlots.Add(pair.Key))continue;
             int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
-            var line=new Color("#617b4f");
+            var line=new Color("#4e6548");
             if(BentRiverLayout)
             {
                 DrawBentGrid(pair.Key,line);
