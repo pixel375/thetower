@@ -613,11 +613,90 @@ public partial class SettlementView : Node3D
         InspectTile(expected);
         return true;
     }
+    public SettlementTile? RoadRunStart {get;private set;}
+    private readonly List<MeshInstance3D> roadRunPieces=new();
+    private readonly Dictionary<BuildResult,StandardMaterial3D> roadRunMaterials=new();
+    internal int VisibleRoadRunPieces=>roadRunPieces.Count(n=>n.Visible);
+    public SettlementSession.RoadRunPreview? SelectedRoadRun=>buildType==RoadBuildType &&
+        RoadRunStart is SettlementTile start && selected is SettlementTile end ?
+        Session.PreviewRoadRun(start,end):null;
+    public bool CanStartRoadRun=>buildType==RoadBuildType && !Session.ManagementLocked &&
+        selected is SettlementTile anchor && !Session.HasBridge(anchor) &&
+        Session.PreviewRoadRun(anchor,anchor).Result is BuildResult.Allowed or
+            BuildResult.NoSelection or BuildResult.InsufficientMaterials or BuildResult.StartingAccess;
+    public void ToggleRoadRun()
+    {
+        if(RoadRunStart!=null)RoadRunStart=null;
+        else if(CanStartRoadRun)RoadRunStart=selected;
+        if(selected is SettlementTile tile)InspectTile(tile);
+    }
+    private void HideRoadRunPreview()
+    {
+        foreach(var node in roadRunPieces)node.Visible=false;
+    }
+    private bool UpdateRoadRunPreview(SettlementSession.RoadRunPreview run)
+    {
+        HideRoadRunPreview();
+        if(run.Cells.Count==0)return false;
+        if(!roadRunMaterials.TryGetValue(run.Result,out var material))
+        {
+            material=new StandardMaterial3D
+            {
+                AlbedoColor=run.Result switch {
+                    BuildResult.Allowed=>new Color("#196d71de"),
+                    BuildResult.StartingAccess or BuildResult.InsufficientMaterials=>new Color("#d18b2deb"),
+                    BuildResult.NoSelection=>new Color("#597788b8"),
+                    _=>new Color("#a94444db")},
+                ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency=BaseMaterial3D.TransparencyEnum.Alpha
+            };
+            roadRunMaterials.Add(run.Result,material);
+        }
+        var planned=run.Cells.Where(t=>Session.Region.CheckPlacement(t,1,1)==PlacementResult.Allowed &&
+            !Session.HasBridge(t) && Session.BuildingAt(t)==null && !Session.HasRegionalCenter(t)).ToHashSet();
+        int index=0;
+        foreach(var cell in run.Cells)
+        {
+            if(!planned.Contains(cell))continue;
+            if(index==roadRunPieces.Count)
+            {
+                var part=new MeshInstance3D{CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+                roadRunPieces.Add(part);AddChild(part);
+            }
+            var node=roadRunPieces[index++];
+            int mask=RoadMask(cell);
+            for(int edge=0;edge<4;edge++)
+                if(planned.Contains(RoadNeighbor(cell,edge)))mask|=1<<edge;
+            node.Mesh=GetRoadMesh(mask);node.MaterialOverride=material;
+            node.Position=new Vector3(cell.X+.5f,.03f,cell.Z+.5f);node.Visible=true;
+        }
+        return selected is SettlementTile selectedCell && planned.Contains(selectedCell);
+    }
+    private BuildResult BuildRoadRun(SettlementTile start,SettlementTile end)
+    {
+        var run=Session.PreviewRoadRun(start,end);
+        if(run.Result!=BuildResult.Allowed)return run.Result;
+        var result=Session.TryBuildRoadRun(start,end);
+        if(result!=BuildResult.Allowed)return result;
+        RoadRunStart=null;
+        var touched=new HashSet<SettlementTile>();
+        foreach(var cell in run.NewTiles)
+        {
+            touched.Add(cell);
+            for(int edge=0;edge<4;edge++)touched.Add(RoadNeighbor(cell,edge));
+        }
+        foreach(var tile in touched)RefreshTransportTile(tile);
+        RefreshRoadVehicles();
+        InventoryChanged?.Invoke();InspectTile(end);
+        return result;
+    }
     private string? buildType;
     public string? SelectedBuildType => buildType;
     public void ClearInspection()
     {
         selected = null;
+        RoadRunStart=null;
+        HideRoadRunPreview();
         MovingBuildingId = null;
         MovingRegionalOrigin=null;
         RefreshRegionalCoverage();
@@ -629,18 +708,20 @@ public partial class SettlementView : Node3D
         if(roadInspection!=null)roadInspection.Visible=false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
-        ? (buildType==RoadBuildType?Session.CheckRoad(tile):buildType==BridgeBuildType?Session.CheckBridge(tile):
+        ? (buildType==RoadBuildType?(SelectedRoadRun?.Result??Session.CheckRoad(tile)):buildType==BridgeBuildType?Session.CheckBridge(tile):
             RegionalType(buildType) is RegionalSpecialization specialization?Session.CheckRegionalCenter(tile,specialization):
             Session.CheckBuild(buildType, tile)) : BuildResult.NoSelection;
     public void SelectBuildType(string? type)
     {
         buildType = type;
+        if(type!=RoadBuildType){RoadRunStart=null;HideRoadRunPreview();}
         if (type != null){MovingBuildingId=null;MovingRegionalOrigin=null;}
         if (selected is SettlementTile tile) InspectTile(tile);
     }
     public BuildResult BuildSelected()
     {
         if (selected is not SettlementTile tile || buildType == null) return BuildResult.NoSelection;
+        if(buildType==RoadBuildType && RoadRunStart is SettlementTile start)return BuildRoadRun(start,tile);
         var specialization=RegionalType(buildType);
         var result = buildType==RoadBuildType?Session.TryBuildRoad(tile):buildType==BridgeBuildType?Session.TryBuildBridge(tile):
             specialization is RegionalSpecialization kind?Session.TryBuildRegionalCenter(tile,kind):Session.TryBuild(buildType,tile);
@@ -1110,8 +1191,17 @@ public partial class SettlementView : Node3D
         var material=Material(color);
         if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
         bool bridgeHighlight=UpdateBridgeHighlight(tile);
-        if(buildType==RoadBuildType)
+        bool runShapeVisible=false;
+        if(SelectedRoadRun is SettlementSession.RoadRunPreview run)
         {
+            if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
+            runShapeVisible=UpdateRoadRunPreview(run);
+            material=Material(BridgePreviewTint(run.Result));
+            highlight.Visible=false;
+        }
+        else if(buildType==RoadBuildType)
+        {
+            HideRoadRunPreview();
             var roadTint=UpdateRoadPlacementPreview(tile);
             // A removable tree is a temporary blocker, not a rejected site.
             material=Material(result==PlacementResult.NeedsClearing && CanClearSelected &&
@@ -1121,7 +1211,7 @@ public partial class SettlementView : Node3D
         else if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
         bool installedRoad=UpdateInstalledRoadInspection(tile);
         if(bridgeHighlight || installedRoad)highlight.Visible=false;
-        bool roadShapeVisible=buildType==RoadBuildType && roadPlacementPreview?.Visible==true;
+        bool roadShapeVisible=runShapeVisible || (buildType==RoadBuildType && roadPlacementPreview?.Visible==true);
         outline.Visible = region.ContainsTile(tile) && !bridgeHighlight && !roadShapeVisible && !installedRoad;
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
         if(TryHydroOutline(tile,out var hydroAnchor,out var hydroColor))
