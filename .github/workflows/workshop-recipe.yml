@@ -1,0 +1,87 @@
+name: Workshop recipe art in native Godot
+on:
+  push:
+    branches: [qa/workshop-recipe-art-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+      TOWER_P11_SCOUT: 'off'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Compare actual active and draft workshop recipes
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/reward-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export XDG_CONFIG_HOME="$HOME/.config"
+          export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures"
+          mkdir -p "$HOME"
+          cp tests/qa/WorkshopRecipeCapture.cs game/
+          for TOWER_RECIPE_CAPTURE_OLD in 0 1; do
+            export TOWER_RECIPE_CAPTURE_OLD
+            if [ "$TOWER_RECIPE_CAPTURE_OLD" = 1 ]; then
+              git restore --source=168d2788ae411a07d568baf374df3bea249dfd15 -- game/Main.cs
+            fi
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker='        if (smoke)\n        {\n            if(!OS.HasFeature("editor"))'
+          assert s.count(marker)==1
+          hook='        if(userArgs.Contains("--recipe-art-capture")){session=WorkshopRecipeCapture.Fixture(session);world.Session=session;WorkshopRecipeCapture.Run(this,world,recipeChoice,center);return;}\n'
+          p.write_text(s.replace(marker,hook+marker,1))
+          PY
+            "$GODOT_BIN" --headless --path game --editor --import
+            dotnet build game/Tower.Game.csproj
+            timeout 120s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility -- --smoke-test --recipe-art-capture 2>&1 | tee "$RUNNER_TEMP/rewards-$TOWER_RECIPE_CAPTURE_OLD.log"
+            grep -F TOWER_WORKSHOP_RECIPE_CAPTURE_OK "$RUNNER_TEMP/rewards-$TOWER_RECIPE_CAPTURE_OLD.log"
+            if grep -Ei '^ERROR:|shader (compilation|error)' "$RUNNER_TEMP/rewards-$TOWER_RECIPE_CAPTURE_OLD.log"; then exit 1; fi
+          done
+          test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 4
+          mkdir -p gallery
+          /usr/bin/python3 - <<'PYIMG'
+          from PIL import Image, ImageDraw, ImageFont
+          from pathlib import Path
+          import os
+          root=Path(os.environ["TOWER_ART_CAPTURE"])
+          art=Image.new("RGB",(842,840),"#192022")
+          draw=ImageDraw.Draw(art)
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',16)
+          for c,mode in enumerate(("before","after")):
+              for row,w in enumerate((1280,960)):
+                  with Image.open(root/f"{mode}-{w}.png") as image:
+                      assert image.size==((1280,800) if w==1280 else (864,540)), (mode,image.size)
+                      image.convert("RGB").save(f"gallery/{mode}-{w}.jpg",quality=95)
+                      x,y=image.size
+                      art.paste(image.convert("RGB").crop((x-404,80,x,480)),(c*421,row*420+24))
+                      draw.text((c*421+6,row*420+3),f"{mode.title()} · {w} px",font=font,fill="white")
+          art.save("gallery/workshop-recipe-comparison.jpg",quality=96)
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workshop-recipe-visual
+          path: gallery/*
+          retention-days: 2
+          if-no-files-found: error
