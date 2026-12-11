@@ -1,5 +1,6 @@
 using Godot;
 using Tower.Core;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Tower.Game;
@@ -429,6 +430,8 @@ public partial class Main : Control
             "solar-panel-station" => Tr("settlement.build_solar"),
             _ => Tr("settlement.build_iron")
         };
+        var activeRecipeReadout=RecipeReadout("ActiveRecipeReadout");
+        column.AddChild(activeRecipeReadout);
         var stats = new Label();
         column.AddChild(stats);
         var removeRoad=new Button {Text=Tr("settlement.road_remove"),Visible=false};
@@ -477,7 +480,7 @@ public partial class Main : Control
         column.AddChild(recipeChoice);
         var lockedRecipes=new Label {Visible=false,AutowrapMode=TextServer.AutowrapMode.WordSmart};
         column.AddChild(lockedRecipes);
-        var recipePreview=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        var recipePreview=RecipeReadout("DraftRecipeReadout");
         column.AddChild(recipePreview);
         var dependencyButton=new Button { Text=Tr("settlement.dependency_open"),Visible=false };
         column.AddChild(dependencyButton);
@@ -594,6 +597,12 @@ public partial class Main : Control
             AutowrapMode=TextServer.AutowrapMode.WordSmart,
             FocusMode=FocusModeEnum.None,MouseFilter=MouseFilterEnum.Ignore
         };
+        RichTextLabel RecipeReadout(string name)
+        {
+            var label=CostReadout(name);
+            label.CustomMaximumSize=new Vector2(350,-1);
+            return label;
+        }
         void SetCost(RichTextLabel label,System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts,
             bool compareOwned=false)
         {
@@ -613,6 +622,11 @@ public partial class Main : Control
                 return;
             }
             label.AddText(format[..split]);
+            AppendMaterials(label,amounts,compareOwned);
+            label.AddText(format[(split+marker.Length)..]);
+        }
+        void AppendMaterials(RichTextLabel label,IReadOnlyList<MaterialAmount> amounts,bool compareOwned=false)
+        {
             for(int i=0;i<amounts.Count;i++)
             {
                 var amount=amounts[i];
@@ -625,7 +639,31 @@ public partial class Main : Control
                 string quantity=compareOwned?$"{session.Inventory.Get(amount.ResourceId).Quantity}/{amount.Quantity}":$"{amount.Quantity}";
                 label.AddText($"{pinNames[amount.ResourceId]} {quantity}");
             }
-            label.AddText(format[(split+marker.Length)..]);
+        }
+        void SetRecipeReadout(RichTextLabel label,string format,ExtractionBuilding facility,
+            IReadOnlyList<MaterialAmount> outputs,string suffix="")
+        {
+            var inputs=IndustrialResearch.NextMaterialCosts(facility);
+            string inputText=inputs.Count==0?Tr("settlement.material_prepaid").ToString():MaterialCost(inputs);
+            string plain=string.Format(format,inputText,MaterialCost(outputs))+suffix;
+            label.Visible=true;
+            if(label.AccessibilityName==plain)return;
+            label.AccessibilityName=plain;
+            label.Clear();
+            // Put markers into the translated placeholders. Either segment can
+            // move with the locale while preserving its material names and art.
+            const char input='\uE000',output='\uE001';
+            string tagged=string.Format(format,input,output);
+            int next=0;
+            for(int i=0;i<tagged.Length;i++)
+            {
+                if(tagged[i]!=input && tagged[i]!=output)continue;
+                label.AddText(tagged[next..i]);
+                if(tagged[i]==input && inputs.Count==0)label.AddText(inputText);
+                else AppendMaterials(label,tagged[i]==input?inputs:outputs);
+                next=i+1;
+            }
+            label.AddText(tagged[next..]+suffix);
         }
         string RefundText(System.Collections.Generic.IReadOnlyList<MaterialAmount> amounts)=>
             amounts.Count==0?Tr("settlement.no_refund").ToString():MaterialCost(amounts);
@@ -857,6 +895,7 @@ public partial class Main : Control
             refreshHydro();
             bool workshopSelected = !moving && facility != null && SettlementSession.Definition(facility.TypeId).IsManufacturing;
             productionControls.Visible = workshopSelected;
+            activeRecipeReadout.Visible=workshopSelected;
             dependencyButton.Visible=workshopSelected;
             if(dependencyInstance!=null && (!workshopSelected || dependencyInstance!=facility?.Id || !center.Visible))
             {
@@ -895,7 +934,6 @@ public partial class Main : Control
                 productionUnits.Value = System.Math.Max(1, facility.OrderUnits);
             }
             recipePreview.Visible=false;
-            recipePreview.Text="";
             if(workshopSelected && facility!=null && recipeChoice.Selected>=0 &&
                 recipeChoice.Selected<recipeOptions.Count)
             {
@@ -906,13 +944,11 @@ public partial class Main : Control
                     // purchased research but never preview another recipe's credit.
                     var projected=facility with {RecipeId=draft.Id,MaterialEpochBatches=0};
                     var projectedRecipe=SettlementManufacturing.ActiveRecipe(projected);
-                    recipePreview.Text=string.Format(Tr("settlement.recipe_after_apply"),
-                        NextIngredientText(projected),MaterialCost(projectedRecipe.Outputs));
+                    string notes="";
                     if(projectedRecipe.RequiredPower>0 && facility.PowerEfficiencyNodes>0)
-                        recipePreview.Text+="\n"+string.Format(Tr("settlement.recipe_draft_power"),projectedRecipe.RequiredPower);
-                    if(facility.MaterialEfficiencyNodes>0)
-                        recipePreview.Text+="\n"+Tr("settlement.recipe_epoch_reset");
-                    recipePreview.Visible=true;
+                        notes+="\n"+string.Format(Tr("settlement.recipe_draft_power"),projectedRecipe.RequiredPower);
+                    if(facility.MaterialEfficiencyNodes>0)notes+="\n"+Tr("settlement.recipe_epoch_reset");
+                    SetRecipeReadout(recipePreview,Tr("settlement.recipe_after_apply"),projected,projectedRecipe.Outputs,notes);
                 }
             }
             bool selectedHq=!moving && world.SelectedManagement=="hq";
@@ -996,8 +1032,9 @@ public partial class Main : Control
                         _ => Tr("settlement.mode_continuous")
                     };
                     var active=SettlementManufacturing.ActiveRecipe(facility);
-                    stats.Text = string.Format(Tr("settlement.generic_recipe"),NextIngredientText(facility),
-                        MaterialCost(active.Outputs)) + "\n" + order + "\n" +
+                    if(workshopSelected)
+                        SetRecipeReadout(activeRecipeReadout,Tr("settlement.generic_recipe"),facility,active.Outputs);
+                    stats.Text = order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
                         "\n" + statusText;
                     if(session.ManufacturingTransportBonus(facility)>0)
@@ -2626,7 +2663,8 @@ public partial class Main : Control
             for (int i = 0; i < 12; i++) world.AdvanceIndustrialSecond();
             if (!restored || !workshopBuilt || session.Inventory.Get("plank").Quantity < 1 ||
                 session.BuildingAt(new(6,5))?.LifetimeOutput < 1 ||
-                !stats.Text.Contains("plank", System.StringComparison.OrdinalIgnoreCase))
+                !activeRecipeReadout.Visible ||
+                !activeRecipeReadout.GetParsedText().Contains("plank", System.StringComparison.OrdinalIgnoreCase))
             {
                 GD.PushError("Settlement manufacturing smoke failed.");
                 GetTree().Quit(1);
@@ -3430,6 +3468,13 @@ public partial class Main : Control
             recipeUiOk &= uiSmelterId>0 && center.Visible && recipeChoice.Visible &&
                 recipeChoice.ItemCount==2 && recipeChoice.Selected==0 && !recipePreview.Visible;
             if(!recipeUiOk){GD.PushError("Smelter management UI setup failed.");GetTree().Quit(1);return;}
+            if(column.GetNodeOrNull<RichTextLabel>("ActiveRecipeReadout") is not {Visible:true} activeRecipeProbe ||
+                !activeRecipeProbe.GetParsedText().Contains("Copper 2") ||
+                !activeRecipeProbe.GetParsedText().Contains("Copper ingot 1") ||
+                activeRecipeProbe.FocusMode!=FocusModeEnum.None || activeRecipeProbe.MouseFilter!=MouseFilterEnum.Ignore ||
+                (resourceArt.Find("copper")!=null &&
+                    activeRecipeProbe.GetTotalCharacterCount()<=activeRecipeProbe.AccessibilityName.Length))
+            {GD.PushError("Workshop does not show a named, material-aware active recipe.");GetTree().Quit(1);return;}
             string beforeDraft=session.Fingerprint();
             recipeUiOk &= dependencyButton.Visible && OpenDependencies() &&
                 dependencyLabel.Text.Contains("Copper ingot 1") &&
@@ -3437,9 +3482,9 @@ public partial class Main : Control
                 session.Fingerprint()==beforeDraft;
             dependencyDialog.Hide();
             recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
-            recipeUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Iron 2") &&
-                recipePreview.Text.Contains("Iron ingot 1") &&
-                session.Fingerprint()==beforeDraft && stats.Text.Contains("Copper 2");
+            recipeUiOk &= recipePreview.Visible && recipePreview.GetParsedText().Contains("Iron 2") &&
+                recipePreview.GetParsedText().Contains("Iron ingot 1") &&
+                session.Fingerprint()==beforeDraft && activeRecipeReadout.GetParsedText().Contains("Copper 2");
             RefreshManagement();
             recipeUiOk &= recipeChoice.Selected==1 && recipePreview.Visible;
             recipeUiOk &= OpenDependencies() && dependencyLabel.Text.Contains("Iron ingot 1") &&
@@ -3460,9 +3505,10 @@ public partial class Main : Control
             var selectedSmelter=session.BuildingAt(new(6,4));
             recipeUiOk &= selectedSmelter?.RecipeId=="smelt-iron" &&
                 selectedSmelter?.Mode==ProductionMode.Paused && !recipePreview.Visible &&
-                stats.Text.Contains("Iron 2");
+                activeRecipeReadout.GetParsedText().Contains("Iron 2");
             world.SelectBuildType(null);world.ClearInspection();RefreshManagement();
-            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && !ApplyProduction() &&
+            recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && !activeRecipeReadout.Visible &&
+                !ApplyProduction() &&
                 !dependencyButton.Visible && !OpenDependencies();
             world.InspectTile(new(6,5));
             recipeUiOk &= !recipeChoice.Visible && !recipePreview.Visible && recipeChoice.ItemCount==1;
@@ -3470,6 +3516,7 @@ public partial class Main : Control
             recipeUiOk &= recipeChoice.Visible && recipeChoice.Selected==1 && !recipePreview.Visible &&
                 productionChoice.Selected==(int)ProductionMode.Paused;
             if(!recipeUiOk){GD.PushError("Manufacturing recipe draft/apply/reselection smoke failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_WORKSHOP_RECIPE_ART_OK current_and_draft=true same_quantities=true noninteractive=true");
             GD.Print("TOWER_MANUFACTURING_RECIPE_UI_OK");
             GD.Print("TOWER_INDUSTRIAL_DEPENDENCY_UI_OK");
             // Reuse the fully earned industrial fixture instead of creating
@@ -3519,12 +3566,21 @@ public partial class Main : Control
                 paidMaterial.PurchasedNodes==0 && IndustrialResearch.DisplayLevel(paidMaterial)==3 &&
                 upgradeDetails.Text.Contains("Material savings: 10%") && upgrade.Disabled &&
                 stats.Text.Contains("10% material savings") && world.BuildingStarCount(factoryId)==1;
-            materialUiOk &= NextIngredientText(paidMaterial with {RecipeId="make-gears",MaterialEpochBatches=9})=="Prepaid (no new ingredients)";
+            var prepaid=paidMaterial with {RecipeId="make-gears",MaterialEpochBatches=9};
+            var prepaidProbe=RecipeReadout("PrepaidRecipeProbe");
+            AddChild(prepaidProbe);
+            SetRecipeReadout(prepaidProbe,Tr("settlement.generic_recipe"),prepaid,
+                SettlementManufacturing.ActiveRecipe(prepaid).Outputs);
+            materialUiOk &= NextIngredientText(prepaid)=="Prepaid (no new ingredients)" &&
+                prepaidProbe.GetParsedText().Contains("Prepaid (no new ingredients)") &&
+                !prepaidProbe.GetParsedText().Contains("Iron plate") &&
+                prepaidProbe.GetParsedText().Contains("Gears 1");
+            prepaidProbe.QueueFree();
             string beforeLockedMaterial=session.Fingerprint();
             upgrade.EmitSignal(Button.SignalName.Pressed);
             materialUiOk &= session.Fingerprint()==beforeLockedMaterial;
             recipeChoice.Select(1);recipeChoice.EmitSignal("item_selected",1L);
-            materialUiOk &= recipePreview.Visible && recipePreview.Text.Contains("Changing recipes resets prepaid rounding") &&
+            materialUiOk &= recipePreview.Visible && recipePreview.GetParsedText().Contains("Changing recipes resets prepaid rounding") &&
                 session.Fingerprint()==beforeLockedMaterial;
             world.InspectTile(new(6,4));upgradeOverview.EmitSignal(Button.SignalName.Pressed);
             materialUiOk &= upgradeBranch.Visible && upgradeBranch.Selected==0 && upgradeBranch.IsItemDisabled(1) &&
