@@ -406,6 +406,9 @@ public partial class Main : Control
         buildColumn.AddChild(cost);
         var buildStatus = new Label { Text = Tr("settlement.build_hint"), AutowrapMode=TextServer.AutowrapMode.WordSmart };
         buildColumn.AddChild(buildStatus);
+        var roadRunToggle=new Button {Text=Tr("settlement.road_run_start"),Visible=false};
+        buildColumn.AddChild(roadRunToggle);
+        roadRunToggle.Pressed+=()=>{if(roadRunToggle.IsVisibleInTree() && !roadRunToggle.Disabled)world.ToggleRoadRun();};
         var build = new Button { Text = Tr("settlement.build"), Disabled = true };
         buildColumn.AddChild(build);
         string BuildingName(string id) => id switch
@@ -756,7 +759,12 @@ public partial class Main : Control
                 pair.Value.Modulate = affordable && !locked ? Colors.White : new Color("#a1a7ad");
                 pair.Value.SetPressedNoSignal(world.SelectedBuildType == pair.Key);
             }
-            SetCost(cost,world.SelectedBuildType is string type?BuildCosts(type):[],compareOwned:true);
+            var roadRun=world.SelectedRoadRun;
+            roadRunToggle.Visible=world.SelectedBuildType==SettlementView.RoadBuildType;
+            roadRunToggle.Disabled=world.RoadRunStart==null && !world.CanStartRoadRun;
+            roadRunToggle.Text=roadRun==null?Tr("settlement.road_run_start"):Tr("settlement.road_run_cancel");
+            build.Text=roadRun==null?Tr("settlement.build"):Tr("settlement.road_run_build");
+            SetCost(cost,roadRun?.Cost??(world.SelectedBuildType is string type?BuildCosts(type):[]),compareOwned:true);
             bool selectedLocked=world.SelectedBuildType is string selectedType &&
                 selectedType!=SettlementView.RoadBuildType &&
                 session.HeadquartersLevel<BuildMinimum(selectedType);
@@ -764,7 +772,13 @@ public partial class Main : Control
             build.Disabled = result != BuildResult.Allowed;
             buildStatus.Text = result switch
             {
+                BuildResult.Allowed when roadRun!=null=>string.Format(Tr("settlement.road_run_ready"),roadRun.NewTiles.Count),
                 BuildResult.Allowed => Tr("settlement.build_ready"),
+                BuildResult.InvalidTerrain when roadRun is {Cells.Count:0}=>Tr("settlement.road_run_straight"),
+                _ when roadRun?.BlockedTile is SettlementTile blocked && session.HasBridge(blocked)=>Tr("settlement.road_run_bridge"),
+                _ when roadRun?.BlockedTile is SettlementTile blocked && roadRun.BlockedPlacement is PlacementResult reason=>
+                    PlacementHint(blocked,reason,building:true),
+                BuildResult.NoSelection when roadRun!=null=>Tr("settlement.road_run_already"),
                 // Bridge checks the whole landing/span, not just the clicked tile.
                 BuildResult.InvalidTerrain when world.SelectedBuildType==SettlementView.BridgeBuildType=>
                     Tr("settlement.bridge_invalid"),
@@ -772,6 +786,9 @@ public partial class Main : Control
                     PlacementHint(location,session.Region.CheckPlacement(location,1,1),building:true),
                 BuildResult.InvalidTerrain=>Tr("settlement.build_invalid"),
                 BuildResult.ExpeditionInProgress=>Tr("settlement.upgrade_expedition_locked"),
+                BuildResult.Occupied when world.SelectedBuildType==SettlementView.RoadBuildType &&
+                    world.SelectedTile is SettlementTile existing && session.HasOrdinaryRoad(existing)=>
+                    Tr("settlement.road_existing_tile"),
                 BuildResult.Occupied => Tr("settlement.occupied"),
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
@@ -1425,7 +1442,9 @@ public partial class Main : Control
                 "oil" => Tr("settlement.resource_oil"),
                 _ => ""
             };
-            bool installedTransport=world.SelectedRoad && world.SelectedBuildType==null && !world.IsMoving;
+            bool installedTransport=world.SelectedRoad && !world.IsMoving &&
+                (world.SelectedBuildType==null || world.SelectedBuildType==SettlementView.RoadBuildType &&
+                 world.RoadRunStart==null && session.HasOrdinaryRoad(tile));
             selection.Text = world.IsMoving?"":installedTransport?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):
                 world.IsHydroContext()?Tr("settlement.hydro_water"):PlacementHint(tile,result,building:false);
         }
@@ -4541,6 +4560,44 @@ public partial class Main : Control
                 world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount))
             { GD.PushError("Deposit art menu status did not reflect the active scene.");GetTree().Quit(1);return; }
             GD.Print($"TOWER_DEPOSIT_ART_MENU_OK kinds={world.VisibleBundledDepositKindCount} packaged={SettlementView.PackagedDepositKindCount}");
+            var runOrigin=Enumerable.Range(0,16)
+                .SelectMany(z=>Enumerable.Range(0,13).Select(x=>new SettlementTile(x,z)))
+                .First(t=>Enumerable.Range(0,3).All(n=>
+                    session.CheckPlacement(new(t.X+n,t.Z),1,1,false)==PlacementResult.Allowed));
+            var runEnd=new SettlementTile(runOrigin.X+2,runOrigin.Z);
+            for(int sec=0;sec<150 && session.PreviewRoadRun(runOrigin,runEnd).Result!=BuildResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            categoryChoice.Select(4);PopulateCategory(4);
+            buildPanel.Visible=true;
+            catalogButtons[SettlementView.RoadBuildType].EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(runOrigin);
+            var runFingerprint=session.Fingerprint();
+            int runRoads=world.RenderedRoads;
+            long runWood=session.Inventory.Get("wood").Quantity;
+            long runStone=session.Inventory.Get("stone").Quantity;
+            roadRunToggle.EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(new(runEnd.X,runEnd.Z+1));
+            bool runOk=build.Disabled && world.VisibleRoadRunPieces==0 &&
+                buildStatus.Text.Contains("same row or column") && session.Fingerprint()==runFingerprint;
+            build.EmitSignal(Button.SignalName.Pressed);
+            runOk &= session.Fingerprint()==runFingerprint;
+            roadRunToggle.EmitSignal(Button.SignalName.Pressed);
+            runOk &= world.RoadRunStart==null && world.VisibleRoadRunPieces==0 && session.Fingerprint()==runFingerprint;
+            world.InspectTile(runOrigin);
+            roadRunToggle.EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(runEnd);
+            runOk &= world.VisibleRoadRunPieces==3 && !build.Disabled && build.Text=="Build road run" &&
+                buildStatus.Text.Contains("3 new road tiles") && cost.GetParsedText().Contains("Wood") &&
+                session.Fingerprint()==runFingerprint;
+            build.EmitSignal(Button.SignalName.Pressed);
+            runOk &= world.RoadRunStart==null && world.VisibleRoadRunPieces==0 && world.RenderedRoads==runRoads+3 &&
+                buildStatus.Text=="A road is already built on this tile." && selection.Text=="Basic road" &&
+                session.Inventory.Get("wood").Quantity==runWood-3 && session.Inventory.Get("stone").Quantity==runStone-3 &&
+                world.RoadMeshesMeet(runOrigin,new(runOrigin.X+1,runOrigin.Z)) &&
+                world.RoadMeshesMeet(new(runOrigin.X+1,runOrigin.Z),runEnd);
+            if(!runOk){GD.PushError("Straight road run controls, atomic purchase or mesh seams failed.");GetTree().Quit(1);return;}
+            CloseConstruction();
+            GD.Print("TOWER_ROAD_RUN_UI_OK preview=3 built=3 seams=2 cost=3wood+3stone");
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             FinishSmoke(GetTree(),this);
         }

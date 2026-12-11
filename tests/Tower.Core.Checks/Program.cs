@@ -1431,6 +1431,51 @@ Equal(false, previewMoveSession.TryRelocate(previewInvalid), "invalid preview ag
 Equal(true, previewMoveSession.TryRelocate(previewValid), "valid preview agrees with commit");
 Equal(previewMoveBuilding.Id, previewMoveSession.BuildingAt(new(3,4))!.Id, "commit retains identity");
 
+// Build several actual roads as one transaction; no private saves.
+var cashLimited=new SettlementSession();
+var five=new[] {new SettlementTile(0,0),new SettlementTile(0,4)};
+var cashBefore=cashLimited.Fingerprint();
+Equal((int)BuildResult.InsufficientMaterials,(int)cashLimited.PreviewRoadRun(five[0],five[1]).Result,
+    "five-cell vertical quote is unaffordable on starting stock");
+Equal((int)BuildResult.InsufficientMaterials,(int)cashLimited.TryBuildRoadRun(five[0],five[1]),
+    "insufficient vertical run cannot buy a prefix");
+Equal(cashBefore,cashLimited.Fingerprint(),"insufficient run changes no tile or resource");
+var roadBatch=new SettlementSession();
+var rowStart=Enumerable.Range(0,16).SelectMany(z=>Enumerable.Range(0,12).Select(x=>new SettlementTile(x,z)))
+    .First(t=>Enumerable.Range(0,3).All(n=>roadBatch.Region.CheckPlacement(new(t.X+n,t.Z),1,1)==PlacementResult.Allowed));
+var rowMiddle=new SettlementTile(rowStart.X+1,rowStart.Z);
+var rowEnd=new SettlementTile(rowStart.X+2,rowStart.Z);
+roadBatch.TryBuild("lumber",new(4,3));
+roadBatch.TryBuild("quarry",new(13,3));
+roadBatch.AdvanceOffline(60);
+Equal((int)BuildResult.Allowed,(int)roadBatch.TryBuildRoad(rowMiddle),"seed one reused road");
+var rowBefore=roadBatch.Fingerprint();
+var linePlan=roadBatch.PreviewRoadRun(rowStart,rowEnd);
+Equal((int)BuildResult.Allowed,(int)linePlan.Result,"straight run crosses reused road");
+Equal(2,linePlan.NewTiles.Count,"only new road cells charged");
+Equal(2L,linePlan.Cost.Single(c=>c.ResourceId=="wood").Quantity,"aggregate new wood cost");
+Equal(rowBefore,roadBatch.Fingerprint(),"run preview does not spend or change roads");
+Equal((int)BuildResult.InvalidTerrain,(int)roadBatch.TryBuildRoadRun(rowStart,new(rowEnd.X,rowEnd.Z+1)),"diagonal run is refused");
+Equal(false,roadBatch.TryBuildRoadRun(new(0,7),new(15,7))==BuildResult.Allowed,"line may not pass under HQ");
+Equal((int)BuildResult.InvalidTerrain,(int)roadBatch.TryBuildRoadRun(new(int.MinValue,0),new(int.MaxValue,0)),"extreme route stays bounded");
+Equal(rowBefore,roadBatch.Fingerprint(),"invalid runs are atomic");
+long runOpeningWood=roadBatch.Inventory.Get("wood").Quantity;
+Equal((int)BuildResult.Allowed,(int)roadBatch.TryBuildRoadRun(rowStart,rowEnd),"build the real run");
+Equal(3,roadBatch.Roads.Count,"all three tiles exist");
+Equal(runOpeningWood-2,roadBatch.Inventory.Get("wood").Quantity,"reused tile no extra charge");
+var roadRunCommitted=roadBatch.Fingerprint();
+Equal((int)BuildResult.NoSelection,(int)roadBatch.TryBuildRoadRun(rowEnd,rowStart),"reverse already-built run does not charge");
+Equal(roadRunCommitted,roadBatch.Fingerprint(),"already-built run is read-only");
+var roadRunSaveDir=Path.Combine(Path.GetTempPath(),"tower-road-run-"+Guid.NewGuid().ToString("N"));
+try
+{
+    var runStore=new SettlementSaveStore(Path.Combine(roadRunSaveDir,"civilization.json"));
+    Equal(1L,runStore.Save(roadBatch,DateTimeOffset.UnixEpoch,0),"road run ordinary save");
+    Equal(roadRunCommitted,runStore.Load()!.Session.Fingerprint(),"run reload uses unchanged road save format");
+}
+finally{if(Directory.Exists(roadRunSaveDir))Directory.Delete(roadRunSaveDir,true);}
+
+
 // Equal-demand allocation and deterministic rotating remainder.
 Equal("3,5", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 2, 1)), "equal batch allocation rotates");
 Equal("1,3", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 2, 5)), "equal batch wrap");

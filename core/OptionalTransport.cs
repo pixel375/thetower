@@ -107,6 +107,51 @@ public sealed partial class SettlementSession
     public IReadOnlyList<SettlementTile> Roads=>Array.AsReadOnly(roads.OrderBy(t=>t.Z).ThenBy(t=>t.X).ToArray());
     public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
         Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});
+    public const int MaxRoadRunLength=16;
+    public sealed record RoadRunPreview(BuildResult Result,IReadOnlyList<SettlementTile> Cells,
+        IReadOnlyList<SettlementTile> NewTiles,IReadOnlyList<MaterialAmount> Cost,
+        SettlementTile? BlockedTile=null,PlacementResult? BlockedPlacement=null);
+
+    // An ordinary straight run uses the same tiles, prices and reserve as
+    // single-road construction. Existing ordinary road is reused, not bought.
+    public RoadRunPreview PreviewRoadRun(SettlementTile start,SettlementTile end)
+    {
+        long dx=(long)end.X-start.X,dz=(long)end.Z-start.Z;
+        long count=Math.Abs(dx)+Math.Abs(dz)+1;
+        if((dx!=0 && dz!=0) || count>MaxRoadRunLength)
+            return new(BuildResult.InvalidTerrain,[],[],[]);
+        var cells=Enumerable.Range(0,(int)count).Select(i=>
+            new SettlementTile(start.X+i*Math.Sign(dx),start.Z+i*Math.Sign(dz))).ToArray();
+        var fresh=cells.Where(t=>!HasOrdinaryRoad(t)).ToArray();
+        var cost=fresh.Length==0 ? Array.Empty<MaterialAmount>() :
+            RoadCost.Select(c=>new MaterialAmount(c.ResourceId,c.Quantity*fresh.Length)).ToArray();
+        if(ManagementLocked)return new(BuildResult.ExpeditionInProgress,cells,fresh,cost);
+        foreach(var tile in fresh)
+        {
+            if(HasBridge(tile))return new(BuildResult.Occupied,cells,fresh,cost,tile,PlacementResult.Occupied);
+            var placement=CheckRoadTerrain(tile);
+            if(placement!=PlacementResult.Allowed)
+                return new(placement==PlacementResult.Occupied?BuildResult.Occupied:BuildResult.InvalidTerrain,
+                    cells,fresh,cost,tile,placement);
+        }
+        if(fresh.Length==0)return new(BuildResult.NoSelection,cells,fresh,cost);
+        var next=Inventory.TryBatch(cost,[]);
+        if(next==null)return new(BuildResult.InsufficientMaterials,cells,fresh,cost);
+        return new(PreservesStartingAccess(next,buildings.Select(b=>b.TypeId))?
+            BuildResult.Allowed:BuildResult.StartingAccess,cells,fresh,cost);
+    }
+
+    public BuildResult TryBuildRoadRun(SettlementTile start,SettlementTile end)
+    {
+        var preview=PreviewRoadRun(start,end);
+        if(preview.Result!=BuildResult.Allowed)return preview.Result;
+        // Validate the final ledger before installing any cell.
+        var next=Inventory.TryBatch(preview.Cost,[])!;
+        roads.UnionWith(preview.NewTiles);
+        connectedRoadCache=null;
+        Inventory=next;
+        return BuildResult.Allowed;
+    }
     public bool HasRoad(SettlementTile tile)=>HasOrdinaryRoad(tile)||HasBridge(tile);
     // Existing roads are legal members of a topology preview; actual
     // construction checks duplicate occupancy separately.

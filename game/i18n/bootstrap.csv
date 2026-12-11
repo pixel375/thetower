@@ -443,3 +443,11 @@ settlement.deposit_extractor,Extractor: {0}
 settlement.deposit_art_status,Bundled deposits showing: {0}/{1} included
 settlement.compare_bundled_deposits,Preview bundled deposit art
 settlement.compare_bundled_deposits_hint,"Compare the bundled iron, coal, oil and stone art with your installed models. This does not change your save."
+settlement.road_run_start,Start road run here
+settlement.road_run_cancel,Cancel road run
+settlement.road_run_build,Build road run
+settlement.road_run_ready,Pick an end tile in this row or column · {0} new road tiles
+settlement.road_run_straight,Pick an end tile in the same row or column within 16 tiles.
+settlement.road_run_bridge,Choose a run on land; existing bridges are built separately.
+settlement.road_run_already,This stretch is already built. Pick an end tile farther along.
+settlement.road_existing_tile,A road is already built on this tile.
