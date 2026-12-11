@@ -3429,14 +3429,15 @@ public partial class Main : Control
                     ghost.GetChild<MeshInstance3D>(4).Visible==joined &&
                     ghost.GetChildren().OfType<MeshInstance3D>().Count(node=>node.Visible)==(joined?2:1) &&
                     session.Fingerprint()==roadBefore;
-                if(!ghostOk){GD.PushError("Road preview did not show the actual prospective grid shape and joins.");GetTree().Quit(1);return;}
+                if(!ghostOk || world.SelectionOutlineVisible)
+                {GD.PushError("Road shape or joins are obscured by the generic grid outline.");GetTree().Quit(1);return;}
                 if(joined)
                 {
                     world.ClearInspection();
                     cartOk &= !ghost!.Visible && session.Fingerprint()==roadBefore && world.RoadMeshHasClosedEdge(cartA,1);
                     world.InspectTile(tile);
                 }
-                cartOk &= world.BuildSelected()==BuildResult.Allowed && !ghost!.Visible;
+                cartOk &= world.BuildSelected()==BuildResult.Allowed && !ghost!.Visible && world.SelectionOutlineVisible;
             }
             GD.Print("TOWER_ROAD_PLACEMENT_PREVIEW_OK isolated=true connected=true occupied_hidden=true clear_safe=true");
             world.SelectBuildType(null);

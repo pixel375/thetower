@@ -480,7 +480,9 @@ public partial class SettlementView : Node3D
         {
             material=new StandardMaterial3D
             {
-                AlbedoColor=new Color(tint,.58f),
+                // A darker fill reads against bright grass at normal zoom.
+                // Occupied/invalid tiles retain the existing red grid outline.
+                AlbedoColor=status==BuildResult.Allowed?new Color("#196d71de"):new Color("#d18b2deb"),
                 Transparency=BaseMaterial3D.TransparencyEnum.Alpha,
                 ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded
             };
@@ -1058,7 +1060,8 @@ public partial class SettlementView : Node3D
         }
         else if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
         if(bridgePreview)highlight.Visible=false;
-        outline.Visible = region.ContainsTile(tile) && !bridgePreview;
+        bool roadShapeVisible=buildType==RoadBuildType && roadPlacementPreview?.Visible==true;
+        outline.Visible = region.ContainsTile(tile) && !bridgePreview && !roadShapeVisible;
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
         if(TryHydroOutline(tile,out var hydroAnchor,out var hydroColor))
         {
