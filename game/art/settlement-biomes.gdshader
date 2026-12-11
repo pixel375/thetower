@@ -1,11 +1,13 @@
 shader_type spatial;
 
 varying vec3 biome_tint;
+varying vec2 biome_cover;
 
 void vertex() {
 	// Tint is the game's own normalized adjacent-biome blend, including the
 	// existing ownership tint. UV is the exact world X/Z coordinate.
 	biome_tint = COLOR.rgb;
+	biome_cover = UV2;
 }
 
 float terrain_hash(vec2 p) {
@@ -22,6 +24,19 @@ float terrain_noise(vec2 p) {
 		mix(terrain_hash(i + vec2(0.0, 1.0)), terrain_hash(i + vec2(1.0)), t.x), t.y);
 }
 
+// Linear triangles join at shared samples. Slate varies in broad planar
+// facets without drawing dark rounded outlines across the build grid.
+float weathered_slabs(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = fract(p);
+	float a = terrain_hash(cell);
+	float b = terrain_hash(cell + vec2(1.0, 0.0));
+	float c = terrain_hash(cell + vec2(0.0, 1.0));
+	float d = terrain_hash(cell + vec2(1.0, 1.0));
+	return f.x + f.y <= 1.0 ? a + (b - a) * f.x + (c - a) * f.y :
+		d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y);
+}
+
 void fragment() {
 	vec2 p = UV;
 	float pixel_width = max(length(dFdx(p)), length(dFdy(p)));
@@ -34,6 +49,26 @@ void fragment() {
 	float grit = terrain_noise(oblique * 8.5 + 91.0) - 0.5;
 	float mask_detail = 1.0 - smoothstep(0.033, 0.12, pixel_width);
 	vec3 surface = biome_tint * (1.0 + 0.20 * broad + 0.065 * mottling + 0.085 * grit * mask_detail);
-	ALBEDO = surface;
-	ROUGHNESS = 0.94;
+	// World-space material weights use the same continuous field as tint.
+	// Keep the base grass unchanged. Warm broken litter is separate from
+	// the broader, cooler seams of exposed stone; no baked tile edges.
+	float woodland = clamp(biome_cover.x, 0.0, 1.0);
+	float rock = clamp(biome_cover.y, 0.0, 1.0);
+	vec3 ground = surface;
+	vec3 shale = surface;
+	if (woodland > 0.001) {
+		float litter = smoothstep(0.34, 0.66, terrain_noise(oblique * 2.14 + 38.0) + mottling * 0.32);
+		float flecks = terrain_noise(oblique * vec2(6.7, 11.8) + 58.0) - 0.45;
+		ground = surface * mix(vec3(0.92, 0.96, 0.86), vec3(1.05, 0.87, 0.72), litter);
+		ground *= 0.98 + flecks * 0.18 * mask_detail;
+	}
+	if (rock > 0.001) {
+		vec2 strata_uv = oblique * vec2(1.28, 2.91) + vec2(mottling * 0.51, broad * 0.64);
+		float shelf = smoothstep(0.22, 0.79, weathered_slabs(strata_uv + 73.0));
+		float grit_ridge = weathered_slabs(oblique * vec2(6.4, 8.1) + 31.0) - 0.5;
+		shale = surface * mix(vec3(0.87, 0.91, 0.95), vec3(1.07, 1.05, 1.09), shelf);
+		shale *= 1.0 + grit_ridge * 0.13 * mask_detail;
+	}
+	ALBEDO = surface * max(0.0, 1.0 - woodland - rock) + ground * woodland + shale * rock;
+	ROUGHNESS = 0.94 + 0.02 * woodland - 0.11 * rock;
 }
