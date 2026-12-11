@@ -2,12 +2,14 @@ shader_type spatial;
 
 varying vec3 biome_tint;
 varying vec2 biome_cover;
+varying vec2 climate_cover;
 
 void vertex() {
 	// Tint is the game's own normalized adjacent-biome blend, including the
 	// existing ownership tint. UV is the exact world X/Z coordinate.
 	biome_tint = COLOR.rgb;
 	biome_cover = UV2;
+	climate_cover = CUSTOM0.rg;
 }
 
 float terrain_hash(vec2 p) {
@@ -69,6 +71,31 @@ void fragment() {
 		shale = surface * mix(vec3(0.87, 0.91, 0.95), vec3(1.07, 1.05, 1.09), shelf);
 		shale *= 1.0 + grit_ridge * 0.13 * mask_detail;
 	}
-	ALBEDO = surface * max(0.0, 1.0 - woodland - rock) + ground * woodland + shale * rock;
-	ROUGHNESS = 0.94 + 0.02 * woodland - 0.11 * rock;
+	vec3 terrain = surface * max(0.0, 1.0 - woodland - rock) + ground * woodland + shale * rock;
+	float rough = 0.94 + 0.02 * woodland - 0.11 * rock;
+
+	// Blend from the same continuous material field. Wind-packed frost
+	// catches a little more light; dry soil stays matte with fine gravel.
+	float frost = clamp(climate_cover.x, 0.0, 1.0);
+	float arid = clamp(climate_cover.y, 0.0, 1.0);
+	if (frost > 0.001) {
+		vec2 wind = oblique * vec2(1.12, 3.04) + vec2(broad * 0.45, mottling * 0.5);
+		float powder = smoothstep(0.26, 0.74, terrain_noise(wind + 14.0));
+		float crystal = terrain_noise(wind * 4.8 + 23.0) - 0.45;
+		vec3 crust = surface * mix(vec3(0.88, 0.93, 0.97), vec3(1.00, 1.015, 1.035), powder);
+		crust *= 1.0 + 0.11 * crystal * mask_detail;
+		terrain += frost * (crust - surface);
+		rough += frost * mix(-0.11, -0.02, powder);
+	}
+	if (arid > 0.001) {
+		float hardpan = smoothstep(0.25, 0.74, weathered_slabs(oblique * vec2(1.48, 2.37) + 49.0));
+		float pebble = smoothstep(0.68, 0.87, weathered_slabs(oblique * vec2(9.7, 12.4) + 16.0));
+		vec3 earth = surface * mix(vec3(0.98, 0.90, 0.80), vec3(1.04, 1.00, 0.95), hardpan);
+		earth *= 1.0 - 0.12 * pebble * mask_detail;
+		terrain += arid * (earth - surface);
+		rough += arid * 0.04;
+	}
+
+	ALBEDO = terrain;
+	ROUGHNESS = clamp(rough, 0.0, 1.0);
 }
