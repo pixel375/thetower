@@ -2221,6 +2221,11 @@ public partial class Main : Control
                 {GD.PushError("Exported build is missing bundled art: "+string.Join(", ",missing));GetTree().Quit(1);return;}
                 GD.Print($"TOWER_EXPORTED_ART_OK icons={icons} deposits={deposits}");
             }
+            var optionalReliefKinds=new[]{("wood","Wood"),("copper","Copper")}.Where(k=>
+                Godot.FileAccess.FileExists($"res://art/packs/{k.Item2}.towerpack")).ToArray();
+            if(optionalReliefKinds.Length>0 &&
+                !world.VerifyAdditionalBundledReliefs(optionalReliefKinds))
+            {GD.PushError("Forest or copper relief present but not usable in the settlement.");GetTree().Quit(1);return;}
             if(!LocalUiArtPack.VerifyBundledFallback())
             {GD.PushError("A stale local art file displaced a bundled inventory or reward icon.");GetTree().Quit(1);return;}
             menuButton.EmitSignal(Button.SignalName.Pressed);
@@ -2413,7 +2418,8 @@ public partial class Main : Control
             {GD.PushError("A new settlement rebuilt the shipped deposit art.");GetTree().Quit(1);return;}
             if(!SettlementView.VerifyTransparentDepositTarget())
             {GD.PushError("A transparent deposit cutout intercepted the ray.");GetTree().Quit(1);return;}
-            if(world.LoadedDepositArtKindCount==4)
+            if(SettlementView.DepositTargetWitnesses.All(witness=>world.HasVisibleRelief(
+                session.Region.PreviewDeposits.First(d=>d.ResourceId==witness.Resource).Tile)))
             {
                 int distantChecked=0;
                 foreach(var (materialId,point) in SettlementView.DepositTargetWitnesses)

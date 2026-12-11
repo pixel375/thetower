@@ -15,6 +15,9 @@ public partial class SettlementView
         ("stone",new(.084227f,.322548f,-.302199f))
     };
 
+    internal bool HasVisibleRelief(SettlementTile tile)
+        =>depositTargets.TryGetValue(tile,out var art) && art.Node.Visible;
+
     internal bool VerifyBundledDepositTarget(SettlementDeposit deposit,Vector3 offset)
     {
         var previousFocus=focus;

@@ -24,11 +24,18 @@ public partial class SettlementView
         }
     }
 
-    private static readonly (string Id,string Stem)[] bundledDepositKinds=
-        {("iron","Iron"),("coal","Coal"),("oil","Oil"),("stone","Stone")};
+    // Four stock packs must always ship. Forest and copper fall back to
+    // their existing native meshes unless an approved build bundles a pack.
+    private static readonly (string Id,string Stem,bool Required)[] bundledDepositKinds=
+        {("iron","Iron",true),("coal","Coal",true),("oil","Oil",true),("stone","Stone",true),
+            ("wood","Wood",false),("copper","Copper",false)};
 
-    private static string? DepositStem(string id) => id switch
-        {"iron"=>"Iron","coal"=>"Coal","oil"=>"Oil","stone"=>"Stone",_=>null};
+    private static string? DepositStem(string id)
+    {
+        foreach(var kind in bundledDepositKinds)
+            if(kind.Id==id)return kind.Stem;
+        return null;
+    }
 
     private MeshInstance3D? TryLocalDepositArt(string id, Vector3 center, bool bundledOnly=false)
     {
@@ -60,7 +67,10 @@ public partial class SettlementView
                 png[0]!=137 || png[1]!=80 || png[2]!=78 || png[3]!=71)return null;
             var width=BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16,4));
             var height=BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20,4));
-            if(width is <1024 or >2048 || height is <512 or >2048)return null;
+            // Forest's authored cutout is 1002 px wide; the legacy
+            // builds' bounds remain unchanged for all other IDs.
+            uint minWidth=stem=="Wood"?960u:1024u;
+            if(width<minWidth || width>2048 || height is <512 or >2048)return null;
             using var reader=new BinaryReader(new MemoryStream(shape,false));
             int n=reader.ReadInt32(),m=reader.ReadInt32();
             if(n is <1000 or >11000 || m is <3000 or >52000 || m%3!=0 ||
@@ -124,7 +134,7 @@ public partial class SettlementView
                 return new MemoryStream(bytes,false);
             }
         }
-        if(bundledOnly)return null;
+        if(bundledOnly || stem is "Wood" or "Copper")return null;
         const string name="The Tower Terrain Art Pack.zip";
         var folder=OS.GetSystemDir(OS.SystemDir.Downloads);
         var home=OS.GetEnvironment("HOME");
