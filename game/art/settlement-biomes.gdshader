@@ -25,11 +25,15 @@ float terrain_noise(vec2 p) {
 void fragment() {
 	vec2 p = UV;
 	float pixel_width = max(length(dFdx(p)), length(dFdy(p)));
-	float broad = terrain_noise(p * vec2(0.24, 0.30)) - 0.5;
-	float mottling = terrain_noise(p * 1.15 + 24.0) - 0.5;
-	float grit = terrain_noise(p * 8.5 + 91.0) - 0.5;
+	// Broad ground variation follows world coordinates, not the plot or
+	// the build grid. Offset and rotate the middle octave so the pattern
+	// doesn't read as another set of squares laid over the grass.
+	vec2 oblique = vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60);
+	float broad = terrain_noise(p * vec2(0.23, 0.28)) - 0.5;
+	float mottling = terrain_noise(oblique * 1.02 + 24.0) - 0.5;
+	float grit = terrain_noise(oblique * 8.5 + 91.0) - 0.5;
 	float mask_detail = 1.0 - smoothstep(0.033, 0.12, pixel_width);
-	vec3 surface = biome_tint * (1.0 + 0.18 * broad + 0.11 * mottling + 0.11 * grit * mask_detail);
+	vec3 surface = biome_tint * (1.0 + 0.20 * broad + 0.065 * mottling + 0.085 * grit * mask_detail);
 	ALBEDO = surface;
 	ROUGHNESS = 0.94;
 }

@@ -1,0 +1,87 @@
+name: Settlement ground visual A/B
+on:
+  push:
+    branches: [qa/settlement-ground-visual-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Render the same paid settlement before and after
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker="        var userArgs=OS.GetCmdlineUserArgs();"
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--grass-capture")){GrassArtCapture.Start(this);return;}',1))
+          PY
+          git show dada23d1be529f875ecacf605534a4b49f08f92b:game/SettlementView.cs > "$RUNNER_TEMP/road-before.cs"
+          cp game/SettlementView.cs "$RUNNER_TEMP/road-after.cs"
+          git show dada23d1be529f875ecacf605534a4b49f08f92b:game/art/settlement-biomes.gdshader > "$RUNNER_TEMP/grass-before.gdshader"
+          cp game/art/settlement-biomes.gdshader "$RUNNER_TEMP/grass-after.gdshader"
+          for variant in before after; do
+            cp "$RUNNER_TEMP/road-$variant.cs" game/SettlementView.cs
+            cp "$RUNNER_TEMP/grass-$variant.gdshader" game/art/settlement-biomes.gdshader
+            export TOWER_ART_CAPTURE="$RUNNER_TEMP/road-captures/$variant"
+            "$GODOT_BIN" --headless --path game --editor --import
+            dotnet build game/Tower.Game.csproj
+            timeout 90s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --grass-capture | tee "$RUNNER_TEMP/road-$variant.log"
+            grep -F 'TOWER_GRASS_REAL_RENDER_OK cases=4 zooms=2' "$RUNNER_TEMP/road-$variant.log"
+            test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 8
+          done
+          diff <(grep TOWER_GRASS_FIXTURE_OK "$RUNNER_TEMP/road-before.log") <(grep TOWER_GRASS_FIXTURE_OK "$RUNNER_TEMP/road-after.log")
+          mkdir -p captures
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageChops, ImageFont
+          import os
+          source=Path(os.environ["RUNNER_TEMP"])/"road-captures"
+          font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 17)
+          for zoom in ("play","close"):
+            comparison=Image.new("RGB",(1220,1120),"#181b22")
+            pen=ImageDraw.Draw(comparison)
+            for i,scene in enumerate(("home-grass","ownership-edge","rocky-uplands","riverbank")):
+              pair=[]
+              for variant in ("before","after"):
+                path=source/variant/f"{scene}-{zoom}.png"
+                with Image.open(path) as loaded:
+                  pair.append(loaded.convert("RGB").crop((335,260,945,540)))
+              delta=ImageChops.difference(*pair)
+              assert delta.getbbox() is not None, (scene,zoom)
+              y=i*280
+              for j,variant in enumerate(("Before","After")):
+                x=j*610
+                comparison.paste(pair[j],(x,y))
+                pen.rectangle((x+5,y+5,x+260,y+33),fill="#181b22")
+                pen.text((x+10,y+8),f"{variant} · {scene.title()} · {zoom}",fill="white",font=font)
+            comparison.save(f"captures/settlement-ground-{zoom}.jpg",quality=90,optimize=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settlement-ground-before-after
+          path: captures/*.jpg
+          retention-days: 2
+          if-no-files-found: error
