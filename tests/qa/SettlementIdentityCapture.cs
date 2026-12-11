@@ -21,6 +21,8 @@ public static class SettlementIdentityCapture
             await Snap("current");
             change.EmitSignal(Button.SignalName.Pressed);
             await main.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            await main.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            await main.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
             var context=dialog.FindChild("CurrentSettlement",recursive:true,owned:false) as Label;
             if(!dialog.Visible || context?.Text!=active.Text || dialog.Size.X>690 || dialog.Size.Y>300 ||
                 !new Rect2(Vector2.Zero,dialog.Size).HasPoint(context.Position))

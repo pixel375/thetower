@@ -70,7 +70,7 @@ jobs:
                   canvas.paste(image.convert("RGB").crop(rect),out)
           canvas.save("captures/settlement-identity.jpg",quality=97)
           with Image.open(root/"switch.png") as screen:
-              screen.save("captures/switch-full.jpg",quality=95)
+              screen.convert("RGB").save("captures/switch-full.jpg",quality=95)
           PYIMG
       - uses: actions/upload-artifact@v4
         with:
