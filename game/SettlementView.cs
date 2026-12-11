@@ -71,6 +71,7 @@ public partial class SettlementView : Node3D
         // must not wait for a background finalizer to release its native data.
         using var tool=new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
+        tool.SetCustomFormat(0,SurfaceTool.CustomFormat.RgFloat);
         int size=StartingRegion.PlotSize,ox=plot.X*size,oz=plot.Z*size;
         int step=BentRiverLayout?1:2;
         var grass=new Color("#647d54");
@@ -90,6 +91,7 @@ public partial class SettlementView : Node3D
             // 0.001 above the slab and meets the bank without an inset strip.
             tool.SetUV(new Vector2(x,z));
             tool.SetUV2(new Vector2(w.Woodland,w.RockyUplands)/10000f);
+            tool.SetCustom(0,new Color(w.Frozen/10000f,w.Arid/10000f,0,0));
             tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(x,-.029f,z));
         }
         int riverStart=0,riverEnd=0;
