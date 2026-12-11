@@ -782,6 +782,21 @@ public sealed partial class SettlementSession
         }
     });
 
+    // Read-only explanation for a single extractor destination on valid
+    // ground. Moving the extractor frees its old slot; batch relocation
+    // still validates the complete final placement through PlanRelocation.
+    public BuildResult InspectRelocationDeposit(long id, SettlementTile tile)
+    {
+        var building=buildings.FirstOrDefault(b=>b.Id==id);
+        if(building==null)return BuildResult.NoSelection;
+        var definition=Definition(building.TypeId);
+        if(!definition.IsExtraction)return BuildResult.Allowed;
+        var deposit=EligibleDeposit(definition,tile);
+        if(deposit==null)return BuildResult.NoEligibleDeposit;
+        return buildings.Count(b=>b.Id!=id && b.DepositId==deposit.Value.Id)>=StartingDepositLimit
+            ? BuildResult.DepositLimit : BuildResult.Allowed;
+    }
+
     // Atomic layout edits: validate the complete final arrangement, not intermediate moves.
     public bool CanRelocate(IReadOnlyDictionary<long, SettlementTile> destinations) => PlanRelocation(destinations) != null;
 

@@ -80,6 +80,7 @@ settlement.build_raw_warehouse,Raw warehouse
 settlement.build_crafted_warehouse,Crafted warehouse
 settlement.build_hq_limit,HQ building allowance reached
 settlement.move,Move
+settlement.move_title,Moving: {0}
 settlement.confirm_move,Confirm move
 settlement.cancel_move,Cancel
 settlement.move_hint,Select a destination and confirm move.

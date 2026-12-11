@@ -1416,6 +1416,12 @@ Equal((int)BuildResult.Allowed, (int)previewMoveSession.TryBuild("lumber", new(4
 var previewMoveBuilding = previewMoveSession.BuildingAt(new(4,3))!;
 var previewValid = new Dictionary<long, SettlementTile> { [previewMoveBuilding.Id] = new(3,4) };
 var previewInvalid = new Dictionary<long, SettlementTile> { [previewMoveBuilding.Id] = new(7,7) };
+Equal((int)BuildResult.Allowed,(int)previewMoveSession.InspectRelocationDeposit(previewMoveBuilding.Id,new(3,4)),
+    "move frees its own deposit slot");
+Equal((int)BuildResult.NoEligibleDeposit,(int)previewMoveSession.InspectRelocationDeposit(previewMoveBuilding.Id,new(8,6)),
+    "relocation explains missing deposit on open land");
+Equal((int)BuildResult.NoSelection,(int)previewMoveSession.InspectRelocationDeposit(999,new(3,4)),
+    "relocation explanation rejects stale facility");
 Equal(true, previewMoveSession.CanRelocate(previewValid), "valid relocation preview");
 Equal(false, previewMoveSession.CanRelocate(previewInvalid), "invalid relocation preview");
 Equal(false, previewMoveSession.CanRelocate(new Dictionary<long, SettlementTile> { [999] = new(3,4) }), "unknown move preview");

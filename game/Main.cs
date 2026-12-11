@@ -878,12 +878,28 @@ public partial class Main : Control
                 ? string.Format(Tr("settlement.upgrade_effect_next"),name,effect.Current,next)
                 : string.Format(Tr("settlement.upgrade_effect_current"),name,effect.Current);
         }
+        string MoveDestinationHint(bool canConfirm)
+        {
+            if(session.ManagementLocked)return Tr("settlement.territory_locked");
+            if(canConfirm)return Tr("settlement.move_ready");
+            if(world.SelectedTile is not SettlementTile target)return Tr("settlement.move_hint");
+            var placement=session.CheckPlacement(target,1,1,false);
+            if(placement!=PlacementResult.Allowed)return PlacementHint(target,placement,building:false);
+            if(world.MovingBuildingId is long id)
+            {
+                var deposit=session.InspectRelocationDeposit(id,target);
+                if(deposit==BuildResult.NoEligibleDeposit)return Tr("settlement.build_adjacent");
+                if(deposit==BuildResult.DepositLimit)return Tr("settlement.build_deposit_limit");
+            }
+            return Tr("settlement.move_invalid");
+        }
         void RefreshManagement(PowerBalance? preview=null)
         {
             var facility = world.SelectedBuilding;
             bool moving = world.IsMoving;
             move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
-            move.Disabled = session.ManagementLocked || (moving ? !world.CanConfirmMove : facility == null && world.SelectedRegionalCenter==null);
+            bool canConfirmMove=moving && world.CanConfirmMove;
+            move.Disabled = session.ManagementLocked || (moving ? !canConfirmMove : facility == null && world.SelectedRegionalCenter==null);
             cancelMove.Visible = moving;
             demolish.Disabled = moving || facility == null;
             stats.Text = "";
@@ -997,7 +1013,7 @@ public partial class Main : Control
             upgradeBranch.SetItemDisabled(3,!supportsFuel);
             if(upgradeBranch.Selected<0 || upgradeBranch.IsItemDisabled(upgradeBranch.Selected))upgradeBranch.Select(0);
             upgrade.Disabled = true;
-            if (moving) stats.Text = world.CanConfirmMove ? Tr("settlement.move_ready") : Tr("settlement.move_hint");
+            if (moving) stats.Text = MoveDestinationHint(canConfirmMove);
             else if(world.SelectedRoad && world.SelectedTile is SettlementTile roadTile)
                 stats.Text=session.InspectTransport().HeadquartersConnectedRoads.Contains(roadTile)?Tr("settlement.road_connected"):Tr("settlement.road_disconnected");
             else if(world.SelectedRegionalCenter is RegionalCenterProposal regional)
@@ -1389,7 +1405,10 @@ public partial class Main : Control
             }
             RefreshBuild();
             RefreshManagement();
-            management.Text = world.SelectedManagement switch
+            string? movingName=world.MovingFacility is ExtractionBuilding pickedUp?BuildingName(pickedUp.TypeId):
+                world.MovingRegionalOrigin is SettlementTile origin && session.RegionalCenterAt(origin) is RegionalCenterProposal pickedUpCenter?
+                    RegionalName(pickedUpCenter.Specialization):null;
+            management.Text = movingName!=null ? string.Format(Tr("settlement.move_title"),movingName):world.SelectedManagement switch
             {
                 "hq" => string.Format(Tr("settlement.hq_info"), session.HeadquartersLevel),
                 "tower-research" => Tr("settlement.research_info"),
@@ -1407,7 +1426,7 @@ public partial class Main : Control
                 _ => ""
             };
             bool installedTransport=world.SelectedRoad && world.SelectedBuildType==null && !world.IsMoving;
-            selection.Text = installedTransport?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):
+            selection.Text = world.IsMoving?"":installedTransport?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):
                 world.IsHydroContext()?Tr("settlement.hydro_water"):PlacementHint(tile,result,building:false);
         }
         world.TileSelected += OnTileSelected;
@@ -2679,10 +2698,34 @@ public partial class Main : Control
                 return;
             }
             world.SelectBuildType(null);
-            bool moved = world.BeginMove();
-            world.InspectTile(new(3, 4));
-            moved = moved && world.ConfirmMove() && session.BuildingAt(new(4, 3)) == null &&
-                session.BuildingAt(new(3, 4))?.LifetimeOutput == 1;
+            var moveOrigin=new SettlementTile(4,3);
+            var validLumberDestination=new SettlementTile(3,4);
+            var lumberId=world.SelectedBuilding!.Id;
+            var moveBefore=session.Fingerprint();
+            move.EmitSignal(Button.SignalName.Pressed);
+            bool movePreview=world.MovingBuildingId==lumberId && cancelMove.Visible;
+            world.InspectTile(new(8,6));
+            movePreview &= move.Disabled && management.Text.Contains("Moving: Lumber") &&
+                stats.Text=="Select a tile next to the matching deposit";
+            world.InspectTile(new(7,7));
+            movePreview &= move.Disabled && stats.Text=="Occupied building footprint";
+            world.InspectTile(new(16,4));
+            movePreview &= move.Disabled && stats.Text=="Unowned land";
+            world.InspectTile(new(3,3));
+            movePreview &= move.Disabled && stats.Text=="Protected resource deposit";
+            cancelMove.EmitSignal(Button.SignalName.Pressed);
+            movePreview &= !world.IsMoving && world.SelectedTile==moveOrigin &&
+                world.SelectedBuilding?.Id==lumberId && !cancelMove.Visible &&
+                session.Fingerprint()==moveBefore;
+            if(!movePreview){GD.PushError("Relocation preview loses the source or does not explain and recover from rejected destinations.");GetTree().Quit(1);return;}
+            move.EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(validLumberDestination);
+            bool moved = !move.Disabled && stats.Text.Contains("Valid destination") && session.Fingerprint()==moveBefore;
+            move.EmitSignal(Button.SignalName.Pressed);
+            moved &= !world.IsMoving && session.BuildingAt(moveOrigin)==null &&
+                session.BuildingAt(validLumberDestination) is {LifetimeOutput:1} movedLumber &&
+                movedLumber.Id==lumberId;
+            GD.Print("TOWER_RELOCATION_FEEDBACK_OK ordinary=true cancel_restores_selection=true rejected=4");
             var testBuilding = world.SelectedBuilding!;
             bool guarded = !world.DemolishSelected(testBuilding.Id);
             world.SelectBuildType("quarry");
@@ -4181,12 +4224,14 @@ public partial class Main : Control
                     move.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(world.MovingRegionalOrigin==regionalTile && cancelMove.Visible,"regional relocation starts");
                     world.InspectTile(new(7,7));
-                    RequireStagedUi(move.Disabled && world.VisibleRegionalCoverageTiles==0,"occupied destination rejected");
+                    RequireStagedUi(move.Disabled && world.VisibleRegionalCoverageTiles==0 &&
+                        management.Text.Contains("Moving:") && stats.Text=="Occupied building footprint","occupied destination rejected");
                     move.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(session.Fingerprint()==beforeMove && world.IsMoving,"invalid move is atomic");
                     cancelMove.EmitSignal(Button.SignalName.Pressed);
                     RequireStagedUi(!world.IsMoving && world.MovingRegionalOrigin==null && !cancelMove.Visible &&
-                        world.VisibleRegionalCoverageTiles==0,"regional cancel clears current world move and preview");
+                        world.SelectedTile==regionalTile && world.SelectedRegionalCenter!=null &&
+                        world.VisibleRegionalCoverageTiles>0,"regional cancel restores the source and its actual coverage");
                     RequireStagedUi(session.Fingerprint()==beforeMove,"regional cancel preserves settlement fingerprint");
                     world.InspectTile(regionalTile);
                     move.EmitSignal(Button.SignalName.Pressed);

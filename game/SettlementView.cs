@@ -126,6 +126,8 @@ public partial class SettlementView : Node3D
     public long? MovingBuildingId { get; private set; }
     public SettlementTile? MovingRegionalOrigin {get;private set;}
     public bool IsMoving=>MovingBuildingId.HasValue || MovingRegionalOrigin.HasValue;
+    internal ExtractionBuilding? MovingFacility=>MovingBuildingId is long id
+        ? Session.Buildings.FirstOrDefault(b=>b.Id==id) : null;
     public bool CanConfirmMove => selected is SettlementTile tile &&
         (MovingRegionalOrigin is SettlementTile origin?Session.CanRelocateRegionalCenter(origin,tile):
         MovingBuildingId is long id && Session.CanRelocate(new Dictionary<long, SettlementTile> { [id] = tile }));
@@ -790,9 +792,15 @@ public partial class SettlementView : Node3D
     }
     public void CancelMove()
     {
+        var origin=MovingRegionalOrigin??MovingFacility?.Tile;
         MovingBuildingId = null;
         MovingRegionalOrigin=null;
-        if (selected is SettlementTile tile) InspectTile(tile);
+        if(origin is SettlementTile source)
+        {
+            if(selected!=source)PanCameraTo(new Vector3(source.X+.5f,0,source.Z+.5f));
+            InspectTile(source);
+        }
+        else if (selected is SettlementTile tile) InspectTile(tile);
         else RefreshRegionalCoverage();
     }
     public bool DemolishSelected(long expectedId)
