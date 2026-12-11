@@ -1,0 +1,103 @@
+name: Flippable road corners in native Godot
+on:
+  push:
+    branches: [qa/road-turns-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+      TOWER_P11_SCOUT: 'off'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Render both routes and the built corner
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/road-turn-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export XDG_CONFIG_HOME="$HOME/.config"
+          export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures"
+          mkdir -p "$HOME"
+          cp tests/qa/RoadTurnCapture.cs game/
+          python3 - <<'PYHOOK'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker='        if (smoke)\n        {\n            if(!OS.HasFeature("editor"))'
+          assert s.count(marker)==1
+          hook = """
+                  if(userArgs.Contains("--road-turn-capture"))
+                  {
+                      world.SelectBuildType("lumber");world.InspectTile(new(4,3));
+                      if(world.BuildSelected()!=BuildResult.Allowed)throw new System.InvalidOperationException("Fixture lumber failed.");
+                      world.SelectBuildType("quarry");world.InspectTile(new(13,3));
+                      if(world.BuildSelected()!=BuildResult.Allowed)throw new System.InvalidOperationException("Fixture quarry failed.");
+                      for(int second=0;second<55;second++)world.AdvanceIndustrialSecond();
+                      var runOrigin=Enumerable.Range(4,8).SelectMany(z=>Enumerable.Range(5,6).Select(x=>new SettlementTile(x,z)))
+                          .First(t=>session.PreviewRoadRun(t,new(t.X+1,t.Z+1),SettlementSession.RoadRunTurn.RowFirst).Result==BuildResult.Allowed &&
+                              session.PreviewRoadRun(t,new(t.X+1,t.Z+1),SettlementSession.RoadRunTurn.ColumnFirst).Result==BuildResult.Allowed);
+                      var runEnd=new SettlementTile(runOrigin.X+1,runOrigin.Z+1);
+                      categoryChoice.Select(4);PopulateCategory(4);
+                      buildPanel.Visible=true;
+                      catalogButtons[SettlementView.RoadBuildType].EmitSignal(Button.SignalName.Pressed);
+                      world.InspectTile(runOrigin);
+                      RoadTurnCapture.Run(this,world,runOrigin,runEnd,buildPanel,build,roadRunToggle,roadRunTurn,buildStatus);
+                      return;
+                  }
+          """
+          p.write_text(s.replace(marker,hook+marker))
+          PYHOOK
+          "$GODOT_BIN" --headless --path game --editor --import
+          dotnet build game/Tower.Game.csproj
+          timeout 150s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility -- --smoke-test --road-turn-capture 2>&1 | tee "$RUNNER_TEMP/road-turn.log"
+          grep -F TOWER_ROAD_TURN_CAPTURE_OK "$RUNNER_TEMP/road-turn.log"
+          if grep -Ei '^ERROR:|shader (compilation|error)' "$RUNNER_TEMP/road-turn.log"; then exit 1; fi
+          test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 6
+          mkdir -p gallery
+          /usr/bin/python3 - <<'PYIMG'
+          from PIL import Image, ImageDraw, ImageFont
+          from pathlib import Path
+          import os
+          root=Path(os.environ["TOWER_ART_CAPTURE"])
+          sheet=Image.new("RGB",(1500,730),"#192022")
+          pen=ImageDraw.Draw(sheet)
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',18)
+          for col,(name,title) in enumerate((("row","Row first"),("column","Flip to column first"),("built","Chosen corner built"))):
+              for row,w in enumerate((1280,960)):
+                  with Image.open(root/f"{name}-{w}.png") as source:
+                      assert source.size==((1280,800) if w==1280 else (864,540)), (name,source.size)
+                      image=source.convert("RGB")
+                      image.save(f"gallery/{name}-{w}.jpg",quality=95)
+                      image.thumbnail((492,321),Image.Resampling.LANCZOS)
+                      x=(col*500)+(500-image.width)//2
+                      y=row*365
+                      pen.text((x,y+5),f"{title} · {w} px",font=font,fill="white")
+                      sheet.paste(image,(x,y+31))
+          sheet.save("gallery/road-turn.jpg",quality=95)
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-turn-visual
+          path: gallery/*
+          retention-days: 2
+          if-no-files-found: error
