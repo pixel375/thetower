@@ -15,13 +15,9 @@ public partial class SettlementView
 
     // Sample the actual road/ramp/deck profile rather than interpolating
     // cell-centre heights across a seam where the slope changes.
-    private float TransportSurfaceY(Vector3 position,SettlementTile from,SettlementTile to,float progress)
+    private float TransportSurfaceY(Vector3 position,SettlementTile from,SettlementTile to)
     {
-        // Keep the previous continuous interpolation for lateral bank
-        // entries; the longitudinal profile applies only on the crossing axis.
-        if(from.X!=to.X)
-            return Mathf.Lerp(Session.BridgeAt(from) is SettlementTile fromAnchor?BridgeSurfaceY(fromAnchor,from.Z+.5f):RoadY,
-                Session.BridgeAt(to) is SettlementTile toAnchor?BridgeSurfaceY(toAnchor,to.Z+.5f):RoadY,progress);
+        if(from.X!=to.X)return LateralTransportSurfaceY(position,from,to);
         var cell=new SettlementTile(Mathf.FloorToInt(position.X),Mathf.FloorToInt(position.Z));
         return Session.BridgeAt(cell) is SettlementTile anchor?BridgeSurfaceY(anchor,position.Z):RoadY;
     }

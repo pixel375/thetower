@@ -373,7 +373,7 @@ public partial class SettlementView : Node3D
             Vector3 start=new(a.X+.5f,0,a.Z+.5f);
             Vector3 end=new(b.X+.5f,0,b.Z+.5f);
             var position=start.Lerp(end,t);
-            position.Y=TransportSurfaceY(position,a,b,t)+.003f;
+            position.Y=TransportSurfaceY(position,a,b)+.003f;
             node.Position=position;
             Vector3 d=forward?end-start:start-end;
             node.Rotation=new Vector3(0,Mathf.Atan2(d.X,d.Z),0);
@@ -435,7 +435,10 @@ public partial class SettlementView : Node3D
     {
         int mask=0;
         for(int edge=0;edge<4;edge++)
-            if(Session.HasRoad(RoadNeighbor(tile,edge)))mask|=1<<edge;
+        {
+            var neighbor=RoadNeighbor(tile,edge);
+            if(Session.HasRoad(neighbor) && OptionalTransport.CanTraverse(region,tile,neighbor))mask|=1<<edge;
+        }
         return mask;
     }
 
@@ -534,7 +537,13 @@ public partial class SettlementView : Node3D
     private void RefreshRoadTileAndNeighbors(SettlementTile tile)
     {
         DrawRoad(tile);
-        for(int i=0;i<4;i++)DrawRoad(RoadNeighbor(tile,i));
+        RefreshBridgeAprons(tile);
+        for(int i=0;i<4;i++)
+        {
+            var neighbor=RoadNeighbor(tile,i);
+            DrawRoad(neighbor);
+            RefreshBridgeAprons(neighbor);
+        }
     }
 
     private static Vector3[] RoadEdgeVertices(Mesh mesh,int edge)

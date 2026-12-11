@@ -42,6 +42,65 @@ public partial class SettlementView
         throw new InvalidOperationException("No legal bridge station in the inspection fixture.");
     }
 
+    private bool VerifyBridgeSideRoadJoin(SettlementTile anchor)
+    {
+        var pair=(from landing in new[]{new SettlementTile(anchor.X,anchor.Z-1),
+                                        new SettlementTile(anchor.X,anchor.Z+SettlementSession.BridgeDeckWidth)}
+                  from side in new[]{-1,1}
+                  let candidate=new SettlementTile(landing.X+side,landing.Z)
+                  where Session.CheckRoad(candidate)==BuildResult.Allowed
+                  select (landing,candidate,side)).FirstOrDefault();
+        if(pair.side==0)return false;
+        var (ramp,roadTile,direction)=pair;
+        SelectBuildType(RoadBuildType);
+        InspectTile(roadTile);
+        if(BuildSelected()!=BuildResult.Allowed || !roadArt.TryGetValue(roadTile,out var road))return false;
+        int edge=direction>0?3:1;
+        var mouth=RoadEdgeVertices(road.Mesh,edge).Select(p=>road.Position+p).ToHashSet();
+        var bridgeMouth=bridgeArt[anchor].GetChildren().OfType<MeshInstance3D>()
+            .SelectMany(part=>part.Mesh.GetFaces().Select(p=>part.Transform*p))
+            .Where(p=>mouth.Any(target=>target.DistanceTo(p)<.0002f)).Distinct().ToArray();
+        if(mouth.Count!=4 || bridgeMouth.Length!=4)
+        {
+            GD.PushError($"Bridge side-road seam is open: ramp={ramp} connected mouth={mouth.Count} ramp-side vertices={bridgeMouth.Length}.");
+            return false;
+        }
+        if(!bridgeAprons.TryGetValue((ramp,direction),out var apron) ||
+            apron.MaterialOverride!=roadMaterial || apron.Mesh.GetFaces().Length!=18)return false;
+        var triangles=apron.Mesh.GetFaces();
+        const float epsilon=.00022f;
+        foreach(float offset in new[]{.39f,.4375f,.47f,.499f})
+        {
+            var point=new Vector3(ramp.X+.5f+direction*offset,0,ramp.Z+.5f);
+            float? expected=null;
+            for(int i=0;i<triangles.Length;i+=3)
+            {
+                var a=triangles[i];var b=triangles[i+1];var c=triangles[i+2];
+                if(point.X<Mathf.Min(a.X,Mathf.Min(b.X,c.X))-.0001f ||
+                    point.X>Mathf.Max(a.X,Mathf.Max(b.X,c.X))+.0001f ||
+                    point.Z<Mathf.Min(a.Z,Mathf.Min(b.Z,c.Z))-.0001f ||
+                    point.Z>Mathf.Max(a.Z,Mathf.Max(b.Z,c.Z))+.0001f)continue;
+                float cross=(b.X-a.X)*(c.Z-a.Z)-(c.X-a.X)*(b.Z-a.Z);
+                float u=((point.X-a.X)*(c.Z-a.Z)-(c.X-a.X)*(point.Z-a.Z))/cross;
+                float v=((b.X-a.X)*(point.Z-a.Z)-(point.X-a.X)*(b.Z-a.Z))/cross;
+                if(u<-.001f || v<-.001f || u+v>1.001f)continue;
+                expected=a.Y+u*(b.Y-a.Y)+v*(c.Y-a.Y);
+                break;
+            }
+            if(expected==null || Mathf.Abs(TransportSurfaceY(point,ramp,roadTile)-expected.Value)>epsilon ||
+                Mathf.Abs(TransportSurfaceY(point,roadTile,ramp)-expected.Value)>epsilon)return false;
+        }
+        // At the road mouth even the cart's worst-case float sampling is
+        // constrained to identical surface height from both directions.
+        var seam=new Vector3(ramp.X+.5f+direction*.5f,0,ramp.Z+.5f);
+        if(Mathf.Abs(TransportSurfaceY(seam,ramp,roadTile)-RoadY)>epsilon)return false;
+        SelectBuildType(null);InspectTile(roadTile);
+        if(!RemoveSelectedRoad(roadTile) || bridgeAprons.ContainsKey((ramp,direction)))return false;
+        GD.Print($"TOWER_BRIDGE_SIDE_JOIN_OK bend={BentRiverLayout} mouth=4 cart_points=5 clear=true");
+        ClearInspection();
+        return true;
+    }
+
     internal bool VerifyInstalledBridgeInspection()
     {
         if(DisplayServer.GetName()!="headless" || selected!=null || buildType!=null)return false;
@@ -80,6 +139,7 @@ public partial class SettlementView
             InspectTile(neighbor);
             if(SelectedBridge || !IsHydroContext() || bridgePlacementGhost?.Visible==true ||
                fixture.Fingerprint()!=before)return false;
+            if(!VerifyBridgeSideRoadJoin(anchor))return false;
             InspectTile(footprint[^1]);
             if(!RemoveSelectedRoad(footprint[^1]) || SelectedBridge || bridgePlacementGhost?.Visible==true ||
                footprint.Any(fixture.HasBridge))return false;
