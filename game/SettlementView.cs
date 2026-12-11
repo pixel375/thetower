@@ -47,7 +47,7 @@ public partial class SettlementView : Node3D
             }
             if(!owned || !griddedPlots.Add(pair.Key))continue;
             int ox=pair.Key.X*StartingRegion.PlotSize,oz=pair.Key.Z*StartingRegion.PlotSize;
-            var line=new Color("#617b4f");
+            var line=new Color("#4e6548");
             if(BentRiverLayout)
             {
                 DrawBentGrid(pair.Key,line);
@@ -73,7 +73,7 @@ public partial class SettlementView : Node3D
         tool.Begin(Mesh.PrimitiveType.Triangles);
         int size=StartingRegion.PlotSize,ox=plot.X*size,oz=plot.Z*size;
         int step=BentRiverLayout?1:2;
-        var grass=new Color("#6e9758");
+        var grass=new Color("#647d54");
         var woodland=new Color("#587b4e");
         var rocky=new Color("#8d9278");
         var frozen=new Color("#a9c2cd");
