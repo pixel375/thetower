@@ -19,7 +19,7 @@ jobs:
           root=Path("/home/deck/Downloads/The Tower Assets")
           if not root.is_dir() or root.is_symlink():
               raise SystemExit("Designated source unavailable")
-          expected={"hills.png":{"8444a0859e5a7bc04b6182842b079529fc8e7369a3bfb59d0540c983b5cdad4d":"Library source"},"lumberforest.png":{"68dfcd26d28e1ad4036042feac72222f82f89efd87f555b5b7a07e658c6c68b7":"Library source","8e6bacf76e757d88d68b01b623d423d4e6c79f8c7ead8153fcad5ffb7e0a253d":"Deck reference"}}
+          expected={"hills.png":{"8444a0859e5a7bc04b6182842b079529fc8e7369a3bfb59d0540c983b5cdad4d":"Library source","914381efc1c10e3c07f7dccb540baeb94a93f0d2bc97edfe64c6467d75064749":"Deck reference"},"lumberforest.png":{"68dfcd26d28e1ad4036042feac72222f82f89efd87f555b5b7a07e658c6c68b7":"Library source","8e6bacf76e757d88d68b01b623d423d4e6c79f8c7ead8153fcad5ffb7e0a253d":"Deck reference"}}
           found={key:[] for key in expected}
           count=0
           dir_count=0
