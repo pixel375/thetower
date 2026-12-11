@@ -171,7 +171,11 @@ public partial class SettlementView : Node3D
         if(!WorldCursorActive) return false;
         if(button==JoyButton.B){EndWorldCursor(true);return true;}
         if(button!=JoyButton.A) return false;
-        InspectTile(new SettlementTile(Mathf.FloorToInt(focus.X),Mathf.FloorToInt(focus.Z)));
+        // The center reticle and mouse see the same rock faces. Keep the exact
+        // camera focus as the no-hit grid anchor to avoid round-off at seams.
+        var center=GetViewport().GetVisibleRect().GetCenter();
+        var groundTile=new SettlementTile(Mathf.FloorToInt(focus.X),Mathf.FloorToInt(focus.Z));
+        InspectTile(PickKnollOrGround(camera.ProjectRayOrigin(center),camera.ProjectRayNormal(center),focus,groundTile));
         return true;
     }
     public void SetWorldInteraction(bool enabled)

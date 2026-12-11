@@ -182,7 +182,7 @@ public partial class SettlementView
             if(normals.Length!=vertices.Length ||
                 normals[^1].Y<.35f)return false;
         }
-        return heights.Count==3 && VerifyRockKnollPicking();
+        return heights.Count==3 && VerifyRockKnollPicking() && VerifyRockKnollReticle();
     }
     // Exercise the actual mouse input path using the rendered cap triangles.
     // Headless CI uses the same projection and mesh, without touching any saves.
@@ -247,6 +247,82 @@ public partial class SettlementView
         {
             using var click=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=true,Position=point};
             _UnhandledInput(click);
+        }
+    }
+
+    private bool VerifyRockKnollReticle()
+    {
+        if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")!="off")return true;
+        var previousFocus=focus;
+        float previousZoom=camera.Size;
+        var before=Session.Fingerprint();
+        try
+        {
+            foreach(float zoom in new[]{8f,14f})
+            {
+                SetCameraZoom(zoom);
+                SettlementTile? rockTile=null;
+                foreach(var (tile,(rock,_)) in rockKnollNodes)
+                {
+                    if(!region.OwnsTile(tile))continue;
+                    var faces=rock.Mesh.GetFaces();
+                    var cap=rock.ToGlobal((faces[^3]+faces[^2]+faces[^1])/3f);
+                    var dir=camera.ProjectRayNormal(camera.GetViewport().GetVisibleRect().GetCenter());
+                    var projected=cap-dir*(cap.Y/dir.Y);
+                    var under=new SettlementTile(Mathf.FloorToInt(projected.X),Mathf.FloorToInt(projected.Z));
+                    if(under==tile || !region.OwnsTile(under) || region.TerrainAt(under)!=SettlementTerrain.Grass)continue;
+                    PanCameraTo(projected);
+                    if(!focus.IsEqualApprox(projected))continue;
+                    rockTile=tile;
+                    break;
+                }
+                if(rockTile is not SettlementTile target)
+                {GD.PushError("Reticle fixture has no owned knoll projected over clear owned ground.");return false;}
+                Press(JoyButton.Y);
+                SelectBuildType(RoadBuildType);
+                Press(JoyButton.A);
+                if(!WorldCursorActive || SelectedTile!=target || SelectedBuildResult==BuildResult.Allowed ||
+                    roadPlacementPreview?.Visible==true || !SelectionOutlineVisible)
+                {
+                    GD.PushError($"Knoll reticle at zoom {zoom}: expected blocked {target}, selected {SelectedTile}.");
+                    return false;
+                }
+                SelectBuildType(null);
+                Press(JoyButton.B);
+                if(WorldCursorActive)return false;
+                Press(JoyButton.A);
+                if(SelectedTile!=target)return false;
+                foreach(float x in new[]{-.03f,0f,.03f})
+                {
+                    // An open strip straddles the west edge of the home plot.
+                    var ground=new Vector3(x,0,10.5f);
+                    var tile=new SettlementTile(Mathf.FloorToInt(x),10);
+                    PanCameraTo(ground);
+                    Press(JoyButton.Y);
+                    Press(JoyButton.A);
+                    if(SelectedTile!=tile)
+                    {GD.PushError($"Reticle changed plot at zoom {zoom}: x={x}, expected {tile}, selected {SelectedTile}.");return false;}
+                    Press(JoyButton.B);
+                    if(x==0f)continue; // Exact boundary is tested against the authoritative controller focus.
+                    using var click=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=true,Position=camera.UnprojectPosition(ground)};
+                    _UnhandledInput(click);
+                    if(SelectedTile!=tile)
+                    {GD.PushError($"Pointer and reticle disagree near a plot boundary at zoom {zoom}: x={x}.");return false;}
+                }
+            }
+            GD.Print("TOWER_SETTLEMENT_KNOLL_RETICLE_OK zooms=2 owned=true seam=true");
+            return before==Session.Fingerprint();
+        }
+        finally
+        {
+            EndWorldCursor(false);SelectBuildType(null);ClearInspection();
+            PanCameraTo(previousFocus);SetCameraZoom(previousZoom);
+        }
+
+        void Press(JoyButton button)
+        {
+            using var press=new InputEventJoypadButton{ButtonIndex=button,Pressed=true};
+            _UnhandledInput(press);
         }
     }
 
