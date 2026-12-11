@@ -409,6 +409,9 @@ public partial class Main : Control
         var roadRunToggle=new Button {Text=Tr("settlement.road_run_start"),Visible=false};
         buildColumn.AddChild(roadRunToggle);
         roadRunToggle.Pressed+=()=>{if(roadRunToggle.IsVisibleInTree() && !roadRunToggle.Disabled)world.ToggleRoadRun();};
+        var roadRunTurn=new Button {Text=Tr("settlement.road_run_turn"),Visible=false};
+        buildColumn.AddChild(roadRunTurn);
+        roadRunTurn.Pressed+=()=>{if(roadRunTurn.IsVisibleInTree())world.TurnRoadRun();};
         var build = new Button { Text = Tr("settlement.build"), Disabled = true };
         buildColumn.AddChild(build);
         string BuildingName(string id) => id switch
@@ -760,6 +763,11 @@ public partial class Main : Control
                 pair.Value.SetPressedNoSignal(world.SelectedBuildType == pair.Key);
             }
             var roadRun=world.SelectedRoadRun;
+            roadRunTurn.Visible=world.CanTurnRoadRun;
+            roadRunTurn.Text=world.RoadRunCorner switch {
+                SettlementSession.RoadRunTurn.RowFirst=>Tr("settlement.road_run_row_first"),
+                SettlementSession.RoadRunTurn.ColumnFirst=>Tr("settlement.road_run_column_first"),
+                _=>Tr("settlement.road_run_turn")};
             roadRunToggle.Visible=world.SelectedBuildType==SettlementView.RoadBuildType;
             roadRunToggle.Disabled=world.RoadRunStart==null && !world.CanStartRoadRun;
             roadRunToggle.Text=roadRun==null?Tr("settlement.road_run_start"):Tr("settlement.road_run_cancel");
@@ -772,8 +780,12 @@ public partial class Main : Control
             build.Disabled = result != BuildResult.Allowed;
             buildStatus.Text = result switch
             {
+                BuildResult.Allowed when roadRun!=null && world.CanTurnRoadRun=>
+                    string.Format(Tr("settlement.road_run_turn_ready"),roadRun.NewTiles.Count),
                 BuildResult.Allowed when roadRun!=null=>string.Format(Tr("settlement.road_run_ready"),roadRun.NewTiles.Count),
                 BuildResult.Allowed => Tr("settlement.build_ready"),
+                BuildResult.InvalidTerrain when roadRun is {Cells.Count:0} && world.CanTurnRoadRun=>
+                    Tr("settlement.road_run_turn_hint"),
                 BuildResult.InvalidTerrain when roadRun is {Cells.Count:0}=>Tr("settlement.road_run_straight"),
                 _ when roadRun?.BlockedTile is SettlementTile blocked && session.HasBridge(blocked)=>Tr("settlement.road_run_bridge"),
                 _ when roadRun?.BlockedTile is SettlementTile blocked && roadRun.BlockedPlacement is PlacementResult reason=>
@@ -4578,7 +4590,7 @@ public partial class Main : Control
             roadRunToggle.EmitSignal(Button.SignalName.Pressed);
             world.InspectTile(new(runEnd.X,runEnd.Z+1));
             bool runOk=build.Disabled && world.VisibleRoadRunPieces==0 &&
-                buildStatus.Text.Contains("same row or column") && session.Fingerprint()==runFingerprint;
+                buildStatus.Text.Contains("same row or column") && roadRunTurn.Visible && session.Fingerprint()==runFingerprint;
             build.EmitSignal(Button.SignalName.Pressed);
             runOk &= session.Fingerprint()==runFingerprint;
             roadRunToggle.EmitSignal(Button.SignalName.Pressed);
@@ -4596,6 +4608,41 @@ public partial class Main : Control
                 world.RoadMeshesMeet(runOrigin,new(runOrigin.X+1,runOrigin.Z)) &&
                 world.RoadMeshesMeet(new(runOrigin.X+1,runOrigin.Z),runEnd);
             if(!runOk){GD.PushError("Straight road run controls, atomic purchase or mesh seams failed.");GetTree().Quit(1);return;}
+            var bendSource=Enumerable.Range(0,15).SelectMany(z=>Enumerable.Range(0,15).Select(x=>new SettlementTile(x,z)))
+                .First(t=>new[]{t,new SettlementTile(t.X+1,t.Z),new SettlementTile(t.X,t.Z+1),new SettlementTile(t.X+1,t.Z+1)}
+                    .All(t=>session.CheckPlacement(t,1,1,false)==PlacementResult.Allowed));
+            var bendTarget=new SettlementTile(bendSource.X+1,bendSource.Z+1);
+            var bendRow=new SettlementTile(bendTarget.X,bendSource.Z);
+            var bendCol=new SettlementTile(bendSource.X,bendTarget.Z);
+            for(int sec=0;sec<120 && session.PreviewRoadRun(bendSource,bendTarget,SettlementSession.RoadRunTurn.RowFirst).Result!=BuildResult.Allowed;sec++)
+                world.AdvanceIndustrialSecond();
+            world.InspectTile(bendSource);
+            var bendFingerprint=session.Fingerprint();
+            roadRunToggle.EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(bendTarget);
+            bool bendOk=build.Disabled && roadRunTurn.Visible && world.VisibleRoadRunPieces==0;
+            roadRunTurn.EmitSignal(Button.SignalName.Pressed);
+            bendOk &= !build.Disabled && world.VisibleRoadRunPieces==3 &&
+                world.SelectedRoadRun!.Cells.SequenceEqual(new[]{bendSource,bendRow,bendTarget});
+            roadRunTurn.EmitSignal(Button.SignalName.Pressed);
+            bendOk &= !build.Disabled && world.VisibleRoadRunPieces==3 &&
+                world.SelectedRoadRun!.Cells.SequenceEqual(new[]{bendSource,bendCol,bendTarget}) &&
+                session.Fingerprint()==bendFingerprint;
+            roadRunToggle.EmitSignal(Button.SignalName.Pressed);
+            bendOk &= world.RoadRunCorner==SettlementSession.RoadRunTurn.None && !roadRunTurn.Visible &&
+                session.Fingerprint()==bendFingerprint;
+            world.InspectTile(bendSource);
+            roadRunToggle.EmitSignal(Button.SignalName.Pressed);
+            world.InspectTile(bendTarget);
+            roadRunTurn.EmitSignal(Button.SignalName.Pressed);
+            roadRunTurn.EmitSignal(Button.SignalName.Pressed);
+            long bendWood=session.Inventory.Get("wood").Quantity;
+            build.EmitSignal(Button.SignalName.Pressed);
+            bendOk &= !session.HasRoad(bendRow) && world.RoadMeshesMeet(bendSource,bendCol) &&
+                world.RoadMeshesMeet(bendCol,bendTarget) && session.Inventory.Get("wood").Quantity==bendWood-3 &&
+                world.RoadRunCorner==SettlementSession.RoadRunTurn.None && world.VisibleRoadRunPieces==0;
+            if(!bendOk){GD.PushError("Road turn selection, cancel, or installed grid seams failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_ROAD_TURN_UI_OK two_corners=true exact_seams=2 cancel_read_only=true");
             CloseConstruction();
             GD.Print("TOWER_ROAD_RUN_UI_OK preview=3 built=3 seams=2 cost=3wood+3stone");
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");

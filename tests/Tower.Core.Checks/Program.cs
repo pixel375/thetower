@@ -1476,6 +1476,54 @@ try
 finally{if(Directory.Exists(roadRunSaveDir))Directory.Delete(roadRunSaveDir,true);}
 
 
+var turnGeometry=new SettlementSession();
+var startTurn=Enumerable.Range(0,15).SelectMany(z=>Enumerable.Range(0,15).Select(x=>new SettlementTile(x,z)))
+    .First(t=>new[]{t,new SettlementTile(t.X+1,t.Z),new SettlementTile(t.X,t.Z+1),new SettlementTile(t.X+1,t.Z+1)}
+        .All(t=>turnGeometry.Region.CheckPlacement(t,1,1)==PlacementResult.Allowed));
+var endTurn=new SettlementTile(startTurn.X+1,startTurn.Z+1);
+var rowCorner=new SettlementTile(endTurn.X,startTurn.Z);
+var columnCorner=new SettlementTile(startTurn.X,endTurn.Z);
+var turnSnapshot=turnGeometry.Fingerprint();
+var quoteRow=turnGeometry.PreviewRoadRun(startTurn,endTurn,SettlementSession.RoadRunTurn.RowFirst);
+var quoteCol=turnGeometry.PreviewRoadRun(startTurn,endTurn,SettlementSession.RoadRunTurn.ColumnFirst);
+Equal(true,quoteRow.Cells.SequenceEqual(new[]{startTurn,rowCorner,endTurn}),"row-first exact corner");
+Equal(true,quoteCol.Cells.SequenceEqual(new[]{startTurn,columnCorner,endTurn}),"column-first exact corner");
+Equal(turnSnapshot,turnGeometry.Fingerprint(),"both corner quotes are read-only");
+Equal((int)BuildResult.InvalidTerrain,(int)turnGeometry.TryBuildRoadRun(startTurn,endTurn),"diagonal still opt-in");
+Equal(turnSnapshot,turnGeometry.Fingerprint(),"default diagonal makes no road or debit");
+turnGeometry.TryBuild("lumber",new(4,3));
+turnGeometry.TryBuild("quarry",new(13,3));
+turnGeometry.AdvanceOffline(60);
+Equal((int)BuildResult.Allowed,(int)turnGeometry.TryBuildRoad(columnCorner),"reuse existing bend cell");
+var cornerCost=turnGeometry.PreviewRoadRun(startTurn,endTurn,SettlementSession.RoadRunTurn.ColumnFirst);
+Equal(2,cornerCost.NewTiles.Count,"corner and reuse counted once");
+long turnWood=turnGeometry.Inventory.Get("wood").Quantity;
+Equal((int)BuildResult.Allowed,(int)turnGeometry.TryBuildRoadRun(startTurn,endTurn,
+    SettlementSession.RoadRunTurn.ColumnFirst),"build chosen turn only");
+Equal(turnWood-2,turnGeometry.Inventory.Get("wood").Quantity,"two new cells consumed");
+Equal(false,turnGeometry.HasRoad(rowCorner),"unselected corner stayed untouched");
+Equal(true,turnGeometry.HasRoad(startTurn) && turnGeometry.HasRoad(columnCorner) &&
+    turnGeometry.HasRoad(endTurn),"three chosen cells installed");
+var obstaclePair=(from x in Enumerable.Range(1,14) from z in Enumerable.Range(1,14)
+    from dx in new[]{-1,1} from dz in new[]{-1,1}
+    let start=new SettlementTile(x,z) let end=new SettlementTile(x+dx,z+dz)
+    let row=new SettlementTile(end.X,start.Z) let col=new SettlementTile(start.X,end.Z)
+    where turnGeometry.CheckPlacement(start,1,1,false)==PlacementResult.Allowed &&
+        turnGeometry.CheckPlacement(end,1,1,false)==PlacementResult.Allowed &&
+        turnGeometry.CheckPlacement(row,1,1,false)==PlacementResult.Occupied &&
+        turnGeometry.CheckPlacement(col,1,1,false)==PlacementResult.Allowed
+    select (start,end,row)).First();
+var turnBlocked=turnGeometry.PreviewRoadRun(obstaclePair.start,obstaclePair.end,SettlementSession.RoadRunTurn.RowFirst);
+Equal((int)BuildResult.Occupied,(int)turnBlocked.Result,"row-first stops at the occupied corner");
+Equal(obstaclePair.row,turnBlocked.BlockedTile!.Value,"quote identifies the actual blocker");
+var turnBlockedBefore=turnGeometry.Fingerprint();
+Equal((int)BuildResult.Occupied,(int)turnGeometry.TryBuildRoadRun(obstaclePair.start,obstaclePair.end,
+    SettlementSession.RoadRunTurn.RowFirst),"blocked corner cannot charge or auto-flip");
+Equal(turnBlockedBefore,turnGeometry.Fingerprint(),"nothing changed on the blocked corner");
+Equal((int)BuildResult.Allowed,(int)turnGeometry.PreviewRoadRun(obstaclePair.start,obstaclePair.end,
+    SettlementSession.RoadRunTurn.ColumnFirst).Result,"manual flip can route around blocker");
+
+
 // Equal-demand allocation and deterministic rotating remainder.
 Equal("3,5", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 2, 1)), "equal batch allocation rotates");
 Equal("1,3", string.Join(",", WholeBatchAllocation.Select([5L,1L,3L], 2, 5)), "equal batch wrap");

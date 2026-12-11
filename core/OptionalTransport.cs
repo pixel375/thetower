@@ -108,20 +108,27 @@ public sealed partial class SettlementSession
     public static IReadOnlyList<MaterialAmount> RoadCost {get;}=
         Array.AsReadOnly(new MaterialAmount[]{new("wood",1),new("stone",1)});
     public const int MaxRoadRunLength=16;
+    public enum RoadRunTurn { None, RowFirst, ColumnFirst }
     public sealed record RoadRunPreview(BuildResult Result,IReadOnlyList<SettlementTile> Cells,
         IReadOnlyList<SettlementTile> NewTiles,IReadOnlyList<MaterialAmount> Cost,
         SettlementTile? BlockedTile=null,PlacementResult? BlockedPlacement=null);
 
-    // An ordinary straight run uses the same tiles, prices and reserve as
-    // single-road construction. Existing ordinary road is reused, not bought.
-    public RoadRunPreview PreviewRoadRun(SettlementTile start,SettlementTile end)
+    // Runs share prices, terrain and reserve with ordinary single roads.
+    // A corner is opt-in and deterministic; never choose an alternate route
+    // on behalf of the caller, or count the shared corner twice.
+    public RoadRunPreview PreviewRoadRun(SettlementTile start,SettlementTile end,RoadRunTurn turn=RoadRunTurn.None)
     {
         long dx=(long)end.X-start.X,dz=(long)end.Z-start.Z;
         long count=Math.Abs(dx)+Math.Abs(dz)+1;
-        if((dx!=0 && dz!=0) || count>MaxRoadRunLength)
+        if(!Enum.IsDefined(turn) || (dx!=0 && dz!=0 && turn==RoadRunTurn.None) || count>MaxRoadRunLength)
             return new(BuildResult.InvalidTerrain,[],[],[]);
+        int xLength=(int)Math.Abs(dx),zLength=(int)Math.Abs(dz);
         var cells=Enumerable.Range(0,(int)count).Select(i=>
-            new SettlementTile(start.X+i*Math.Sign(dx),start.Z+i*Math.Sign(dz))).ToArray();
+        {
+            int alongRow=turn==RoadRunTurn.ColumnFirst?Math.Max(0,i-zLength):Math.Min(i,xLength);
+            int alongColumn=i-alongRow;
+            return new SettlementTile(start.X+alongRow*Math.Sign(dx),start.Z+alongColumn*Math.Sign(dz));
+        }).ToArray();
         var fresh=cells.Where(t=>!HasOrdinaryRoad(t)).ToArray();
         var cost=fresh.Length==0 ? Array.Empty<MaterialAmount>() :
             RoadCost.Select(c=>new MaterialAmount(c.ResourceId,c.Quantity*fresh.Length)).ToArray();
@@ -141,9 +148,9 @@ public sealed partial class SettlementSession
             BuildResult.Allowed:BuildResult.StartingAccess,cells,fresh,cost);
     }
 
-    public BuildResult TryBuildRoadRun(SettlementTile start,SettlementTile end)
+    public BuildResult TryBuildRoadRun(SettlementTile start,SettlementTile end,RoadRunTurn turn=RoadRunTurn.None)
     {
-        var preview=PreviewRoadRun(start,end);
+        var preview=PreviewRoadRun(start,end,turn);
         if(preview.Result!=BuildResult.Allowed)return preview.Result;
         // Validate the final ledger before installing any cell.
         var next=Inventory.TryBatch(preview.Cost,[])!;
