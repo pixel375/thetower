@@ -1,0 +1,98 @@
+name: Stock terrain atlas from clean runtime
+on:
+  push:
+    branches: [qa/stock-terrain-atlas-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+      TOWER_P11_SCOUT: 'off'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Render the stock assets on synthetic maps
+        run: |
+          set -euo pipefail
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker="        var userArgs=OS.GetCmdlineUserArgs();"
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--stock-terrain-atlas")){SettlementView.CaptureStockTerrainAtlas(this);return;}',1))
+          PYFIX
+          export HOME="$RUNNER_TEMP/stock-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export XDG_CONFIG_HOME="$HOME/.config"
+          export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures"
+          mkdir -p "$HOME"
+          "$GODOT_BIN" --headless --path game --editor --import
+          dotnet build game/Tower.Game.csproj
+          timeout 120s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --stock-terrain-atlas 2>&1 | tee "$RUNNER_TEMP/atlas.log"
+          grep -F TOWER_STOCK_TERRAIN_ATLAS_OK "$RUNNER_TEMP/atlas.log"
+          if grep -Ei 'shader (compilation|error)|^ERROR:' "$RUNNER_TEMP/atlas.log"; then exit 1; fi
+          test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 18
+          mkdir -p gallery
+          /usr/bin/python3 - <<'PYIMG'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageFont
+          import os, shutil
+          root=Path(os.environ["TOWER_ART_CAPTURE"])
+          sources=dict(line.split("\t") for line in (root/"provenance.tsv").read_text().splitlines())
+          expected={'stone':'Packaged art','iron':'Packaged art','coal':'Packaged art','oil':'Packaged art',
+                    'wood':'Built-in fallback','copper':'Built-in fallback'}
+          assert sources==expected, sources
+          font_path='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+          font=ImageFont.truetype(font_path,19) if Path(font_path).exists() else ImageFont.load_default()
+          accent="#98d4b6"
+          def pic(file,box):
+              return Image.open(root/(file+'.png')).convert('RGB').crop(box)
+          ground=Image.new('RGB',(1230,640),'#192022')
+          draw=ImageDraw.Draw(ground)
+          draw.text((14,12),'The Tower | Current stock terrain in-game | main 5e71ed9',font=font,fill='white')
+          for i,(asset,label) in enumerate((('Grassland','Grassland'),('Woodland','Woodland'),('RockyUplands','Rocky uplands'),
+              ('Frozen','Frozen'),('Arid','Arid'),('River','River and built bridge'))):
+              x=(i%3)*410
+              y=(i//3)*300+40
+              ground.paste(pic('terrain-'+asset,(435,240,845,510)),(x,y+26))
+              draw.text((x+14,y+2),label,font=font,fill=accent)
+          ground.save('gallery/stock-terrain.jpg',quality=93)
+          deposits=Image.new('RGB',(1200,897),'#192022')
+          draw=ImageDraw.Draw(deposits)
+          draw.text((14,9),'The Tower | Stock deposit art | near view (left) and wider view (right)',font=font,fill='white')
+          for i,asset in enumerate(('stone','iron','coal','oil','wood','copper')):
+              x=(i%2)*600
+              y=(i//2)*289+30
+              label=f'{asset.title()}  /  {sources[asset]}'
+              draw.text((x+14,y+2),label,font=font,fill=accent if sources[asset]=='Packaged art' else '#f1d193')
+              for column,zoom in enumerate((8,14)):
+                  deposits.paste(pic(f'deposit-{asset}-{zoom}',(490,222,790,480)),(x+300*column,y+27))
+          deposits.save('gallery/stock-deposits.jpg',quality=93)
+          shutil.copyfile(root/'provenance.tsv','gallery/provenance.tsv')
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-terrain-atlas
+          path: gallery/*
+          retention-days: 2
+          if-no-files-found: error
