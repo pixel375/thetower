@@ -696,19 +696,38 @@ public partial class Main : Control
                 snapshot.RegenerationPerSecond,snapshot.DamageBonusPercent,snapshot.AttackSpeedBonusPercent,
                 snapshot.ResourceYieldBonusPercent,snapshot.EnemyCoinBonusPercent,snapshot.SellRefundPercent);
         }
-        var researchBranch=new OptionButton { Visible=false };
-        researchBranch.AddItem(Tr("expedition.branch_a"));
-        researchBranch.AddItem(Tr("expedition.branch_b"));
-        researchBranch.AddItem(Tr("expedition.branch_c"));
-        researchBranch.AddItem(Tr("settlement.research_ballista"));
-        researchBranch.AddItem(Tr("settlement.research_slowing"));
-        researchBranch.AddItem(Tr("settlement.research_anti_air"));
+        var researchSummary=new Label {Name="ResearchSummary",Visible=false,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        column.AddChild(researchSummary);
+        var researchBranch=new OptionButton { Visible=false, FitToLongestItem=false };
+        string[] researchNames=[
+            Tr("expedition.branch_a"),Tr("expedition.branch_b"),Tr("expedition.branch_c"),
+            Tr("settlement.research_ballista"),Tr("settlement.research_slowing"),Tr("settlement.research_anti_air")
+        ];
+        foreach(string name in researchNames)researchBranch.AddItem(name);
         researchBranch.Select(0);
         column.AddChild(researchBranch);
-        var researchRecipe=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        var researchRecipe=new Label { Name="ResearchDetails", Visible=false,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(researchRecipe);
-        var researchBuy=new Button { Text=Tr("settlement.research_buy"),Visible=false };
+        var researchCost=CostReadout("ResearchCost");
+        column.AddChild(researchCost);
+        var researchBuy=new Button { Name="ResearchBuy",Text=Tr("settlement.research_buy"),Visible=false };
         column.AddChild(researchBuy);
+        UpgradeResult ResearchGate(int branch)=>branch switch
+        {
+            5=>session.CheckAntiAirResearch(),
+            4=>session.CheckSlowingResearch(),
+            3=>session.CheckBallistaResearch(),
+            _=>session.CheckStarterResearch(branch)
+        };
+        IReadOnlyList<MaterialAmount> ResearchCosts(int branch)=>branch switch
+        {
+            5=>SettlementSession.AntiAirResearchCost,
+            4=>SettlementSession.SlowingResearchCost,
+            3=>SettlementSession.BallistaResearchCost,
+            _=>SettlementSession.StarterResearchRecipe(branch)
+        };
         var commanderInfo=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         column.AddChild(commanderInfo);
         var commanderAssign=new Button { Visible=false };
@@ -1010,16 +1029,63 @@ public partial class Main : Control
                 commanderAssign.Disabled=session.ManagementLocked;
             }
             bool selectedResearch=!moving && world.SelectedManagement=="tower-research";
-            researchBranch.Visible=researchRecipe.Visible=researchBuy.Visible=selectedResearch;
-            if(selectedResearch)
+            researchSummary.Visible=researchBranch.Visible=researchRecipe.Visible=researchBuy.Visible=selectedResearch;
+            if(!selectedResearch) researchCost.Hide();
+            else
             {
-                int branch=researchBranch.Selected;
-                bool baseBallista=branch==3,baseSlow=branch==4,baseAir=branch==5;
-                var gate=baseAir?session.CheckAntiAirResearch():baseSlow?session.CheckSlowingResearch():baseBallista?session.CheckBallistaResearch():session.CheckStarterResearch(branch);
-                string name=researchBranch.GetItemText(branch);
-                researchRecipe.Text=gate==UpgradeResult.Complete?string.Format(Tr("settlement.research_branch_complete"),name):
-                    (baseAir?Tr("settlement.anti_air_recipe"):baseSlow?Tr("settlement.slowing_recipe"):baseBallista?Tr("settlement.ballista_recipe"):string.Format(Tr("settlement.research_branch_t1"),name))+"\n"+MaterialCost(baseAir?SettlementSession.AntiAirResearchCost:baseSlow?SettlementSession.SlowingResearchCost:baseBallista?SettlementSession.BallistaResearchCost:SettlementSession.StarterResearchRecipe(branch))+"\n"+
-                    string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)+"\n"+UpgradeStatus(gate);
+                int branch=researchBranch.Selected, ready=0, researched=0;
+                var gate=UpgradeResult.RecipeUnavailable;
+                for(int i=0;i<researchNames.Length;i++)
+                {
+                    var state=ResearchGate(i);
+                    if(i==branch)gate=state;
+                    if(state==UpgradeResult.Allowed)ready++;
+                    if(state==UpgradeResult.Complete)researched++;
+                    string status=state switch
+                    {
+                        UpgradeResult.Allowed=>Tr("settlement.research_ready"),
+                        UpgradeResult.Complete=>Tr("settlement.research_done"),
+                        UpgradeResult.InsufficientMaterials=>Tr("settlement.research_missing"),
+                        _=>Tr("settlement.research_locked")
+                    };
+                    string option=string.Format(Tr("settlement.research_option_status"),researchNames[i],status);
+                    if(researchBranch.GetItemText(i)!=option)researchBranch.SetItemText(i,option);
+                }
+                researchSummary.Text=string.Format(Tr("settlement.research_overview"),researched,researchNames.Length,ready);
+                string name=researchNames[branch];
+                string description=branch switch
+                {
+                    5=>Tr("settlement.anti_air_recipe"),
+                    4=>Tr("settlement.slowing_recipe"),
+                    3=>Tr("settlement.ballista_recipe"),
+                    _=>string.Format(Tr("settlement.research_branch_t1"),name)
+                };
+                bool complete=gate==UpgradeResult.Complete;
+                if(complete)
+                {
+                    string unlocked=branch<3?string.Format(Tr("settlement.research_branch_complete"),name):
+                        string.Format(Tr("settlement.research_base_complete"),name,description);
+                    researchRecipe.Text=unlocked+"\n"+(branch<3?Tr("settlement.research_upgrade_next"):Tr("settlement.research_base_next"));
+                    SetCost(researchCost,[]);
+                }
+                else
+                {
+                    string status=gate switch
+                    {
+                        UpgradeResult.ExpeditionInProgress=>Tr("settlement.upgrade_expedition_locked"),
+                        UpgradeResult.InsufficientMaterials when ResearchCosts(branch).Any(a=>
+                            a.ResourceId=="gold" && session.Inventory.Get("gold").Quantity<a.Quantity)
+                            =>Tr("settlement.research_earn_gold"),
+                        UpgradeResult.InsufficientMaterials=>"",
+                        _=>UpgradeStatus(gate)
+                    };
+                    researchRecipe.Text=description+"\n"+string.Format(Tr("settlement.research_xp"),SettlementSession.StarterResearchXp)
+                        +(status.Length==0?"":"\n"+status);
+                    SetCost(researchCost,ResearchCosts(branch),true);
+                    // Hiding the inspector must not leave an unchanged-cost row hidden when reopened.
+                    researchCost.Visible=true;
+                }
+                researchBuy.Text=complete?Tr("settlement.research_done"):Tr("settlement.research_buy");
                 researchBuy.Disabled=gate!=UpgradeResult.Allowed;
             }
             long? selectedUpgradeId = moving ? null : facility?.Id;
@@ -1328,7 +1394,7 @@ public partial class Main : Control
         };
         researchBuy.Pressed+=()=>
         {
-            if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree()) return;
+            if(world.SelectedManagement!="tower-research" || !researchBuy.IsVisibleInTree() || researchBuy.Disabled) return;
             if(researchBranch.Selected==5) session.TryResearchAntiAir();
             else if(researchBranch.Selected==4) session.TryResearchSlowing();
             else if(researchBranch.Selected==3) session.TryResearchBallista();
@@ -2638,6 +2704,16 @@ public partial class Main : Control
             rotation = rotation && world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Allowed;
             world.SetFootprint(false);
             bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
+            string beforeResearchPeek=session.Fingerprint();
+            if(column.GetNodeOrNull<RichTextLabel>("ResearchCost") is not {Visible:true} startingResearchCost ||
+                !startingResearchCost.AccessibilityName.Contains("Gold 0/10",System.StringComparison.Ordinal) ||
+                !researchBranch.GetItemText(0).Contains("Needs materials",System.StringComparison.Ordinal) ||
+                !researchBranch.GetItemText(5).Contains("Needs materials",System.StringComparison.Ordinal) ||
+                !researchBuy.Disabled || !researchRecipe.Text.Contains("Earn gold",System.StringComparison.Ordinal))
+            { GD.PushError("Fresh tower research does not show owned/required stock and six unlock states.");GetTree().Quit(1);return; }
+            researchBuy.EmitSignal(Button.SignalName.Pressed);
+            if(session.Fingerprint()!=beforeResearchPeek)
+            { GD.PushError("Unavailable tower research spent stock or changed progress.");GetTree().Quit(1);return; }
             centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center";
             var outsideDeposit=session.Region.PreviewDeposits.First(d=>!session.Region.OwnsTile(d.Tile));
             world.InspectTile(outsideDeposit.Tile);
@@ -3153,6 +3229,11 @@ public partial class Main : Control
                 GD.PushError("Connected combat-to-research purchase failed.");
                 GetTree().Quit(1);return;
             }
+            if(!researchBranch.GetItemText(0).Contains("Researched",System.StringComparison.Ordinal) ||
+                !researchBuy.Disabled || startingResearchCost.Visible ||
+                !researchRecipe.Text.Contains("battle coins",System.StringComparison.Ordinal))
+            { GD.PushError("Paid starter research did not distinguish permanent unlock from battle purchase.");GetTree().Quit(1);return; }
+            GD.Print("TOWER_RESEARCH_PLANNING_UI_OK six_options=true bought_once=true battle_purchase_explained=true");
             expeditionButton.EmitSignal(Button.SignalName.Pressed);
             if(expedition==null || expedition.Run.UnlockedTiers(BattleTowerCatalog.Starter.Id).A!=1)
             {
@@ -4335,7 +4416,17 @@ public partial class Main : Control
                     // purchase; do not grant XP/currency or edit a checkpoint.
                     for(int sec=0;sec<240 && session.CheckAntiAirResearch()!=UpgradeResult.Allowed;sec++)
                         world.AdvanceIndustrialSecond();
-                    RequireStagedUi(session.TryResearchAntiAir()==UpgradeResult.Allowed,"outer paid anti-air research");
+                    world.InspectTile(StartingRegion.TowerResearchOrigin);
+                    researchBranch.Select(5);
+                    RefreshManagement();
+                    long beforeAntiAirGold=session.Inventory.Get("gold").Quantity;
+                    RequireStagedUi(!researchBuy.Disabled && startingResearchCost.Visible,"outer ready anti-air research");
+                    researchBuy.EmitSignal(Button.SignalName.Pressed);
+                    RequireStagedUi(session.AntiAirUnlocked && researchBuy.Disabled && !startingResearchCost.Visible &&
+                        researchRecipe.Text.Contains("Flying targets only",System.StringComparison.Ordinal) &&
+                        !researchRecipe.Text.Contains("Starter",System.StringComparison.Ordinal) &&
+                        session.Inventory.Get("gold").Quantity==beforeAntiAirGold-20,"outer anti-air unlock has distinct real completion");
+                    researchBranch.Select(0);
                     var outerUiBattle=session.BeginStarterExpedition(2)??throw new System.InvalidOperationException("Outer T2 entry refused.");
                     RequireStagedUi(outerUiBattle.TryPlaceTower(BattleTowerCatalog.AntiAir.Id,new(2000,4500))==TowerPlacementResult.Allowed,
                         "outer T2 actual air defense");

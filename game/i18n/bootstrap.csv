@@ -289,15 +289,15 @@ expedition.help_combat,"COMBAT: Select a tower to inspect range and targeting. G
 expedition.help_rewards,"PROGRESS: Completed encounters bank rewards. Withdraw forfeits the unfinished wave. Save & exit preserves the expedition instead. Opening this Help during combat pauses it; resume manually when ready."
 expedition.commander_fixed_combat,"Fixed starter · no upgrade recipes in this prototype"
 settlement.research_ballista,"Heavy ballista"
-settlement.ballista_recipe,"Unlock base tower · long-range ground attack"
+settlement.ballista_recipe,"Long-range ground attack"
 expedition.tower_ballista,"Ballista · {0} coins"
 expedition.ballista_info,"Long-range ground attack · upgrade research pending"
 settlement.research_slowing,"Slowing tower"
-settlement.slowing_recipe,"Unlock base tower · crowd control"
+settlement.slowing_recipe,"Slows enemies along the route"
 expedition.tower_slowing,"Slow · {0} coins"
 expedition.slowing_info,"Slows movement by 30% for 3s · effects do not stack · upgrade research pending"
 settlement.research_anti_air,"Anti-air tower"
-settlement.anti_air_recipe,"Unlock base tower · flying targets only"
+settlement.anti_air_recipe,"Flying targets only"
 expedition.tower_anti_air,"Air · {0} coins"
 expedition.anti_air_info,"Flying targets only · upgrade research pending"
 expedition.air_coverage,"Flight routes: green clear · red obstructed"
@@ -456,3 +456,13 @@ settlement.road_run_row_first,Flip turn (row first)
 settlement.road_run_column_first,Flip turn (column first)
 settlement.road_run_turn_ready,Valid turn · {0} new road tiles
 settlement.road_run_turn_hint,Pick an end in the same row or column or preview a turn.
+settlement.research_ready,Ready
+settlement.research_done,Researched
+settlement.research_missing,Needs materials
+settlement.research_locked,Locked
+settlement.research_option_status,"{0} · {1}"
+settlement.research_overview,"{0}/{1} researched · {2} ready"
+settlement.research_base_complete,"{0} unlocked · {1}"
+settlement.research_upgrade_next,"Buy this upgrade with battle coins during expeditions."
+settlement.research_base_next,"Deploy this tower with battle coins during expeditions."
+settlement.research_earn_gold,"Earn gold by completing expedition waves."
