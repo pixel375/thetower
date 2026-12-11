@@ -20,15 +20,16 @@ internal static class SettlementRiverBendMesh
     private static float Distance(StartingRegion region,float x,float z)
     {
         float min=BankRadius*BankRadius;
-        int fx=Mathf.FloorToInt(x),fz=Mathf.FloorToInt(z);
+        int fx=Mathf.FloorToInt(x);
         for(int i=fx-1;i<=fx+1;i++)
-        for(int j=fz-1;j<=fz+1;j++)
         {
-            // Let the river continue beyond the two ends of the world;
-            // ownership and emitted mesh remain inside the actual bounds.
-            if(region.IsRiverTile(new(ClampedColumn(region,i),j)))continue;
+            // A column has one continuous wet interval. The nearest dry
+            // point is either on a bank or already at z outside that
+            // interval; it needn't be recomputed for each neighboring row.
+            // Extend the edge column visually past the map just as before.
+            float dz=region.TryGetRiverCrossSection(ClampedColumn(region,i),out int north,out int south)
+                ?Mathf.Max(0,Mathf.Min(z-north,south-z)):0;
             float dx=Mathf.Max(i-x,Mathf.Max(x-(i+1),0));
-            float dz=Mathf.Max(j-z,Mathf.Max(z-(j+1),0));
             min=Mathf.Min(min,dx*dx+dz*dz);
         }
         return Mathf.Sqrt(min);
@@ -116,14 +117,20 @@ internal static class SettlementRiverBendMesh
                 for(int column=0;column<Sections;column++)
                 {
                     int a=offset+row*(Sections+1)+column,b=a+1,d=a+Sections+1,c=d+1;
-                    foreach(int vertex in new[]{a,b,c,a,c,d})
-                    {water.AddIndex(vertex);bank.AddIndex(vertex);}
+                    AddQuad(water,a,b,c,d);
+                    AddQuad(bank,a,b,c,d);
                 }
                 offset+=(Sections+1)*(Sections+1);
             }
         }
         if(offset==0)return null;
         return (water.Commit(),bank.Commit());
+    }
+
+    private static void AddQuad(SurfaceTool mesh,int a,int b,int c,int d)
+    {
+        mesh.AddIndex(a);mesh.AddIndex(b);mesh.AddIndex(c);
+        mesh.AddIndex(a);mesh.AddIndex(c);mesh.AddIndex(d);
     }
 
     internal static bool Verify()
