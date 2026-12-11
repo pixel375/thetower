@@ -1348,7 +1348,9 @@ public partial class Main : Control
                 "oil" => Tr("settlement.resource_oil"),
                 _ => ""
             };
-            selection.Text = world.IsHydroContext()?Tr("settlement.hydro_water"):result switch
+            bool installedTransport=world.SelectedRoad && world.SelectedBuildType==null && !world.IsMoving;
+            selection.Text = installedTransport?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):
+                world.IsHydroContext()?Tr("settlement.hydro_water"):result switch
             {
                 Tower.Core.PlacementResult.Allowed => Tr("settlement.allowed"),
                 Tower.Core.PlacementResult.Unowned => Tr("settlement.unowned"),
@@ -3444,6 +3446,28 @@ public partial class Main : Control
             GD.Print("TOWER_ROAD_PLACEMENT_PREVIEW_OK isolated=true connected=true occupied_hidden=true clear_safe=true");
             world.SelectBuildType(null);
             if(!world.RoadMeshesMeet(cartA,cartB)){GD.PushError("Real road cells do not meet at shared edge.");GetTree().Quit(1);return;}
+            string inspectRoadBefore=session.Fingerprint();
+            world.SetFootprint(true);world.RotateFootprint();
+            foreach(var road in new[]{cartA,cartB})
+            {
+                world.InspectTile(road);
+                if(world.SelectionOutlineVisible || !world.VerifyInstalledRoadOutline(road) || !removeRoad.Visible ||
+                    selection.Text!=Tr("settlement.road") || session.Fingerprint()!=inspectRoadBefore)
+                {
+                    GD.PushError($"Road inspection must identify the installed road, not draw a generic blocking footprint. selected={road} status={selection.Text}");
+                    GetTree().Quit(1);return;
+                }
+            }
+            var installedRoadMark=world.GetNodeOrNull<MeshInstance3D>("InstalledRoadInspection");
+            world.SelectBuildType(SettlementView.RoadBuildType);
+            if(installedRoadMark?.Visible!=false || !world.SelectionOutlineVisible)
+            {GD.PushError("Installed road outline appeared in build mode.");GetTree().Quit(1);return;}
+            world.SelectBuildType(null);
+            world.ClearInspection();
+            if(installedRoadMark.Visible || world.SelectionOutlineVisible)
+            {GD.PushError("Road outline remained after clearing.");GetTree().Quit(1);return;}
+            world.RotateFootprint();world.SetFootprint(false);
+            GD.Print("TOWER_INSTALLED_ROAD_INSPECTION_OK exact_masks=16 label=true clear=true");
             string cartBefore=session.Fingerprint();
             var cartStart=world.FirstRoadVehiclePosition;
             world.UpdateRoadVehicles(1);
@@ -3456,7 +3480,7 @@ public partial class Main : Control
             cartOk &= world.FirstRoadVehiclePosition==hiddenCart && session.Fingerprint()==cartBefore;
             world.SetWorldInteraction(true);
             world.InspectTile(cartB);
-            cartOk &= world.RemoveSelectedRoad(cartB) && world.RenderedRoadVehicles==0;
+            cartOk &= world.RemoveSelectedRoad(cartB) && world.RenderedRoadVehicles==0 && !installedRoadMark.Visible;
             if(!world.RoadMeshHasClosedEdge(cartA,1)){GD.PushError("Road edge still open after removing its neighbor.");GetTree().Quit(1);return;}
             world.InspectTile(cartA);
             cartOk &= world.RemoveSelectedRoad(cartA) && world.RenderedRoads==0;

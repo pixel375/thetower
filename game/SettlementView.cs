@@ -602,6 +602,7 @@ public partial class SettlementView : Node3D
         if (outline != null) outline.Visible = false;
         HideBridgePlacementPreview();
         if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
+        if(roadInspection!=null)roadInspection.Visible=false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
         ? (buildType==RoadBuildType?Session.CheckRoad(tile):buildType==BridgeBuildType?Session.CheckBridge(tile):
@@ -1063,9 +1064,10 @@ public partial class SettlementView : Node3D
             highlight.Visible=false;
         }
         else if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
-        if(bridgeHighlight)highlight.Visible=false;
+        bool installedRoad=UpdateInstalledRoadInspection(tile);
+        if(bridgeHighlight || installedRoad)highlight.Visible=false;
         bool roadShapeVisible=buildType==RoadBuildType && roadPlacementPreview?.Visible==true;
-        outline.Visible = region.ContainsTile(tile) && !bridgeHighlight && !roadShapeVisible;
+        outline.Visible = region.ContainsTile(tile) && !bridgeHighlight && !roadShapeVisible && !installedRoad;
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
         if(TryHydroOutline(tile,out var hydroAnchor,out var hydroColor))
         {
