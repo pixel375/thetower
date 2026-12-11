@@ -684,6 +684,22 @@ public partial class Main : Control
             RegionalCommandPreview.MinimumHeadquartersLevel:session.MinimumBuildingHeadquartersLevel(type);
         string RegionalName(RegionalSpecialization kind)=>BuildingName(kind==RegionalSpecialization.Extraction?
             SettlementView.RegionalExtractionType:SettlementView.RegionalManufacturingType);
+        string PlacementHint(SettlementTile tile,PlacementResult result,bool building)
+            => result switch
+            {
+                PlacementResult.Allowed=>Tr("settlement.allowed"),
+                PlacementResult.Unowned=>Tr("settlement.unowned"),
+                PlacementResult.Occupied=>Tr("settlement.occupied"),
+                PlacementResult.ProtectedDeposit=>Tr("settlement.deposit"),
+                PlacementResult.Unsuitable when session.Region.ContainsTile(tile) &&
+                    session.Region.TerrainAt(tile)==SettlementTerrain.Rock=>Tr("settlement.site_rock"),
+                PlacementResult.Unsuitable when session.Region.ContainsTile(tile) &&
+                    session.Region.TerrainAt(tile)==SettlementTerrain.Water=>Tr("settlement.site_water"),
+                PlacementResult.Unsuitable=>Tr("settlement.rock"),
+                PlacementResult.NeedsClearing=>Tr("settlement.vegetation"),
+                PlacementResult.OutsidePreview=>Tr("settlement.outside"),
+                _=>building?Tr("settlement.build_invalid"):Tr("settlement.outside")
+            };
         void RefreshBuild()
         {
             foreach (var pair in catalogButtons)
@@ -711,8 +727,13 @@ public partial class Main : Control
             buildStatus.Text = result switch
             {
                 BuildResult.Allowed => Tr("settlement.build_ready"),
-                BuildResult.InvalidTerrain => world.SelectedBuildType==SettlementView.BridgeBuildType?
-                    Tr("settlement.bridge_invalid"):Tr("settlement.build_invalid"),
+                // Bridge checks the whole landing/span, not just the clicked tile.
+                BuildResult.InvalidTerrain when world.SelectedBuildType==SettlementView.BridgeBuildType=>
+                    Tr("settlement.bridge_invalid"),
+                BuildResult.InvalidTerrain when world.SelectedTile is SettlementTile location=>
+                    PlacementHint(location,session.Region.CheckPlacement(location,1,1),building:true),
+                BuildResult.InvalidTerrain=>Tr("settlement.build_invalid"),
+                BuildResult.ExpeditionInProgress=>Tr("settlement.upgrade_expedition_locked"),
                 BuildResult.Occupied => Tr("settlement.occupied"),
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
@@ -1350,16 +1371,7 @@ public partial class Main : Control
             };
             bool installedTransport=world.SelectedRoad && world.SelectedBuildType==null && !world.IsMoving;
             selection.Text = installedTransport?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):
-                world.IsHydroContext()?Tr("settlement.hydro_water"):result switch
-            {
-                Tower.Core.PlacementResult.Allowed => Tr("settlement.allowed"),
-                Tower.Core.PlacementResult.Unowned => Tr("settlement.unowned"),
-                Tower.Core.PlacementResult.Occupied => Tr("settlement.occupied"),
-                Tower.Core.PlacementResult.ProtectedDeposit => Tr("settlement.deposit"),
-                Tower.Core.PlacementResult.Unsuitable => Tr("settlement.rock"),
-                Tower.Core.PlacementResult.NeedsClearing => Tr("settlement.vegetation"),
-                _ => Tr("settlement.outside")
-            };
+                world.IsHydroContext()?Tr("settlement.hydro_water"):PlacementHint(tile,result,building:false);
         }
         world.TileSelected += OnTileSelected;
         var reset = new Button { Text = Tr("settlement.reset_camera") };
@@ -2394,10 +2406,55 @@ public partial class Main : Control
                 GD.PushError("Settlement gamepad world reticle smoke failed.");GetTree().Quit(1);return;
             }
             int initialVegetation=world.RenderedVegetation;
+            var beforeBuildFeedback=session.Fingerprint();
+            var unownedBuildSite=new SettlementTile(16,16);
+            var rockBuildSite=(from z in Enumerable.Range(0,StartingRegion.PlotSize)
+                from x in Enumerable.Range(0,StartingRegion.PlotSize)
+                let tile=new SettlementTile(x,z)
+                where session.Region.TerrainAt(tile)==SettlementTerrain.Rock
+                select tile).First();
+            foreach(string type in new[]{SettlementView.RoadBuildType,"lumber"})
+            {
+                world.SelectBuildType(type);
+                world.InspectTile(new(1,5));
+                bool exact=build.Disabled && buildStatus.Text==Tr("settlement.vegetation") &&
+                    !clear.Disabled && clear.Visible;
+                world.InspectTile(unownedBuildSite);
+                exact &= build.Disabled && buildStatus.Text==Tr("settlement.unowned") && !clear.Visible;
+                world.InspectTile(new(3,3));
+                exact &= build.Disabled && buildStatus.Text==Tr("settlement.deposit");
+                world.InspectTile(rockBuildSite);
+                exact &= build.Disabled && buildStatus.Text=="Rock blocks construction here.";
+                if(!exact || session.Fingerprint()!=beforeBuildFeedback)
+                {
+                    GD.PushError($"Construction feedback did not explain vegetation, ownership, protected deposits and rock for {type}.");
+                    GetTree().Quit(1);return;
+                }
+            }
+            world.SelectBuildType(SettlementView.RoadBuildType);
+            world.InspectTile(new(1,5));
+            if(!world.IsClearingHintAmber())
+            {GD.PushError("Road preview treated clearable vegetation as a permanently blocked tile.");GetTree().Quit(1);return;}
+            world.SelectBuildType(null);
+            GD.Print("TOWER_BUILD_SITE_FEEDBACK_OK modes=road,facility terrain=vegetation,unowned,deposit,rock save_unchanged=true");
             bool inspection = world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.NeedsClearing &&
                 !clear.Disabled && world.ClearSelectedVegetation() && clear.Disabled &&
                 world.InspectTile(new(1, 5)) == Tower.Core.PlacementResult.Allowed &&
                 world.RenderedVegetation==initialVegetation-1 && world.VerifyVegetationArtFit();
+            world.SelectBuildType(SettlementView.RoadBuildType);
+            world.InspectTile(new(1,5));
+            var clearedRoadStatus=session.CheckRoad(new(1,5));
+            string expectedClearedStatus=clearedRoadStatus switch
+            {
+                BuildResult.Allowed=>Tr("settlement.build_ready"),
+                BuildResult.StartingAccess=>Tr("settlement.reserve_start"),
+                BuildResult.InsufficientMaterials=>Tr("settlement.build_unaffordable"),
+                _=>""
+            };
+            if(expectedClearedStatus.Length==0 || buildStatus.Text!=expectedClearedStatus ||
+                build.Disabled!=(clearedRoadStatus!=BuildResult.Allowed) || clear.Visible)
+            {GD.PushError($"Cleared road tile has stale feedback: {clearedRoadStatus} {buildStatus.Text}.");GetTree().Quit(1);return;}
+            world.SelectBuildType(null);
             world.SetFootprint(true);
             bool rotation = world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Occupied;
             world.RotateFootprint();

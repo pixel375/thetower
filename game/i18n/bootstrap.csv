@@ -14,6 +14,8 @@ settlement.unowned,Unowned land
 settlement.occupied,Occupied building footprint
 settlement.deposit,Protected resource deposit
 settlement.rock,Unsuitable terrain
+settlement.site_rock,Rock blocks construction here.
+settlement.site_water,This tile is underwater.
 settlement.vegetation,Vegetation must be cleared first
 settlement.outside,Outside preview region
 settlement.reset_camera,Reset camera

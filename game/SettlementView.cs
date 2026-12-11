@@ -1104,7 +1104,10 @@ public partial class SettlementView : Node3D
         bool bridgeHighlight=UpdateBridgeHighlight(tile);
         if(buildType==RoadBuildType)
         {
-            material=Material(UpdateRoadPlacementPreview(tile));
+            var roadTint=UpdateRoadPlacementPreview(tile);
+            // A removable tree is a temporary blocker, not a rejected site.
+            material=Material(result==PlacementResult.NeedsClearing && CanClearSelected &&
+                !Session.ManagementLocked ? color : roadTint);
             highlight.Visible=false;
         }
         else if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
@@ -1124,6 +1127,10 @@ public partial class SettlementView : Node3D
         foreach(var edge in outlineEdges)
             if(edge.MaterialOverride!=material) edge.MaterialOverride=material;
     }
+
+    internal bool IsClearingHintAmber()
+        =>outline.Visible && outlineEdges.All(edge=>edge.MaterialOverride is StandardMaterial3D material &&
+            material.AlbedoColor==new Color("#efc45b"));
 
     public bool ClearSelectedVegetation()
     {
