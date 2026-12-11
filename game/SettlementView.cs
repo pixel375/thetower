@@ -277,7 +277,7 @@ public partial class SettlementView : Node3D
     public int RenderedRoads=>roadArt.Count;
     // Cosmetic only. Bound the scene cost independently of road count.
     private const int MaxRoadVehicles=3;
-    private readonly List<(Node3D Node,SettlementTile[] Route)> roadVehicles=new();
+    private readonly List<(Node3D Node,SettlementTile[] Route,double PhaseOffset)> roadVehicles=new();
     private double roadAnimationTime;
     private TransportVehicleStyle roadVehicleStyle;
     public TransportVehicleStyle? RenderedRoadVehicleStyle=>roadVehicles.Count==0?null:roadVehicleStyle;
@@ -303,37 +303,31 @@ public partial class SettlementView : Node3D
         }
         foreach(var tile in connected)
         {
-            if(used.Contains(tile))continue;
+            if(used.Contains(tile) || region.IsRiverTile(tile))continue;
             foreach(var neighbor in new[]{new SettlementTile(tile.X+1,tile.Z),new SettlementTile(tile.X,tile.Z+1)})
             {
-                if(!available.Contains(neighbor) || used.Contains(neighbor) || !OptionalTransport.CanTraverse(region,tile,neighbor))continue;
+                if(!available.Contains(neighbor) || used.Contains(neighbor) || region.IsRiverTile(neighbor) ||
+                    !OptionalTransport.CanTraverse(region,tile,neighbor))continue;
                 routes.Add([tile,neighbor]);used.Add(tile);used.Add(neighbor);
                 break;
             }
             if(routes.Count==MaxRoadVehicles)break;
         }
         var nextStyle=Session.InspectTransportVehicleStyle();
-        // Replace only the bounded fleet when its cosmetic technology
-        // changes; unchanged vehicles retain their nodes and motion.
-        if(nextStyle!=roadVehicleStyle)
-        {
-            foreach(var vehicle in roadVehicles){RemoveChild(vehicle.Node);vehicle.Node.QueueFree();}
-            roadVehicles.Clear();
-            roadVehicleStyle=nextStyle;
-        }
-        // Reuse existing vehicle nodes whenever possible.
-        while(roadVehicles.Count>routes.Count)
-        {
-            var node=roadVehicles[^1].Node;
-            roadVehicles.RemoveAt(roadVehicles.Count-1);
-            RemoveChild(node);node.QueueFree();
-        }
+        bool keepModels=nextStyle==roadVehicleStyle;
+        var previous=roadVehicles.ToArray();
+        roadVehicles.Clear();
+        roadVehicleStyle=nextStyle;
+        // Continuity belongs to the physical lane, not its index in the
+        // fleet. Installing or removing the reserved span can reorder it.
         for(int i=0;i<routes.Count;i++)
         {
             var route=routes[i];
-            if(i<roadVehicles.Count)
+            int match=Array.FindIndex(previous,car=>car.Route.SequenceEqual(route));
+            double phaseOffset=match>=0?previous[match].PhaseOffset:i*.8;
+            if(keepModels && match>=0)
             {
-                roadVehicles[i]=(roadVehicles[i].Node,route);
+                roadVehicles.Add(previous[match]);
                 continue;
             }
             var cart=new Node3D();
@@ -365,8 +359,11 @@ public partial class SettlementView : Node3D
             Part(new(.17f,.10f,-.13f),new(.075f,.14f,.14f),new Color("#38403d"));
             Part(new(-.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
             Part(new(.17f,.10f,.13f),new(.075f,.14f,.14f),new Color("#38403d"));
-            roadVehicles.Add((cart,route));
+            roadVehicles.Add((cart,route,phaseOffset));
         }
+        foreach(var car in previous)
+            if(!roadVehicles.Any(current=>ReferenceEquals(current.Node,car.Node)))
+            {RemoveChild(car.Node);car.Node.QueueFree();}
         UpdateRoadVehicles(0);
     }
 
@@ -377,11 +374,10 @@ public partial class SettlementView : Node3D
         const double secondsPerCell=3.0;
         double crossingCycle=2*secondsPerCell*(SettlementSession.BridgeDeckWidth+1);
         roadAnimationTime=(roadAnimationTime+Math.Max(0,delta))%crossingCycle;
-        for(int i=0;i<roadVehicles.Count;i++)
+        foreach(var (node,route,phaseOffset) in roadVehicles)
         {
-            var (node,route)=roadVehicles[i];
             int length=route.Length-1;
-            double phase=((roadAnimationTime+i*.8)/secondsPerCell)%(2*length);
+            double phase=((roadAnimationTime+phaseOffset)/secondsPerCell)%(2*length);
             bool forward=phase<length;
             float travel=(float)(forward?phase:2*length-phase);
             int segment=Math.Min(length-1,(int)travel);

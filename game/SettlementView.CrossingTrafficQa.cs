@@ -81,8 +81,61 @@ public partial class SettlementView
                 GD.PushError($"Bridge traffic doesn't finish the crossing or follow its slope: bend={bends} cells={cells.Count} pitched={rampPitch}.");
                 return false;
             }
+            if(!bends)
+            {
+                // Adjacent legal spans share a dry landing connection but
+                // the water has no cross-links. A cart must not shuttle on
+                // one wet cell of the non-reserved span.
+                var secondary=TrafficNeighbors(anchor).Where(tile=>tile.X!=anchor.X)
+                    .Where(tile=>session.CheckBridge(tile)==BuildResult.Allowed)
+                    .Select(tile=>(SettlementTile?)tile).FirstOrDefault();
+                if(secondary is not SettlementTile other)
+                {GD.PushError("No room for the second bridge in the traffic fixture.");return false;}
+                view.SelectBuildType(BridgeBuildType);
+                view.InspectTile(other);
+                if(view.BuildSelected()!=BuildResult.Allowed ||
+                    !SettlementSession.BridgeFootprint(other).All(session.InspectTransport().HeadquartersConnectedRoads.Contains))
+                    return false;
+                if(view.roadVehicles.Any(car=>car.Route.Length==2 && car.Route.Any(session.Region.IsRiverTile)))
+                {GD.PushError("An ordinary cart shuttle was assigned to a wet bridge cell.");return false;}
+                view.SelectBuildType(null);
+                if(!view.RemoveSelectedRoad(other))return false;
+                GD.Print("TOWER_PARALLEL_BRIDGE_TRAFFIC_OK dry_shuttles=true");
+            }
+
+            // Adding and removing a bridge changes which lane has first
+            // priority. Ordinary carts on continuing lanes must not jump.
+            view.UpdateRoadVehicles(1.125);
+            var beforeRemoval=CaptureLanes();
+            view.InspectTile(anchor);
+            if(!view.RemoveSelectedRoad(anchor) || !VerifyContinuingLanes(beforeRemoval,"bridge removed"))return false;
+            view.UpdateRoadVehicles(.875);
+            var beforeBuild=CaptureLanes();
+            view.SelectBuildType(BridgeBuildType);
+            view.InspectTile(anchor);
+            if(view.BuildSelected()!=BuildResult.Allowed || !VerifyContinuingLanes(beforeBuild,"bridge built"))return false;
+            view.SelectBuildType(null);
             view.InspectTile(cut);
             if(!view.RemoveSelectedRoad(cut) || view.RenderedRoadVehicles!=0)return false;
+            GD.Print($"TOWER_ROAD_CART_CONTINUITY_OK bend={bends} remove=true rebuild=true");
+
+            Dictionary<(SettlementTile,SettlementTile),(Node3D Node,Vector3 Position,Vector3 Rotation)> CaptureLanes()
+                => view.roadVehicles.Where(car=>car.Route.Length==2)
+                    .ToDictionary(car=>(car.Route[0],car.Route[1]),
+                        car=>(car.Node,car.Node.Position,car.Node.Rotation));
+
+            bool VerifyContinuingLanes(
+                Dictionary<(SettlementTile,SettlementTile),(Node3D Node,Vector3 Position,Vector3 Rotation)> prior,string action)
+            {
+                var after=CaptureLanes();
+                var continuing=prior.Keys.Intersect(after.Keys).ToArray();
+                bool valid=continuing.Length>0 && continuing.All(lane=>
+                    ReferenceEquals(prior[lane].Node,after[lane].Node) &&
+                    prior[lane].Position.IsEqualApprox(after[lane].Position) &&
+                    prior[lane].Rotation.IsEqualApprox(after[lane].Rotation));
+                if(!valid)GD.PushError($"Ordinary cart lane changed when {action}: bend={bends}, shared lanes={continuing.Length}.");
+                return valid;
+            }
             GD.Print($"TOWER_FULL_BRIDGE_TRAFFIC_OK bend={bends} span={cells.Count} pitch=true disconnection=true bounds=true save_unchanged=true");
             return true;
         }
