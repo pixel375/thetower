@@ -8,8 +8,8 @@ public partial class SettlementView
 {
     private const int RockSides=8;
     private const float MaxKnollRadius=.455f;
-    // The mesh fit check below bounds every procedural knoll below this height.
-    private const float KnollPickHeight=.94f;
+    // Mesh fit checks keep rocks and hydro stations below this height.
+    private const float RaisedPickHeight=.94f;
     private readonly Dictionary<int,ArrayMesh> rockKnollMeshes=new();
     private readonly Dictionary<int,Vector3[]> rockKnollPickFaces=new();
     private readonly Dictionary<SettlementTile,(MeshInstance3D Node,int Shape)> rockKnollNodes=new();
@@ -44,10 +44,10 @@ public partial class SettlementView
     // The camera is angled: a ray aimed at the top of a rock can hit the
     // ground a cell behind it. Only actual triangles override that ground
     // hit, so clicking exposed ground alongside a rock still uses the grid.
-    private SettlementTile PickKnollOrGround(Vector3 origin,Vector3 direction,Vector3 ground,SettlementTile tile)
+    private SettlementTile PickRaisedMeshOrGround(Vector3 origin,Vector3 direction,Vector3 ground,SettlementTile tile)
     {
-        if(direction.Y>=0 || rockKnollNodes.Count==0)return tile;
-        float distanceToTop=Mathf.Max(0,(KnollPickHeight-origin.Y)/direction.Y);
+        if(direction.Y>=0)return tile;
+        float distanceToTop=Mathf.Max(0,(RaisedPickHeight-origin.Y)/direction.Y);
         var top=origin+distanceToTop*direction;
         int minX=Mathf.FloorToInt(Mathf.Min(top.X,ground.X)), maxX=Mathf.FloorToInt(Mathf.Max(top.X,ground.X));
         int minZ=Mathf.FloorToInt(Mathf.Min(top.Z,ground.Z)), maxZ=Mathf.FloorToInt(Mathf.Max(top.Z,ground.Z));
@@ -75,6 +75,8 @@ public partial class SettlementView
                 tile=candidate;
             }
         }
+        if(buildType==null && !IsMoving)
+            tile=PickInstalledHydro(top,ground,tile,nearest);
         return tile;
     }
 
@@ -161,7 +163,7 @@ public partial class SettlementView
         {
             var mesh=GetRockKnoll(shape);
             var box=mesh.GetAabb();
-            if(box.Size.X<.66f || box.Size.Z<.66f || box.Size.Y<.58f || box.End.Y>KnollPickHeight ||
+            if(box.Size.X<.66f || box.Size.Z<.66f || box.Size.Y<.58f || box.End.Y>RaisedPickHeight ||
                 box.Position.Y>-.02f || box.Position.Y<-.06f)return false;
             heights.Add(Mathf.RoundToInt(box.Size.Y*100f));
             var vertices=mesh.GetFaces();

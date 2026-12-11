@@ -56,6 +56,8 @@ public partial class SettlementView
         var methods=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|
             System.Reflection.BindingFlags.Static;
         bool createdSyntheticArt=false;
+        var priorFocus=focus;
+        float priorZoom=camera.Size;
         try
         {
             var sessionType=typeof(SettlementSession);
@@ -103,6 +105,44 @@ public partial class SettlementView
             string installed=test.Fingerprint();
             InspectTile(new SettlementTile(anchor.X+1,anchor.Z+1));
             if(!Drawn(anchor,HydroSelectedColor)||test.Fingerprint()!=installed)return false;
+            if(bends)
+            {
+                // Center of the visible far cap: its ray reaches the ground
+                // one tile beyond the model, on the northern bank.
+                var cap=hydroArt[anchor].Root.ToGlobal(new Vector3(-.01f,.715f,-.644f));
+                var cameraOffset=new Vector3(16,25,22);
+                var bank=cap-cameraOffset*(cap.Y/cameraOffset.Y);
+                if(test.HydroAt(new(Mathf.FloorToInt(bank.X),Mathf.FloorToInt(bank.Z)))!=null)return false;
+                foreach(float zoom in new[]{8f,14f})
+                {
+                    SetCameraZoom(zoom);
+                    PanCameraTo(new Vector3(anchor.X+1,0,anchor.Z+1));
+                    using var click=new InputEventMouseButton
+                        { ButtonIndex=MouseButton.Left, Pressed=true, Position=camera.UnprojectPosition(cap) };
+                    _UnhandledInput(click);
+                    if(SelectedTile is not SettlementTile mouseTile || test.HydroAt(mouseTile)!=anchor)
+                    {
+                        GD.PushError($"Visible hydro cap should select its plant, not {SelectedTile}, at zoom={zoom}.");
+                        return false;
+                    }
+                    PanCameraTo(bank);
+                    HandleWorldGamepad(JoyButton.Y);
+                    bool inspected=HandleWorldGamepad(JoyButton.A);
+                    HandleWorldGamepad(JoyButton.B);
+                    if(!inspected || SelectedTile is not SettlementTile padTile || test.HydroAt(padTile)!=anchor)
+                        return false;
+                }
+                var bankTile=new SettlementTile(Mathf.FloorToInt(bank.X),Mathf.FloorToInt(bank.Z));
+                SelectBuildType(RoadBuildType);
+                using var roadClick=new InputEventMouseButton
+                    { ButtonIndex=MouseButton.Left, Pressed=true, Position=camera.UnprojectPosition(cap) };
+                _UnhandledInput(roadClick);
+                if(SelectedTile!=bankTile)return false;
+                SelectBuildType(null);
+                InspectTile(new SettlementTile(anchor.X+1,anchor.Z+1));
+                if(!Drawn(anchor,HydroSelectedColor)||test.Fingerprint()!=installed)return false;
+                GD.Print("TOWER_INSTALLED_HYDRO_TARGETING_OK mouse=true controller=true zooms=2 road_grid=true");
+            }
             // Leave hydro context and return to the regular 1x1 view.
             InspectTile(new SettlementTile(6,6));
             return outline.Scale==Vector3.One&&test.Fingerprint()==installed;
@@ -111,6 +151,8 @@ public partial class SettlementView
         {
             if(createdSyntheticArt)DestroyHydroArt(anchor);
             Session=original;
+            SelectBuildType(null);
+            PanCameraTo(priorFocus);SetCameraZoom(priorZoom);
             if(priorSelection is SettlementTile tile)InspectTile(tile);else ClearInspection();
         }
     }
@@ -223,6 +265,46 @@ public partial class SettlementView
             return animated;
         }
         finally { if(!actualStation.HasValue)DestroyHydroArt(anchor); }
+    }
+
+    // Resolve only solid visible station geometry. The wake and open channel
+    // are not hit targets. Construction mode keeps the original grid pick.
+    private SettlementTile PickInstalledHydro(Vector3 top,Vector3 ground,SettlementTile tile,float nearest)
+    {
+        foreach(var (anchor,visual) in hydroArt)
+        {
+            if(Session.HydroAt(anchor)!=anchor)continue;
+            var bounds=new Aabb(new Vector3(anchor.X,0,anchor.Z),
+                new Vector3(SettlementHydro.Width,RaisedPickHeight,SettlementHydro.Depth));
+            if(!bounds.IntersectsSegment(top,ground))continue;
+            Scan(visual.Root,visual.Wake,anchor);
+        }
+        return tile;
+
+        void Scan(Node3D node,MeshInstance3D wake,SettlementTile anchor)
+        {
+            if(!node.Visible || node==wake)return;
+            if(node is MeshInstance3D instance && instance.Mesh is { } mesh)
+            {
+                var from=instance.ToLocal(top);
+                var to=instance.ToLocal(ground);
+                if(mesh.GetAabb().IntersectsSegment(from,to))
+                {
+                    var faces=mesh.GetFaces();
+                    for(int i=0;i<faces.Length;i+=3)
+                    {
+                        using var hit=Geometry3D.SegmentIntersectsTriangle(from,to,faces[i],faces[i+1],faces[i+2]);
+                        if(hit.VariantType==Variant.Type.Nil)continue;
+                        float distance=top.DistanceSquaredTo(instance.ToGlobal(hit.AsVector3()));
+                        if(distance>=nearest)continue;
+                        nearest=distance;
+                        tile=anchor;
+                    }
+                }
+            }
+            foreach(Node child in node.GetChildren())
+                if(child is Node3D spatial)Scan(spatial,wake,anchor);
+        }
     }
 
     private const float HydroWakeSurfaceY=RiverLevel+.008f;
