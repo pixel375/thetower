@@ -11,6 +11,16 @@ public partial class SettlementView
 {
     private readonly Dictionary<string,(ArrayMesh Mesh,StandardMaterial3D Material)?> localDepositArt=new();
 
+    internal int LoadedDepositArtKindCount
+    {
+        get
+        {
+            int count=0;
+            foreach(var entry in localDepositArt.Values)if(entry.HasValue)count++;
+            return count;
+        }
+    }
+
     private MeshInstance3D? TryLocalDepositArt(string id, Vector3 center)
     {
         var stem=id switch {"iron"=>"Iron","coal"=>"Coal","oil"=>"Oil","stone"=>"Stone",_=>null};

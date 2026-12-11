@@ -712,13 +712,15 @@ public partial class SettlementView : Node3D
         region.OwnsTile(tile) && region.TerrainAt(tile) == SettlementTerrain.Vegetation;
     public string? SelectedManagement => selected is SettlementTile tile ? region.ManagementBuildingAt(tile) : null;
     public int RenderedManagementBuildings { get; private set; }
-    public string? SelectedResource => selected is SettlementTile tile
-        ? ResourceAt(tile) : null;
-    private string? ResourceAt(SettlementTile tile)
+    public string? SelectedResource => SelectedDeposit?.ResourceId;
+    internal SettlementDeposit? SelectedDeposit
     {
-        foreach (var deposit in region.PreviewDeposits)
-            if (deposit.Tile == tile) return deposit.ResourceId;
-        return null;
+        get
+        {
+            if(selected is not SettlementTile tile)return null;
+            foreach(var deposit in region.PreviewDeposits)if(deposit.Tile==tile)return deposit;
+            return null;
+        }
     }
     private Vector3 focus = new(8, 0, 8);
     public event Action<SettlementTile, PlacementResult>? TileSelected;

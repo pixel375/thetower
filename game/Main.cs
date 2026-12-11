@@ -268,8 +268,18 @@ public partial class Main : Control
         var clear = new Button { Text = Tr("settlement.clear_preview"), Disabled = true };
         clear.Pressed += () => world.ClearSelectedVegetation();
         column.AddChild(clear);
-        var resource = new Label();
-        column.AddChild(resource);
+        var resourceGroup=new VBoxContainer{Visible=false};
+        var resourceRow=new HBoxContainer();
+        var resourceIcon=new TextureRect {CustomMinimumSize=new Vector2(24,24),
+            ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
+        var resource = new Label {SizeFlagsHorizontal=SizeFlags.ExpandFill,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        var resourceDetail=new Label {Visible=false,AutowrapMode=TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize=new Vector2(290,0)};
+        resourceRow.AddChild(resourceIcon);resourceRow.AddChild(resource);
+        resourceGroup.AddChild(resourceRow);resourceGroup.AddChild(resourceDetail);
+        column.AddChild(resourceGroup);
         var management = new Label { Text = Tr("settlement.management_hint") };
         column.AddChild(management);
         var territoryInfo=new Label {Visible=false,AutowrapMode=TextServer.AutowrapMode.WordSmart,
@@ -1249,14 +1259,25 @@ public partial class Main : Control
         PopulateCategory(0);
         world.InventoryChanged += RefreshStock;
         build.Pressed += () => { world.BuildSelected(); RefreshStock(); };
-        void OnTileSelected(SettlementTile _,PlacementResult result)
+        void OnTileSelected(SettlementTile tile,PlacementResult result)
         {
             center.Visible = world.IsHydroContext() || world.SelectedBuilding != null || world.SelectedManagement != null ||
                 world.SelectedResource != null || world.CanClearSelected || world.IsMoving || world.SelectedRoad || world.SelectedRegionalCenter!=null || TerritoryContext();
             clear.Disabled = !world.CanClearSelected;
             clear.Visible = world.CanClearSelected;
             manageRow.Visible = world.SelectedBuilding != null || world.SelectedRegionalCenter!=null || world.IsMoving;
-            resource.Visible = world.SelectedResource != null;
+            var selectedDeposit=world.SelectedDeposit;
+            resourceGroup.Visible=selectedDeposit.HasValue;
+            resourceIcon.Texture=selectedDeposit is SettlementDeposit source?resourceArt.Find(source.ResourceId):null;
+            resourceIcon.Visible=resourceIcon.Texture!=null;
+            resourceDetail.Visible=false;resourceDetail.Text="";
+            if(selectedDeposit is SettlementDeposit deposit && session.Region.OwnsTile(tile))
+            {
+                var extractor=SettlementSession.Definitions.FirstOrDefault(d=>d.IsExtraction && d.ResourceId==deposit.ResourceId);
+                resourceDetail.Text=string.Format(Tr("settlement.extraction_richness"),session.DepositRichnessPercent(deposit.Id));
+                if(extractor!=null)resourceDetail.Text+="\n"+string.Format(Tr("settlement.deposit_extractor"),BuildingName(extractor.Id));
+                resourceDetail.Visible=true;
+            }
             RefreshBuild();
             RefreshManagement();
             management.Text = world.SelectedManagement switch
@@ -1528,6 +1549,12 @@ public partial class Main : Control
             AutowrapMode=TextServer.AutowrapMode.WordSmart,MouseFilter=MouseFilterEnum.Ignore };
         artStatus.AddThemeFontSizeOverride("font_size",14);
         menuRows.AddChild(artStatus);
+        var depositArtStatus=new Label{Name="DepositArtStatus",MouseFilter=MouseFilterEnum.Ignore};
+        depositArtStatus.AddThemeFontSizeOverride("font_size",14);
+        menuRows.AddChild(depositArtStatus);
+        void RefreshDepositArtStatus()=>depositArtStatus.Text=
+            string.Format(Tr("settlement.deposit_art_status"),world.LoadedDepositArtKindCount);
+        RefreshDepositArtStatus();
         var helpDialog = new AcceptDialog { Title = Tr("settlement.help") };
         AddChild(helpDialog);
         help.Pressed += () =>
@@ -1539,7 +1566,7 @@ public partial class Main : Control
         menuButton.Pressed += () =>
         {
             menuPanel.Visible = !menuPanel.Visible;
-            if (menuPanel.Visible) center.Visible = false;
+            if (menuPanel.Visible) { center.Visible = false;RefreshDepositArtStatus(); }
         };
         world.TileSelected += (_, _) => menuPanel.Visible = false;
         if(slots is { } menuSlots)
@@ -1691,7 +1718,7 @@ public partial class Main : Control
         rotate.Reparent(menuRows, false);
         clear.Visible = false;
         manageRow.Visible = false;
-        resource.Visible = false;
+        resourceGroup.Visible=false;
         RefreshStock();
         var expeditionButton = new Button { Text = Tr("expedition.open_preview") };
         var expeditionEntry = Corner(LayoutPreset.BottomRight, -286, -204, -16, -16);
@@ -2197,7 +2224,15 @@ public partial class Main : Control
             world.SetFootprint(false);
             bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
             centers = centers && world.InspectTile(StartingRegion.CommandersOrigin) == PlacementResult.Occupied && management.Text == "Commanders Center";
+            var outsideDeposit=session.Region.PreviewDeposits.First(d=>!session.Region.OwnsTile(d.Tile));
+            world.InspectTile(outsideDeposit.Tile);
+            bool hiddenDepositDetails=resourceGroup.Visible && !resourceDetail.Visible && resourceDetail.Text.Length==0;
             world.InspectTile(new(3, 3));
+            if(!hiddenDepositDetails || !resourceGroup.Visible || !resourceDetail.Visible ||
+                !resourceDetail.Text.Contains("Deposit productivity: 100%") ||
+                !resourceDetail.Text.Contains("Lumber") || resourceIcon.Visible!=(resourceArt.Find("wood")!=null))
+            { GD.PushError("Deposit inspection cues or the unowned information guard failed.");GetTree().Quit(1);return; }
+            GD.Print("TOWER_DEPOSIT_INSPECTION_UI_OK owned_details=true hidden_outside=true existing_resource_icon=true");
             var inspectionResources=world.SharedVisualResourceCounts;
             for(int repeat=0;repeat<8;repeat++)
             {
@@ -3924,6 +3959,10 @@ public partial class Main : Control
                 !artStatus.Text.Contains($"{resourceArt.LoadedCount}/{ResourceIconQa.Expected.Length}"))
             {GD.PushError("Build and inventory art status is missing from the menu.");GetTree().Quit(1);return;}
             GD.Print($"TOWER_BUILD_ART_STATUS_OK build={shortRevision} inventory={resourceArt.LoadedCount}/{ResourceIconQa.Expected.Length}");
+            RefreshDepositArtStatus();
+            if(depositArtStatus.GetParent()!=menuRows || !depositArtStatus.Text.Contains(world.LoadedDepositArtKindCount.ToString()))
+            { GD.PushError("Deposit art menu status did not reflect the active scene.");GetTree().Quit(1);return; }
+            GD.Print($"TOWER_DEPOSIT_ART_MENU_OK kinds={world.LoadedDepositArtKindCount}");
             GD.Print("TOWER_BOOTSTRAP_SMOKE_OK");
             FinishSmoke(GetTree(),this);
         }

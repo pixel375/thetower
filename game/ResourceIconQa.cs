@@ -11,6 +11,7 @@ internal sealed class ResourceIconQa
     private readonly Dictionary<string,Texture2D> art=new();
     internal bool Enabled => art.Count != 0;
     internal int LoadedCount => art.Count;
+    internal Texture2D? Find(string id) => art.TryGetValue(id,out var texture)?texture:null;
     internal ResourceIconQa()
     {
         var root=LocalUiArtPack.Root("resources","TOWER_RESOURCE_UI_QA_ROOT");

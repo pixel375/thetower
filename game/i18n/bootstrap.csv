@@ -423,3 +423,5 @@ settlement.bridge_remove_confirm,Remove the entire crossing? Materials will not 
 settlement.bridge_invalid,Select water with clear dry landings on both owned riverbanks.
 settlement.build_local,local
 settlement.build_art_status,Build {0} | Inventory art {1}/{2}
+settlement.deposit_extractor,Extractor: {0}
+settlement.deposit_art_status,Textured deposit types loaded: {0}
