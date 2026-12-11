@@ -1,0 +1,86 @@
+name: River current at bends comparison
+on:
+  push:
+    branches: [qa/bent-current-flow-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Render straight and bent reaches under fixed animation steps
+        run: |
+          set -euo pipefail
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker="        var userArgs=OS.GetCmdlineUserArgs();"
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--bent-flow-capture")){BentFlowCapture.Start(this);return;}',1))
+          PYFIX
+          cp game/art/settlement-current.gdshader "$RUNNER_TEMP/after.gdshader"
+          cp game/SettlementRiverBendMesh.cs "$RUNNER_TEMP/after.cs"
+          git show HEAD~2:game/art/settlement-current.gdshader > "$RUNNER_TEMP/before.gdshader"
+          git show HEAD~2:game/SettlementRiverBendMesh.cs > "$RUNNER_TEMP/before.cs"
+          for variant in before after; do
+            cp "$RUNNER_TEMP/$variant.cs" game/SettlementRiverBendMesh.cs
+            sed -e 's/\bTIME\b/qa_time/g' -e '/render_mode cull_disabled;/a uniform float qa_time = 0.0;' "$RUNNER_TEMP/$variant.gdshader" > game/art/settlement-current.gdshader
+            "$GODOT_BIN" --headless --path game --editor --import
+            dotnet build game/Tower.Game.csproj
+            export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures/$variant"
+            timeout 90s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --bent-flow-capture 2>&1 | tee "$RUNNER_TEMP/$variant.log"
+            grep -F TOWER_BENT_FLOW_REAL_RENDER_OK "$RUNNER_TEMP/$variant.log"
+            ! grep -Ei 'shader (compilation|error)|^ERROR:' "$RUNNER_TEMP/$variant.log"
+            test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 8
+          done
+          mkdir -p captures
+          /usr/bin/python3 - <<'PYIMG'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageChops, ImageStat
+          import os
+          root=Path(os.environ["RUNNER_TEMP"])/"captures"
+          crops=(390,260,890,540)
+          def pic(variant, bend, zoom, frame):
+              return Image.open(root/variant/f"{bend}-{zoom}-{frame}.png").convert("RGB").crop(crops)
+          canvas=Image.new("RGB",(1000,912),"#192022")
+          draw=ImageDraw.Draw(canvas)
+          for row,(zoom,frame) in enumerate(((8,0),(8,1),(14,1))):
+              for col,variant in enumerate(("before","after")):
+                  x,y=500*col,304*row
+                  canvas.paste(pic(variant,"bend",zoom,frame),(x,y+24))
+                  draw.text((x+8,y+7),f"{variant.title()} | river bend | zoom {zoom} | animation step {frame+1}",fill="white")
+          for zoom in (8,14):
+              for frame in (0,1):
+                  assert ImageChops.difference(pic("before","straight",zoom,frame),pic("after","straight",zoom,frame)).getbbox() is None,("legacy straight river changed",zoom,frame)
+                  assert max(ImageStat.Stat(ImageChops.difference(pic("before","bend",zoom,frame),pic("after","bend",zoom,frame))).mean)>.09,("bend shader unchanged",zoom,frame)
+              assert max(ImageStat.Stat(ImageChops.difference(pic("after","bend",zoom,0),pic("after","bend",zoom,1))).mean)>.09,("animation not visible",zoom)
+          canvas.save("captures/river-flow.jpg",quality=94)
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: river-flow-visual
+          path: captures/*.jpg
+          retention-days: 2
+          if-no-files-found: error
