@@ -1,0 +1,90 @@
+name: Build site feedback from native Godot
+on:
+  push:
+    branches: [qa/build-site-feedback-20261211]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      TOWER_P0_MODE: 'off'
+      LC_ALL: 'C.UTF-8'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install renderer
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 python3-pil
+      - name: Fetch checksum-pinned Godot
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 --max-time 120 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o "$RUNNER_TEMP/godot-mono.zip"
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot-mono.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot-mono.zip" -d "$RUNNER_TEMP/godot"
+          printf 'GODOT_BIN=%s\n' "$RUNNER_TEMP/godot/$name/${name%_x86_64}.x86_64" >> "$GITHUB_ENV"
+      - name: Capture matching build-site positions before and after
+        run: |
+          set -euo pipefail
+          cp tests/qa/BuildSiteCapture.cs game/
+          for variant in after before; do
+            if [ "$variant" = before ]; then
+              git restore --source=657d394d06398037ec027b0bb587de30a7531d0f -- game/Main.cs game/SettlementView.cs game/i18n/bootstrap.csv
+            fi
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path("game/Main.cs")
+          s=p.read_text()
+          marker='        if (smoke)\n        {\n            if(!OS.HasFeature("editor"))'
+          assert s.count(marker)==1
+          hook='        if(userArgs.Contains("--site-feedback-capture")){BuildSiteCapture.Run(this,world,buildToggle,buildScroll,buildStatus,clear);return;}\n'
+          p.write_text(s.replace(marker,hook+marker,1))
+          PY
+            export HOME="$RUNNER_TEMP/build-site-home-$variant"
+            export XDG_DATA_HOME="$HOME/.local/share"
+            export XDG_CONFIG_HOME="$HOME/.config"
+            export TOWER_ART_CAPTURE="$RUNNER_TEMP/captures/$variant"
+            mkdir -p "$HOME"
+            "$GODOT_BIN" --headless --path game --editor --import
+            dotnet build game/Tower.Game.csproj
+            timeout 110s xvfb-run -a -s '-screen 0 1366x900x24 -nolisten tcp' "$GODOT_BIN" --path game --audio-driver Dummy --display-driver x11 --rendering-method gl_compatibility --resolution 1280x800 -- --site-feedback-capture 2>&1 | tee "$RUNNER_TEMP/$variant.log"
+            grep -F TOWER_NATIVE_BUILD_FEEDBACK_FRAMES_OK "$RUNNER_TEMP/$variant.log"
+            if grep -Ei 'shader (compilation|error)|^ERROR:' "$RUNNER_TEMP/$variant.log"; then exit 1; fi
+            test "$(find "$TOWER_ART_CAPTURE" -name '*.png' | wc -l)" = 4
+          done
+          mkdir -p captures
+          /usr/bin/python3 - <<'PYIMG'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageFont
+          import os
+          root=Path(os.environ["RUNNER_TEMP"])/"captures"
+          canvas=Image.new("RGB",(1080,684),"#192022")
+          draw=ImageDraw.Draw(canvas)
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',16)
+          expected={"tree":"Vegetation must be cleared first","deposit":"Protected resource deposit","rock":"Rock blocks construction here.","unowned":"Unowned land"}
+          for col,variant in enumerate(("before","after")):
+              for row,(name,label) in enumerate((("tree","Vegetation"),("deposit","Deposit"),("rock","Rock"),("unowned","Land outside your plot"))):
+                  x,y=540*col,171*row
+                  metadata=(root/variant/f"{name}.txt").read_text().splitlines()
+                  line=int(metadata[0])
+                  assert metadata[1]==(expected[name] if variant=="after" else "Select suitable owned land"), metadata
+                  with Image.open(root/variant/f"{name}.png") as picture:
+                      assert picture.size==(1280,800),picture.size
+                      p=picture.convert("RGB")
+                      canvas.paste(p.crop((8,max(0,line-51),451,min(800,line+82))),(x+16,y+27))
+                      canvas.paste(p.crop((589,347,681,470)),(x+439,y+37))
+                  draw.text((x+16,y+5),f"{variant.title()} | {label}",fill="white",font=font)
+          canvas.save("captures/build-site-comparison.jpg",quality=97)
+          PYIMG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-site-visual
+          path: captures/*.jpg
+          retention-days: 2
+          if-no-files-found: error
