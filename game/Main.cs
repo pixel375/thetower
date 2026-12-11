@@ -1673,8 +1673,10 @@ public partial class Main : Control
             var chooseSettlement=new ConfirmationDialog{Title=Tr("settlement.switch_settlement"),
                 OkButtonText=Tr("settlement.open_settlement")};
             var switchBody=new VBoxContainer{CustomMinimumSize=new Vector2(290,0)};
+            // Let the modal measure this one-line summary before opening;
+            // wrapping at an unallocated width inflated its initial height.
             var currentSettlement=new Label{Name="CurrentSettlement",Text=activeSummaryText,
-                AutowrapMode=TextServer.AutowrapMode.WordSmart,MouseFilter=MouseFilterEnum.Ignore};
+                MouseFilter=MouseFilterEnum.Ignore};
             switchBody.AddChild(currentSettlement);
             var slotOptions=new OptionButton();
             switchBody.AddChild(slotOptions);
@@ -1762,7 +1764,8 @@ public partial class Main : Control
                             switchSettlement.EmitSignal(Button.SignalName.Pressed);
                             var currentHint=chooseSettlement.FindChild("CurrentSettlement",recursive:true,owned:false) as Label;
                             Check(chooseSettlement.Visible && slotOptions.GetSelectedId()==0 && slotOptions.ItemCount==1 &&
-                                currentHint!=null && currentHint.IsVisibleInTree() && currentHint.Text==activeSummary!.Text,
+                                chooseSettlement.Size.Y<=300 && currentHint!=null &&
+                                currentHint.IsVisibleInTree() && currentHint.Text==activeSummary!.Text,
                                 "Switch shows the active save without offering it as a destination.");
                             var beforeCancel=session.Fingerprint();
                             chooseSettlement.EmitSignal(ConfirmationDialog.SignalName.Canceled);
