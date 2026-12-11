@@ -961,6 +961,28 @@ public partial class SettlementView : Node3D
     }
     internal void SetCameraZoom(float requested)=>camera.Size=Math.Clamp(requested,8f,MaximumCameraZoom);
 
+    private bool GroundUnderPointer(Vector2 point,out Vector3 ground)
+    {
+        var origin=camera.ProjectRayOrigin(point);
+        var direction=camera.ProjectRayNormal(point);
+        ground=default;
+        if(Mathf.Abs(direction.Y)<.0001f)return false;
+        float distance=-origin.Y/direction.Y;
+        if(distance<0)return false;
+        ground=origin+direction*distance;
+        return true;
+    }
+
+    private void ZoomTowardPointer(Vector2 point,bool inward)
+    {
+        bool anchored=GroundUnderPointer(point,out var start);
+        float previous=camera.Size;
+        const float step=.88f;
+        SetCameraZoom(inward?previous*step:previous/step);
+        if(camera.Size!=previous && anchored && GroundUnderPointer(point,out var end))
+            PanCameraTo(focus+(start-end));
+    }
+
     private void PositionCamera()
     {
         camera.Position = focus + new Vector3(16, 25, 22);
@@ -1009,17 +1031,18 @@ public partial class SettlementView : Node3D
         if(@event is InputEventMouseButton mousePress && mousePress.Pressed) EndWorldCursor(false);
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Middle))
         {
-            var right = camera.GlobalTransform.Basis.X; right.Y = 0;
-            var back = camera.GlobalTransform.Basis.Z; back.Y = 0;
-            float scale = camera.Size / Math.Max(1f, GetViewport().GetVisibleRect().Size.Y);
-            PanCameraTo(focus - (right.Normalized() * motion.Relative.X + back.Normalized() * motion.Relative.Y) * scale);
+            // Work in projected ground coordinates: flattening the
+            // isometric camera axes makes vertical drags slip on the grid.
+            if(GroundUnderPointer(motion.Position-motion.Relative,out var start) &&
+                GroundUnderPointer(motion.Position,out var end))
+                PanCameraTo(focus+(start-end));
             GetViewport().SetInputAsHandled();
             return;
         }
         if (@event is not InputEventMouseButton mouse || !mouse.Pressed) return;
         if (mouse.ButtonIndex == MouseButton.WheelUp || mouse.ButtonIndex == MouseButton.WheelDown)
         {
-            SetCameraZoom(camera.Size * (mouse.ButtonIndex == MouseButton.WheelUp ? .88f : 1.14f));
+            ZoomTowardPointer(mouse.Position,mouse.ButtonIndex==MouseButton.WheelUp);
             GetViewport().SetInputAsHandled();
             return;
         }
