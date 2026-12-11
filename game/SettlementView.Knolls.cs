@@ -8,7 +8,11 @@ public partial class SettlementView
 {
     private const int RockSides=8;
     private const float MaxKnollRadius=.455f;
+    // The mesh fit check below bounds every procedural knoll below this height.
+    private const float KnollPickHeight=.94f;
     private readonly Dictionary<int,ArrayMesh> rockKnollMeshes=new();
+    private readonly Dictionary<int,Vector3[]> rockKnollPickFaces=new();
+    private readonly Dictionary<SettlementTile,(MeshInstance3D Node,int Shape)> rockKnollNodes=new();
     private readonly StandardMaterial3D rockKnollMaterial=new()
     {
         VertexColorUseAsAlbedo=true,Roughness=.96f
@@ -28,11 +32,50 @@ public partial class SettlementView
     private void DrawRockKnoll(SettlementTile tile,Vector3 ground)
     {
         var (shape,turn)=KnollStyle(tile);
-        AddChild(new MeshInstance3D
+        var node=new MeshInstance3D
         {
             Name="Rocky knoll",Mesh=GetRockKnoll(shape),MaterialOverride=rockKnollMaterial,
             Position=ground,Rotation=new Vector3(0,turn*Mathf.Pi*.5f,0)
-        });
+        };
+        AddChild(node);
+        rockKnollNodes.Add(tile,(node,shape));
+    }
+
+    // The camera is angled: a ray aimed at the top of a rock can hit the
+    // ground a cell behind it. Only actual triangles override that ground
+    // hit, so clicking exposed ground alongside a rock still uses the grid.
+    private SettlementTile PickKnollOrGround(Vector3 origin,Vector3 direction,Vector3 ground,SettlementTile tile)
+    {
+        if(direction.Y>=0 || rockKnollNodes.Count==0)return tile;
+        float distanceToTop=Mathf.Max(0,(KnollPickHeight-origin.Y)/direction.Y);
+        var top=origin+distanceToTop*direction;
+        int minX=Mathf.FloorToInt(Mathf.Min(top.X,ground.X)), maxX=Mathf.FloorToInt(Mathf.Max(top.X,ground.X));
+        int minZ=Mathf.FloorToInt(Mathf.Min(top.Z,ground.Z)), maxZ=Mathf.FloorToInt(Mathf.Max(top.Z,ground.Z));
+        float nearest=top.DistanceSquaredTo(ground);
+        for(int z=minZ;z<=maxZ;z++)
+        for(int x=minX;x<=maxX;x++)
+        {
+            var candidate=new SettlementTile(x,z);
+            if(!rockKnollNodes.TryGetValue(candidate,out var rock))continue;
+            var localTop=rock.Node.ToLocal(top);
+            var localGround=rock.Node.ToLocal(ground);
+            if(!rock.Node.Mesh.GetAabb().IntersectsSegment(localTop,localGround))continue;
+            if(!rockKnollPickFaces.TryGetValue(rock.Shape,out var faces))
+            {
+                faces=rock.Node.Mesh.GetFaces();
+                rockKnollPickFaces.Add(rock.Shape,faces);
+            }
+            for(int i=0;i<faces.Length;i+=3)
+            {
+                using var hit=Geometry3D.SegmentIntersectsTriangle(localTop,localGround,faces[i],faces[i+1],faces[i+2]);
+                if(hit.VariantType==Variant.Type.Nil)continue;
+                float distance=localTop.DistanceSquaredTo(hit.AsVector3());
+                if(distance>=nearest)continue;
+                nearest=distance;
+                tile=candidate;
+            }
+        }
+        return tile;
     }
 
     private ArrayMesh GetRockKnoll(int shape)
@@ -118,7 +161,7 @@ public partial class SettlementView
         {
             var mesh=GetRockKnoll(shape);
             var box=mesh.GetAabb();
-            if(box.Size.X<.66f || box.Size.Z<.66f || box.Size.Y<.58f || box.Size.Y>.94f ||
+            if(box.Size.X<.66f || box.Size.Z<.66f || box.Size.Y<.58f || box.End.Y>KnollPickHeight ||
                 box.Position.Y>-.02f || box.Position.Y<-.06f)return false;
             heights.Add(Mathf.RoundToInt(box.Size.Y*100f));
             var vertices=mesh.GetFaces();
@@ -139,6 +182,72 @@ public partial class SettlementView
             if(normals.Length!=vertices.Length ||
                 normals[^1].Y<.35f)return false;
         }
-        return heights.Count==3;
+        return heights.Count==3 && VerifyRockKnollPicking();
     }
+    // Exercise the actual mouse input path using the rendered cap triangles.
+    // Headless CI uses the same projection and mesh, without touching any saves.
+    private bool VerifyRockKnollPicking()
+    {
+        if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")!="off")return true;
+        var previousFocus=focus;
+        float previousZoom=camera.Size;
+        var before=Session.Fingerprint();
+        try
+        {
+            foreach(float zoom in new[]{8f,14f})
+            {
+                SetCameraZoom(zoom);
+                int signedCases=0;
+                foreach(var (tile,(rock,_)) in rockKnollNodes)
+                {
+                    int sign=tile.X<0 || tile.Z<0 ? 1 : 2;
+                    if((signedCases&sign)!=0)continue;
+                    PanCameraTo(rock.Position);
+                    var faces=rock.Mesh.GetFaces();
+                    var cap=rock.ToGlobal((faces[^3]+faces[^2]+faces[^1])/3f);
+                    var pixel=camera.UnprojectPosition(cap);
+                    var origin=camera.ProjectRayOrigin(pixel); var dir=camera.ProjectRayNormal(pixel);
+                    var ground=origin-dir*(origin.Y/dir.Y);
+                    var under=new SettlementTile(Mathf.FloorToInt(ground.X),Mathf.FloorToInt(ground.Z));
+                    if(under==tile)continue;
+                    Click(pixel);
+                    if(SelectedTile!=tile || !SelectionOutlineVisible)
+                    {
+                        GD.PushError($"Knoll pointer at zoom {zoom}: expected {tile}, selected {SelectedTile}, ground={under}.");
+                        return false;
+                    }
+                    SelectBuildType(RoadBuildType);
+                    Click(pixel);
+                    if(SelectedTile!=tile || SelectedBuildResult==BuildResult.Allowed ||
+                        roadPlacementPreview?.Visible==true || !SelectionOutlineVisible)
+                    {
+                        GD.PushError($"Knoll pointer showed an incorrect road preview at zoom {zoom}: {SelectedTile}.");
+                        return false;
+                    }
+                    SelectBuildType(null);
+                    signedCases|=sign;
+                    if(signedCases==3)break;
+                }
+                if(signedCases!=3){GD.PushError($"Knoll pointer fixture missing signed cases at zoom {zoom}: {signedCases}.");return false;}
+                PanCameraTo(new Vector3(8,0,8));
+                var floor=new SettlementTile(10,10);
+                Click(camera.UnprojectPosition(new Vector3(floor.X+.5f,0,floor.Z+.5f)));
+                if(SelectedTile!=floor){GD.PushError($"Plain ground pointer changed at zoom {zoom}: {SelectedTile}.");return false;}
+            }
+            return before==Session.Fingerprint();
+        }
+        finally
+        {
+            SelectBuildType(null);
+            ClearInspection();
+            PanCameraTo(previousFocus);SetCameraZoom(previousZoom);
+        }
+
+        void Click(Vector2 point)
+        {
+            using var click=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=true,Position=point};
+            _UnhandledInput(click);
+        }
+    }
+
 }
