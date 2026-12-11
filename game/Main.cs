@@ -3472,7 +3472,7 @@ public partial class Main : Control
                 frontier.VerifyRiverSeam(new(0,-2),new(0,-1)) &&
                 !frontier.VerifyRiverSeam(new(0,-2),new(0,0)) && frontier.VerifyBridgeArt() && frontier.VerifyRiverMaterialFit();
             bool hydroViewOk=frontier.VerifyHydroModelFootprint();
-            bool bridgePreviewOk=frontier.VerifyBridgePlacementPreview();
+            bool bridgePreviewOk=frontier.VerifyBridgePlacementPreview() && frontier.VerifyInstalledBridgeInspection();
             bool hydroOutlineOk=frontier.VerifyHydroSelectionOutline();
             bool biomeFit=frontier.VerifyBiomeFit();
             bool knollFit=frontier.VerifyRockKnolls();
@@ -3486,7 +3486,7 @@ public partial class Main : Control
             var bendView=new SettlementView{Session=new SettlementSession(expandedWorld:true,
                 riverFrontier:true,riverBends:true),Visible=false};
             AddChild(bendView);
-            bool bentWorldOk=bendView.VerifyBentRenderFit() && bendView.VerifyHydroSelectionOutline();
+            bool bentWorldOk=bendView.VerifyBentRenderFit() && bendView.VerifyHydroSelectionOutline() && bendView.VerifyInstalledBridgeInspection();
             RemoveChild(bendView);bendView.QueueFree();existingCamera?.MakeCurrent();
             if(!bentWorldOk){GD.PushError("Playable bend terrain fit failed.");GetTree().Quit(1);return;}
             GD.Print("TOWER_RIVER_BEND_WORLD_NATIVE_OK");

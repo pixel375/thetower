@@ -1056,16 +1056,16 @@ public partial class SettlementView : Node3D
         highlight.Visible = region.ContainsTile(tile) && result == PlacementResult.Allowed;
         var material=Material(color);
         if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
-        bool bridgePreview=UpdateBridgePlacementPreview(tile);
+        bool bridgeHighlight=UpdateBridgeHighlight(tile);
         if(buildType==RoadBuildType)
         {
             material=Material(UpdateRoadPlacementPreview(tile));
             highlight.Visible=false;
         }
         else if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
-        if(bridgePreview)highlight.Visible=false;
+        if(bridgeHighlight)highlight.Visible=false;
         bool roadShapeVisible=buildType==RoadBuildType && roadPlacementPreview?.Visible==true;
-        outline.Visible = region.ContainsTile(tile) && !bridgePreview && !roadShapeVisible;
+        outline.Visible = region.ContainsTile(tile) && !bridgeHighlight && !roadShapeVisible;
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);
         if(TryHydroOutline(tile,out var hydroAnchor,out var hydroColor))
         {

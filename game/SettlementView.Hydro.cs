@@ -11,7 +11,7 @@ public partial class SettlementView
     internal int RenderedHydroPlants=>hydroArt.Count;
 
     internal bool IsHydroContext()
-        => !IsMoving && SelectedBuildType==null && SelectedTile is SettlementTile tile &&
+        => !IsMoving && SelectedBuildType==null && !SelectedBridge && SelectedTile is SettlementTile tile &&
             Session.Region.OwnsTile(tile) && Session.Region.TerrainAt(tile)==SettlementTerrain.Water;
 
     private static readonly Color HydroBuildableColor=new("#82e5a0");
