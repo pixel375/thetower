@@ -450,3 +450,4 @@ settlement.road_run_ready,Pick an end tile in this row or column · {0} new road
 settlement.road_run_straight,Pick an end tile in the same row or column within 16 tiles.
 settlement.road_run_bridge,Choose a run on land; existing bridges are built separately.
 settlement.road_run_already,This stretch is already built. Pick an end tile farther along.
+settlement.road_existing_tile,A road is already built on this tile.

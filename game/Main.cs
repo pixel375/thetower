@@ -786,6 +786,9 @@ public partial class Main : Control
                     PlacementHint(location,session.Region.CheckPlacement(location,1,1),building:true),
                 BuildResult.InvalidTerrain=>Tr("settlement.build_invalid"),
                 BuildResult.ExpeditionInProgress=>Tr("settlement.upgrade_expedition_locked"),
+                BuildResult.Occupied when world.SelectedBuildType==SettlementView.RoadBuildType &&
+                    world.SelectedTile is SettlementTile existing && session.HasOrdinaryRoad(existing)=>
+                    Tr("settlement.road_existing_tile"),
                 BuildResult.Occupied => Tr("settlement.occupied"),
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
@@ -1439,7 +1442,9 @@ public partial class Main : Control
                 "oil" => Tr("settlement.resource_oil"),
                 _ => ""
             };
-            bool installedTransport=world.SelectedRoad && world.SelectedBuildType==null && !world.IsMoving;
+            bool installedTransport=world.SelectedRoad && !world.IsMoving &&
+                (world.SelectedBuildType==null || world.SelectedBuildType==SettlementView.RoadBuildType &&
+                 world.RoadRunStart==null && session.HasOrdinaryRoad(tile));
             selection.Text = world.IsMoving?"":installedTransport?Tr(world.SelectedBridge?"settlement.bridge":"settlement.road"):
                 world.IsHydroContext()?Tr("settlement.hydro_water"):PlacementHint(tile,result,building:false);
         }
@@ -4586,6 +4591,7 @@ public partial class Main : Control
                 session.Fingerprint()==runFingerprint;
             build.EmitSignal(Button.SignalName.Pressed);
             runOk &= world.RoadRunStart==null && world.VisibleRoadRunPieces==0 && world.RenderedRoads==runRoads+3 &&
+                buildStatus.Text=="A road is already built on this tile." && selection.Text=="Basic road" &&
                 session.Inventory.Get("wood").Quantity==runWood-3 && session.Inventory.Get("stone").Quantity==runStone-3 &&
                 world.RoadMeshesMeet(runOrigin,new(runOrigin.X+1,runOrigin.Z)) &&
                 world.RoadMeshesMeet(new(runOrigin.X+1,runOrigin.Z),runEnd);
