@@ -38,7 +38,7 @@ jobs:
           assert s.count(marker)==1
           p.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--road-preview-capture")){RoadPreviewArtCapture.Start(this);return;}',1))
           PY
-          git show d51a8b93bae2f67b0fa9550d499363f93f764e15:game/SettlementView.cs > "$RUNNER_TEMP/road-before.cs"
+          git show e546d779a50b0db724f921b4c9c89020c275cf9e:game/SettlementView.cs > "$RUNNER_TEMP/road-before.cs"
           cp game/SettlementView.cs "$RUNNER_TEMP/road-after.cs"
           for variant in before after; do
             cp "$RUNNER_TEMP/road-$variant.cs" game/SettlementView.cs
