@@ -28,6 +28,8 @@ internal static class DepositMenuCapture
             if(!preview.IsVisibleInTree() || preview.ButtonPressed || !status.Text.Contains("0/4"))
                 throw new InvalidOperationException("Missing default menu state.");
             var view=root.GetViewport();
+            var size=DisplayServer.WindowGetSize();
+            if(size.X!=1280 || (size.Y!=800 && size.Y!=720))throw new InvalidOperationException($"Unexpected window size: {size}.");
             Rect2 screen=view.GetVisibleRect(),button=preview.GetGlobalRect();
             if(!screen.Encloses(button)||!screen.Encloses(status.GetGlobalRect()))
                 throw new InvalidOperationException($"Menu clipped: screen={screen}, toggle={button}, label={status.GetGlobalRect()}.");
@@ -48,7 +50,7 @@ internal static class DepositMenuCapture
             preview.EmitSignal(BaseButton.SignalName.Toggled,false);
             if(world.ComparingBundledDeposits || !status.Text.Contains("0/4") || before!=world.Session.Fingerprint())
                 throw new InvalidOperationException("Toggle release changed the settlement or failed to restore the view.");
-            GD.Print($"TOWER_DEPOSIT_MENU_REAL_RENDER_OK view={screen.Size} focus=true zooms=2 unchanged=true");
+            GD.Print($"TOWER_DEPOSIT_MENU_REAL_RENDER_OK window={size} view={screen.Size} focus=true zooms=2 unchanged=true");
             tree.Quit(0);
         }
         catch(Exception e){GD.PushError(e.ToString());tree.Quit(1);}

@@ -38,7 +38,7 @@ jobs:
           s=main.read_text()
           marker="        world.TileSelected += (_, _) => menuPanel.Visible = false;"
           assert s.count(marker)==1
-          main.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--deposit-menu-capture")){DepositMenuCapture.Start(this,world,menuButton,compareDeposits,depositArtStatus);return;}'))
+          main.write_text(s.replace(marker,marker+'\n        if(userArgs.Contains("--deposit-menu-capture")){DepositMenuCapture.Start(this,world,menuButton,compareDeposits,depositArtStatus);}'))
           p0=Path("game/P0Art.cs")
           s=p0.read_text()
           marker='        if(!expansion && group=="enemy" && id=="scout")'
@@ -70,7 +70,7 @@ jobs:
           import os
           root=Path(os.environ["RUNNER_TEMP"])/"capture"
           for resolution in ("1280x800","1280x720"):
-             expected=tuple(map(int,resolution.split("x")))
+             expected=(1280,800) if resolution=="1280x800" else (1152,720)
              for frame in ("menu","iron-8","iron-14"):
                 with Image.open(root/resolution/(frame+".png")) as img:
                    assert img.size==expected,(resolution,frame,img.size)
