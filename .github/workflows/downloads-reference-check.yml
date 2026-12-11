@@ -44,5 +44,6 @@ jobs:
                       raise SystemExit("Invalid PNG")
                   found[key].append(expected[key].get(hashlib.sha256(data).hexdigest(),"other revision"))
           for key, matches in found.items():
-              print(f"{key}: {\x27 / \x27.join(sorted(set(matches))) if matches else \x27not present\x27} (count {len(matches)})")
+              label=" / ".join(sorted(set(matches))) if matches else "not present"
+              print(key + ": " + label + " (count " + str(len(matches)) + ")")
           PY
