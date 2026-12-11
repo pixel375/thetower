@@ -71,10 +71,12 @@ internal sealed class ExpeditionRewardArtQa
         fallback.Visible=false;
         totals.Visible=enabled;
         var values=new[]{credits.Resources,credits.Xp,credits.Keys,credits.Gems};
-        var names=new[]{"gold","xp",credits.Keys==1?"key":"keys",credits.Gems==1?"gem":"gems"};
-        for(int i=0;i<names.Length;i++)
+        var formats=new[]{totals.Tr("expedition.result_amount_gold"),totals.Tr("expedition.result_amount_xp"),
+            credits.Keys==1?totals.Tr("expedition.result_amount_key"):totals.Tr("expedition.result_amount_keys"),
+            credits.Gems==1?totals.Tr("expedition.result_amount_gem"):totals.Tr("expedition.result_amount_gems")};
+        for(int i=0;i<formats.Length;i++)
         {
-            amounts[i].Text=string.Format(totals.Tr("expedition.result_amount_"+names[i]),values[i]);
+            amounts[i].Text=string.Format(formats[i],values[i]);
             if(icons[i] is TextureRect icon)icon.Visible=icon.Texture!=null && enabled && values[i]>0;
         }
     }
