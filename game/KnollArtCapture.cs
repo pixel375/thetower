@@ -27,7 +27,8 @@ internal static class KnollArtCapture
             var before=session.Fingerprint();
             Vector2? target=null;
             SettlementTile rockTile=default, groundTile=default;
-            foreach(var rock in world.GetChildren().OfType<MeshInstance3D>().Where(n=>n.MaterialOverride==material))
+            foreach(var rock in world.GetChildren().OfType<MeshInstance3D>().Where(n=>n.MaterialOverride==material)
+                .OrderByDescending(n=>session.Region.OwnsTile(new(Mathf.FloorToInt(n.Position.X),Mathf.FloorToInt(n.Position.Z)))))
             {
                 var faces=rock.Mesh.GetFaces();
                 var cap=rock.ToGlobal((faces[^3]+faces[^2]+faces[^1])/3f);
@@ -37,7 +38,7 @@ internal static class KnollArtCapture
                 var ground=origin-dir*(origin.Y/dir.Y);
                 rockTile=new(Mathf.FloorToInt(rock.Position.X),Mathf.FloorToInt(rock.Position.Z));
                 groundTile=new(Mathf.FloorToInt(ground.X),Mathf.FloorToInt(ground.Z));
-                if(groundTile!=rockTile){target=pixel;break;}
+                if(groundTile!=rockTile && session.Region.ContainsTile(groundTile)){target=pixel;break;}
             }
             if(target==null)throw new InvalidOperationException("No cap projects into an adjacent cell.");
             var originPx=camera.ProjectRayOrigin(target.Value);
@@ -51,7 +52,7 @@ internal static class KnollArtCapture
                 world._UnhandledInput(mouse);
                 var expect=baseline?groundTile:rockTile;
                 if(world.SelectedTile!=expect || !world.SelectionOutlineVisible)
-                    throw new InvalidOperationException($"Zoom {zoom}: clicked {world.SelectedTile}, expected {expect}.");
+                    throw new InvalidOperationException($"Zoom {zoom}: clicked {world.SelectedTile}, expected {expect}; outline={world.SelectionOutlineVisible}.");
                 await root.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 await root.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 using var image=root.GetViewport().GetTexture().GetImage();
