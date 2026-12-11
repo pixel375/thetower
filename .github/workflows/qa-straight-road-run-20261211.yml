@@ -43,10 +43,28 @@ jobs:
           from pathlib import Path
           p=Path("game/Main.cs")
           s=p.read_text()
-          marker="            var runFingerprint=session.Fingerprint();"
+          marker='        if (smoke)\n        {\n            if(!OS.HasFeature("editor"))'
           assert s.count(marker)==1
-          hook='            if(userArgs.Contains("--road-run-capture")){StraightRoadCapture.Run(this,world,runOrigin,runEnd,buildPanel,build,roadRunToggle,buildStatus,cost);return;}'
-          p.write_text(s.replace(marker,hook+"\n"+marker))
+          hook = """
+                  if(userArgs.Contains("--road-run-capture"))
+                  {
+                      world.SelectBuildType("lumber");world.InspectTile(new(4,3));
+                      if(world.BuildSelected()!=BuildResult.Allowed)throw new System.InvalidOperationException("Fixture lumber failed.");
+                      world.SelectBuildType("quarry");world.InspectTile(new(13,3));
+                      if(world.BuildSelected()!=BuildResult.Allowed)throw new System.InvalidOperationException("Fixture quarry failed.");
+                      for(int second=0;second<55;second++)world.AdvanceIndustrialSecond();
+                      var runOrigin=Enumerable.Range(4,8).SelectMany(z=>Enumerable.Range(5,6).Select(x=>new SettlementTile(x,z)))
+                          .First(t=>session.PreviewRoadRun(t,new(t.X+2,t.Z)).Result==BuildResult.Allowed);
+                      var runEnd=new SettlementTile(runOrigin.X+2,runOrigin.Z);
+                      categoryChoice.Select(4);PopulateCategory(4);
+                      buildPanel.Visible=true;
+                      catalogButtons[SettlementView.RoadBuildType].EmitSignal(Button.SignalName.Pressed);
+                      world.InspectTile(runOrigin);
+                      StraightRoadCapture.Run(this,world,runOrigin,runEnd,buildPanel,build,roadRunToggle,buildStatus,cost);
+                      return;
+                  }
+          """
+          p.write_text(s.replace(marker,hook+marker))
           PYHOOK
           "$GODOT_BIN" --headless --path game --editor --import
           dotnet build game/Tower.Game.csproj
