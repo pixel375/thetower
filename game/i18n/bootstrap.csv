@@ -168,6 +168,12 @@ expedition.victory_detail,Final boss defeated. Expedition complete.
 expedition.ended_detail,Completed encounter rewards are retained.
 expedition.result_stats,"Encounters completed: {0} / {1} · HQ health: {2} / {3}"
 expedition.result_total,Total secured
+expedition.result_amount_gold,{0} gold
+expedition.result_amount_xp,{0} XP
+expedition.result_amount_key,{0} key
+expedition.result_amount_keys,{0} keys
+expedition.result_amount_gem,{0} gem
+expedition.result_amount_gems,{0} gems
 expedition.failed,Expedition failed
 expedition.preparation,Preparation
 expedition.paused,Paused

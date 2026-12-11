@@ -96,10 +96,39 @@ public partial class ExpeditionView : Control
     private ExpeditionRewardArtQa? resultArt;
     internal bool ResultArtEnabled=>resultArt!=null;
     internal bool VerifyResultArt(string visibleIds)=>resultArt?.Verify(visibleIds) ?? true;
+    internal bool VerifyNamedRewardTotals(string[] expected,string expectedIcons)
+    {
+        var totals=FindChild("NamedRewardTotals",true,false) as Control;
+        if(totals==null || !totals.IsVisibleInTree() || resultTotal.IsVisibleInTree())return false;
+        var ids=new[]{"coin","xp","key","gem"};
+        if(expected.Length!=ids.Length)return false;
+        for(int i=0;i<ids.Length;i++)
+        {
+            var pair=totals.FindChild("RewardAmount_"+ids[i],true,false) as HBoxContainer;
+            var amount=pair?.GetChildOrNull<Label>(pair.GetChildCount()-1);
+            if(amount==null || !amount.IsVisibleInTree() || amount.Text!=expected[i])return false;
+            if((pair!.GetChildOrNull<TextureRect>(0)?.IsVisibleInTree()??false)!=expectedIcons.Split(',').Contains(ids[i]))return false;
+        }
+        return true;
+    }
 
     public bool ResultsVisible=>resultOverlay!=null && resultOverlay.Visible;
     public string ResultsTitle=>resultTitle.Text;
     public string ResultsSubtitle=>resultSubtitle.Text;
+    internal bool VerifyNamedRewardsWithMissingArt(string[] expected)
+    {
+        var icon=FindChild("RewardAmount_key",true,false)?.GetChildOrNull<TextureRect>(0);
+        if(icon?.Texture is not Texture2D texture || resultArt==null)return false;
+        var credits=Run.BankedRewards+Run.CompletionRewards;
+        try
+        {
+            icon.Texture=null;
+            resultArt.Refresh(true,credits);
+            return VerifyNamedRewardTotals(expected,"coin,gem");
+        }
+        finally {icon.Texture=texture;resultArt.Refresh(true,credits);}
+    }
+
     public string ResultsTotal=>resultTotal.Text;
     public string ResultsBonus=>resultBonus.Text;
     public void ActivateReturnControl()
@@ -733,7 +762,7 @@ public partial class ExpeditionView : Control
         resultBank=TextLine(17,new Color("#c7d7d8"));
         resultBonus=TextLine(17,new Color("#c7d7d8"));
         resultTotal=TextLine(20,new Color("#a7ddb0"));
-        resultArt=ExpeditionRewardArtQa.Attach(rows,resultTotal);
+        resultArt=connected?ExpeditionRewardArtQa.Attach(rows,resultTotal):null;
         rows.AddChild(new HSeparator());
         resultReturn=new Button {Text=Tr("expedition.return"),CustomMinimumSize=new Vector2(0,48)};
         resultReturn.Pressed+=()=>ReturnRequested?.Invoke();
@@ -766,7 +795,7 @@ public partial class ExpeditionView : Control
         resultTotal.Text=Line(Tr("expedition.result_total"),Run.BankedRewards+Run.CompletionRewards);
         resultBank.Visible=resultTotal.Visible=Run.RewardPreviewEnabled;
         resultBonus.Visible=won && Run.RewardPreviewEnabled;
-        resultArt?.Refresh(Run.RewardPreviewEnabled,connected,Run.BankedRewards+Run.CompletionRewards);
+        resultArt?.Refresh(Run.RewardPreviewEnabled,Run.BankedRewards+Run.CompletionRewards);
         // Preview fixtures without reward accounting must not imply payout.
         resultOverlay.Visible=true;
         resultReturn.GrabFocus();

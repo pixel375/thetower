@@ -3062,6 +3062,14 @@ public partial class Main : Control
             {
                 GD.PushError("Victory screen final tick or reward total failed.");GetTree().Quit(1);return;
             }
+            var namedRewardAmounts=new[]{"240 gold","70 XP","1 key","3 gems"};
+            if(resultView.ResultArtEnabled)
+            {
+                if(!resultView.VerifyNamedRewardTotals(namedRewardAmounts,"coin,key,gem") ||
+                    !resultView.VerifyNamedRewardsWithMissingArt(namedRewardAmounts))
+                {GD.PushError("Expedition reward art is not adjacent to its named total or missing art obscures a reward.");GetTree().Quit(1);return;}
+                GD.Print("TOWER_NAMED_REWARD_TOTALS_OK adjacent=true xp_text=true missing_art_readable=true");
+            }
             resultView.ActivateReturnControl();
             if(!returned){GD.PushError("Victory return control failed.");GetTree().Quit(1);return;}
             RemoveChild(resultView);resultView.QueueFree();
