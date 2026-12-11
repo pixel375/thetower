@@ -89,6 +89,7 @@ public partial class SettlementView : Node3D
             // Use the same actual grid coordinates on both plots. The cover sits
             // 0.001 above the slab and meets the bank without an inset strip.
             tool.SetUV(new Vector2(x,z));
+            tool.SetUV2(new Vector2(w.Woodland,w.RockyUplands)/10000f);
             tool.SetColor(color);tool.SetNormal(Vector3.Up);tool.AddVertex(new(x,-.029f,z));
         }
         int riverStart=0,riverEnd=0;
