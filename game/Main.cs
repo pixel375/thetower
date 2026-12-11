@@ -1233,8 +1233,12 @@ public partial class Main : Control
             RefreshStock();
         };
         researchBranch.ItemSelected+=_=>RefreshManagement();
+        bool HasFocusIn(Control panel)=>GetViewport().GuiGetFocusOwner() is Control focused &&
+            (focused==panel || panel.IsAncestorOf(focused));
         void PopulateCategory(int category)
         {
+            int priorCard=GetViewport().GuiGetFocusOwner() is Control focused && focused.GetParent()==cards
+                ?focused.GetIndex():-1;
             foreach (Node child in cards.GetChildren())
             {
                 cards.RemoveChild(child);
@@ -1294,6 +1298,12 @@ public partial class Main : Control
             }
             world.SelectBuildType(null);
             RefreshBuild();
+            if(priorCard>=0 && buildPanel.IsVisibleInTree())
+            {
+                Control next=cards.GetChildCount()==0?categoryChoice:
+                    cards.GetChild<Control>(System.Math.Min(priorCard,cards.GetChildCount()-1));
+                next.GrabFocus();
+            }
         }
         categoryChoice.ItemSelected += index => PopulateCategory((int)index);
         inspectMode.Pressed += () => { world.SelectBuildType(null); RefreshBuild(); };
@@ -1732,16 +1742,26 @@ public partial class Main : Control
         inventoryButton.Pressed += () =>
         {
             bool open = !stockPanel.Visible;
+            bool fromButton=inventoryButton.HasFocus();
+            bool restore=!open && HasFocusIn(stockPanel);
             if (open) CloseConstruction();
             stockPanel.Visible = open;
+            if(open && fromButton && !world.WorldCursorActive)pinControls["wood"].GrabFocus();
+            else if(restore)inventoryButton.GrabFocus();
         };
         buildToggle.Pressed += () =>
         {
-            if (buildPanel.Visible) CloseConstruction();
+            if (buildPanel.Visible)
+            {
+                bool restore=HasFocusIn(buildPanel);
+                CloseConstruction();
+                if(restore)buildToggle.GrabFocus();
+            }
             else
             {
                 stockPanel.Visible = false;
                 buildPanel.Visible = true;
+                if(buildToggle.HasFocus() && !world.WorldCursorActive)categoryChoice.GrabFocus();
             }
         };
         var closeContext = new Button { Text = Tr("settlement.close") };
@@ -2170,6 +2190,40 @@ public partial class Main : Control
                 SafeExit();return;
             }
             catch(System.Exception ex){GD.PushError(ex.Message);GetTree().Quit(1);return;}
+        }
+        if (smoke)
+        {
+            var view=GetViewport();
+            string beforeFocus=session.Fingerprint();
+            bool focusOk=world.HandleWorldGamepad(JoyButton.Y) && world.WorldCursorActive &&
+                world.HandleWorldGamepad(JoyButton.B) && !world.WorldCursorActive &&
+                view.GuiGetFocusOwner()==buildToggle;
+            buildToggle.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= buildPanel.Visible && view.GuiGetFocusOwner()==categoryChoice;
+            var oldCard=catalogButtons["lumber"];
+            oldCard.GrabFocus();
+            oldCard.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= world.SelectedBuildType=="lumber";
+            categoryChoice.Select(1);
+            categoryChoice.EmitSignal(OptionButton.SignalName.ItemSelected,1);
+            focusOk &= view.GuiGetFocusOwner()==cards.GetChild(0) && world.SelectedBuildType==null;
+            buildToggle.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= !buildPanel.Visible && view.GuiGetFocusOwner()==buildToggle;
+            categoryChoice.Select(0);PopulateCategory(0);
+
+            inventoryButton.GrabFocus();
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= stockPanel.Visible && view.GuiGetFocusOwner()==pinControls["wood"];
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= !stockPanel.Visible && view.GuiGetFocusOwner()==inventoryButton;
+
+            view.GuiReleaseFocus();
+            buildToggle.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= buildPanel.Visible && view.GuiGetFocusOwner()==null;
+            buildToggle.EmitSignal(Button.SignalName.Pressed);
+            focusOk &= !buildPanel.Visible && view.GuiGetFocusOwner()==null && session.Fingerprint()==beforeFocus;
+            if(!focusOk){GD.PushError("Settlement panel navigation lost focus, selection, or world cursor state.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_SETTLEMENT_PANEL_FOCUS_OK build=true inventory=true category_rebuild=true world_cursor=true");
         }
         // A fresh play session must show the world rather than all detailed panels.
         // Exercise the real toggle handlers before the rest of the headless smoke.
