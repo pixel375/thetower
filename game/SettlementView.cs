@@ -427,12 +427,93 @@ public partial class SettlementView : Node3D
         return mesh;
     }
 
-    private void DrawRoad(SettlementTile tile)
+    private int RoadMask(SettlementTile tile)
     {
-        if(!Session.HasOrdinaryRoad(tile))return;
         int mask=0;
         for(int edge=0;edge<4;edge++)
             if(Session.HasRoad(RoadNeighbor(tile,edge)))mask|=1<<edge;
+        return mask;
+    }
+
+    private Node3D? roadPlacementPreview;
+    private MeshInstance3D? roadCandidate;
+    private readonly MeshInstance3D[] roadPreviewLinks=new MeshInstance3D[4];
+    private readonly Dictionary<BuildResult,StandardMaterial3D> roadPreviewMaterials=new();
+
+    private Color UpdateRoadPlacementPreview(SettlementTile tile)
+    {
+        var status=Session.CheckRoad(tile);
+        var tint=BridgePreviewTint(status);
+        if(status is not (BuildResult.Allowed or BuildResult.InsufficientMaterials or BuildResult.StartingAccess))
+        {
+            if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
+            return tint;
+        }
+        if(roadPlacementPreview==null)
+        {
+            roadPlacementPreview=new Node3D{Name="RoadPlacementPreview",Visible=false};
+            AddChild(roadPlacementPreview);
+            roadCandidate=PreviewPart();
+            for(int edge=0;edge<4;edge++)
+            {
+                int towardCandidate=(edge+2)%4;
+                var link=PreviewPart();
+                var faces=GetRoadMesh(1<<towardCandidate).GetFaces();
+                using var surface=new SurfaceTool();
+                surface.Begin(Mesh.PrimitiveType.Triangles);
+                for(int i=0;i<faces.Length;i+=3)
+                {
+                    var center=(faces[i]+faces[i+1]+faces[i+2])/3f;
+                    bool extension=towardCandidate switch
+                    {
+                        0=>center.Z < -RoadHalfWidth,1=>center.X > RoadHalfWidth,
+                        2=>center.Z > RoadHalfWidth,_=>center.X < -RoadHalfWidth
+                    };
+                    if(!extension)continue;
+                    for(int v=i;v<i+3;v++)surface.AddVertex(faces[v]);
+                }
+                link.Mesh=surface.Commit();
+                roadPreviewLinks[edge]=link;
+            }
+        }
+        if(!roadPreviewMaterials.TryGetValue(status,out var material))
+        {
+            material=new StandardMaterial3D
+            {
+                AlbedoColor=new Color(tint,.58f),
+                Transparency=BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded
+            };
+            roadPreviewMaterials.Add(status,material);
+        }
+        roadPlacementPreview.Position=new Vector3(tile.X+.5f,.0275f,tile.Z+.5f);
+        roadCandidate!.Mesh=GetRoadMesh(RoadMask(tile));
+        roadCandidate.MaterialOverride=material;
+        for(int edge=0;edge<4;edge++)
+        {
+            var direction=RoadDirections[edge];
+            var link=roadPreviewLinks[edge];
+            // Bridges already reach their edge. Only ordinary roads need the
+            // missing arm shown, and their installed meshes are not touched.
+            link.Visible=Session.HasOrdinaryRoad(RoadNeighbor(tile,edge));
+            link.Position=new Vector3(direction.X,0,direction.Z);
+            link.MaterialOverride=material;
+        }
+        roadPlacementPreview.Visible=true;
+        return tint;
+
+        MeshInstance3D PreviewPart()
+        {
+            var node=new MeshInstance3D{CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+            roadPlacementPreview.AddChild(node);
+            return node;
+        }
+    }
+
+    private void DrawRoad(SettlementTile tile)
+    {
+        if(!Session.HasOrdinaryRoad(tile))return;
+        int mask=RoadMask(tile);
         if(!roadArt.TryGetValue(tile,out var node))
         {
             node=new MeshInstance3D{
@@ -514,6 +595,7 @@ public partial class SettlementView : Node3D
         if (highlight != null) highlight.Visible = false;
         if (outline != null) outline.Visible = false;
         HideBridgePlacementPreview();
+        if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
     }
     public BuildResult SelectedBuildResult => selected is SettlementTile tile && buildType != null
         ? (buildType==RoadBuildType?Session.CheckRoad(tile):buildType==BridgeBuildType?Session.CheckBridge(tile):
@@ -969,6 +1051,12 @@ public partial class SettlementView : Node3D
         var material=Material(color);
         if(highlight.MaterialOverride!=material) highlight.MaterialOverride=material;
         bool bridgePreview=UpdateBridgePlacementPreview(tile);
+        if(buildType==RoadBuildType)
+        {
+            material=Material(UpdateRoadPlacementPreview(tile));
+            highlight.Visible=false;
+        }
+        else if(roadPlacementPreview!=null)roadPlacementPreview.Visible=false;
         if(bridgePreview)highlight.Visible=false;
         outline.Visible = region.ContainsTile(tile) && !bridgePreview;
         outline.Position = new Vector3(tile.X + width * .5f, .12f, tile.Z + depth * .5f);

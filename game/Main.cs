@@ -3419,9 +3419,26 @@ public partial class Main : Control
             {
                 for(int sec=0;sec<240 && session.CheckRoad(tile)!=BuildResult.Allowed;sec++)
                     world.AdvanceIndustrialSecond();
+                string roadBefore=session.Fingerprint();
                 world.SelectBuildType(SettlementView.RoadBuildType);world.InspectTile(tile);
-                cartOk &= world.BuildSelected()==BuildResult.Allowed;
+                var ghost=world.GetNodeOrNull<Node3D>("RoadPlacementPreview");
+                bool joined=tile==cartB;
+                bool ghostOk=ghost is { Visible:true } && ghost.GetChildCount()==5 &&
+                    ghost.GetChild(0) is MeshInstance3D candidate && candidate.Visible &&
+                    candidate.GetAabb().Size.X==(joined?.875f:.75f) &&
+                    ghost.GetChild<MeshInstance3D>(4).Visible==joined &&
+                    ghost.GetChildren().OfType<MeshInstance3D>().Count(node=>node.Visible)==(joined?2:1) &&
+                    session.Fingerprint()==roadBefore;
+                if(!ghostOk){GD.PushError("Road preview did not show the actual prospective grid shape and joins.");GetTree().Quit(1);return;}
+                if(joined)
+                {
+                    world.ClearInspection();
+                    cartOk &= !ghost!.Visible && session.Fingerprint()==roadBefore && world.RoadMeshHasClosedEdge(cartA,1);
+                    world.InspectTile(tile);
+                }
+                cartOk &= world.BuildSelected()==BuildResult.Allowed && !ghost!.Visible;
             }
+            GD.Print("TOWER_ROAD_PLACEMENT_PREVIEW_OK isolated=true connected=true occupied_hidden=true clear_safe=true");
             world.SelectBuildType(null);
             if(!world.RoadMeshesMeet(cartA,cartB)){GD.PushError("Real road cells do not meet at shared edge.");GetTree().Quit(1);return;}
             string cartBefore=session.Fingerprint();
