@@ -38,12 +38,12 @@ public partial class SettlementView
         return node;
     }
 
-    private static (ArrayMesh,StandardMaterial3D,DepositHitMesh)? ReadLocalDeposit(string stem)
+    private static (ArrayMesh,StandardMaterial3D,DepositHitMesh)? ReadLocalDeposit(string stem,bool bundledOnly=false)
     {
         if(shippedDepositArt.TryGetValue(stem,out var shared))return shared;
         try
         {
-            using var stream=OpenDepositPack(stem,out bool shipped);
+            using var stream=OpenDepositPack(stem,out bool shipped,bundledOnly);
             if(stream==null)return null;
             using var zip=new ZipArchive(stream,ZipArchiveMode.Read);
             var shape=ReadEntry(zip,stem+".tower-relief",500000);
@@ -103,7 +103,7 @@ public partial class SettlementView
         catch(UnauthorizedAccessException){return null;}
     }
 
-    private static Stream? OpenDepositPack(string stem,out bool shipped)
+    private static Stream? OpenDepositPack(string stem,out bool shipped,bool bundledOnly)
     {
         shipped=false;
         var bundled=$"res://art/packs/{stem}.towerpack";
@@ -116,6 +116,7 @@ public partial class SettlementView
                 return new MemoryStream(bytes,false);
             }
         }
+        if(bundledOnly)return null;
         const string name="The Tower Terrain Art Pack.zip";
         var folder=OS.GetSystemDir(OS.SystemDir.Downloads);
         var home=OS.GetEnvironment("HOME");

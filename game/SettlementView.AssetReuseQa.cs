@@ -12,11 +12,10 @@ public partial class SettlementView
         int loaded=0;
         foreach(var (id,stem) in new[]{("iron","Iron"),("coal","Coal"),("oil","Oil"),("stone","Stone")})
         {
-            // Verify the actual scene used the decoded shipped mesh rather than
-            // an optional Downloads ZIP or a procedural deposit fallback.
-            if(!shippedDepositArt.TryGetValue(stem,out var shipped) ||
-                !localDepositArt.TryGetValue(id,out var current) ||
-                current is not { } art || !ReferenceEquals(art.Mesh,shipped.Mesh))
+            // Optional P0/expansion models can legitimately occupy these cells
+            // instead. Decode the exported fallback directly in that case and
+            // never let a user's Downloads ZIP satisfy this package check.
+            if(ReadLocalDeposit(stem,bundledOnly:true)==null)
                 missing.Add("deposits/"+id);
             else loaded++;
         }
