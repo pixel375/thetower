@@ -1,4 +1,4 @@
-name: Verify selected Tower art revision
+name: Verify exact Hills and LumberForest source revisions
 on:
   push:
     branches: [qa/downloads-iron-coal-20261210]
@@ -10,7 +10,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 3
     steps:
-      - name: Compare selected PNGs with previously verified originals
+      - name: Check named terrain PNGs without exporting files
         shell: bash
         run: |
           python3 - <<'PY'
@@ -19,12 +19,15 @@ jobs:
           root=Path("/home/deck/Downloads/The Tower Assets")
           if not root.is_dir() or root.is_symlink():
               raise SystemExit("Designated source unavailable")
-          expected={"lumberforest.png":"8e6bacf76e757d88d68b01b623d423d4e6c79f8c7ead8153fcad5ffb7e0a253d","copperdeposit.png":"8a118a7c6f3ada2ac59e599a560a3bf4f012bd0a42923c7cb51b7e33bdf388ca"}
+          expected={"hills.png":{"8444a0859e5a7bc04b6182842b079529fc8e7369a3bfb59d0540c983b5cdad4d":"Library source"},"lumberforest.png":{"68dfcd26d28e1ad4036042feac72222f82f89efd87f555b5b7a07e658c6c68b7":"Library source","8e6bacf76e757d88d68b01b623d423d4e6c79f8c7ead8153fcad5ffb7e0a253d":"Deck reference"}}
           found={key:[] for key in expected}
           count=0
+          dir_count=0
           def fail(_):
               raise SystemExit("Unsuccessful source inventory")
           for folder, dirs, files in os.walk(root,followlinks=False,onerror=fail):
+              dir_count+=1
+              if dir_count>256: raise SystemExit("Source inventory exceeds expected scope")
               dirs[:]=[d for d in dirs if not d.startswith(".") and not Path(folder,d).is_symlink()]
               for name in files:
                   key=name.casefold()
@@ -39,7 +42,7 @@ jobs:
                       data=handle.read(10_000_001)
                   if len(data)!=info.st_size or data[:8]!=bytes.fromhex("89504e470d0a1a0a"):
                       raise SystemExit("Invalid PNG")
-                  found[key].append(hashlib.sha256(data).hexdigest()==expected[key])
+                  found[key].append(expected[key].get(hashlib.sha256(data).hexdigest(),"other revision"))
           for key, matches in found.items():
-              print(key,"exact reference" if any(matches) else "different source" if matches else "not present", "found",len(matches))
+              print(f"{key}: {\x27 / \x27.join(sorted(set(matches))) if matches else \x27not present\x27} (count {len(matches)})")
           PY
