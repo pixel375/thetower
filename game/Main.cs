@@ -2038,7 +2038,9 @@ public partial class Main : Control
         }
         sourceMaterial.Select(0);
         sourceMaterialRow.AddChild(sourceMaterial);
-        var sourceInformation=new Label {Name="SourceInformation",AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        // Give wrapping a real width before the first popup is measured.
+        var sourceInformation=new Label {Name="SourceInformation",AutowrapMode=TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize=new Vector2(356,0)};
         guideRows.AddChild(sourceInformation);
         var showSource=new Button {Name="ShowSourceOnMap",Text=Tr("settlement.source_locate")};
         guideRows.AddChild(showSource);

@@ -38,7 +38,8 @@ internal static class MaterialSourcesCapture
                     if(dialog.Visible)
                     {
                         var bounds=dialog.GetVisibleRect();
-                        if(!bounds.Encloses(material.GetGlobalRect()) || !bounds.Encloses(details.GetGlobalRect()) ||
+                        if(dialog.Size.Y>335 || !bounds.Encloses(dialog.GetOkButton().GetGlobalRect()) ||
+                            !bounds.Encloses(material.GetGlobalRect()) || !bounds.Encloses(details.GetGlobalRect()) ||
                             (locate.Visible && !bounds.Encloses(locate.GetGlobalRect())) || details.GetVisibleLineCount()<2)
                             throw new InvalidOperationException($"Material source dialog clips {state}/{shape}.");
                     }
