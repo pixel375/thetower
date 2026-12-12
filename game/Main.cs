@@ -320,6 +320,8 @@ public partial class Main : Control
         stockRows.AddThemeConstantOverride("separation", 8);
         stockScroll.AddChild(stockRows);
         stockRows.AddChild(new Label { Text = Tr("settlement.inventory_title") });
+        var sourceEntry=new Button {Name="MaterialSourcesButton",Text=Tr("settlement.material_sources")};
+        stockRows.AddChild(sourceEntry);
         var gridStatus=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
         stockRows.AddChild(gridStatus);
         var gridActual=new Label { Visible=false, AutowrapMode=TextServer.AutowrapMode.WordSmart };
@@ -2019,6 +2021,96 @@ public partial class Main : Control
             if(open && fromButton && !world.WorldCursorActive)pinControls["wood"].GrabFocus();
             else if(restore)inventoryButton.GrabFocus();
         };
+        var sourceGuide=new AcceptDialog {Name="MaterialSourcesDialog",Title=Tr("settlement.material_sources"),Exclusive=true};
+        AddChild(sourceGuide);
+        sourceGuide.GetOkButton().Text=Tr("settlement.close");
+        var guideRows=new VBoxContainer {CustomMinimumSize=new Vector2(370,0)};
+        guideRows.AddThemeConstantOverride("separation",8);
+        sourceGuide.AddChild(guideRows);
+        var sourceMaterialRow=new HBoxContainer();
+        guideRows.AddChild(sourceMaterialRow);
+        var sourceIcon=resourceArt.AddSlot(sourceMaterialRow,"wood",26);
+        var sourceMaterial=new OptionButton {Name="SourceMaterial",SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        foreach(var pair in pinNames)
+        {
+            sourceMaterial.AddItem(pair.Value);
+            sourceMaterial.SetItemMetadata(sourceMaterial.ItemCount-1,pair.Key);
+        }
+        sourceMaterial.Select(0);
+        sourceMaterialRow.AddChild(sourceMaterial);
+        var sourceInformation=new Label {Name="SourceInformation",AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        guideRows.AddChild(sourceInformation);
+        var showSource=new Button {Name="ShowSourceOnMap",Text=Tr("settlement.source_locate")};
+        guideRows.AddChild(showSource);
+        var materialSources=IndustrialDependencies.InspectCatalog().ToDictionary(node=>node.MaterialId);
+        var sourceRecipes=SettlementManufacturing.Recipes.ToDictionary(recipe=>recipe.Id);
+        string SourceMaterialId()=>sourceMaterial.GetItemMetadata(sourceMaterial.Selected).AsString();
+        bool SourceContext()=>stockPanel.Visible && world.WorldInteractionEnabled &&
+            !world.IsMoving && !session.ManagementLocked;
+        bool MatchesSourceRecipe(ExtractionBuilding facility,IndustrialDependency source)=>
+            source.RecipeId is not string recipeId ||
+            SettlementManufacturing.FindRecipe(facility.TypeId,facility.RecipeId)?.Id==recipeId;
+        void RefreshSourceGuide()
+        {
+            string material=SourceMaterialId();
+            var stock=session.Inventory.Get(material);
+            sourceIcon.Texture=resourceArt.Find(material);
+            sourceIcon.Visible=sourceIcon.Texture!=null;
+            string quantity=stock.Capacity is long capacity?$"{stock.Quantity} / {capacity}":stock.Quantity.ToString();
+            string stockLine=string.Format(Tr("settlement.source_stock"),quantity);
+            showSource.Visible=materialSources.ContainsKey(material);
+            showSource.Disabled=true;
+            if(!materialSources.TryGetValue(material,out var source))
+            {
+                sourceInformation.Text=stockLine+"\n\n"+Tr("settlement.source_gold");
+                return;
+            }
+            var installed=session.Buildings.Where(f=>f.TypeId==source.FacilityId).ToArray();
+            var recipe=source.RecipeId is string recipeId?sourceRecipes[recipeId]:null;
+            int hq=session.MinimumBuildingHeadquartersLevel(source.FacilityId);
+            if(recipe!=null) hq=System.Math.Max(hq,session.MinimumRecipeHeadquartersLevel(recipe));
+            var info=new List<string>{stockLine,"",
+                string.Format(Tr("settlement.source_facility"),BuildingName(source.FacilityId),session.HeadquartersLevel,hq)};
+            if(recipe==null)
+                info.Add(Tr("settlement.source_extract"));
+            else
+            {
+                info.Add(string.Format(Tr("settlement.source_recipe"),MaterialCost(recipe.Inputs),
+                    MaterialCost(recipe.Outputs)));
+                if(recipe.RequiredPower>0)info.Add(string.Format(Tr("settlement.source_power"),recipe.RequiredPower));
+            }
+            info.Add(recipe==null
+                ?string.Format(Tr("settlement.source_installed"),installed.Length)
+                :string.Format(Tr("settlement.source_configured"),installed.Length,installed.Count(f=>MatchesSourceRecipe(f,source))));
+            sourceInformation.Text=string.Join("\n",info);
+            showSource.Disabled=installed.Length==0;
+        }
+        sourceEntry.Pressed+=()=>
+        {
+            if(!SourceContext() || sourceGuide.Visible)return;
+            RefreshSourceGuide();
+            sourceGuide.PopupCentered(new Vector2I(400,250));
+            sourceMaterial.GrabFocus();
+        };
+        sourceGuide.VisibilityChanged+=()=>
+        {
+            if(!sourceGuide.Visible && SourceContext())sourceEntry.GrabFocus();
+        };
+        sourceMaterial.ItemSelected+=_=>RefreshSourceGuide();
+        world.IndustrialSecondAdvanced+=()=>{if(sourceGuide.Visible)RefreshSourceGuide();};
+        showSource.Pressed+=()=>
+        {
+            if(!sourceGuide.Visible || !SourceContext() ||
+                !materialSources.TryGetValue(SourceMaterialId(),out var source))return;
+            var target=session.Buildings.Where(f=>f.TypeId==source.FacilityId)
+                .OrderByDescending(f=>MatchesSourceRecipe(f,source)).ThenBy(f=>f.Id).FirstOrDefault();
+            if(target==null){RefreshSourceGuide();return;}
+            stockPanel.Hide();
+            sourceGuide.Hide();
+            CloseConstruction();
+            world.PanCameraTo(new Vector3(target.Tile.X+.5f,0,target.Tile.Z+.5f));
+            world.InspectTile(target.Tile);
+        };
         buildToggle.Pressed += () =>
         {
             if (buildPanel.Visible)
@@ -2514,6 +2606,33 @@ public partial class Main : Control
             inventoryButton.GrabFocus();
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
             focusOk &= stockPanel.Visible && view.GuiGetFocusOwner()==pinControls["wood"];
+            if(stockPanel.FindChild("MaterialSourcesButton",true,false) is not Button sourceTestEntry ||
+                GetNodeOrNull<AcceptDialog>("MaterialSourcesDialog") is not AcceptDialog sourceTestGuide)
+            {GD.PushError("Inventory lacks the material source guide.");GetTree().Quit(1);return;}
+            string beforeSources=session.Fingerprint();
+            sourceTestEntry.EmitSignal(Button.SignalName.Pressed);
+            var sourcePicker=sourceTestGuide.FindChild("SourceMaterial",true,false) as OptionButton;
+            var sourceText=sourceTestGuide.FindChild("SourceInformation",true,false) as Label;
+            var sourceJump=sourceTestGuide.FindChild("ShowSourceOnMap",true,false) as Button;
+            if(sourcePicker==null || sourceText==null || sourceJump==null ||
+                !sourceTestGuide.Visible || sourcePicker.ItemCount!=15 || !sourceText.Text.Contains("Lumber") || !sourceJump.Disabled)
+            {GD.PushError("Fresh material source and unavailable building state are wrong.");GetTree().Quit(1);return;}
+            void SelectSource(string material)
+            {
+                sourcePicker.Select(Enumerable.Range(0,sourcePicker.ItemCount).Single(i=>sourcePicker.GetItemMetadata(i).AsString()==material));
+                sourcePicker.EmitSignal(OptionButton.SignalName.ItemSelected,(long)sourcePicker.Selected);
+            }
+            SelectSource("gears");
+            bool correctSources=sourceText.Text.Contains("Manufacturing Plant",System.StringComparison.OrdinalIgnoreCase) &&
+                sourceText.Text.Contains("40 power") && sourceText.Text.Contains("Iron plate 1") && sourceJump.Disabled;
+            SelectSource("gold");
+            correctSources &= sourceText.Text.Contains("expedition waves",System.StringComparison.OrdinalIgnoreCase) &&
+                !sourceJump.Visible && session.Fingerprint()==beforeSources;
+            sourceTestGuide.Hide();
+            if(!correctSources || view.GuiGetFocusOwner()!=sourceTestEntry)
+            {GD.PushError("Gold, powered recipes, focus or source-guide read-only behavior failed.");GetTree().Quit(1);return;}
+            // Existing focus test still expects the inventory button rather than a mouse-only path.
+
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
             focusOk &= !stockPanel.Visible && view.GuiGetFocusOwner()==inventoryButton;
 
@@ -2872,6 +2991,19 @@ public partial class Main : Control
                 return;
             }
             long smokeWorkshop = session.BuildingAt(new(6,5))!.Id;
+            string beforeSourceJump=session.Fingerprint();
+            float sourceZoom=world.CameraZoom;
+            inventoryButton.EmitSignal(Button.SignalName.Pressed);
+            sourceEntry.EmitSignal(Button.SignalName.Pressed);
+            sourceMaterial.Select(Enumerable.Range(0,sourceMaterial.ItemCount).Single(i=>sourceMaterial.GetItemMetadata(i).AsString()=="plank"));
+            sourceMaterial.EmitSignal(OptionButton.SignalName.ItemSelected,(long)sourceMaterial.Selected);
+            bool workshopSource=sourceGuide.Visible && !showSource.Disabled &&
+                sourceInformation.Text.Contains("Wood 2 → Plank 1") && sourceInformation.Text.Contains("1 configured");
+            showSource.EmitSignal(Button.SignalName.Pressed);
+            if(!workshopSource || sourceGuide.Visible || stockPanel.Visible || world.SelectedBuilding?.Id!=smokeWorkshop ||
+                world.CameraZoom!=sourceZoom || session.Fingerprint()!=beforeSourceJump)
+            {GD.PushError("Inventory recipe source and map navigation failed.");GetTree().Quit(1);return;}
+            GD.Print("TOWER_MATERIAL_SOURCES_UI_OK materials=15 raw_crafted_gold=true locate_owned=true");
             long beforeOrder = session.Inventory.Get("plank").Quantity;
             productionChoice.Select((int)ProductionMode.Quantity);
             productionUnits.Value = 1;
