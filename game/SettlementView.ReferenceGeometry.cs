@@ -46,6 +46,21 @@ public partial class SettlementView
         parent.AddChild(instance);return instance;
     }
 
+    private readonly Dictionary<Color,ShaderMaterial> riverStoneMaterials=new();
+
+    private MeshInstance3D RiverStone(Node3D parent,Vector3 center,Vector3 size,float bevel,Color tint)
+    {
+        var instance=ReferenceChamfer(parent,center,size,bevel,tint);
+        if(!riverStoneMaterials.TryGetValue(tint,out var material))
+        {
+            material=new ShaderMaterial {Shader=GD.Load<Shader>("res://art/settlement-river-masonry.gdshader")};
+            material.SetShaderParameter("stone_tint",tint);
+            riverStoneMaterials.Add(tint,material);
+        }
+        instance.MaterialOverride=material;
+        return instance;
+    }
+
     private void ReferenceRivet(Node3D parent,Vector3 center,float radius,Color color)
     {
         var m=new MeshInstance3D{Position=center,RotationDegrees=new(0,0,90),

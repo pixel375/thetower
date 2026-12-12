@@ -24,6 +24,21 @@ public partial class SettlementView
         }
     }
 
+    private void ReportSceneryArt()
+    {
+        int layered=vegetation.Values.Count(tree=>tree.GetNodeOrNull<MeshInstance3D>("VegetationFallback")
+            ?.MaterialOverride==SettlementScenery.Surface);
+        var biomes=vegetation.GroupBy(pair=>Session.Territories.BiomeAtPlot(StartingRegion.PlotOf(pair.Key)))
+            .ToDictionary(g=>g.Key.ToString(),g=>g.Count(pair=>pair.Value.GetNodeOrNull<MeshInstance3D>("VegetationFallback")
+                ?.MaterialOverride==SettlementScenery.Surface));
+        int outcrops=rockKnollNodes.Values.Count(rock=>rock.Node.MaterialOverride==SettlementScenery.Surface);
+        GD.Print($"TOWER_SCENERY_ART {JsonSerializer.Serialize(new {
+            tree_variants=SettlementScenery.Variants,rock_variants=SettlementScenery.Variants,
+            layered_trees=layered,legacy_trees=vegetation.Count-layered,outcrops,
+            hills=rockKnollNodes.Count-outcrops,biome_vegetation=biomes
+        })}");
+    }
+
     // This runs through the normal executable with the same loaders and
     // real world spawns, before the game can open ordinary save slots.
     internal static void AuditTerrainArt(Node parent)
@@ -38,8 +53,9 @@ public partial class SettlementView
         parent.AddChild(view);
         view.SetProcess(false);
         var missing=new List<string>();
+        view.ReportSceneryArt();
         int icons=LocalUiArtPack.CheckExportedIcons(missing);
-        string hills=view.HasInstalledHills?"bundled":view.hasRockOverlay?"overlay":"fallback";
+        string hills=view.HasInstalledHills?"bundled":"fallback";
         GD.Print($"TOWER_TERRAIN_AUDIT {JsonSerializer.Serialize(new {
             revision=GameRevision,
             icons,
@@ -60,6 +76,7 @@ public partial class SettlementView
         }
         Pack("Hills",view.hillArt.HasValue,hills);
         Pack("RoadSurfaces",dirtSurface!=null && pavedSurface!=null,view.RoadSurfaceStatus);
+        Pack("GroundSurfaces",grassSurface!=null,grassSurface!=null?"grass-detail":"procedural");
         Pack("ui-v1",icons==18,"inventory");
         foreach(string id in SettlementModelArt.LandmarkIds)
         {

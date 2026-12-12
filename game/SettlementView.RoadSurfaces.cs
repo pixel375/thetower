@@ -1,6 +1,5 @@
 using Godot;
 using System;
-using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 
@@ -72,23 +71,8 @@ public partial class SettlementView
         {
             using var data=new MemoryStream(pack.GetBuffer((long)pack.GetLength()),false);
             using var zip=new ZipArchive(data,ZipArchiveMode.Read);
-            dirtSurface=Tile("DirtPath.png");
-            pavedSurface=Tile("PavedRoad.png");
-
-            Texture2D? Tile(string name)
-            {
-                var bytes=ReadEntry(zip,name,1400000);
-                if(bytes==null || bytes.Length<32)return null;
-                var width=BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16,4));
-                var height=BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20,4));
-                if(width!=height || width is not (256 or 512 or 1024))return null;
-                using var image=new Image();
-                if(image.LoadPngFromBuffer(bytes)!=Error.Ok || image.GetWidth()!=width || image.GetHeight()!=height)
-                    return null;
-                image.Convert(Image.Format.Rgb8);
-                image.GenerateMipmaps();
-                return ImageTexture.CreateFromImage(image);
-            }
+            dirtSurface=ReadSurfaceTile(zip,"DirtPath.png");
+            pavedSurface=ReadSurfaceTile(zip,"PavedRoad.png");
         }
         catch(InvalidDataException){}
         catch(IOException){}

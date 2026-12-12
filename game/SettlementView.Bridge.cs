@@ -39,23 +39,23 @@ public partial class SettlementView
         // Visual reconstruction from the verified owner Bridge.png: two
         // honey-timber rails, faceted posts and rivets, and a violet-grey
         // masonry arch below it. The road/cart surface itself stays flat.
-        var wood=new Color("#ad784a");
-        var rail=new Color("#aa693b");
+        var wood=new Color("#a2754c");
+        var rail=new Color("#9c673f");
         var bracket=new Color("#655467");
         var rivet=new Color("#988994");
         var stone=new[]{new Color("#746b73"),new Color("#807681"),new Color("#8c7d84")};
         var cap=new Color("#9e8e94");
-        var boards=new[]{new Color("#be874e"),new Color("#ac713d"),new Color("#b88047"),new Color("#c48c52")};
+        var boards=new[]{new Color("#b48855"),new Color("#aa7549"),new Color("#ad8050"),new Color("#bb8e5b")};
         float span=south-north;
         // End masonry remains physically inside the established footprint.
         foreach(float z in new[]{north+.18f,south-.18f})
         {
-            ReferenceChamfer(node,new(x,-.045f,z),new(.91f,.27f,.44f),.055f,stone[0]);
-            ReferenceChamfer(node,new(x,.105f,z),new(.82f,.15f,.35f),.042f,stone[1]);
+            RiverStone(node,new(x,-.045f,z),new(.91f,.27f,.44f),.055f,stone[0]);
+            RiverStone(node,new(x,.105f,z),new(.82f,.15f,.35f),.042f,stone[1]);
             foreach(float side in new[]{-.355f,.355f})
             {
-                ReferenceChamfer(node,new(x+side,.277f,z),new(.23f,.19f,.26f),.047f,stone[1]);
-                ReferenceChamfer(node,new(x+side,.409f,z),new(.247f,.095f,.277f),.029f,cap);
+                RiverStone(node,new(x+side,.277f,z),new(.23f,.19f,.26f),.047f,stone[1]);
+                RiverStone(node,new(x+side,.409f,z),new(.247f,.095f,.277f),.029f,cap);
             }
         }
         foreach(float side in new[]{-.345f,.345f})
@@ -66,7 +66,7 @@ public partial class SettlementView
             {
                 float frac=(i+.5f)/12f;
                 float arc=Mathf.Sin(frac*Mathf.Pi);
-                var block=ReferenceChamfer(node,new(x+side,.235f-.30f*(1-arc),north+span*frac),
+                var block=RiverStone(node,new(x+side,.235f-.30f*(1-arc),north+span*frac),
                     new(.143f,.12f,span/12f-.007f),.020f,stone[i%3]);
                 block.Rotation=new(Mathf.Cos(frac*Mathf.Pi)*.22f,0,0);
             }

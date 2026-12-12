@@ -1,5 +1,16 @@
 shader_type spatial;
 
+#include "res://art/settlement-river-material.gdshaderinc"
+
+uniform bool show_river_margin = false;
+uniform sampler2D river_stations : filter_nearest, repeat_disable;
+uniform int river_minimum_column;
+uniform float river_north = -18.0;
+uniform float river_width = 4.0;
+
+uniform sampler2D grass_detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_grass_detail = false;
+
 varying vec3 biome_tint;
 varying vec2 biome_cover;
 varying vec2 climate_cover;
@@ -39,6 +50,14 @@ float weathered_slabs(vec2 p) {
 		d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y);
 }
 
+float distance_to_wet_column(vec2 p, int column) {
+	int index = clamp(column - river_minimum_column, 0, textureSize(river_stations, 0).x - 1);
+	float north = river_north + texelFetch(river_stations, ivec2(index, 0), 0).r;
+	float dx = max(0.0, max(float(column) - p.x, p.x - float(column + 1)));
+	float dz = max(0.0, max(north - p.y, p.y - north - river_width));
+	return length(vec2(dx, dz));
+}
+
 void fragment() {
 	vec2 p = UV;
 	float pixel_width = max(length(dFdx(p)), length(dFdy(p)));
@@ -50,10 +69,10 @@ void fragment() {
 	float mottling = terrain_noise(oblique * 1.02 + 24.0) - 0.5;
 	float grit = terrain_noise(oblique * 8.5 + 91.0) - 0.5;
 	float mask_detail = 1.0 - smoothstep(0.033, 0.12, pixel_width);
-	vec3 surface = biome_tint * (1.0 + 0.20 * broad + 0.065 * mottling + 0.085 * grit * mask_detail);
+	vec3 surface = biome_tint * (1.0 + 0.15 * broad + 0.050 * mottling + 0.055 * grit * mask_detail);
 	// World-space material weights use the same continuous field as tint.
-	// Keep the base grass unchanged. Warm broken litter is separate from
-	// the broader, cooler seams of exposed stone; no baked tile edges.
+	// Warm litter and exposed shale keep their separate material weights.
+	// Grass uses the same continuous field and world coordinates.
 	float woodland = clamp(biome_cover.x, 0.0, 1.0);
 	float rock = clamp(biome_cover.y, 0.0, 1.0);
 	vec3 ground = surface;
@@ -78,6 +97,16 @@ void fragment() {
 	// catches a little more light; dry soil stays matte with fine gravel.
 	float frost = clamp(climate_cover.x, 0.0, 1.0);
 	float arid = clamp(climate_cover.y, 0.0, 1.0);
+	float grass = clamp(1.0 - woodland - rock - frost - arid, 0.0, 1.0);
+	if (use_grass_detail && grass > 0.001) {
+		// Reference blade shapes survive at play distance. Rotated samples,
+		// mipmaps and a distance fade suppress stamp repeats and shimmer.
+		float blades = texture(grass_detail, oblique / 2.65).r - 0.5;
+		float second = texture(grass_detail, vec2(-p.y, p.x) / 1.83 + 0.37).r - 0.5;
+		float tuft = mix(blades, second, 0.30);
+		float coverage = grass * (1.0 - smoothstep(0.040, 0.13, pixel_width));
+		terrain *= 1.0 + tuft * coverage * vec3(0.50, 0.43, 0.34);
+	}
 	if (frost > 0.001) {
 		vec2 wind = oblique * vec2(1.12, 3.04) + vec2(broad * 0.45, mottling * 0.5);
 		float powder = smoothstep(0.26, 0.74, terrain_noise(wind + 14.0));
@@ -94,6 +123,19 @@ void fragment() {
 		earth *= 1.0 - 0.12 * pebble * mask_detail;
 		terrain += arid * (earth - surface);
 		rough += arid * 0.04;
+	}
+
+	// Distance to the nearest wet column follows both faces of a turn.
+	// Stay on the existing dry ground mesh, under the grid and road nodes.
+	if (show_river_margin && p.y > river_north - 1.15 && p.y < river_north + river_width + 2.15) {
+		int column = int(floor(p.x));
+		float distance = min(distance_to_wet_column(p, column),
+			min(distance_to_wet_column(p, column - 1), distance_to_wet_column(p, column + 1)));
+		float clods = corridor_noise(p * vec2(2.1, 2.8));
+		float reach = 0.58 + 0.33 * clods;
+		float damp = 1.0 - smoothstep(0.0, reach, distance);
+		terrain = mix(terrain, corridor_silt(p, clods), damp);
+		rough = mix(rough, 0.94, damp);
 	}
 
 	ALBEDO = terrain;

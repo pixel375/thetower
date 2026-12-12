@@ -41,6 +41,7 @@ obj/
 /game/art/packs/Wood.towerpack
 /game/art/packs/Copper.towerpack
 /game/art/packs/RoadSurfaces.towerpack
+/game/art/packs/GroundSurfaces.towerpack
 /game/art/packs/Hills.towerpack
 
 # Authored landmark packs are staged from the private playtest inputs.
@@ -69,6 +70,7 @@ obj/
 
 # Godot import sidecars in native playtest checkouts.
 /game/art/*.gdshader.uid
+/game/art/*.gdshaderinc.uid
 
 /game/art/packs/.tower-local-art.sha256
 /game/art/packs/.local-art-stage-*/

@@ -7,23 +7,29 @@ namespace Tower.Game;
 
 public partial class SettlementView
 {
-    private (SettlementTile Tile,Vector3 Cap,Vector3 Ground) CanopyFixture(float zoom)
+    private (SettlementTile Tile,Vector3 Cap,Vector3 Ground) CanopyFixture(float zoom,TerritoryBiome? only=null)
     {
         SetCameraZoom(zoom);
         foreach(var (tile,tree) in vegetation)
         {
-            if(!region.OwnsTile(tile) || tree.GetNodeOrNull<MeshInstance3D>("VegetationFallback") is not { } mesh)continue;
+            if(!region.OwnsTile(tile) || (only.HasValue && Session.Territories.BiomeAtPlot(StartingRegion.PlotOf(tile))!=only) ||
+                tree.GetNodeOrNull<MeshInstance3D>("VegetationFallback") is not { } mesh)continue;
             PanCameraTo(tree.Position);
             var direction=camera.ProjectRayNormal(GetViewport().GetVisibleRect().GetCenter());
             var faces=mesh.Mesh.GetFaces();
             foreach(var i in Enumerable.Range(0,faces.Length/3).Select(i=>i*3).Reverse())
             {
                 var cap=mesh.ToGlobal((faces[i]+faces[i+1]+faces[i+2])/3f);
-                if(cap.Y<.85f)continue;
+                if(cap.Y<(only.HasValue?.19f:.85f))continue;
                 var ground=cap-direction*(cap.Y/direction.Y);
                 var under=new SettlementTile(Mathf.FloorToInt(ground.X),Mathf.FloorToInt(ground.Z));
-                if(tile!=under && region.OwnsTile(under) && region.TerrainAt(under)==SettlementTerrain.Grass)
-                    return (tile,cap,ground);
+                if(tile!=under && region.OwnsTile(under) && region.TerrainAt(under)==SettlementTerrain.Grass &&
+                    Session.BuildingAt(under)==null && !Session.HasRoad(under))
+                {
+                    var origin=camera.ProjectRayOrigin(camera.UnprojectPosition(cap));
+                    if(PickRaisedMeshOrGround(origin,direction,ground,under)==tile)
+                        return (tile,cap,ground);
+                }
             }
         }
         throw new InvalidOperationException("No owned canopy is projected over distinct clear ground.");
@@ -31,7 +37,6 @@ public partial class SettlementView
 
     internal static bool VerifyVegetationTargeting(Node parent)
     {
-        if(System.Environment.GetEnvironmentVariable("TOWER_P0_MODE")!="off")return true;
         var existing=parent.GetViewport().GetCamera3D();
         var view=new SettlementView{Session=new SettlementSession()};
         parent.AddChild(view);view.SetProcess(false);

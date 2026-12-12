@@ -16,6 +16,24 @@ public partial class SettlementView
     private ShaderMaterial? riverBankMaterial;
     private static readonly Color[] RiverBankTones={new("#817751"),new("#a48a60"),new("#937657"),new("#746d50"),new("#524f40")};
 
+    private void SetRiverMargin()
+    {
+        if(!region.HasRiverFrontier)return;
+        int width=region.MaximumTileExclusive-region.MinimumTile;
+        var offsets=new byte[width];
+        for(int i=0;i<width;i++)
+        {
+            region.TryGetRiverCrossSection(region.MinimumTile+i,out int north,out _);
+            offsets[i]=(byte)(north==StartingRegion.FrontierRiverStartZ?0:255);
+        }
+        using var data=Image.CreateFromData(width,1,false,Image.Format.R8,offsets);
+        biomeSurfaceMaterial.SetShaderParameter("river_stations",ImageTexture.CreateFromImage(data));
+        biomeSurfaceMaterial.SetShaderParameter("river_minimum_column",region.MinimumTile);
+        biomeSurfaceMaterial.SetShaderParameter("river_north",(float)StartingRegion.FrontierRiverStartZ);
+        biomeSurfaceMaterial.SetShaderParameter("river_width",(float)(StartingRegion.FrontierRiverEndZ-StartingRegion.FrontierRiverStartZ));
+        biomeSurfaceMaterial.SetShaderParameter("show_river_margin",true);
+    }
+
     private MeshInstance3D DrawPlotSlab(SettlementTile plot,int ox,int oz)
     {
         if(BentRiverLayout)return DrawBentPlot(plot,ox,oz);

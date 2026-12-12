@@ -13,7 +13,7 @@ DEST = ROOT / "game/art/packs"
 MANIFEST = "SHA256SUMS"
 MARKER = ".tower-local-art.sha256"
 ALLOWED = set("""
-    Wood Copper RoadSurfaces Hills
+    Wood Copper GroundSurfaces RoadSurfaces Hills
     LandmarkHQ1 LandmarkHQ2 LandmarkHQ3 LandmarkHQ4 LandmarkResearch1 LandmarkCommand1
     ProductionLumberHarvester ProductionStoneMine ProductionCopperMine ProductionLumberMill
     ProductionIronMine ProductionSmelter ProductionBasicGenerator ProductionRawMaterialsWarehouse

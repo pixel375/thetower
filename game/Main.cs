@@ -1823,10 +1823,10 @@ public partial class Main : Control
         var help = new Button { Text = Tr("settlement.help") };
         menuRows.AddChild(help);
         var revisionId=SettlementView.GameRevision;
-        var shortRevision=revisionId is {Length:40} && revisionId.All(char.IsAsciiHexDigit)
-            ?revisionId[..7]:Tr("settlement.build_local");
+        var displayRevision=revisionId is {Length:40} && revisionId.All(char.IsAsciiHexDigit)
+            ?revisionId:Tr("settlement.build_local");
         var artStatus=new Label { Name="BuildArtStatus",Text=string.Format(Tr("settlement.build_art_status"),
-            shortRevision,resourceArt.LoadedCount,ResourceIconQa.Expected.Length),
+            displayRevision,resourceArt.LoadedCount,ResourceIconQa.Expected.Length),
             AutowrapMode=TextServer.AutowrapMode.WordSmart,MouseFilter=MouseFilterEnum.Ignore };
         artStatus.AddThemeFontSizeOverride("font_size",14);
         menuRows.AddChild(artStatus);
@@ -4844,10 +4844,10 @@ public partial class Main : Control
             GD.Print($"P0_BUILDING_FACING checks={P0Art.BuildingFacingChecks} failures={P0Art.BuildingFacingFailures}");
             if(System.Environment.GetEnvironmentVariable("TOWER_EXPANSION_MODE")=="required" && !ExpansionArt.Verify())
             {GD.PushError("P1/P2 proposal package verification failed.");GetTree().Quit(1);return;}
-            if(artStatus.GetParent()!=menuRows || !artStatus.Text.Contains(shortRevision) ||
+            if(artStatus.GetParent()!=menuRows || !artStatus.Text.Contains(displayRevision) ||
                 !artStatus.Text.Contains($"{resourceArt.LoadedCount}/{ResourceIconQa.Expected.Length}"))
             {GD.PushError("Build and inventory art status is missing from the menu.");GetTree().Quit(1);return;}
-            GD.Print($"TOWER_BUILD_ART_STATUS_OK build={shortRevision} inventory={resourceArt.LoadedCount}/{ResourceIconQa.Expected.Length}");
+            GD.Print($"TOWER_BUILD_ART_STATUS_OK build={displayRevision} inventory={resourceArt.LoadedCount}/{ResourceIconQa.Expected.Length}");
             RefreshDepositArtStatus();
             if(depositArtStatus.GetParent()!=menuRows || depositArtStatus.Text!=string.Format(Tr("settlement.deposit_art_status"),
                 world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount))

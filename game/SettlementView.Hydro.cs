@@ -334,8 +334,8 @@ public partial class SettlementView
         };
         AddChild(root);
 
-        var stone=new Color("#8f817e");
-        var cap=new Color("#aaa09b");
+        var stone=new Color("#80797a");
+        var cap=new Color("#999092");
         var steel=new Color("#424f65");
         var paddle=new Color("#608987");
         var brass=new Color("#af793a");
@@ -343,8 +343,8 @@ public partial class SettlementView
         // river lane, wake plane, and reserved gameplay footprint do not move.
         foreach(float z in new[]{-.70f,.70f})
         {
-            ReferenceChamfer(root,new(.02f,-.22f,z),new(1.48f,.64f,.28f),.040f,stone);
-            ReferenceChamfer(root,new(.02f,.20f,z),new(1.62f,.20f,.34f),.043f,cap);
+            RiverStone(root,new(.02f,-.22f,z),new(1.48f,.64f,.28f),.040f,stone);
+            RiverStone(root,new(.02f,.20f,z),new(1.62f,.20f,.34f),.043f,cap);
             ReferenceChamfer(root,new(-.01f,.45f,z*.92f),new(.29f,.40f,.26f),.031f,steel);
             ReferenceChamfer(root,new(-.01f,.65f,z*.92f),new(.36f,.13f,.30f),.028f,brass);
         }

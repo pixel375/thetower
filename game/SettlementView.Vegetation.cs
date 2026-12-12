@@ -48,13 +48,38 @@ public partial class SettlementView
     }
 
 
+    private bool AddBiomeVegetation(Node3D tree,SettlementTile tile)
+    {
+        var profile=Session.Territories.BiomeAtPlot(StartingRegion.PlotOf(tile));
+        if(BiomePlantAt(tile,profile) is not {} model)return false;
+        tree.AddChild(new MeshInstance3D
+        {
+            Name="VegetationFallback",
+            Mesh=model,
+            MaterialOverride=SettlementScenery.Surface,
+            Rotation=new Vector3(0,TreeFacing(tile),0),
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        var contact=SettlementScenery.VegetationContact(profile);
+        tree.AddChild(SettlementScenery.Contact(contact.X,contact.Y));
+        return true;
+    }
+
+    private static float TreeFacing(SettlementTile tile)
+        => (unchecked((tile.X*73856093)^(tile.Z*19349663))&7)*Mathf.Tau/8f;
+
+    private static ArrayMesh? BiomePlantAt(SettlementTile tile,TerritoryBiome biome)
+    {
+        uint hash=unchecked((uint)(tile.X*19349663+tile.Z*83492791));
+        return SettlementScenery.Vegetation(biome,(int)((hash^(hash>>16))%SettlementScenery.Variants));
+    }
+
     private void AddVegetationFallback(Node3D tree,SettlementTile tile)
     {
         var profile=Session.Territories.BiomeAtPlot(StartingRegion.PlotOf(tile));
-        int facing=unchecked((tile.X*73856093)^(tile.Z*19349663))&7;
         vegetationMatte??=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.97f};
         tree.AddChild(new MeshInstance3D {Name="VegetationFallback",Mesh=VegetationMesh(profile),
-            MaterialOverride=vegetationMatte,Rotation=new Vector3(0,facing*Mathf.Tau/8f,0)});
+            MaterialOverride=vegetationMatte,Rotation=new Vector3(0,TreeFacing(tile),0)});
     }
 
     private ArrayMesh VegetationMesh(TerritoryBiome biome)
@@ -142,12 +167,27 @@ public partial class SettlementView
             foreach(var p in vertices)
                 if(!p.IsFinite() || p.X*p.X+p.Z*p.Z>.48f*.48f)return false;
         }
+        foreach(var profile in Enum.GetValues<TerritoryBiome>())
+            for(int form=0;form<SettlementScenery.Variants;form++)
+            {
+                if(SettlementScenery.Vegetation(profile,form) is not {} model)continue;
+                if(!WithinSceneryCell(model,.465f,VegetationPickHeight) || model.GetAabb().End.Y<.40f)
+                {
+                    GD.PushError($"The {profile} vegetation form {form} exceeds its cell or has invalid height.");
+                    return false;
+                }
+            }
         foreach(var pair in vegetation)
         {
             if(region.TerrainAt(pair.Key)!=SettlementTerrain.Vegetation || !pair.Value.Visible ||
                 pair.Value.Position!=new Vector3(pair.Key.X+.5f,0,pair.Key.Z+.5f))return false;
             var node=pair.Value.GetNodeOrNull<MeshInstance3D>("VegetationFallback");
-            if(node!=null && node.Mesh?.GetInstanceId()!=VegetationMesh(Session.Territories.BiomeAtPlot(StartingRegion.PlotOf(pair.Key))).GetInstanceId())return false;
+            var profile=Session.Territories.BiomeAtPlot(StartingRegion.PlotOf(pair.Key));
+            if(BiomePlantAt(pair.Key,profile) is {} fitted)
+            {
+                if(node?.Mesh!=fitted || node.MaterialOverride!=SettlementScenery.Surface)return false;
+            }
+            else if(node!=null && node.Mesh!=VegetationMesh(profile))return false;
         }
         return vegetation.Count>0;
     }

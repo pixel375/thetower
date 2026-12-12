@@ -7,7 +7,14 @@ varying vec2 ground_position;
 varying vec3 clay_tint;
 
 void vertex() {
-	ground_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ground_position = world.xz;
+	// The first ramp vertices have the same shading frame as the road.
+	// Ease back to the slope normals above the join.
+	if (!paved) {
+		float slope = smoothstep(0.0425, 0.23, world.y);
+		NORMAL = normalize(mix(vec3(0.0, 1.0, 0.0), NORMAL, slope));
+	}
 	clay_tint = COLOR.rgb;
 }
 
@@ -34,7 +41,8 @@ void fragment() {
 	float broad = soil_noise(p * 2.4);
 	float clay = smoothstep(0.30, 0.73, soil_noise(p * 8.5));
 	float grit = soil_noise(p * 23.0) - 0.5;
-	vec3 warm_soil = clay_tint * vec3(1.085, 1.012, 0.91);
+	float hue = dot(clay_tint, vec3(0.29, 0.57, 0.14));
+	vec3 warm_soil = mix(vec3(hue), clay_tint, 0.41) * vec3(0.95, 0.98, 0.98);
 	vec3 albedo = warm_soil * (0.90 + broad * 0.16 + clay * 0.14);
 	albedo *= 1.0 + grit * detailed * 0.07;
 
@@ -58,11 +66,19 @@ void fragment() {
 		surface = mix(surface, texture(road_surface, diagonal * 1.37 + 0.39).rgb, 0.32);
 		float ragged = grit * 0.38 + (broad - 0.5) * 0.32;
 		float rim = smoothstep(0.05, 0.95, UV.x + ragged * UV.x);
-		// Use an uneven, graduated edge. The atlas contains only the
-		// traveled surface; the palette here defines its weathered verge.
-		vec3 core_tint = paved ? vec3(0.82, 0.85, 0.90) : vec3(0.81, 0.77, 0.72);
-		vec3 verge = paved ? vec3(0.31, 0.32, 0.30) : vec3(0.50, 0.41, 0.24);
-		albedo = mix(surface * core_tint, surface * 0.42 + verge * 0.34, rim);
+		if (paved) {
+			albedo = mix(surface * vec3(0.82, 0.85, 0.90),
+				surface * 0.42 + vec3(0.31, 0.32, 0.30) * 0.34, rim);
+		} else {
+			// Preserve the worn clods and stones of the dirt reference, with
+			// a cool compacted tread and a weak grass/earth shoulder.
+			float detail = surface.r - 0.5;
+			float wear = (broad - 0.5) * 0.11 + (clay - 0.5) * 0.035;
+			vec3 tread = vec3(0.50, 0.425, 0.335) * (1.0 + detail * 0.90 + wear);
+			vec3 verge = vec3(0.405, 0.400, 0.302) * (1.0 + detail * 0.66 + wear);
+			albedo = mix(tread, verge, rim);
+			albedo = mix(albedo, vec3(0.56, 0.49, 0.39), chip * shoulder * detailed * 0.25);
+		}
 	}
 	ALBEDO = albedo;
 	ROUGHNESS = paved && use_road_surface ? 0.88 : 0.94;

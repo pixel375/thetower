@@ -16,7 +16,7 @@ public partial class SettlementView : Node3D
         ? Session.Territories.Plots.FirstOrDefault(p=>p.Plot==StartingRegion.PlotOf(tile)) : null;
     private readonly Dictionary<SettlementTile,MeshInstance3D> plotGround=new();
     private readonly Dictionary<SettlementTile,(MeshInstance3D Node,bool Owned)> biomeSurfaces=new();
-    private readonly ShaderMaterial biomeSurfaceMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-biomes.gdshader")};
+    private readonly ShaderMaterial biomeSurfaceMaterial=CreateBiomeSurfaceMaterial();
     public int RenderedBiomeSurfaces=>biomeSurfaces.Count;
     public int RenderedGroundPlots=>plotGround.Count;
     internal bool SelectionOutlineVisible=>outline.Visible;
@@ -967,6 +967,7 @@ public partial class SettlementView : Node3D
     {
         daylight=WorldLighting.CreateSun(-35f);
         AddChild(daylight);
+        SetRiverMargin();
         for(int z=-region.PlotRadius;z<=region.PlotRadius;z++)
             for(int x=-region.PlotRadius;x<=region.PlotRadius;x++)
             {
@@ -983,12 +984,12 @@ public partial class SettlementView : Node3D
                 {
                     case SettlementTerrain.Vegetation: vegetation.Add(new(x, z), Tree(pos)); break;
                     case SettlementTerrain.Rock:
-                        if(hillArt.HasValue || P0Art.Attach(this,"environment","rock",pos,.94f,.85f,emphasizeHeight:true)==null)
-                            DrawRockKnoll(new(x,z),pos);
-                        else hasRockOverlay=true;
+                        DrawRockKnoll(new(x,z),pos);
                         break;
                 }
             }
+        // Reviewed deposits and hills are also the first choice in the icon build,
+        // which stages the older environment overlays alongside these packs.
         bool reviewedTerrain=HasDepositPack("Wood") || HasDepositPack("Copper");
         foreach (var deposit in region.PreviewDeposits)
         {
@@ -1331,8 +1332,10 @@ public partial class SettlementView : Node3D
     {
         var tree = new Node3D { Position = position };
         AddChild(tree);
+        var tile=new SettlementTile(Mathf.FloorToInt(position.X),Mathf.FloorToInt(position.Z));
+        if(AddBiomeVegetation(tree,tile))return tree;
         if(P0Art.Attach(tree,"environment","vegetation",Vector3.Zero,.94f,1.65f,emphasizeHeight:true)!=null) return tree;
-        AddVegetationFallback(tree,new SettlementTile(Mathf.FloorToInt(position.X),Mathf.FloorToInt(position.Z)));
+        AddVegetationFallback(tree,tile);
         return tree;
     }
 }

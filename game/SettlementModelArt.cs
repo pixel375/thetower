@@ -52,7 +52,7 @@ internal static class SettlementModelArt
         [Tower.Core.ExtractionDefinition.OilGeneratorId]=new("ProductionOilPowerPlant",FacilityWidth,FacilityHeight)
     };
 
-    private sealed record Visual(PackedScene Scene,float Scale,Vector3 Offset,float FittedHeight);
+    private sealed record Visual(PackedScene Scene,float Scale,Vector3 Offset,float FittedHeight,Vector2 ContactSize);
     private static readonly Dictionary<string,Visual?> cache=new();
 
     internal static string PackName(string id)=>entries[id].Stem+".towerpack";
@@ -74,6 +74,12 @@ internal static class SettlementModelArt
         pivot.AddChild(fit);
         fit.AddChild(visual.Scene.Instantiate<Node3D>());
         parent.AddChild(pivot);
+
+        // Keep this visual treatment separate from the fitted model bounds.
+        var footing=SettlementScenery.Contact(visual.ContactSize.X,visual.ContactSize.Y);
+        footing.Name="Footing ground contact";
+        footing.Position+=position;
+        parent.AddChild(footing);
         return pivot;
     }
 
@@ -126,7 +132,9 @@ internal static class SettlementModelArt
                 if(packed.Pack(root)!=Error.Ok)return Reject("scene cache failed");
                 var fitted=size*scale;
                 GD.Print($"TOWER_SETTLEMENT_MODEL_LOADED {id} packed={PackName(id)} width={fitted.X:F3} depth={fitted.Z:F3} height={fitted.Y:F3} ms={timer.Elapsed.TotalMilliseconds:F1}");
-                return new Visual(packed,scale,offset,fitted.Y+Ground);
+                float limit=envelope.Width+.008f;
+                var contactSize=new Vector2(Mathf.Min(limit,fitted.X*.92f+.11f),Mathf.Min(limit,fitted.Z*.92f+.11f));
+                return new Visual(packed,scale,offset,fitted.Y+Ground,contactSize);
             }
             finally { root.Free(); }
         }
