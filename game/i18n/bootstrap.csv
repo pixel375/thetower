@@ -466,3 +466,13 @@ settlement.research_base_complete,"{0} unlocked · {1}"
 settlement.research_upgrade_next,"Buy this upgrade with battle coins during expeditions."
 settlement.research_base_next,"Deploy this tower with battle coins during expeditions."
 settlement.research_earn_gold,"Earn gold by completing expedition waves."
+settlement.material_sources,Material sources
+settlement.source_stock,In stock: {0}
+settlement.source_gold,Earn gold by completing expedition waves. There is no settlement building that produces it.
+settlement.source_facility,{0} · HQ {1}/{2}
+settlement.source_extract,Build on a matching deposit in owned territory.
+settlement.source_recipe,Base recipe: {0} → {1}
+settlement.source_power,Base power demand: {0} power
+settlement.source_installed,Installed: {0}
+settlement.source_configured,"Installed: {0} · {1} configured for this recipe"
+settlement.source_locate,Show facility on map
