@@ -9,11 +9,13 @@ public partial class SettlementView
 {
     private readonly Dictionary<SettlementTile,Node3D> optionalDepositModels=new();
     private static bool HasDepositPack(string stem)=>FileAccess.FileExists($"res://art/packs/{stem}.towerpack");
-    internal static int PackagedDepositKindCount=>bundledDepositKinds.Count(kind=>HasDepositPack(kind.Stem));
+    internal static int PackagedDepositKindCount=>bundledDepositKinds.Count(kind=>
+        HasDepositPack(kind.Stem) && ReadLocalDeposit(kind.Stem,bundledOnly:true)!=null);
     internal bool ComparingBundledDeposits {get;private set;}
     internal bool CanCompareBundledDeposits=>region.PreviewDeposits.Any(deposit=>
         optionalDepositModels.ContainsKey(deposit.Tile) &&
-        DepositStem(deposit.ResourceId) is string stem && HasDepositPack(stem));
+        DepositStem(deposit.ResourceId) is string stem && HasDepositPack(stem) &&
+        ReadLocalDeposit(stem,bundledOnly:true)!=null);
 
     internal int VisibleBundledDepositKindCount
     {

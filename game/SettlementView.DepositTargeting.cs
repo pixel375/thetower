@@ -7,7 +7,7 @@ namespace Tower.Game;
 public partial class SettlementView
 {
     private const float DepositAlphaThreshold=.40f;
-    private sealed record DepositHitMesh(Vector3[] Vertices,Vector2[] UV,int[] Indices,byte[] Alpha,int Width,int Height)
+    private sealed record DepositHitMesh(Vector3[] Vertices,Vector2[] UV,int[] Indices,byte[]? Alpha,int Width,int Height)
     {
         internal bool Hit(Vector3 start,Vector3 segment,ref float limit)
         {
@@ -20,8 +20,8 @@ public partial class SettlementView
                 var edge2=Vertices[ic]-a;
                 var cross=segment.Cross(edge2);
                 float det=edge1.Dot(cross);
-                // The displayed relief is double-sided.
-                if(Mathf.Abs(det)<.0000001f)continue;
+                // Reliefs are double-sided; the volume culls back faces.
+                if(Alpha==null?det>=-.0000001f:Mathf.Abs(det)<.0000001f)continue;
                 float inv=1/det;
                 var delta=start-a;
                 float u=inv*delta.Dot(cross);
@@ -32,7 +32,7 @@ public partial class SettlementView
                 float at=inv*edge2.Dot(q);
                 if(at<0||at>=limit)continue;
                 var uv=UV[ia]*(1-u-v)+UV[ib]*u+UV[ic]*v;
-                if(!SolidAt(uv))continue;
+                if(Alpha!=null && !SolidAt(uv))continue;
                 limit=at;accepted=true;
             }
             return accepted;
@@ -41,6 +41,7 @@ public partial class SettlementView
         {
             // Match the cutout's linear filter and alpha threshold at base
             // level so transparent margins don't intercept adjacent ground.
+            if(Alpha==null)return true;
             float x=Mathf.Clamp(uv.X*Width-.5f,0,Width-1);
             float y=Mathf.Clamp(uv.Y*Height-.5f,0,Height-1);
             int x0=(int)x,y0=(int)y,x1=System.Math.Min(x0+1,Width-1),y1=System.Math.Min(y0+1,Height-1);

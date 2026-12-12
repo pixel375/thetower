@@ -59,6 +59,11 @@ public partial class Main : Control
         var english = GD.Load<Translation>("res://i18n/bootstrap.en.translation");
         if (english != null) TranslationServer.AddTranslation(english);
         var userArgs=OS.GetCmdlineUserArgs();
+        if(userArgs.Contains("--terrain-art-audit"))
+        {
+            SettlementView.AuditTerrainArt(this);
+            return;
+        }
         bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
         string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
         string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
@@ -67,6 +72,12 @@ public partial class Main : Control
         {
             GD.PushError("Invalid persistence QA arguments.");GetTree().Quit(1);return;
         }
+        string qaDirectory=qaMode==null?"":OS.GetEnvironment("TOWER_PERSISTENCE_QA_DIR");
+        if(qaDirectory.Length>0 &&
+            (!System.IO.Path.IsPathFullyQualified(qaDirectory) || !System.IO.Directory.Exists(qaDirectory)))
+        {GD.PushError("Persistence QA needs an existing absolute directory.");GetTree().Quit(1);return;}
+        string QaFile(string name)=>qaDirectory.Length>0?System.IO.Path.Combine(qaDirectory,name):
+            ProjectSettings.GlobalizePath("user://"+name);
         bool settlementMenuQa=userArgs.Contains("--settlement-menu-smoke");
         if(settlementMenuQa && (smoke || qaMode!=null || DisplayServer.GetName()!="headless"))
         {GD.PushError("Invalid settlement menu smoke arguments.");GetTree().Quit(1);return;}
@@ -110,7 +121,7 @@ public partial class Main : Control
             {
                 activeSlot=slots?.Active()??0;
                 string savePath=slots?.SavePath(activeSlot)??
-                    ProjectSettings.GlobalizePath($"user://qa-persistence-{qaId}.json");
+                    QaFile($"qa-persistence-{qaId}.json");
                 if(qaMode is ("seed" or "crash-seed") && (System.IO.File.Exists(savePath)||System.IO.File.Exists(savePath+".bak")))
                     throw new System.InvalidOperationException("QA seed requires a fresh file.");
                 if(qaMode is "recover" or "uplands-recover")
@@ -149,8 +160,8 @@ public partial class Main : Control
                 return;
             }
         }
-        string? preferencePath=smoke?null:ProjectSettings.GlobalizePath(qaMode==null
-            ?"user://wave-preference-v1.txt":$"user://qa-wave-preference-{qaId}.txt");
+        string? preferencePath=smoke?null:qaMode==null
+            ?ProjectSettings.GlobalizePath("user://wave-preference-v1.txt"):QaFile($"qa-wave-preference-{qaId}.txt");
         bool autoPreference=session.OwnedExpedition?.Auto??false;
         if(preferencePath!=null)
         {
@@ -1391,7 +1402,7 @@ public partial class Main : Control
         hqMiningBuy.Pressed+=()=>
         {
             if(!CanManageHq(0)) return;
-            session.TryUpgradeHeadquarters();
+            if(session.TryUpgradeHeadquarters()==UpgradeResult.Allowed)world.RefreshHeadquartersArt();
             RefreshStock();
         };
         researchBuy.Pressed+=()=>
@@ -1811,8 +1822,7 @@ public partial class Main : Control
         }
         var help = new Button { Text = Tr("settlement.help") };
         menuRows.AddChild(help);
-        var revision=System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Main).Assembly)?.InformationalVersion;
-        var revisionId=revision?.Split('+',2).LastOrDefault();
+        var revisionId=SettlementView.GameRevision;
         var shortRevision=revisionId is {Length:40} && revisionId.All(char.IsAsciiHexDigit)
             ?revisionId[..7]:Tr("settlement.build_local");
         var artStatus=new Label { Name="BuildArtStatus",Text=string.Format(Tr("settlement.build_art_status"),
@@ -1823,6 +1833,14 @@ public partial class Main : Control
         var depositArtStatus=new Label{Name="DepositArtStatus",MouseFilter=MouseFilterEnum.Ignore};
         depositArtStatus.AddThemeFontSizeOverride("font_size",14);
         menuRows.AddChild(depositArtStatus);
+        var terrainArtStatus=new Label{Name="TerrainArtStatus",MouseFilter=MouseFilterEnum.Ignore,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        terrainArtStatus.AddThemeFontSizeOverride("font_size",14);
+        menuRows.AddChild(terrainArtStatus);
+        var landmarkArtStatus=new Label{Name="LandmarkArtStatus",MouseFilter=MouseFilterEnum.Ignore,
+            AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        landmarkArtStatus.AddThemeFontSizeOverride("font_size",14);
+        menuRows.AddChild(landmarkArtStatus);
         var compareDeposits=new CheckButton{Name="CompareBundledDeposits",Text=Tr("settlement.compare_bundled_deposits"),
             TooltipText=Tr("settlement.compare_bundled_deposits_hint")};
         menuRows.AddChild(compareDeposits);
@@ -1830,6 +1848,10 @@ public partial class Main : Control
         {
             depositArtStatus.Text=string.Format(Tr("settlement.deposit_art_status"),
                 world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount);
+            terrainArtStatus.Text=world.TerrainArtStatus;
+            terrainArtStatus.Visible=terrainArtStatus.Text.Length>0;
+            landmarkArtStatus.Visible=SettlementModelArt.LandmarkIds.Any(SettlementModelArt.HasPack);
+            landmarkArtStatus.Text=string.Format(Tr("settlement.landmark_art_status"),world.AuthoredLandmarkCount);
             compareDeposits.Visible=world.CanCompareBundledDeposits;
             compareDeposits.SetPressedNoSignal(world.ComparingBundledDeposits);
         }
@@ -2824,6 +2846,16 @@ public partial class Main : Control
             world.RotateFootprint();
             rotation = rotation && world.InspectTile(new(6, 7)) == Tower.Core.PlacementResult.Allowed;
             world.SetFootprint(false);
+            if(!world.VerifyLandmarkTierMapping())
+            {GD.PushError("Headquarters landmark tier or fallback failed.");GetTree().Quit(1);return;}
+            if(!world.VerifyLandmarkInput(id=>id switch
+            {
+                "hq"=>hqTabs.Visible && hqTabs.GetTabCount()==2,
+                "tower-research"=>researchBranch.Visible && researchBuy.Visible,
+                "commanders"=>commanderInfo.Visible && commanderAssign.Visible,
+                _=>false
+            }))
+            {GD.PushError("Landmark input or management panel failed.");GetTree().Quit(1);return;}
             bool centers = world.InspectTile(StartingRegion.TowerResearchOrigin) == PlacementResult.Occupied && management.Text == "Tower Research Center";
             string beforeResearchPeek=session.Fingerprint();
             if(column.GetNodeOrNull<RichTextLabel>("ResearchCost") is not {Visible:true} startingResearchCost ||
@@ -2845,6 +2877,30 @@ public partial class Main : Control
                 !resourceDetail.Text.Contains("Lumber") || resourceIcon.Visible!=(resourceArt.Find("wood")!=null))
             { GD.PushError("Deposit inspection cues or the unowned information guard failed.");GetTree().Quit(1);return; }
             GD.Print("TOWER_DEPOSIT_INSPECTION_UI_OK owned_details=true hidden_outside=true existing_resource_icon=true");
+            bool volumeDisclosed=false;
+            void ObserveVolume(SettlementTile tile,PlacementResult _)
+            {
+                if(world.SelectedDeposit.HasValue && !session.Region.OwnsTile(tile))
+                    volumeDisclosed|=resourceDetail.Visible || resourceDetail.Text.Length!=0;
+            }
+            world.TileSelected+=ObserveVolume;
+            bool oldComparison=world.ComparingBundledDeposits;
+            bool volumePicked;
+            try
+            {
+                if(world.CanCompareBundledDeposits)world.SetBundledDepositComparison(true);
+                volumePicked=session.Region.PreviewDeposits.Where(d=>d.ResourceId is "wood" or "copper")
+                    .All(world.VerifyVolumeDepositTarget);
+            }
+            finally
+            {
+                world.TileSelected-=ObserveVolume;
+                world.SetBundledDepositComparison(oldComparison);
+                RefreshDepositArtStatus();
+            }
+            if(!volumePicked || volumeDisclosed)
+            {GD.PushError("Volumetric deposit picking or privacy failed.");GetTree().Quit(1);return;}
+
             if(!world.VerifyBundledDepositReuse())
             {GD.PushError("A new settlement rebuilt the shipped deposit art.");GetTree().Quit(1);return;}
             if(!SettlementView.VerifyTransparentDepositTarget())
@@ -4052,7 +4108,7 @@ public partial class Main : Control
             // A single connected tile has no edge to animate.
             var cartA=new SettlementTile(8,6);
             var cartB=new SettlementTile(9,6);
-            if(!world.VerifyRoadMeshVariants()){GD.PushError("Road grid mesh variants failed.");GetTree().Quit(1);return;}
+            if(!world.VerifyRoadMeshVariants() || !world.VerifyRoadSurfaceMaterials()){GD.PushError("Road grid mesh variants failed.");GetTree().Quit(1);return;}
             bool cartOk=world.RenderedRoadVehicles==0;
             foreach(var tile in new[]{cartA,cartB})
             {
@@ -4797,6 +4853,9 @@ public partial class Main : Control
                 world.VisibleBundledDepositKindCount,SettlementView.PackagedDepositKindCount))
             { GD.PushError("Deposit art menu status did not reflect the active scene.");GetTree().Quit(1);return; }
             GD.Print($"TOWER_DEPOSIT_ART_MENU_OK kinds={world.VisibleBundledDepositKindCount} packaged={SettlementView.PackagedDepositKindCount}");
+            if(terrainArtStatus.Text!=world.TerrainArtStatus ||
+                terrainArtStatus.Visible!=(world.TerrainArtStatus.Length>0))
+            {GD.PushError("Terrain art menu did not reflect the loaded surfaces.");GetTree().Quit(1);return;}
             var runOrigin=Enumerable.Range(0,16)
                 .SelectMany(z=>Enumerable.Range(0,13).Select(x=>new SettlementTile(x,z)))
                 .First(t=>Enumerable.Range(0,3).All(n=>

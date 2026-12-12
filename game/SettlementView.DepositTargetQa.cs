@@ -18,7 +18,7 @@ public partial class SettlementView
     internal bool HasVisibleRelief(SettlementTile tile)
         =>depositTargets.TryGetValue(tile,out var art) && art.Node.Visible;
 
-    internal bool VerifyBundledDepositTarget(SettlementDeposit deposit,Vector3 offset)
+    internal bool VerifyBundledDepositTarget(SettlementDeposit deposit,Vector3 offset,bool allowReticleClamp=false)
     {
         var previousFocus=focus;
         var previousZoom=camera.Size;
@@ -44,10 +44,17 @@ public partial class SettlementView
                     return false;
                 }
                 PanCameraTo(ground);
+                // The outer margin is mouse-accessible when the center
+                // reticle has already reached its deliberate camera bound.
+                if(allowReticleClamp && !focus.IsEqualApprox(ground))continue;
                 HandleWorldGamepad(JoyButton.Y);
                 bool accepted=HandleWorldGamepad(JoyButton.A);
                 HandleWorldGamepad(JoyButton.B);
-                if(!accepted||SelectedDeposit!=deposit||Session.Fingerprint()!=before)return false;
+                if(!accepted||SelectedDeposit!=deposit||Session.Fingerprint()!=before)
+                {
+                    GD.PushError($"Deposit reticle picked {SelectedTile}, expected {deposit.Tile}, zoom={zoom}.");
+                    return false;
+                }
             }
             if(deposit.ResourceId=="iron" && Session.Region.OwnsTile(deposit.Tile))
             {
@@ -57,7 +64,7 @@ public partial class SettlementView
                 _UnhandledInput(buildClick);
                 if(SelectedTile!=underlying || Session.Fingerprint()!=before)return false;
             }
-            return true;
+            return Session.Fingerprint()==before;
         }
         finally
         {
@@ -65,5 +72,35 @@ public partial class SettlementView
             PanCameraTo(previousFocus);SetCameraZoom(previousZoom);
             if(previousSelection is SettlementTile tile)InspectTile(tile);else ClearInspection();
         }
+    }
+
+    internal bool VerifyVolumeDepositTarget(SettlementDeposit deposit)
+    {
+        if(!depositTargets.TryGetValue(deposit.Tile,out var target) || target.Pick.Alpha!=null)
+            return true;
+        if(!target.Node.Visible)return false;
+        var back=camera.GlobalTransform.Basis.Z;
+        var faces=target.Node.Mesh.GetFaces();
+        for(int i=0;i<faces.Length;i+=3)
+        {
+            var a=faces[i];var b=faces[i+1];var c=faces[i+2];
+            if((c-a).Cross(b-a).Dot(back)<=0)continue;
+            var point=(a+b+c)/3;
+            var world=point+target.Node.Position;
+            var ground=world-back*(world.Y/back.Y);
+            var underlying=new SettlementTile(Mathf.FloorToInt(ground.X),Mathf.FloorToInt(ground.Z));
+            if(underlying==deposit.Tile)continue;
+            var origin=ground+back*(VegetationPickHeight/back.Y);
+            // The bundled comparison can coexist with optional vegetation.
+            // Pick a visible off-tile face through the normal occlusion path.
+            if(PickRaisedMeshOrGround(origin,-back,ground,underlying)==deposit.Tile)
+            {
+                bool picked=VerifyBundledDepositTarget(deposit,point,allowReticleClamp:true);
+                if(picked)GD.Print($"TOWER_VOLUME_DEPOSIT_PICK_OK {deposit.ResourceId} owned={region.OwnsTile(deposit.Tile)}");
+                return picked;
+            }
+        }
+        GD.PushError($"Missing off-cell surface witness for {deposit.ResourceId}.");
+        return false;
     }
 }

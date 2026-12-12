@@ -4,6 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 mode="${1:-run}"
+if (( $# > 0 )); then shift; fi
 if [[ "$mode" == update ]]; then
   [[ "$(git branch --show-current)" == main ]] || { echo "Switch to main first." >&2; exit 1; }
   [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Tracked files have changes; preserve your changes first." >&2; exit 1; }
@@ -58,7 +59,7 @@ EOF
     exit 0
   fi
   echo "Starting native game..."
-  exec "$binary"
+  exec "$binary" "$@"
 fi
 
 # Some fresh imports crash in engine teardown; retry once on signal failure
@@ -66,6 +67,7 @@ fi
 # Do not create a large core dump on the player's device.
 ulimit -c 0 || true
 import_status=0
+python3 "$root/scripts/stage-local-art.py"
 python3 "$root/scripts/stage-p0-assets.py"
 python3 "$root/scripts/stage-p11-scout.py"
 if [[ "${TOWER_P0_MODE:-auto}" == off ]]; then
@@ -99,5 +101,5 @@ elif [[ "$mode" == export ]]; then
   "$godot" --headless --path "$root/game" --export-release "Linux x86_64" "$root/dist/linux/TheTower.x86_64"
   test -x "$root/dist/linux/TheTower.x86_64"
 else
-  exec "$godot" --path "$root/game"
+  exec "$godot" --path "$root/game" "$@"
 fi

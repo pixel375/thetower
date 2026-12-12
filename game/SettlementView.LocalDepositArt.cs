@@ -61,6 +61,11 @@ public partial class SettlementView
             using var stream=OpenDepositPack(stem,out bool shipped,bundledOnly);
             if(stream==null)return null;
             using var zip=new ZipArchive(stream,ZipArchiveMode.Read);
+            // Volumes share the shape/atlas contract, with explicit
+            // surface normals and opaque, lit materials. Existing reliefs
+            // keep their original two-sided, alpha-tested appearance.
+            bool volume=zip.GetEntry(stem+".tower-normals")!=null;
+            if(stem=="Hills" && !volume)return null;
             var shape=ReadEntry(zip,stem+".tower-relief",500000);
             var png=ReadEntry(zip,stem+"-source-cutout.png",2500000);
             if(shape==null || shape.Length<8 || png==null || png.Length<32 ||
@@ -73,9 +78,11 @@ public partial class SettlementView
             if(width<minWidth || width>2048 || height is <512 or >2048)return null;
             using var reader=new BinaryReader(new MemoryStream(shape,false));
             int n=reader.ReadInt32(),m=reader.ReadInt32();
-            if(n is <1000 or >11000 || m is <3000 or >52000 || m%3!=0 ||
+            if(n is <1000 or >11000 || m<(volume?1000:3000) || m>52000 || m%3!=0 ||
                 shape.Length!=8L+20L*n+4L*m)return null;
             var positions=new Vector3[n];var uvs=new Vector2[n];var triangles=new int[m];
+            var normals=volume?ReadVolumeNormals(zip,stem,n):null;
+            if(volume && normals==null)return null;
             for(int i=0;i<n;i++)
             {
                 var p=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
@@ -92,26 +99,32 @@ public partial class SettlementView
             }
             using var image=new Image();
             if(image.LoadPngFromBuffer(png)!=Error.Ok || image.GetWidth()!=width || image.GetHeight()!=height)return null;
-            image.Convert(Image.Format.Rgba8);
-            var rgba=image.GetData();
-            var alpha=new byte[(int)(width*height)];
-            for(int i=0;i<alpha.Length;i++)alpha[i]=rgba[i*4+3];
+            byte[]? alpha=null;
+            if(!volume)
+            {
+                image.Convert(Image.Format.Rgba8);
+                var rgba=image.GetData();
+                alpha=new byte[(int)(width*height)];
+                for(int i=0;i<alpha.Length;i++)alpha[i]=rgba[i*4+3];
+            }
             image.GenerateMipmaps();
             var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex]=positions;
             arrays[(int)Mesh.ArrayType.TexUV]=uvs;
             arrays[(int)Mesh.ArrayType.Index]=triangles;
+            if(normals!=null)arrays[(int)Mesh.ArrayType.Normal]=normals;
             var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
             var material=new StandardMaterial3D{
                 TextureFilter=BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
                 AlbedoTexture=ImageTexture.CreateFromImage(image),
-                ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
-                CullMode=BaseMaterial3D.CullModeEnum.Disabled,
-                Transparency=BaseMaterial3D.TransparencyEnum.AlphaScissor,
+                Roughness=.92f,
+                ShadingMode=volume?BaseMaterial3D.ShadingModeEnum.PerPixel:BaseMaterial3D.ShadingModeEnum.Unshaded,
+                CullMode=volume?BaseMaterial3D.CullModeEnum.Back:BaseMaterial3D.CullModeEnum.Disabled,
+                Transparency=volume?BaseMaterial3D.TransparencyEnum.Disabled:BaseMaterial3D.TransparencyEnum.AlphaScissor,
                 AlphaScissorThreshold=DepositAlphaThreshold
             };
             if(Array.IndexOf(OS.GetCmdlineUserArgs(),"--smoke-test")>=0)
-                GD.Print($"TOWER_LOCAL_DEPOSIT_ART_OK {stem} vertices={n} triangles={m/3}");
+                GD.Print($"TOWER_LOCAL_DEPOSIT_ART_OK {stem} vertices={n} triangles={m/3} volume={volume}");
             var model=(mesh,material,new DepositHitMesh(positions,uvs,triangles,alpha,(int)width,(int)height));
             if(shipped)shippedDepositArt[stem]=model;
             return model;
@@ -119,6 +132,21 @@ public partial class SettlementView
         catch(InvalidDataException){return null;}
         catch(IOException){return null;}
         catch(UnauthorizedAccessException){return null;}
+    }
+
+    private static Vector3[]? ReadVolumeNormals(ZipArchive zip,string stem,int count)
+    {
+        var bytes=ReadEntry(zip,stem+".tower-normals",12*count);
+        if(bytes==null || bytes.Length!=12*count)return null;
+        using var reader=new BinaryReader(new MemoryStream(bytes,false));
+        var normals=new Vector3[count];
+        for(int i=0;i<count;i++)
+        {
+            var normal=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            if(!normal.IsFinite() || Mathf.Abs(normal.LengthSquared()-1f)>.01f)return null;
+            normals[i]=normal;
+        }
+        return normals;
     }
 
     private static Stream? OpenDepositPack(string stem,out bool shipped,bool bundledOnly)

@@ -69,6 +69,7 @@ EOF
     printf 'Recovery complete. Launch The Tower again to clone current main.\n'
     ;;
 --run)
+    shift
     # Keep errors readable when launched from a KDE terminal.
     trap 'status=$?; if ((status != 0)); then printf "\nThe Tower did not start or exited with an error (%s).\n" "$status" >&2; if [[ -t 0 ]]; then read -r -p "Press Enter to close..." _ || true; fi; fi' EXIT
     mkdir -p -- "$base"
@@ -90,7 +91,7 @@ EOF
     # install the corresponding .gitignore. Never ignore actual source edits.
     exclude="$(git rev-parse --git-path info/exclude)"
     mkdir -p -- "$(dirname "$exclude")"
-    for pattern in '/game/i18n/bootstrap.csv.import' '/game/i18n/*.translation' '/game/*.cs.uid' '/game/p0_assets/' '/.p0-stage-*/' '/game/expansion_assets/' '/.expansion-stage-*/'; do
+    for pattern in '/game/i18n/bootstrap.csv.import' '/game/i18n/*.translation' '/game/*.cs.uid' '/game/art/*.gdshader.uid' '/game/art/packs/.tower-local-art.sha256' '/game/art/packs/.local-art-stage-*/' '/game/p0_assets/' '/.p0-stage-*/' '/game/expansion_assets/' '/.expansion-stage-*/'; do
         if ! grep -qxF -- "$pattern" "$exclude" 2>/dev/null; then
             printf '\n%s\n' "$pattern" >> "$exclude"
         fi
@@ -120,8 +121,12 @@ EOF
     [[ "$(git rev-parse HEAD)" == "$target" ]] || die "Source update did not reach remote main."
     refresh_launcher "$checkout/scripts/install-steamos-playtest.sh"
     printf 'Starting The Tower from main commit %s\n' "$(git rev-parse --short HEAD)"
-    # Reuse the repository's pinned-toolchain importer/build/launch script.
-    bash scripts/dev.sh run
+    # Import optional user-local packs with the standard native build.
+    if [[ -z "${TOWER_LOCAL_ART_DIR:-}" && -f "$base/art/SHA256SUMS" ]]; then
+        export TOWER_LOCAL_ART_DIR="$base/art"
+    fi
+    export SourceRevisionId="$target"
+    bash scripts/dev.sh run "$@"
     ;;
 *) die "Usage: bash install-steamos-playtest.sh [--install|--run|--recover]" ;;
 esac

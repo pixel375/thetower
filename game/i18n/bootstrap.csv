@@ -440,7 +440,10 @@ settlement.bridge_invalid,Select water with clear dry landings on both owned riv
 settlement.build_local,local
 settlement.build_art_status,Build {0} | Inventory art {1}/{2}
 settlement.deposit_extractor,Extractor: {0}
-settlement.deposit_art_status,Bundled deposits showing: {0}/{1} included
+settlement.deposit_art_status,Bundled deposits showing: {0}/{1} usable
+settlement.terrain_art_dirt,Textured dirt roads
+settlement.terrain_art_hills,Grassy hills
+settlement.landmark_art_status,Authored landmarks {0}/3
 settlement.compare_bundled_deposits,Preview bundled deposit art
 settlement.compare_bundled_deposits_hint,"Compare the bundled iron, coal, oil and stone art with your installed models. This does not change your save."
 settlement.road_run_start,Start road run here

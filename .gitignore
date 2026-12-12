@@ -36,3 +36,39 @@ obj/
 # Local-only audited P11 Scout preview, never checked into Git.
 /game/p11_playtest/
 /.p11-stage-*/
+
+# Candidate source-derived packs stay private until art review.
+/game/art/packs/Wood.towerpack
+/game/art/packs/Copper.towerpack
+/game/art/packs/RoadSurfaces.towerpack
+/game/art/packs/Hills.towerpack
+
+# Authored landmark packs are staged from the private playtest inputs.
+/game/art/packs/LandmarkHQ1.towerpack
+/game/art/packs/LandmarkResearch1.towerpack
+/game/art/packs/LandmarkCommand1.towerpack
+
+# Source-matched production buildings belong in private review exports.
+/game/art/packs/ProductionLumberHarvester.towerpack
+/game/art/packs/ProductionStoneMine.towerpack
+/game/art/packs/ProductionCopperMine.towerpack
+/game/art/packs/ProductionLumberMill.towerpack
+/game/art/packs/ProductionIronMine.towerpack
+/game/art/packs/ProductionSmelter.towerpack
+/game/art/packs/ProductionBasicGenerator.towerpack
+/game/art/packs/ProductionRawMaterialsWarehouse.towerpack
+/game/art/packs/ProductionOilPump.towerpack
+/game/art/packs/ProductionOilRefinery.towerpack
+/game/art/packs/ProductionLiquidStorageTank.towerpack
+/game/art/packs/ProductionOilPowerPlant.towerpack
+
+# Later headquarters models are installed only in private art exports.
+/game/art/packs/LandmarkHQ2.towerpack
+/game/art/packs/LandmarkHQ3.towerpack
+/game/art/packs/LandmarkHQ4.towerpack
+
+# Godot import sidecars in native playtest checkouts.
+/game/art/*.gdshader.uid
+
+/game/art/packs/.tower-local-art.sha256
+/game/art/packs/.local-art-stage-*/

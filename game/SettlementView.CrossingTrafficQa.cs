@@ -10,9 +10,9 @@ public partial class SettlementView
 {
     private static IEnumerable<SettlementTile> TrafficNeighbors(SettlementTile t)=>Enumerable.Range(0,4).Select(edge=>RoadNeighbor(t,edge));
 
-    internal static (SettlementSession Session,SettlementTile Anchor,SettlementTile Cut) CrossingTrafficFixture(bool bends)
+    internal static (SettlementSession Session,SettlementTile Anchor,SettlementTile Cut) CrossingTrafficFixture(bool bends,bool includeHydroMaterials=false)
     {
-        var (session,anchor)=BridgeInspectionFixture(bends);
+        var (session,anchor)=BridgeInspectionFixture(bends,includeHydroMaterials);
         var landing=SettlementSession.BridgeFootprint(anchor).Last();
         var starts=TrafficNeighbors(landing).Where(t=>session.CheckRoad(t)==BuildResult.Allowed &&
             OptionalTransport.CanTraverse(session.Region,landing,t)).ToArray();
@@ -41,13 +41,14 @@ public partial class SettlementView
         throw new InvalidOperationException("No clear route from HQ to the paid crossing.");
     }
 
-    internal static bool VerifyCrossingTraffic(Node parent,bool bends)
+    internal static bool VerifyCrossingTraffic(Node parent,bool bends,bool paved=false)
     {
         var (session,anchor,cut)=CrossingTrafficFixture(bends);
         var oldCamera=parent.GetViewport().GetCamera3D();
         var view=new SettlementView{Session=session};
         parent.AddChild(view);
         view.SetProcess(false);
+        if(paved)ApplyRoadSurface(view.roadMaterial,paved:true);
         try
         {
             var given=session.Fingerprint();

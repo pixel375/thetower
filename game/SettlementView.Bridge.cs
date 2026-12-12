@@ -105,7 +105,12 @@ public partial class SettlementView
         void Ramp(float z0,float z1,float y0,float y1)
         {
             using var tool=new SurfaceTool();tool.Begin(Mesh.PrimitiveType.Triangles);
-            void V(float dx,float y,float z,Color tint){tool.SetColor(tint);tool.AddVertex(new(x+dx,y,z));}
+            void V(float dx,float y,float z,Color tint)
+            {
+                tool.SetColor(tint);
+                tool.SetUV(new Vector2(RoadCrossSectionVerge(dx),0));
+                tool.AddVertex(new(x+dx,y,z));
+            }
             // Use the identical four mouth vertices (including shoulder
             // breaks) emitted by an ordinary road; avoid a junction T-seam.
             var edge=new[]{-RoadHalfWidth,-RoadShoulderInner,RoadShoulderInner,RoadHalfWidth};

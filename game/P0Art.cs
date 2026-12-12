@@ -119,7 +119,7 @@ internal static class P0Art
         using var name=node.Name;
         return name.ToString()==expected;
     }
-    private static bool Bounds(Node node,Transform3D parent,ref Vector3 lo,ref Vector3 hi)
+    internal static bool Bounds(Node node,Transform3D parent,ref Vector3 lo,ref Vector3 hi)
     {
         Transform3D transform=node is Node3D spatial?parent*spatial.Transform:parent;
         bool found=false;
@@ -495,6 +495,7 @@ internal sealed class P0Visual
 {
     public Node3D Pivot {get;}
     public float FittedHeight {get;}
+    internal bool AuthoredFacility {get;}
     private readonly AnimationPlayer[] players;
     private readonly Node3D? aim;
     private readonly Node3D? muzzle;
@@ -502,8 +503,9 @@ internal sealed class P0Visual
     private readonly Vector3 restRotation;
     private string state="Idle";
     private readonly float cadence;
-    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false,float fittedHeight=0,Node3D? muzzleNode=null,float moveCadence=1f)
+    public P0Visual(Node3D pivot,AnimationPlayer[] players,Node3D? aimNode=null,bool rotateWhole=false,float fittedHeight=0,Node3D? muzzleNode=null,float moveCadence=1f,bool authoredFacility=false)
     {
+        AuthoredFacility=authoredFacility;
         Pivot=pivot;FittedHeight=fittedHeight;cadence=moveCadence;this.players=players;aim=rotateWhole?pivot:aimNode;muzzle=muzzleNode;
         restRotation=aim?.Rotation??Vector3.Zero;
         foreach(var player in players) player.AnimationFinished+=_=>Play(player,state);

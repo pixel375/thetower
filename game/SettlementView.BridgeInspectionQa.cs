@@ -11,13 +11,22 @@ public partial class SettlementView
 {
     // Builds a paid bridge using disposable state, on a shifted station when
     // checking the bent river. No player save is opened.
-    internal static (SettlementSession Session,SettlementTile Anchor) BridgeInspectionFixture(bool bends)
+    internal static (SettlementSession Session,SettlementTile Anchor) BridgeInspectionFixture(bool bends,bool includeHydroMaterials=false)
     {
         var seed=new SettlementSession(expandedWorld:true,riverFrontier:true,riverBends:bends);
         const BindingFlags access=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
         var type=typeof(SettlementSession);
         var raw=(SettlementSaveState)type.GetMethod("CaptureSaveState",access)!.Invoke(seed,null)!;
         raw.Quantities["wood"]=48;raw.Quantities["stone"]=48;
+        if(includeHydroMaterials)
+        {
+            // The capture fixture also buys, removes and rejoins roads in both
+            // materials, and places the two extractors beside their deposits.
+            raw.Quantities["wood"]=96;raw.Quantities["stone"]=96;
+            foreach(var cost in SettlementHydro.Cost)
+                raw.Quantities[cost.ResourceId]=Math.Max(raw.Quantities.GetValueOrDefault(cost.ResourceId),cost.Quantity);
+        }
+
         for(int x=2;x<seed.Region.MaximumTileExclusive-2;x++)
         {
             if(!seed.Region.TryGetRiverCrossSection(x,out int z,out _) ||

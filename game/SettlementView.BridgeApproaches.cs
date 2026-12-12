@@ -76,7 +76,11 @@ public partial class SettlementView
         {
             if(side<0)(b,c)=(c,b);
             foreach(var point in new[]{a,b,c})
-            {surface.SetColor(color);surface.AddVertex(point);}
+            {
+                surface.SetColor(color);
+                surface.SetUV(new Vector2(RoadCrossSectionVerge(point.Z-centerZ),0));
+                surface.AddVertex(point);
+            }
         }
     }
 

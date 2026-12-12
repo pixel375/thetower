@@ -1,5 +1,8 @@
 shader_type spatial;
 
+uniform sampler2D road_surface : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_road_surface = false;
+uniform bool paved = false;
 varying vec2 ground_position;
 varying vec3 clay_tint;
 
@@ -45,6 +48,22 @@ void fragment() {
 	float chip = (1.0 - smoothstep(0.15, 0.25, length(v))) * step(0.87, scatter);
 	float edge = (1.0 - smoothstep(0.19, 0.32, length(v))) * step(0.87, scatter);
 	albedo *= 1.0 - edge * shoulder * detailed * 0.22;
-	ALBEDO = mix(albedo, vec3(0.61, 0.51, 0.44), chip * shoulder * detailed * 0.76);
-	ROUGHNESS = 0.94;
+	albedo = mix(albedo, vec3(0.61, 0.51, 0.44), chip * shoulder * detailed * 0.76);
+	if (use_road_surface) {
+		// World coordinates are shared by every mask and bridge approach.
+		// A second rotated sample softens the repeat without cell boundaries.
+		vec2 uv = p / 3.0;
+		vec2 diagonal = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv;
+		vec3 surface = texture(road_surface, uv).rgb;
+		surface = mix(surface, texture(road_surface, diagonal * 1.37 + 0.39).rgb, 0.32);
+		float ragged = grit * 0.38 + (broad - 0.5) * 0.32;
+		float rim = smoothstep(0.05, 0.95, UV.x + ragged * UV.x);
+		// Use an uneven, graduated edge. The atlas contains only the
+		// traveled surface; the palette here defines its weathered verge.
+		vec3 core_tint = paved ? vec3(0.82, 0.85, 0.90) : vec3(0.81, 0.77, 0.72);
+		vec3 verge = paved ? vec3(0.31, 0.32, 0.30) : vec3(0.50, 0.41, 0.24);
+		albedo = mix(surface * core_tint, surface * 0.42 + verge * 0.34, rim);
+	}
+	ALBEDO = albedo;
+	ROUGHNESS = paved && use_road_surface ? 0.88 : 0.94;
 }

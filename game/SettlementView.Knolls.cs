@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 using System.Collections.Generic;
 using Tower.Core;
 
@@ -11,8 +12,11 @@ public partial class SettlementView
     // Mesh fit checks keep rocks and hydro stations below this height.
     private const float RaisedPickHeight=.94f;
     private readonly Dictionary<int,ArrayMesh> rockKnollMeshes=new();
-    private readonly Dictionary<int,Vector3[]> rockKnollPickFaces=new();
+    private readonly Dictionary<Mesh,Vector3[]> rockKnollPickFaces=new();
     private readonly Dictionary<SettlementTile,(MeshInstance3D Node,int Shape)> rockKnollNodes=new();
+    private (ArrayMesh Mesh,StandardMaterial3D Material,DepositHitMesh Pick)? hillArt;
+    private bool hasRockOverlay;
+    private bool HasInstalledHills=>hillArt.HasValue && rockKnollNodes.Values.Any(rock=>rock.Node.Mesh==hillArt.Value.Mesh);
     private readonly StandardMaterial3D rockKnollMaterial=new()
     {
         VertexColorUseAsAlbedo=true,Roughness=.96f
@@ -32,9 +36,15 @@ public partial class SettlementView
     private void DrawRockKnoll(SettlementTile tile,Vector3 ground)
     {
         var (shape,turn)=KnollStyle(tile);
+        var authored=shape==0?hillArt:null;
+        // The small shoulder lies on the model's X/Z diagonal. Quarter
+        // turns put both crowns on the same sight line from the settlement
+        // camera. Half turns retain variation while exposing both slopes.
+        if(authored.HasValue)turn&=2;
         var node=new MeshInstance3D
         {
-            Name="Rocky knoll",Mesh=GetRockKnoll(shape),MaterialOverride=rockKnollMaterial,
+            Name=authored.HasValue?"Grassy knoll":"Rocky knoll",
+            Mesh=authored?.Item1??GetRockKnoll(shape),MaterialOverride=authored?.Item2??rockKnollMaterial,
             Position=ground,Rotation=new Vector3(0,turn*Mathf.Pi*.5f,0)
         };
         AddChild(node);
@@ -62,10 +72,10 @@ public partial class SettlementView
             var localTop=rock.Node.ToLocal(top);
             var localGround=rock.Node.ToLocal(ground);
             if(!rock.Node.Mesh.GetAabb().IntersectsSegment(localTop,localGround))continue;
-            if(!rockKnollPickFaces.TryGetValue(rock.Shape,out var faces))
+            if(!rockKnollPickFaces.TryGetValue(rock.Node.Mesh,out var faces))
             {
                 faces=rock.Node.Mesh.GetFaces();
-                rockKnollPickFaces.Add(rock.Shape,faces);
+                rockKnollPickFaces.Add(rock.Node.Mesh,faces);
             }
             for(int i=0;i<faces.Length;i+=3)
             {
@@ -189,6 +199,20 @@ public partial class SettlementView
             var normals=arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
             if(normals.Length!=vertices.Length ||
                 normals[^1].Y<.35f)return false;
+        }
+        if(HasDepositPack("Hills"))
+        {
+            var authored=ReadLocalDeposit("Hills",bundledOnly:true);
+            if(authored is not {} hills || rockKnollNodes.Values.Any(rock=>rock.Shape==0 &&
+                (rock.Node.Mesh!=hills.Item1 || rock.Node.MaterialOverride!=hills.Item2)))
+                return false;
+            var hillBox=hills.Item1.GetAabb();
+            if(hillBox.Size.X<.76f || hillBox.Size.Z<.76f || hillBox.Size.Y<.27f ||
+                hillBox.End.Y>=RaisedPickHeight || hillBox.Position.Y>.01f)return false;
+            if(rockKnollNodes.Values.Where(rock=>rock.Node.Mesh==hills.Item1)
+                .Any(rock=>Mathf.Abs(Mathf.Sin(rock.Node.Rotation.Y))>.001f))
+                return false;
+            GD.Print("TOWER_HILLS_PACK_OK footprint=one_cell facing=two_profiles");
         }
         return heights.Count==3 && VerifyRockKnollPicking() && VerifyRockKnollReticle();
     }

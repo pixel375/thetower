@@ -398,7 +398,7 @@ public partial class SettlementView : Node3D
     private static readonly Color RoadDirtTint=new("#a18560");
     private static readonly Color RoadShoulderTint=new("#897556");
     private readonly Dictionary<int,ArrayMesh> roadMeshes=new();
-    private readonly ShaderMaterial roadMaterial=new(){Shader=GD.Load<Shader>("res://art/settlement-road.gdshader")};
+    private readonly ShaderMaterial roadMaterial=CreateRoadMaterial(paved:false);
 
     private static SettlementTile RoadNeighbor(SettlementTile cell,int edge)
         => new(cell.X+RoadDirections[edge].X,cell.Z+RoadDirections[edge].Z);
@@ -413,7 +413,11 @@ public partial class SettlementView : Node3D
         void Patch(float x0,float z0,float x1,float z1,Color color)
         {
             void Vertex(float x,float z)
-            {builder.SetColor(color);builder.SetNormal(Vector3.Up);builder.AddVertex(new(x,RoadY,z));}
+            {
+                builder.SetColor(color);builder.SetNormal(Vector3.Up);
+                builder.SetUV(new Vector2(RoadVerge(x,z,mask),0));
+                builder.AddVertex(new(x,RoadY,z));
+            }
             Vertex(x0,z0);Vertex(x1,z0);Vertex(x1,z1);
             Vertex(x0,z0);Vertex(x1,z1);Vertex(x0,z1);
         }
@@ -568,8 +572,21 @@ public partial class SettlementView : Node3D
         {
             var mesh=GetRoadMesh(mask);
             if(mesh.GetFaces().Any(p=>Mathf.Abs(p.X)>.5f||Mathf.Abs(p.Z)>.5f||!Mathf.IsEqualApprox(p.Y,RoadY)))return false;
+            var arrays=mesh.SurfaceGetArrays(0);
+            var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var verge=arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            if(verge.Length!=vertices.Length)return false;
             for(int i=0;i<4;i++)
             {
+                var direction=RoadDirections[i];
+                for(int j=0;j<vertices.Length;j++)
+                {
+                    var point=vertices[j];
+                    if(point.X*direction.X+point.Z*direction.Z!=.5f)continue;
+                    float cross=i%2==0?point.X:point.Z;
+                    if(!Mathf.IsEqualApprox(verge[j].X,RoadCrossSectionVerge(cross)))
+                        return false;
+                }
                 var actual=RoadEdgeVertices(mesh,i)
                     .Select(p=>i%2==0?p.X:p.Z).OrderBy(v=>v).ToArray();
                 var expected=(mask&(1<<i))==0?Array.Empty<float>():
@@ -792,8 +809,11 @@ public partial class SettlementView : Node3D
             "copper-mine" => new Color("#c27b43"), "raw-warehouse" => new Color("#8b7558"),
             "crafted-warehouse" => new Color("#587d88"), "workshop" => new Color("#b68a55"), _ => new Color("#858fa0")
         };
-        if(P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.98f,1.75f,
-            expansion:SettlementSession.Definition(building.TypeId).IsGenerator || building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant",recessFoundation:true) is P0Visual art)
+        var art=SettlementModelArt.AttachFacility(root,building.TypeId) ??
+            P0Art.Attach(root,"settlement",building.TypeId,Vector3.Zero,.98f,1.75f,
+                expansion:SettlementSession.Definition(building.TypeId).IsGenerator || building.TypeId is "coal-mine" or "stone-processing-plant" or "oil-pump" or "liquid-storage-tank" or "smelter" or "oil-refinery" or "manufacturing-plant",
+                recessFoundation:true);
+        if(art!=null)
             buildingArt[building.Id]=art;
         else
         {
@@ -954,6 +974,7 @@ public partial class SettlementView : Node3D
                 plotGround.Add(new(x,z),DrawPlotSlab(new(x,z),ox,oz));
             }
         RefreshTerritoryArt();
+        hillArt=HasDepositPack("Hills")?ReadLocalDeposit("Hills",bundledOnly:true):null;
         for (int z = region.MinimumTile; z < region.MaximumTileExclusive; z++)
             for (int x = region.MinimumTile; x < region.MaximumTileExclusive; x++)
             {
@@ -962,14 +983,21 @@ public partial class SettlementView : Node3D
                 {
                     case SettlementTerrain.Vegetation: vegetation.Add(new(x, z), Tree(pos)); break;
                     case SettlementTerrain.Rock:
-                        if(P0Art.Attach(this,"environment","rock",pos,.94f,.85f,emphasizeHeight:true)==null)
+                        if(hillArt.HasValue || P0Art.Attach(this,"environment","rock",pos,.94f,.85f,emphasizeHeight:true)==null)
                             DrawRockKnoll(new(x,z),pos);
+                        else hasRockOverlay=true;
                         break;
                 }
             }
+        bool reviewedTerrain=HasDepositPack("Wood") || HasDepositPack("Copper");
         foreach (var deposit in region.PreviewDeposits)
         {
             var p = new Vector3(deposit.Tile.X + .5f, 0, deposit.Tile.Z + .5f);
+            if(reviewedTerrain && TryLocalDepositArt(deposit.ResourceId,p,bundledOnly:true)!=null)
+            {
+                RenderedDeposits++;
+                continue;
+            }
             var model=P0Art.Attach(this,"environment",deposit.ResourceId,p,.96f,1.45f,
                 expansion:deposit.ResourceId is "coal" or "oil",emphasizeHeight:true);
             if(model==null)DrawDepositFallback(deposit.ResourceId,p);
@@ -1006,7 +1034,10 @@ public partial class SettlementView : Node3D
 
     public void RefreshHeadquartersArt()
     {
-        int tier=Math.Clamp(Session.MaximumUpgradeTier,1,4);
+        // The private visual set follows the early HQ levels. Older overlays
+        // still use their historical upgrade bands when the set is absent.
+        int tier=SettlementModelArt.HasHeadquartersStages
+            ?Math.Clamp(Session.HeadquartersLevel,1,4):Math.Clamp(Session.MaximumUpgradeTier,1,4);
         if(headquartersArtRoot!=null && headquartersArtTier==tier)return;
         if(headquartersArtRoot!=null)
         {
@@ -1016,8 +1047,17 @@ public partial class SettlementView : Node3D
         var root=new Node3D {Position=new Vector3(8,0,8)};
         AddChild(root);
         headquartersArtRoot=root;headquartersArtTier=tier;
+        authoredLandmarks.Remove("hq");
+        if(SettlementModelArt.Attach(root,SettlementModelArt.HeadquartersId(tier),Vector3.Zero) is {} authoredHq)
+        {
+            authoredLandmarks["hq"]=authoredHq;
+            landmarkSources["hq"]="authored";
+            return;
+        }
         P0Visual? art=tier==1?null:P0Art.Attach(root,"settlement",$"hq-t{tier}",Vector3.Zero,1.98f,2.8f,expansion:true,recessFoundation:true);
+        string source=art!=null?$"expansion-t{tier}":"prototype";
         art??=P0Art.Attach(root,"settlement","hq",Vector3.Zero,1.98f,2.8f,recessFoundation:true);
+        landmarkSources["hq"]=art==null?"fallback":source;
         if(art==null)
         {
             Box(new Vector3(0,.18f,0),new Vector3(1.96f,.36f,1.96f),new Color("#37495c"),root);
@@ -1029,8 +1069,17 @@ public partial class SettlementView : Node3D
     private void DrawCenter(SettlementTile origin, Color color, bool research)
     {
         var p = new Vector3(origin.X + 1, 0, origin.Z + 1);
-        if(P0Art.Attach(this,"settlement",research?"tower-research":"commanders",p,1.98f,2.8f,recessFoundation:true)==null)
+        string id=research?"tower-research":"commanders";
+        if(SettlementModelArt.Attach(this,id,p) is {} authored)
         {
+            authoredLandmarks[id]=authored;
+            landmarkSources[id]="authored";
+        }
+        else if(P0Art.Attach(this,"settlement",id,p,1.98f,2.8f,recessFoundation:true)!=null)
+            landmarkSources[id]="prototype";
+        else
+        {
+        landmarkSources[id]="fallback";
         Box(p + new Vector3(0, .15f, 0), new Vector3(1.96f, .3f, 1.96f), new Color("#384955"));
         Box(p + new Vector3(0, .7f, 0), new Vector3(1.65f, .9f, 1.55f), new Color("#b3b9ae"));
         Box(p + new Vector3(0, 1.2f, 0), new Vector3(1.8f, .18f, 1.75f), color);
