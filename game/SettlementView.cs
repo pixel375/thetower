@@ -111,6 +111,7 @@ public partial class SettlementView : Node3D
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
     private readonly Dictionary<long,P0Visual> buildingArt=new();
+    private readonly Dictionary<long,OilProductionIndicator> oilIndicators=new();
     private Node3D? headquartersArtRoot;
     private int headquartersArtTier;
     public int HeadquartersArtTier=>headquartersArtTier;
@@ -780,7 +781,7 @@ public partial class SettlementView : Node3D
         foreach(var b in Session.Buildings) prior[b.Id]=b.ElapsedSeconds;
         long credited = Session.AdvanceOneSecond();
         foreach(var b in Session.Buildings)
-            if(buildingArt.TryGetValue(b.Id,out var visual))
+            if(!oilIndicators.ContainsKey(b.Id) && buildingArt.TryGetValue(b.Id,out var visual))
             {
                 var def=SettlementSession.Definition(b.TypeId);
                 var stock=def.IsExtraction?Session.Inventory.Get(def.ResourceId):null;
@@ -789,14 +790,25 @@ public partial class SettlementView : Node3D
                     :stock!=null && stock.Quantity>=stock.Capacity!.Value?"Blocked"
                     :prior.TryGetValue(b.Id,out int elapsed) && elapsed!=b.ElapsedSeconds?"Work":"Idle");
             }
+        RefreshOilActivity();
         IndustrialSecondAdvanced?.Invoke();
         if (credited != 0 || Session.InstalledPowerCapacity>0 ||
             Session.LastPowerTick?.Delivery.Demand>0 || (SelectedBuilding is ExtractionBuilding selectedFacility &&
-            SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing))
+            (SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing || OilProductionStatus.Applies(selectedFacility.TypeId))))
             InventoryChanged?.Invoke();
         if ((credited != 0 || IsHydroContext()) && selected is SettlementTile tile) UpdateHighlight(tile);
         return credited;
     }
+    internal OilProductionIndicator? OilIndicator(long id)=>oilIndicators.GetValueOrDefault(id);
+
+    internal void RefreshOilActivity()
+    {
+        if(oilIndicators.Count==0)return;
+        foreach(var facility in Session.Buildings)
+            if(oilIndicators.TryGetValue(facility.Id,out var indicator))
+                indicator.Set(OilProductionStatus.Read(Session,facility));
+    }
+
     private void DrawExtraction(ExtractionBuilding building)
     {
         var root = new Node3D { Position = new Vector3(building.Tile.X + .5f, 0, building.Tile.Z + .5f) };
@@ -820,6 +832,14 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .08f, 0), new Vector3(.94f, .16f, .94f), new Color("#384955"), root);
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
+        }
+        if(OilProductionStatus.Applies(building.TypeId))
+        {
+            var beam=building.TypeId==OilProductionStatus.Pump && art!=null && SettlementModelArt.HasMovingPump
+                ?OilProductionStatus.FindBeam(art.Pivot):null;
+            var indicator=new OilProductionIndicator(root,beam);
+            oilIndicators.Add(building.Id,indicator);
+            indicator.Set(OilProductionStatus.Read(Session,building));
         }
         float starHeight=buildingArt.TryGetValue(building.Id,out var fitted)?fitted.FittedHeight+.25f:1.65f;
         buildingStars.Add(building.Id,TierStars.Create(root,starHeight,System.Math.Max(building.FuelEfficiencyNodes,System.Math.Max(building.MaterialEfficiencyNodes,System.Math.Max(building.PurchasedNodes,building.PowerEfficiencyNodes)))));
@@ -924,6 +944,7 @@ public partial class SettlementView : Node3D
     {
         if (SelectedBuilding?.Id != expectedId || !Session.TryDemolish(expectedId)) return false;
         buildingArt.Remove(expectedId);
+        oilIndicators.Remove(expectedId);
         buildingStars.Remove(expectedId);
         if(roadArt.Count>0 && Session.InspectTransportVehicleStyle()!=roadVehicleStyle)RefreshRoadVehicles();
         if (buildingNodes.Remove(expectedId, out var node))
@@ -1155,6 +1176,7 @@ public partial class SettlementView : Node3D
             industrialSeconds -= 1;
             AdvanceIndustrialSecond();
         }
+        foreach(var indicator in oilIndicators.Values)indicator.Animate(delta);
         if (!WorldInteractionEnabled) return;
         UpdateRoadVehicles(delta);
         var focused = GetViewport().GuiGetFocusOwner();

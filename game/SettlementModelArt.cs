@@ -52,12 +52,13 @@ internal static class SettlementModelArt
         [Tower.Core.ExtractionDefinition.OilGeneratorId]=new("ProductionOilPowerPlant",FacilityWidth,FacilityHeight)
     };
 
-    private sealed record Visual(PackedScene Scene,float Scale,Vector3 Offset,float FittedHeight,Vector2 ContactSize);
+    private sealed record Visual(PackedScene Scene,float Scale,Vector3 Offset,float FittedHeight,Vector2 ContactSize,bool IsOverride);
     private static readonly Dictionary<string,Visual?> cache=new();
 
     internal static string PackName(string id)=>entries[id].Stem+".towerpack";
     internal static string PackPath(string id)=>"res://art/packs/"+PackName(id);
     internal static bool HasPack(string id)=>Godot.FileAccess.FileExists(PackPath(id));
+    internal static bool HasMovingPump=>GetVisual(OilProductionStatus.Pump)?.IsOverride==true;
     internal static bool Usable(string id)=>entries.ContainsKey(id) && GetVisual(id)!=null;
 
     internal static Node3D? Attach(Node3D parent,string id,Vector3 position)
@@ -92,9 +93,8 @@ internal static class SettlementModelArt
 
     private static Visual? ReadVisual(string id)
     {
+        if(id==OilProductionStatus.Pump && ReadPumpOverride() is {} replacement)return replacement;
         if(!HasPack(id))return null;
-        var timer=System.Diagnostics.Stopwatch.StartNew();
-        var envelope=entries[id];
         try
         {
             using var file=Godot.FileAccess.Open(PackPath(id),Godot.FileAccess.ModeFlags.Read);
@@ -108,35 +108,7 @@ internal static class SettlementModelArt
 
             var glb=new byte[(int)entry.Length];
             using(var stream=entry.Open())stream.ReadExactly(glb);
-            if(!HasEmbeddedGeometry(glb))return Reject("invalid or external glTF data");
-
-            using var document=new GltfDocument();
-            using var state=new GltfState{HandleBinaryImageMode=GltfState.HandleBinaryImageModeEnum.EmbedAsUncompressed};
-            if(document.AppendFromBuffer(glb,"",state)!=Error.Ok)return Reject("glTF import failed");
-            if(document.GenerateScene(state) is not Node3D model)return Reject("scene missing");
-            var root=new Node3D{Name="Settlement model"};
-            try
-            {
-                root.AddChild(model);
-                OwnDescendants(model,root);
-                var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
-                var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
-                if(!P0Art.Bounds(root,Transform3D.Identity,ref lo,ref hi))
-                    return Reject("no mesh");
-                var size=hi-lo;
-                if(!size.IsFinite() || Mathf.Min(size.X,Mathf.Min(size.Y,size.Z))<=.0001f)
-                    return Reject("invalid bounds");
-                float scale=Mathf.Min(envelope.Width/Mathf.Max(size.X,size.Z),envelope.Height/size.Y);
-                var offset=new Vector3(-(lo.X+hi.X)*.5f*scale,Ground-lo.Y*scale,-(lo.Z+hi.Z)*.5f*scale);
-                var packed=new PackedScene();
-                if(packed.Pack(root)!=Error.Ok)return Reject("scene cache failed");
-                var fitted=size*scale;
-                GD.Print($"TOWER_SETTLEMENT_MODEL_LOADED {id} packed={PackName(id)} width={fitted.X:F3} depth={fitted.Z:F3} height={fitted.Y:F3} ms={timer.Elapsed.TotalMilliseconds:F1}");
-                float limit=envelope.Width+.008f;
-                var contactSize=new Vector2(Mathf.Min(limit,fitted.X*.92f+.11f),Mathf.Min(limit,fitted.Z*.92f+.11f));
-                return new Visual(packed,scale,offset,fitted.Y+Ground,contactSize);
-            }
-            finally { root.Free(); }
+            return ImportVisual(id,glb,isOverride:false)??Reject("invalid embedded model");
         }
         catch(InvalidDataException) { return Reject("malformed archive"); }
         catch(IOException) { return Reject("unreadable archive"); }
@@ -146,6 +118,81 @@ internal static class SettlementModelArt
         {
             GD.PushWarning($"Settlement model {id} fell back: {reason}.");
             return null;
+        }
+    }
+
+    private static Visual? ReadPumpOverride()
+    {
+        string directory=OS.GetEnvironment("TOWER_SETTLEMENT_GLB_DIR");
+        if(!Path.IsPathFullyQualified(directory))return null;
+        string path=Path.Combine(directory,"ProductionOilPump.glb");
+        if(!File.Exists(path))return null;
+        try
+        {
+            using var file=File.OpenRead(path);
+            if(file.Length is >=32 and <=MaxModelSize)
+            {
+                var glb=new byte[(int)file.Length];
+                file.ReadExactly(glb);
+                if(ImportVisual(OilProductionStatus.Pump,glb,isOverride:true) is {} visual)return visual;
+            }
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            GD.PushWarning("Could not read the local Oil Pump GLB. Using the reviewed pump.");
+            return null;
+        }
+        GD.PushWarning("Local Oil Pump GLB needs embedded geometry and one usable OilPumpBeamPivot. Using the reviewed pump.");
+        return null;
+    }
+
+    private static Visual? ImportVisual(string id,byte[] glb,bool isOverride)
+    {
+        if(!HasEmbeddedGeometry(glb))return null;
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        var envelope=entries[id];
+        using var document=new GltfDocument();
+        using var state=new GltfState{HandleBinaryImageMode=GltfState.HandleBinaryImageModeEnum.EmbedAsUncompressed};
+        if(document.AppendFromBuffer(glb,"",state)!=Error.Ok || document.GenerateScene(state) is not Node3D model)
+            return null;
+        var root=new Node3D{Name="Settlement model"};
+        try
+        {
+            root.AddChild(model);
+            if(isOverride)
+            {
+                KeepVisualNodes(root);
+                if(OilProductionStatus.FindBeam(root)==null)return null;
+            }
+            OwnDescendants(model,root);
+            var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+            var hi=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+            if(!P0Art.Bounds(root,Transform3D.Identity,ref lo,ref hi))return null;
+            var size=hi-lo;
+            if(!size.IsFinite() || Mathf.Min(size.X,Mathf.Min(size.Y,size.Z))<=.0001f)return null;
+            float scale=Mathf.Min(envelope.Width/Mathf.Max(size.X,size.Z),envelope.Height/size.Y);
+            var offset=new Vector3(-(lo.X+hi.X)*.5f*scale,Ground-lo.Y*scale,-(lo.Z+hi.Z)*.5f*scale);
+            var packed=new PackedScene();
+            if(packed.Pack(root)!=Error.Ok)return null;
+            var fitted=size*scale;
+            string source=isOverride?"override":"reviewed";
+            GD.Print($"TOWER_SETTLEMENT_MODEL_LOADED {id} packed={PackName(id)} width={fitted.X:F3} depth={fitted.Z:F3} height={fitted.Y:F3} ms={timer.Elapsed.TotalMilliseconds:F1} source={source}");
+            float limit=envelope.Width+.008f;
+            var contactSize=new Vector2(Mathf.Min(limit,fitted.X*.92f+.11f),Mathf.Min(limit,fitted.Z*.92f+.11f));
+            return new Visual(packed,scale,offset,fitted.Y+Ground,contactSize,isOverride);
+        }
+        finally { root.Free(); }
+    }
+
+    private static void KeepVisualNodes(Node parent)
+    {
+        for(int i=parent.GetChildCount()-1;i>=0;i--)
+        {
+            var child=parent.GetChild(i);
+            if(child.GetType()==typeof(Node3D) || child is MeshInstance3D)
+                KeepVisualNodes(child);
+            else
+                child.Free();
         }
     }
 

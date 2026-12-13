@@ -479,3 +479,10 @@ settlement.source_power,Base power demand: {0} power
 settlement.source_installed,Installed: {0}
 settlement.source_configured,"Installed: {0} · {1} configured for this recipe"
 settlement.source_locate,Show facility on map
+settlement.oil_activity_working,Working
+settlement.oil_activity_waiting,Waiting
+settlement.oil_activity_no_storage,Waiting · No liquid storage
+settlement.oil_activity_oil_full,Waiting · Oil storage full
+settlement.oil_activity_input,Waiting · Needs crude oil
+settlement.oil_activity_output,Waiting · Fuel storage full
+settlement.oil_activity_fuel,Waiting · No usable fuel

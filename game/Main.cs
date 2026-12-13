@@ -52,6 +52,21 @@ public partial class Main : Control
     {
         if(what==NotificationWMCloseRequest) safeExit?.Invoke();
     }
+    private string OilActivityText(OilProductionState state) => state switch
+    {
+        OilProductionState.Working => Tr("settlement.oil_activity_working"),
+        OilProductionState.NoStorage => Tr("settlement.oil_activity_no_storage"),
+        OilProductionState.OilFull => Tr("settlement.oil_activity_oil_full"),
+        OilProductionState.MissingInputs => Tr("settlement.oil_activity_input"),
+        OilProductionState.OutputFull => Tr("settlement.oil_activity_output"),
+        OilProductionState.StartingReserve => Tr("settlement.reserve_start"),
+        OilProductionState.Paused => Tr("settlement.mode_paused"),
+        OilProductionState.OrderComplete => Tr("settlement.order_complete"),
+        OilProductionState.TargetReached => Tr("settlement.target_reached"),
+        OilProductionState.NoFuel => Tr("settlement.oil_activity_fuel"),
+        _ => Tr("settlement.oil_activity_waiting")
+    };
+
     public override void _Ready()
     {
         // CSV import generates the translation before runtime; load here rather than
@@ -64,6 +79,7 @@ public partial class Main : Control
             SettlementView.AuditTerrainArt(this);
             return;
         }
+        bool oilActivityQa=userArgs.Contains("--oil-activity-qa");
         bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
         string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
         string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
@@ -79,6 +95,8 @@ public partial class Main : Control
         string QaFile(string name)=>qaDirectory.Length>0?System.IO.Path.Combine(qaDirectory,name):
             ProjectSettings.GlobalizePath("user://"+name);
         bool settlementMenuQa=userArgs.Contains("--settlement-menu-smoke");
+        if(oilActivityQa && (smoke || qaMode!=null || settlementMenuQa))
+        {GD.PushError("Oil activity QA runs in its own disposable settlement.");GetTree().Quit(1);return;}
         if(settlementMenuQa && (smoke || qaMode!=null || DisplayServer.GetName()!="headless"))
         {GD.PushError("Invalid settlement menu smoke arguments.");GetTree().Quit(1);return;}
         SettlementSession FreshSettlement()=>new(stagedIndustrialUnlocks:true,expandedWorld:true,
@@ -101,11 +119,11 @@ public partial class Main : Control
         // unchanged; an existing save replaces this candidate before rendering.
         // Only new ordinary worlds start with bends. Seed the menu QA's
         // original slot with v1 so switching back proves it stays untouched.
-        var session = settlementMenuQa && settlementMenuQaStep==0
+        var session = oilActivityQa?OilActivityFixture():settlementMenuQa && settlementMenuQaStep==0
             ?new SettlementSession(stagedIndustrialUnlocks:true,expandedWorld:true,riverFrontier:true)
             :!smoke && qaMode==null?FreshSettlement():
                 new SettlementSession(stagedIndustrialUnlocks:!smoke,expandedWorld:!smoke);
-        SettlementSlots? slots=!smoke && qaMode==null?new(settlementMenuQa?
+        SettlementSlots? slots=!smoke && !oilActivityQa && qaMode==null?new(settlementMenuQa?
             SettlementMenuQaRoot:ProjectSettings.GlobalizePath("user://")):null;
         int activeSlot=0;
         SettlementSaveStore? saveStore=null;
@@ -115,7 +133,7 @@ public partial class Main : Control
         var saveAnchor=startupObserved;
         OfflineProductionReport? offlineReport=null;
         bool recovered=false;
-        if(!smoke)
+        if(!smoke && !oilActivityQa)
         {
             try
             {
@@ -160,7 +178,7 @@ public partial class Main : Control
                 return;
             }
         }
-        string? preferencePath=smoke?null:qaMode==null
+        string? preferencePath=smoke || oilActivityQa?null:qaMode==null
             ?ProjectSettings.GlobalizePath("user://wave-preference-v1.txt"):QaFile($"qa-wave-preference-{qaId}.txt");
         bool autoPreference=session.OwnedExpedition?.Auto??false;
         if(preferencePath!=null)
@@ -956,6 +974,7 @@ public partial class Main : Control
         }
         void RefreshManagement(PowerBalance? preview=null)
         {
+            world.RefreshOilActivity();
             var facility = world.SelectedBuilding;
             bool moving = world.IsMoving;
             move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
@@ -1135,6 +1154,7 @@ public partial class Main : Control
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
+                bool oilActivity=OilProductionStatus.Applies(facility.TypeId);
                 if (def.IsManufacturing)
                 {
                     var status = session.CheckManufacturing(facility.Id);
@@ -1160,7 +1180,7 @@ public partial class Main : Control
                         SetRecipeReadout(activeRecipeReadout,Tr("settlement.generic_recipe"),facility,active.Outputs);
                     stats.Text = order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
-                        "\n" + statusText;
+                        (oilActivity?"":"\n"+statusText);
                     if(session.ManufacturingTransportBonus(facility)>0)
                         stats.Text+="\n"+string.Format(Tr("settlement.manufacturing_road_bonus"),session.ManufacturingTransportBonus(facility));
                     if(facility.MaterialEfficiencyNodes>0)
@@ -1191,9 +1211,10 @@ public partial class Main : Control
                     stats.Text+="\n"+string.Format(Tr("settlement.regional_bonus"),session.RegionalProductionBonus(facility));
                 if(def.IsExtraction && session.DepositRichnessPercent(facility.DepositId)!=100)
                     stats.Text+="\n"+string.Format(Tr("settlement.extraction_richness"),session.DepositRichnessPercent(facility.DepositId));
-                if(def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
+                if(!oilActivity && def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
                     extractionStock.Quantity>=extractionStock.Capacity!.Value)
                     stats.Text+="\n"+Tr("settlement.extraction_full");
+                if(oilActivity)stats.Text=OilActivityText(OilProductionStatus.Read(session,facility))+"\n"+stats.Text;
                 upgrade.Text = Tr("settlement.upgrade");
                 bool powerBranch=upgradeBranch.Visible && supportsPower && upgradeBranch.Selected==1;
                 bool materialBranch=upgradeBranch.Visible && upgradeBranch.Selected==2;
@@ -2352,6 +2373,41 @@ public partial class Main : Control
                     SizeFlagsHorizontal=SizeFlags.ExpandFill});
                 summary.PopupCentered(new Vector2I(580,340));
             }
+        }
+        if(oilActivityQa)
+        {
+            void BuyOilFixture(string id,SettlementTile tile)
+            {
+                if(!buildPanel.Visible)buildToggle.EmitSignal(Button.SignalName.Pressed);
+                int category=4;
+                if(id!=SettlementView.RoadBuildType)
+                {
+                    var definition=SettlementSession.Definition(id);
+                    category=definition.IsGenerator?3:definition.IsExtraction?0:definition.IsManufacturing?2:1;
+                }
+                categoryChoice.Select(category);
+                categoryChoice.EmitSignal(OptionButton.SignalName.ItemSelected,category);
+                catalogButtons[id].EmitSignal(Button.SignalName.Pressed);
+                world.InspectTile(tile);
+                if(build.Disabled)throw new System.InvalidOperationException("Fixture build button disabled: "+id);
+                build.EmitSignal(Button.SignalName.Pressed);
+            }
+            void SelectOilRecipe(ExtractionBuilding site,string recipe,ProductionMode mode,long quantity)
+            {
+                CloseConstruction();
+                world.InspectTile(site.Tile);
+                int index=System.Array.FindIndex(recipeOptions.ToArray(),option=>option.Id==recipe);
+                if(index<0)throw new System.InvalidOperationException("Recipe unavailable: "+recipe);
+                recipeChoice.Select(index);
+                recipeChoice.EmitSignal(OptionButton.SignalName.ItemSelected,index);
+                productionChoice.Select((int)mode);
+                productionChoice.EmitSignal(OptionButton.SignalName.ItemSelected,(int)mode);
+                productionUnits.Value=quantity;
+                applyProduction.EmitSignal(Button.SignalName.Pressed);
+            }
+            RunOilActivityQa(world,session,BuyOilFixture,CloseConstruction,
+                tile=>world.InspectTile(tile),()=>center.Visible?stats.Text:"",SelectOilRecipe);
+            return;
         }
         // Separate-process native QA uses a unique disposable file, never the
         // ordinary civilization. It drives the real entry/return/exit handlers.
