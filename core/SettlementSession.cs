@@ -401,7 +401,7 @@ public sealed partial class SettlementSession
     // not other resources; blocked batches do not accumulate an unlimited backlog.
     public long AdvanceOneSecond()
     {
-        oilWorkThisSecond.Clear();
+        workThisSecond.Clear();
         var eventAdvance=SettlementEvents.Advance(EventElapsedSeconds,1);
         var opening=Inventory;
         var flow=new IndustrialFlowAccumulator();
@@ -438,7 +438,7 @@ public sealed partial class SettlementSession
                 work+=hundredths/100;
                 carry=hundredths%100;
                 if(building.TypeId==SettlementManufacturing.RefineryId)
-                    oilWorkThisSecond.Add(building.Id);
+                    workThisSecond.Add(building.Id);
             }
             buildings[i]=building with {ElapsedSeconds=work,ManufacturingTransportCarry=carry};
             if (work >= recipe.Work) due.Add(building.Id);
@@ -467,7 +467,7 @@ public sealed partial class SettlementSession
                 foreach(var ingredient in IndustrialResearch.NextMaterialCosts(b))flow.Consume(ingredient.ResourceId,ingredient.Quantity);
                 flow.Produce(recipe.Output.ResourceId,recipe.Output.Quantity);
                 if(b.TypeId==SettlementManufacturing.RefineryId)
-                    oilWorkThisSecond.Add(id);
+                    workThisSecond.Add(id);
                 updates.Add((index,b with
                 {
                     LifetimeOutput=checked(b.LifetimeOutput+recipe.Output.Quantity),
@@ -540,8 +540,9 @@ public sealed partial class SettlementSession
     public sealed record PowerTickReport(PowerBalance Delivery,long InstalledCapacity,
         IReadOnlyList<FuelGeneratorDispatch> Generators,IReadOnlyList<MaterialAmount> FuelDebits);
     public PowerTickReport? LastPowerTick {get;private set;}
-    private readonly HashSet<long> oilWorkThisSecond=new();
-    public bool WorkedOilProcessLastSecond(long facilityId)=>oilWorkThisSecond.Contains(facilityId);
+    private readonly HashSet<long> workThisSecond=new();
+    public static bool TracksExtractionActivity(string typeId)=>typeId is "lumber" or "quarry" or "copper-mine" or "oil-pump";
+    public bool WorkedProductionLastSecond(long facilityId)=>workThisSecond.Contains(facilityId);
     public IndustrialFlowSample? LastIndustrialFlow {get;private set;}
     private readonly IndustrialRollingFlow rollingIndustrialFlow=new();
     public IndustrialFlowWindow RecentIndustrialFlow()=>rollingIndustrialFlow.Snapshot();
@@ -701,9 +702,9 @@ public sealed partial class SettlementSession
             var building = buildings[i];
             var def = Definition(building.TypeId);
             if (!def.IsExtraction) continue;
-            if(building.TypeId=="oil-pump" && Inventory.Get(def.ResourceId) is { } oil &&
-                oil.Quantity<oil.Capacity!.Value)
-                oilWorkThisSecond.Add(building.Id);
+            if(TracksExtractionActivity(building.TypeId) && Inventory.Get(def.ResourceId) is { } cachedStock &&
+                cachedStock.Quantity<cachedStock.Capacity!.Value)
+                workThisSecond.Add(building.Id);
             int elapsed = building.ElapsedSeconds + 1;
             if (elapsed >= def.IntervalSeconds)
             {

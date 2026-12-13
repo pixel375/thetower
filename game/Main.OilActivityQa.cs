@@ -41,11 +41,11 @@ public partial class Main
             Buy("lumber", new(4,3));
             Buy("quarry", new(13,3));
             Buy(SettlementManufacturing.StonePlantId, new(6,5));
-            Check(session.CheckBuild(OilProductionStatus.Pump, new(11,1)) == BuildResult.NoEligibleDeposit, "remote pump");
-            var pump = Buy(OilProductionStatus.Pump, new(15,1))!;
+            Check(session.CheckBuild(FacilityActivity.Pump, new(11,1)) == BuildResult.NoEligibleDeposit, "remote pump");
+            var pump = Buy(FacilityActivity.Pump, new(15,1))!;
             Check(session.Region.OwnedDeposits.Any(d => d.Id == pump.DepositId && d.ResourceId == "oil" &&
                 Math.Abs(d.Tile.X - pump.Tile.X) + Math.Abs(d.Tile.Z - pump.Tile.Z) == 1), "oil deposit binding");
-            var pumpLamp = world.OilIndicator(pump.Id)!;
+            var pumpLamp = world.ActivityIndicator(pump.Id)!;
             var rest = pumpLamp.BeamPose;
             if (expectedBeam is "yes" or "no")
                 Check(rest.HasValue == (expectedBeam == "yes"), "GLB source and pivot");
@@ -55,7 +55,7 @@ public partial class Main
                 $"pump leaves the approach legal: {approach}");
             Wait(12);
             Check(Stock("oil") == 0 && session.Inventory.Get("oil").Capacity == 0, "no crude storage");
-            await Verify(pump, OilProductionState.NoStorage, "pump-no-storage");
+            await Verify(pump, FacilityActivityState.NoStorage, "pump-no-storage");
 
             Buy("iron-mine", new(13,12));
             Buy("coal-mine", new(1,14));
@@ -64,20 +64,20 @@ public partial class Main
             Until(() => Stock("iron-ingot") == 2, "two iron ingots");
             var refinery = Buy(SettlementManufacturing.RefineryId, new(13,2))!;
             Order(refinery, "refine-fuel", ProductionMode.Quantity, 1);
-            await Verify(refinery, OilProductionState.MissingInputs, "refinery-missing-oil");
+            await Verify(refinery, FacilityActivityState.MissingInputs, "refinery-missing-oil");
             Order(refinery, "refine-fuel", ProductionMode.Paused, 0);
-            await Verify(refinery, OilProductionState.Paused, null);
+            await Verify(refinery, FacilityActivityState.Paused, null);
             WriteFixture("start.json");
 
             Buy("liquid-storage-tank", new(14,1));
             Check(session.Inventory.Get("oil").Capacity == 8 && session.Inventory.Get("refined-fuel").Capacity == 8, "liquid capacity");
             Tick();
-            await Verify(pump, OilProductionState.Working, "pump-working");
+            await Verify(pump, FacilityActivityState.Working, "pump-working");
             pumpLamp.Animate(.3);
             if (rest.HasValue) Check(pumpLamp.BeamPose != rest, "beam moves during production");
             Until(() => Stock("oil") == 8, "tank fills");
             Check(Current(pump).LifetimeOutput == 8, "eight crude credited");
-            await Verify(pump, OilProductionState.OilFull, "pump-full");
+            await Verify(pump, FacilityActivityState.OilFull, "pump-full");
             pumpLamp.Animate(.3);
             Check(pumpLamp.BeamPose == rest, "beam at rest when blocked");
             Wait(6);
@@ -89,33 +89,33 @@ public partial class Main
             Until(() => Stock("iron-plate") == 1, "gear input produced");
             Order(refinery, "refine-fuel", ProductionMode.Quantity, 1);
             Tick();
-            await Verify(refinery, OilProductionState.Working, "refinery-working");
+            await Verify(refinery, FacilityActivityState.Working, "refinery-working");
             Until(() => Stock("refined-fuel") == 1, "first refined fuel");
             Check(Current(refinery).LifetimeOutput == 1 && session.InstalledPowerCapacity == 40, "recipe and nameplate");
             Order(factory, "make-gears", ProductionMode.Quantity, 1);
             Tick();
-            await Verify(plant, OilProductionState.Working, "plant-working");
+            await Verify(plant, FacilityActivityState.Working, "plant-working");
             Check(Stock("refined-fuel") == 0, "fuel debit during first dispatch");
             Wait(5);
             Check(Current(factory).ElapsedSeconds == 6 && Stock("iron-plate") == 1 &&
                 session.LastPowerTick?.Delivery.Served == 40, "six powered ticks from one fuel unit");
             Tick();
-            await Verify(plant, OilProductionState.NoFuel, "plant-no-fuel");
+            await Verify(plant, FacilityActivityState.NoFuel, "plant-no-fuel");
             Check(Current(factory).ElapsedSeconds == 6 && Stock("gears") == 0, "outage preserves gear order");
             Order(refinery, "refine-fuel", ProductionMode.Quantity, 1);
             Until(() => Stock("refined-fuel") == 1, "refinery works during outage");
             Check(session.LastPowerTick?.Delivery.Served == 0, "new fuel waits for next tick");
             Tick();
-            await Verify(plant, OilProductionState.Working, "plant-recovered");
+            await Verify(plant, FacilityActivityState.Working, "plant-recovered");
             Until(() => Stock("gears") == 1, "gear order resumes");
             Check(Current(refinery).LifetimeOutput == 2 && Stock("refined-fuel") == 0 &&
                 Stock("iron-plate") == 0, "two refined fuel units support one gear");
             Tick();
-            await Verify(plant, OilProductionState.Idle, null);
+            await Verify(plant, FacilityActivityState.Idle, null);
             Order(refinery, "refine-fuel", ProductionMode.Continuous, 0);
             Until(() => Stock("refined-fuel") == 8, "refined fuel fills tank", 230);
             Until(() => Stock("oil") >= 2, "crude available to isolate full output");
-            await Verify(refinery, OilProductionState.OutputFull, "refinery-full");
+            await Verify(refinery, FacilityActivityState.OutputFull, "refinery-full");
 
             foreach (var cell in new SettlementTile[] { new(8,6),new(9,6),new(10,6),new(11,6),new(12,6),
                 new(13,6),new(13,5),new(13,4),new(14,4),new(15,4),new(15,3),new(15,2),new(14,2) })
@@ -130,8 +130,8 @@ public partial class Main
                 foreach (float zoom in new[] {14f, 20f})
                 {
                     world.SetCameraZoom(zoom);
-                    Check(world.AimAtOilFacility(site, reticle:false) && panel().Length>0, "mouse panel "+site.TypeId);
-                    Check(world.AimAtOilFacility(site, reticle:true) && panel().Length>0, "reticle panel "+site.TypeId);
+                    Check(world.AimAtProductionFacility(site, reticle:false) && panel().Length>0, "mouse panel "+site.TypeId);
+                    Check(world.AimAtProductionFacility(site, reticle:true) && panel().Length>0, "reticle panel "+site.TypeId);
                 }
                 Check(session.Fingerprint()==beforeAim, "targeting preserves settlement");
             }
@@ -145,9 +145,9 @@ public partial class Main
                 saver.Save(session, DateTimeOffset.UtcNow, 0);
                 var loaded = saver.Load();
                 Check(loaded?.Session.Fingerprint() == signature, "oil district save and reopen");
-                Check(OilProductionStatus.Read(loaded!.Session, loaded.Session.BuildingAt(pump.Tile)!) == OilProductionState.OilFull &&
-                    OilProductionStatus.Read(loaded.Session, loaded.Session.BuildingAt(refinery.Tile)!) == OilProductionState.OutputFull &&
-                    OilProductionStatus.Read(loaded.Session, loaded.Session.BuildingAt(plant.Tile)!) == OilProductionState.Idle,
+                Check(FacilityActivity.Read(loaded!.Session, loaded.Session.BuildingAt(pump.Tile)!) == FacilityActivityState.OilFull &&
+                    FacilityActivity.Read(loaded.Session, loaded.Session.BuildingAt(refinery.Tile)!) == FacilityActivityState.OutputFull &&
+                    FacilityActivity.Read(loaded.Session, loaded.Session.BuildingAt(plant.Tile)!) == FacilityActivityState.Idle,
                     "loaded status derived from stock and dispatch");
             }
             finally { temporary.Delete(recursive:true); }
@@ -213,12 +213,12 @@ public partial class Main
             Check(Current(site).Mode == mode && Current(site).OrderUnits == quantity &&
                 SettlementManufacturing.ActiveRecipe(Current(site)).Id == recipe, $"recipe controls {recipe}");
         }
-        async Task Verify(ExtractionBuilding site,OilProductionState want,string? imageName)
+        async Task Verify(ExtractionBuilding site,FacilityActivityState want,string? imageName)
         {
             inspect(site.Tile);
             string firstLine = panel().Split('\n')[0];
-            Check(world.SelectedBuilding?.Id == site.Id && world.OilIndicator(site.Id)?.State == want &&
-                firstLine == OilActivityText(want), $"panel and world {site.TypeId} {want}: {firstLine}");
+            Check(world.SelectedBuilding?.Id == site.Id && world.ActivityIndicator(site.Id)?.State == want &&
+                firstLine == FacilityActivityText(want), $"panel and world {site.TypeId} {want}: {firstLine}");
             GD.Print($"TOWER_OIL_STATE {site.TypeId} {want} panel={firstLine}");
             if (!graphical || imageName == null) return;
             world.PanCameraTo(new Vector3(11.8f,0,4.4f));

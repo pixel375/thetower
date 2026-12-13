@@ -163,7 +163,7 @@ expedition.health,HQ {0} / {1}
 expedition.wave,Wave {0} / {1}
 expedition.final,Final encounter
 expedition.start_wave,Start Wave
-expedition.auto,Auto
+expedition.auto,Auto-start later waves
 expedition.pause,Pause
 expedition.resume,Resume
 expedition.fit_map,Fit map
@@ -254,7 +254,7 @@ settlement.expedition_materials,"Expedition materials"
 settlement.mat_gold,"Gold"
 settlement.earned_currencies,"XP {0} · Keys {1} · Gems {2}"
 settlement.research_buy,"Research"
-expedition.connected_notice,"Development progression · Earn gold and XP from completed encounters."
+expedition.connected_notice,"Completed encounters bank gold and XP."
 expedition.banked_connected,"Banked"
 settlement.research_xp,"Research reward: {0} XP"
 expedition.gold_reward_line,"{0}: {1} gold · {2} XP · {3} keys · {4} gems"
@@ -486,3 +486,30 @@ settlement.oil_activity_oil_full,Waiting · Oil storage full
 settlement.oil_activity_input,Waiting · Needs crude oil
 settlement.oil_activity_output,Waiting · Fuel storage full
 settlement.oil_activity_fuel,Waiting · No usable fuel
+settlement.activity_storage_full,Waiting · Storage full
+settlement.first_wood,Build a {0} beside a forest to collect wood automatically.
+settlement.first_stone,Build a {0} beside a stone deposit. Wood and stone stock up automatically.
+settlement.find_extraction_site,Find an adjacent site
+settlement.build_adjacent_named,Choose a free tile next to a {0} deposit.
+settlement.build_shortfall,Still needed · {0}
+settlement.no_extraction_site,No free adjacent site in the owned area.
+expedition.open_commander_access,Open Commanders Center
+expedition.prepare_action,Prepare Expedition
+expedition.auto_hint,Start this wave yourself. Auto starts the following waves.
+expedition.manual_hint,Start the wave when ready. Space starts or pauses.
+expedition.prep_commander,Deploy the free Commander near the path before starting.
+expedition.paused_action,Wave paused. Select Resume or a speed to continue.
+expedition.enemies_left,Enemies left in this encounter · {0}
+expedition.retry,Retry this Expedition
+expedition.return_research,Return to Tower Research
+expedition.defeat_recovery,The defense failed. Gold and XP from completed encounters are retained.
+expedition.rewards_saved,Rewards saved to your settlement.
+expedition.rewards_pending,Rewards are pending a successful save.
+expedition.spend_gold_research,Spend gold at the Tower Research Center.
+expedition.next_tier_ready,L{0}T{1} is available.
+expedition.hq_prep,Prepare at HQ Combat
+expedition.hq_prep_tip,Use wood and stone to strengthen tower damage and attack speed before facing the boss.
+expedition.boss_breach,The final boss reached HQ. Completed encounter rewards are retained.
+expedition.final_defense,Defeat the final boss before it reaches HQ.
+expedition.entry_marker,Enemy entry
+expedition.hq_marker,Defend HQ

@@ -17,7 +17,7 @@ public partial class SettlementView
             Mathf.Abs(lo.Y-SettlementModelArt.Ground)<=.001f && hi.Y<=SettlementModelArt.FacilityHeight+.001f;
     }
 
-    internal bool AimAtOilFacility(ExtractionBuilding facility,bool reticle)
+    internal bool AimAtProductionFacility(ExtractionBuilding facility,bool reticle)
     {
         // Aim just inside the approach-side corner of the paid tile.
         var point=new Vector3(facility.Tile.X+.71f,0,facility.Tile.Z+.71f);

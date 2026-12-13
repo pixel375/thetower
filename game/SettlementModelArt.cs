@@ -58,7 +58,7 @@ internal static class SettlementModelArt
     internal static string PackName(string id)=>entries[id].Stem+".towerpack";
     internal static string PackPath(string id)=>"res://art/packs/"+PackName(id);
     internal static bool HasPack(string id)=>Godot.FileAccess.FileExists(PackPath(id));
-    internal static bool HasMovingPump=>GetVisual(OilProductionStatus.Pump)?.IsOverride==true;
+    internal static bool HasMovingPump=>GetVisual(FacilityActivity.Pump)?.IsOverride==true;
     internal static bool Usable(string id)=>entries.ContainsKey(id) && GetVisual(id)!=null;
 
     internal static Node3D? Attach(Node3D parent,string id,Vector3 position)
@@ -93,7 +93,7 @@ internal static class SettlementModelArt
 
     private static Visual? ReadVisual(string id)
     {
-        if(id==OilProductionStatus.Pump && ReadPumpOverride() is {} replacement)return replacement;
+        if(id==FacilityActivity.Pump && ReadPumpOverride() is {} replacement)return replacement;
         if(!HasPack(id))return null;
         try
         {
@@ -134,7 +134,7 @@ internal static class SettlementModelArt
             {
                 var glb=new byte[(int)file.Length];
                 file.ReadExactly(glb);
-                if(ImportVisual(OilProductionStatus.Pump,glb,isOverride:true) is {} visual)return visual;
+                if(ImportVisual(FacilityActivity.Pump,glb,isOverride:true) is {} visual)return visual;
             }
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException)
@@ -162,7 +162,7 @@ internal static class SettlementModelArt
             if(isOverride)
             {
                 KeepVisualNodes(root);
-                if(OilProductionStatus.FindBeam(root)==null)return null;
+                if(FacilityActivity.FindBeam(root)==null)return null;
             }
             OwnDescendants(model,root);
             var lo=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);

@@ -52,18 +52,19 @@ public partial class Main : Control
     {
         if(what==NotificationWMCloseRequest) safeExit?.Invoke();
     }
-    private string OilActivityText(OilProductionState state) => state switch
+    private string FacilityActivityText(FacilityActivityState state) => state switch
     {
-        OilProductionState.Working => Tr("settlement.oil_activity_working"),
-        OilProductionState.NoStorage => Tr("settlement.oil_activity_no_storage"),
-        OilProductionState.OilFull => Tr("settlement.oil_activity_oil_full"),
-        OilProductionState.MissingInputs => Tr("settlement.oil_activity_input"),
-        OilProductionState.OutputFull => Tr("settlement.oil_activity_output"),
-        OilProductionState.StartingReserve => Tr("settlement.reserve_start"),
-        OilProductionState.Paused => Tr("settlement.mode_paused"),
-        OilProductionState.OrderComplete => Tr("settlement.order_complete"),
-        OilProductionState.TargetReached => Tr("settlement.target_reached"),
-        OilProductionState.NoFuel => Tr("settlement.oil_activity_fuel"),
+        FacilityActivityState.Working => Tr("settlement.oil_activity_working"),
+        FacilityActivityState.NoStorage => Tr("settlement.oil_activity_no_storage"),
+        FacilityActivityState.OilFull => Tr("settlement.oil_activity_oil_full"),
+        FacilityActivityState.StorageFull => Tr("settlement.activity_storage_full"),
+        FacilityActivityState.MissingInputs => Tr("settlement.oil_activity_input"),
+        FacilityActivityState.OutputFull => Tr("settlement.oil_activity_output"),
+        FacilityActivityState.StartingReserve => Tr("settlement.reserve_start"),
+        FacilityActivityState.Paused => Tr("settlement.mode_paused"),
+        FacilityActivityState.OrderComplete => Tr("settlement.order_complete"),
+        FacilityActivityState.TargetReached => Tr("settlement.target_reached"),
+        FacilityActivityState.NoFuel => Tr("settlement.oil_activity_fuel"),
         _ => Tr("settlement.oil_activity_waiting")
     };
 
@@ -80,6 +81,11 @@ public partial class Main : Control
             return;
         }
         bool oilActivityQa=userArgs.Contains("--oil-activity-qa");
+        const string firstSessionArg="--first-session-qa=";
+        var firstSessionMode=userArgs.FirstOrDefault(a=>a.StartsWith(firstSessionArg,System.StringComparison.Ordinal))
+            ?.Substring(firstSessionArg.Length);
+        if(firstSessionMode is not (null or "play" or "loss" or "resume" or "post" or "existing"))
+        {GD.PushError("Unknown first-session QA phase.");GetTree().Quit(1);return;}
         bool smoke = System.Array.Exists(userArgs, arg => arg == "--smoke-test");
         string? qaMode=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-qa=",System.StringComparison.Ordinal))?.Substring("--persistence-qa=".Length);
         string? qaId=userArgs.FirstOrDefault(a=>a.StartsWith("--persistence-id=",System.StringComparison.Ordinal))?.Substring("--persistence-id=".Length);
@@ -95,6 +101,8 @@ public partial class Main : Control
         string QaFile(string name)=>qaDirectory.Length>0?System.IO.Path.Combine(qaDirectory,name):
             ProjectSettings.GlobalizePath("user://"+name);
         bool settlementMenuQa=userArgs.Contains("--settlement-menu-smoke");
+        if(firstSessionMode!=null && (smoke || oilActivityQa || qaMode!=null || settlementMenuQa))
+        {GD.PushError("First-session QA runs separately from other checks.");GetTree().Quit(1);return;}
         if(oilActivityQa && (smoke || qaMode!=null || settlementMenuQa))
         {GD.PushError("Oil activity QA runs in its own disposable settlement.");GetTree().Quit(1);return;}
         if(settlementMenuQa && (smoke || qaMode!=null || DisplayServer.GetName()!="headless"))
@@ -413,13 +421,8 @@ public partial class Main : Control
 
         var buildPanel = Corner(LayoutPreset.BottomLeft, 16, -410, 436, -76);
         buildPanel.Visible = false;
-        // A bounded scroll region prevents long catalog categories and hints
-        // from expanding downward into the separately anchored Build toggle.
-        var buildScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
-            VerticalScrollMode=ScrollContainer.ScrollMode.Auto, FollowFocus=true };
-        buildPanel.AddChild(buildScroll);
-        var buildColumn = new VBoxContainer { SizeFlagsHorizontal=SizeFlags.ExpandFill };
-        buildScroll.AddChild(buildColumn);
+        var buildLayout = new VBoxContainer();
+        buildPanel.AddChild(buildLayout);
         var categoryChoice = new OptionButton();
         categoryChoice.AddItem(Tr("settlement.category_extraction"));
         categoryChoice.AddItem(Tr("settlement.category_storage"));
@@ -427,7 +430,17 @@ public partial class Main : Control
         categoryChoice.AddItem(Tr("settlement.category_power"));
         categoryChoice.AddItem(Tr("settlement.category_transport"));
         categoryChoice.AddItem(Tr("settlement.category_regional"));
-        buildColumn.AddChild(categoryChoice);
+        buildLayout.AddChild(categoryChoice);
+        var starterBuildTip=new Label { Name="StarterBuildTip",AutowrapMode=TextServer.AutowrapMode.WordSmart,Visible=false };
+        starterBuildTip.AddThemeColorOverride("font_color",new Color("#c3d9cd"));
+        buildLayout.AddChild(starterBuildTip);
+        // Category and purchase stay visible while the catalog scrolls.
+        var buildScroll=new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode=ScrollContainer.ScrollMode.Auto, FollowFocus=true,
+            SizeFlagsVertical=SizeFlags.ExpandFill };
+        buildLayout.AddChild(buildScroll);
+        var buildColumn = new VBoxContainer { SizeFlagsHorizontal=SizeFlags.ExpandFill };
+        buildScroll.AddChild(buildColumn);
         var cards = new GridContainer { Columns = 2 };
         buildColumn.AddChild(cards);
         var catalogButtons = new System.Collections.Generic.Dictionary<string, Button>();
@@ -437,6 +450,8 @@ public partial class Main : Control
         buildColumn.AddChild(cost);
         var buildStatus = new Label { Text = Tr("settlement.build_hint"), AutowrapMode=TextServer.AutowrapMode.WordSmart };
         buildColumn.AddChild(buildStatus);
+        var findExtractionSite=new Button { Name="FindExtractionSite",Text=Tr("settlement.find_extraction_site"),Visible=false };
+        buildColumn.AddChild(findExtractionSite);
         var roadRunToggle=new Button {Text=Tr("settlement.road_run_start"),Visible=false};
         buildColumn.AddChild(roadRunToggle);
         roadRunToggle.Pressed+=()=>{if(roadRunToggle.IsVisibleInTree() && !roadRunToggle.Disabled)world.ToggleRoadRun();};
@@ -444,7 +459,7 @@ public partial class Main : Control
         buildColumn.AddChild(roadRunTurn);
         roadRunTurn.Pressed+=()=>{if(roadRunTurn.IsVisibleInTree())world.TurnRoadRun();};
         var build = new Button { Text = Tr("settlement.build"), Disabled = true };
-        buildColumn.AddChild(build);
+        buildLayout.AddChild(build);
         string BuildingName(string id) => id switch
         {
             SettlementView.RegionalExtractionType=>Tr("settlement.regional_extraction"),
@@ -794,8 +809,43 @@ public partial class Main : Control
                 PlacementResult.OutsidePreview=>Tr("settlement.outside"),
                 _=>building?Tr("settlement.build_invalid"):Tr("settlement.outside")
             };
+        SettlementTile? FindEarlyExtractionTile(string type)
+        {
+            string resource=SettlementSession.Definition(type).ResourceId;
+            var neighbors=new[]{new SettlementTile(-1,0),new SettlementTile(1,0),
+                new SettlementTile(0,-1),new SettlementTile(0,1)};
+            foreach(var deposit in session.Region.OwnedDeposits.Where(d=>d.ResourceId==resource))
+                foreach(var offset in neighbors)
+                {
+                    var tile=new SettlementTile(deposit.Tile.X+offset.X,deposit.Tile.Z+offset.Z);
+                    if(session.CheckBuild(type,tile) is BuildResult.Allowed or BuildResult.InsufficientMaterials
+                        or BuildResult.StartingAccess)return tile;
+                }
+            return null;
+        }
+        findExtractionSite.Pressed+=()=>
+        {
+            if(!findExtractionSite.IsVisibleInTree() || world.SelectedBuildType is not string type)return;
+            if(FindEarlyExtractionTile(type) is not SettlementTile target)
+            {
+                buildStatus.Text=Tr("settlement.no_extraction_site");
+                return;
+            }
+            world.PanCameraTo(new Vector3(target.X+.5f,0,target.Z+.5f));
+            world.InspectTile(target);
+        };
         void RefreshBuild()
         {
+            bool earlyChoice=world.SelectedBuildType is "lumber" or "quarry" or "copper-mine";
+            starterBuildTip.Visible=categoryChoice.Selected==0 && world.SelectedBuildType==null &&
+                session.HeadquartersLevel==1 && (!session.Buildings.Any(b=>b.TypeId=="lumber") ||
+                !session.Buildings.Any(b=>b.TypeId=="quarry"));
+            if(starterBuildTip.Visible)
+                starterBuildTip.Text=!session.Buildings.Any(b=>b.TypeId=="lumber")
+                    ?string.Format(Tr("settlement.first_wood"),BuildingName("lumber"))
+                    :string.Format(Tr("settlement.first_stone"),BuildingName("quarry"));
+
+            // Resolve the site only on request so refreshing stock does not scan the map.
             foreach (var pair in catalogButtons)
             {
                 var costs=BuildCosts(pair.Key);
@@ -826,6 +876,7 @@ public partial class Main : Control
             bool selectedLocked=world.SelectedBuildType is string selectedType &&
                 selectedType!=SettlementView.RoadBuildType &&
                 session.HeadquartersLevel<BuildMinimum(selectedType);
+            findExtractionSite.Visible=earlyChoice && !selectedLocked;
             var result = selectedLocked?BuildResult.HeadquartersUnlock:world.SelectedBuildResult;
             build.Disabled = result != BuildResult.Allowed;
             buildStatus.Text = result switch
@@ -852,6 +903,8 @@ public partial class Main : Control
                     world.SelectedTile is SettlementTile existing && session.HasOrdinaryRoad(existing)=>
                     Tr("settlement.road_existing_tile"),
                 BuildResult.Occupied => Tr("settlement.occupied"),
+                BuildResult.NoEligibleDeposit when earlyChoice =>
+                    string.Format(Tr("settlement.build_adjacent_named"),pinNames[SettlementSession.Definition(world.SelectedBuildType!).ResourceId]),
                 BuildResult.NoEligibleDeposit => Tr("settlement.build_adjacent"),
                 BuildResult.DepositLimit => Tr("settlement.build_deposit_limit"),
                 BuildResult.PlayerLimit => Tr("settlement.build_player_limit"),
@@ -859,7 +912,13 @@ public partial class Main : Control
                 BuildResult.HeadquartersUnlock => string.Format(Tr("settlement.build_unlock"),
                     BuildMinimum(world.SelectedBuildType!)),
                 BuildResult.StartingAccess => Tr("settlement.reserve_start"),
+                BuildResult.InsufficientMaterials when earlyChoice => string.Format(Tr("settlement.build_shortfall"),
+                    MaterialCost(BuildCosts(world.SelectedBuildType!).Select(item =>
+                        new MaterialAmount(item.ResourceId,item.Quantity-session.Inventory.Get(item.ResourceId).Quantity))
+                        .Where(item=>item.Quantity>0).ToArray())),
                 BuildResult.InsufficientMaterials => Tr("settlement.build_unaffordable"),
+                BuildResult.NoSelection when earlyChoice => string.Format(Tr("settlement.build_adjacent_named"),
+                    pinNames[SettlementSession.Definition(world.SelectedBuildType!).ResourceId]),
                 _ => Tr("settlement.build_hint")
             };
         }
@@ -974,7 +1033,7 @@ public partial class Main : Control
         }
         void RefreshManagement(PowerBalance? preview=null)
         {
-            world.RefreshOilActivity();
+            world.RefreshFacilityActivity();
             var facility = world.SelectedBuilding;
             bool moving = world.IsMoving;
             move.Text = moving ? Tr("settlement.confirm_move") : Tr("settlement.move");
@@ -1154,7 +1213,7 @@ public partial class Main : Control
             else if (facility != null)
             {
                 var def = SettlementSession.Definition(facility.TypeId);
-                bool oilActivity=OilProductionStatus.Applies(facility.TypeId);
+                bool hasActivity=FacilityActivity.Applies(facility.TypeId);
                 if (def.IsManufacturing)
                 {
                     var status = session.CheckManufacturing(facility.Id);
@@ -1180,7 +1239,7 @@ public partial class Main : Control
                         SetRecipeReadout(activeRecipeReadout,Tr("settlement.generic_recipe"),facility,active.Outputs);
                     stats.Text = order + "\n" +
                         string.Format(Tr("settlement.manufacturing_stats"), facility.LifetimeOutput, facility.ElapsedSeconds, active.Work) +
-                        (oilActivity?"":"\n"+statusText);
+                        (hasActivity?"":"\n"+statusText);
                     if(session.ManufacturingTransportBonus(facility)>0)
                         stats.Text+="\n"+string.Format(Tr("settlement.manufacturing_road_bonus"),session.ManufacturingTransportBonus(facility));
                     if(facility.MaterialEfficiencyNodes>0)
@@ -1211,10 +1270,10 @@ public partial class Main : Control
                     stats.Text+="\n"+string.Format(Tr("settlement.regional_bonus"),session.RegionalProductionBonus(facility));
                 if(def.IsExtraction && session.DepositRichnessPercent(facility.DepositId)!=100)
                     stats.Text+="\n"+string.Format(Tr("settlement.extraction_richness"),session.DepositRichnessPercent(facility.DepositId));
-                if(!oilActivity && def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
+                if(!hasActivity && def.IsExtraction && session.Inventory.Get(def.ResourceId) is MaterialStock extractionStock &&
                     extractionStock.Quantity>=extractionStock.Capacity!.Value)
                     stats.Text+="\n"+Tr("settlement.extraction_full");
-                if(oilActivity)stats.Text=OilActivityText(OilProductionStatus.Read(session,facility))+"\n"+stats.Text;
+                if(hasActivity)stats.Text=FacilityActivityText(FacilityActivity.Read(session,facility))+"\n"+stats.Text;
                 upgrade.Text = Tr("settlement.upgrade");
                 bool powerBranch=upgradeBranch.Visible && supportsPower && upgradeBranch.Selected==1;
                 bool materialBranch=upgradeBranch.Visible && upgradeBranch.Selected==2;
@@ -2205,6 +2264,17 @@ public partial class Main : Control
         expeditionOptions.AddChild(expeditionAccess);
         var expeditionIntel=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new Vector2(220,0)};
         expeditionOptions.AddChild(expeditionIntel);
+        var commanderAccessButton=new Button {Name="ExpeditionCommanderAccess",Text=Tr("expedition.open_commander_access"),Visible=false};
+        expeditionOptions.AddChild(commanderAccessButton);
+        var expeditionPrepButton=new Button {Name="ExpeditionCombatPrep",Text=Tr("expedition.hq_prep"),
+            TooltipText=Tr("expedition.hq_prep_tip"),Visible=false };
+        expeditionOptions.AddChild(expeditionPrepButton);
+        expeditionPrepButton.Pressed+=()=>
+        {
+            hq.EmitSignal(Button.SignalName.Pressed);
+            hqTabs.CurrentTab=1;
+        };
+        commanderAccessButton.Pressed+=()=>commanders.EmitSignal(Button.SignalName.Pressed);
         expeditionOptions.AddChild(expeditionButton);
         void RefreshExpeditionAccess()
         {
@@ -2212,6 +2282,11 @@ public partial class Main : Control
             var identity=entry.Identity;
             var gate=session.CheckExpeditionAccess(identity);
             expeditionButton.Disabled=gate!=ExpeditionAccess.Allowed;
+            commanderAccessButton.Visible=gate==ExpeditionAccess.CommanderAssigned;
+            expeditionPrepButton.Visible=gate==ExpeditionAccess.Allowed && identity==new ExpeditionIdentity(1,1)
+                && !session.StarterVictory && (session.CombatTiers.TowerDamage==0 || session.CombatTiers.TowerAttackSpeed==0);
+            expeditionButton.Text=gate==ExpeditionAccess.Allowed?
+                Tr("expedition.prepare_action"):Tr("expedition.open_preview");
             expeditionAccess.Text=gate switch
             {
                 ExpeditionAccess.Allowed=>string.Format(identity.Tier<=session.HighestExpeditionVictory(identity.Level)?Tr("expedition.access_replay"):Tr("expedition.access_ready"),entry.RequiredHeadquartersLevel,session.HeadquartersLevel),
@@ -2270,6 +2345,9 @@ public partial class Main : Control
             closing.SetProcess(false);
             closing.SetProcessUnhandledInput(false);
             closing.ReturnRequested -= CloseExpedition;
+            closing.RetryRequested -= RetryExpedition;
+            closing.ResearchRequested -= ReturnToResearch;
+            closing.ResultProgression=null;
             closing.ProgressChanged -= SyncOwnedRewards;
             closing.CheckpointBoundary=null;
             closing.SaveExitRequested -= SafeExit;
@@ -2279,12 +2357,13 @@ public partial class Main : Control
             RemoveChild(closing);
             closing.QueueFree();
         }
-        void CloseExpedition()
+        bool ReturnFromExpedition()
         {
-            if(expedition==null || !expedition.Run.IsTerminal) return;
+            if(expedition==null || !expedition.Run.IsTerminal) return false;
+            if(!terminalSaved && !SaveWaveBoundary()) return false;
             int finishedTier=session.OwnedExpeditionTier;
             int finishedLevel=session.OwnedExpeditionLevel;
-            if(!session.FinishExpedition()) return;
+            if(!session.FinishExpedition()) return false;
             lastDiagnosticRun=expedition.Run;
             lastDiagnosticTier=finishedTier;
             lastDiagnosticLevel=finishedLevel;
@@ -2295,7 +2374,33 @@ public partial class Main : Control
             RefreshProgress();
             RefreshSettlementEvent();
             RefreshExpeditionAccess();
-            Persist();
+            return Persist();
+        }
+        void CloseExpedition()=>ReturnFromExpedition();
+        void RetryExpedition()
+        {
+            if(expedition?.Run.Phase==ExpeditionPhase.Failed && ReturnFromExpedition())
+                OpenExpedition();
+        }
+        void ReturnToResearch()
+        {
+            if(!ReturnFromExpedition()) return;
+            researchBranch.Select(0);
+            research.EmitSignal(Button.SignalName.Pressed);
+        }
+        string ExpeditionResultProgress(ExpeditionRun run)
+        {
+            var total=run.BankedRewards+run.CompletionRewards;
+            if(total==default)return "";
+            string text=terminalSaved?Tr("expedition.rewards_saved"):Tr("expedition.rewards_pending");
+            if(total.Resources>0)text+="\n"+Tr("expedition.spend_gold_research");
+            if(run.Phase==ExpeditionPhase.Completed)
+            {
+                var next=new ExpeditionIdentity(session.OwnedExpeditionLevel,session.OwnedExpeditionTier+1);
+                if(ExpeditionCatalog.Check(next,session.HeadquartersLevel,session.ExpeditionVictories,false,false)==ExpeditionAccess.Allowed)
+                    text+="\n"+string.Format(Tr("expedition.next_tier_ready"),next.Level,next.Tier);
+            }
+            return text;
         }
         void OpenExpedition()
         {
@@ -2308,7 +2413,7 @@ public partial class Main : Control
         }
         void ShowOwnedExpedition(ExpeditionRun owned)
         {
-            terminalSaved=false;
+            terminalSaved=owned.IsTerminal && saveStore!=null;
             CloseConstruction();
             world.ClearInspection();
             RefreshManagement();
@@ -2323,6 +2428,9 @@ public partial class Main : Control
             expedition.ProgressChanged += SyncOwnedRewards;
             expedition.CheckpointBoundary=SaveWaveBoundary;
             expedition.ReturnRequested += CloseExpedition;
+            expedition.RetryRequested += RetryExpedition;
+            expedition.ResearchRequested += ReturnToResearch;
+            expedition.ResultProgression=()=>ExpeditionResultProgress(owned);
             expedition.SaveExitRequested += SafeExit;
             expedition.AutoPreferenceChanged += SetAutoPreference;
             expedition.DiagnosticExportRequested += ExportPlaytestReport;
@@ -2360,7 +2468,7 @@ public partial class Main : Control
             var autosave=new Timer {WaitTime=15,Autostart=true};
             AddChild(autosave);
             autosave.Timeout+=()=>Persist();
-            if(qaMode==null && (offlineReport is {ElapsedSeconds:>=60} || recovered))
+            if(firstSessionMode==null && qaMode==null && (offlineReport is {ElapsedSeconds:>=60} || recovered))
             {
                 var summary=new AcceptDialog {Title=Tr("settlement.welcome_back")};
                 AddChild(summary);
@@ -2373,6 +2481,45 @@ public partial class Main : Control
                     SizeFlagsHorizontal=SizeFlags.ExpandFill});
                 summary.PopupCentered(new Vector2I(580,340));
             }
+        }
+        if(firstSessionMode!=null)
+        {
+            void BuyFirstExtractor(string id)
+            {
+                if(!buildPanel.Visible)buildToggle.EmitSignal(Button.SignalName.Pressed);
+                categoryChoice.Select(0);
+                categoryChoice.EmitSignal(OptionButton.SignalName.ItemSelected,0);
+                if(session.Buildings.Count==0 && id=="lumber" && (!starterBuildTip.Visible || !starterBuildTip.Text.Contains(BuildingName(id))))
+                    throw new System.InvalidOperationException("Fresh Build guidance unavailable.");
+                catalogButtons[id].EmitSignal(Button.SignalName.Pressed);
+                if(!findExtractionSite.Visible)throw new System.InvalidOperationException("Extraction site control unavailable.");
+                findExtractionSite.EmitSignal(Button.SignalName.Pressed);
+                for(int i=0;i<35 && build.Disabled;i++)world.AdvanceIndustrialSecond();
+                if(build.Disabled)throw new System.InvalidOperationException("First extractor placement: "+buildStatus.Text);
+                build.EmitSignal(Button.SignalName.Pressed);
+                CloseConstruction();
+            }
+            void BuyFirstCombat(HeadquartersAttribute attribute)
+            {
+                expeditionPrepButton.EmitSignal(Button.SignalName.Pressed);
+                hqRows[attribute].Buy.EmitSignal(Button.SignalName.Pressed);
+            }
+            void VerifyFirstPanel(string id,bool active)
+            {
+                if(!center.Visible || management.Text!=BuildingName(id) || !active ||
+                    !stats.Text.Contains(Tr("settlement.oil_activity_working").ToString()))
+                    throw new System.InvalidOperationException("Working extractor panel: "+id);
+            }
+            void BuyFirstHeadquartersTier()
+            {
+                hq.EmitSignal(Button.SignalName.Pressed);
+                hqTabs.CurrentTab=0;
+                hqMiningBuy.EmitSignal(Button.SignalName.Pressed);
+            }
+            RunFirstSessionQa(firstSessionMode,session,world,BuyFirstExtractor,BuyFirstCombat,
+                ()=>expeditionButton.EmitSignal(Button.SignalName.Pressed),()=>expedition,
+                ()=>researchBuy.EmitSignal(Button.SignalName.Pressed),BuyFirstHeadquartersTier,VerifyFirstPanel,SafeExit);
+            return;
         }
         if(oilActivityQa)
         {
@@ -2745,8 +2892,9 @@ public partial class Main : Control
                         (card.Icon==null?!requireIcons:card.Icon.GetWidth()==24 && card.Icon.GetHeight()==24));
             }
             categoryChoice.Select(0);PopulateCategory(0);
-            panelSwitching &= buildScroll.GetParent()==buildPanel && buildColumn.GetParent()==buildScroll &&
-                buildScroll.FollowFocus && buildPanel.OffsetBottom<buildTogglePanel.OffsetTop;
+            panelSwitching &= buildLayout.GetParent()==buildPanel && buildScroll.GetParent()==buildLayout &&
+                categoryChoice.GetParent()==buildLayout && build.GetParent()==buildLayout &&
+                buildColumn.GetParent()==buildScroll && buildScroll.FollowFocus && buildPanel.OffsetBottom<buildTogglePanel.OffsetTop;
             inventoryButton.EmitSignal(Button.SignalName.Pressed);
             if(resourceArt.Enabled || System.IO.Path.IsPathFullyQualified(OS.GetEnvironment("TOWER_RESOURCE_UI_QA_ROOT")))
             {

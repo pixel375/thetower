@@ -60,6 +60,12 @@ public partial class SettlementView
         material.SetShaderParameter("paved",paved && surface!=null);
     }
 
+    internal static Texture2D? DirtDetail()
+    {
+        LoadRoadSurfaces();
+        return dirtSurface;
+    }
+
     private static void LoadRoadSurfaces()
     {
         if(readRoadSurfaces)return;

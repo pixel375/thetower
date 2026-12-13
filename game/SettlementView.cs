@@ -111,7 +111,7 @@ public partial class SettlementView : Node3D
     public int RenderedExtractionBuildings => buildingNodes.Count;
     private readonly Dictionary<long, Node3D> buildingNodes = new();
     private readonly Dictionary<long,P0Visual> buildingArt=new();
-    private readonly Dictionary<long,OilProductionIndicator> oilIndicators=new();
+    private readonly Dictionary<long,FacilityActivityIndicator> facilityIndicators=new();
     private Node3D? headquartersArtRoot;
     private int headquartersArtTier;
     public int HeadquartersArtTier=>headquartersArtTier;
@@ -781,7 +781,7 @@ public partial class SettlementView : Node3D
         foreach(var b in Session.Buildings) prior[b.Id]=b.ElapsedSeconds;
         long credited = Session.AdvanceOneSecond();
         foreach(var b in Session.Buildings)
-            if(!oilIndicators.ContainsKey(b.Id) && buildingArt.TryGetValue(b.Id,out var visual))
+            if(!facilityIndicators.ContainsKey(b.Id) && buildingArt.TryGetValue(b.Id,out var visual))
             {
                 var def=SettlementSession.Definition(b.TypeId);
                 var stock=def.IsExtraction?Session.Inventory.Get(def.ResourceId):null;
@@ -790,23 +790,23 @@ public partial class SettlementView : Node3D
                     :stock!=null && stock.Quantity>=stock.Capacity!.Value?"Blocked"
                     :prior.TryGetValue(b.Id,out int elapsed) && elapsed!=b.ElapsedSeconds?"Work":"Idle");
             }
-        RefreshOilActivity();
+        RefreshFacilityActivity();
         IndustrialSecondAdvanced?.Invoke();
         if (credited != 0 || Session.InstalledPowerCapacity>0 ||
             Session.LastPowerTick?.Delivery.Demand>0 || (SelectedBuilding is ExtractionBuilding selectedFacility &&
-            (SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing || OilProductionStatus.Applies(selectedFacility.TypeId))))
+            (SettlementSession.Definition(selectedFacility.TypeId).IsManufacturing || FacilityActivity.Applies(selectedFacility.TypeId))))
             InventoryChanged?.Invoke();
         if ((credited != 0 || IsHydroContext()) && selected is SettlementTile tile) UpdateHighlight(tile);
         return credited;
     }
-    internal OilProductionIndicator? OilIndicator(long id)=>oilIndicators.GetValueOrDefault(id);
+    internal FacilityActivityIndicator? ActivityIndicator(long id)=>facilityIndicators.GetValueOrDefault(id);
 
-    internal void RefreshOilActivity()
+    internal void RefreshFacilityActivity()
     {
-        if(oilIndicators.Count==0)return;
+        if(facilityIndicators.Count==0)return;
         foreach(var facility in Session.Buildings)
-            if(oilIndicators.TryGetValue(facility.Id,out var indicator))
-                indicator.Set(OilProductionStatus.Read(Session,facility));
+            if(facilityIndicators.TryGetValue(facility.Id,out var indicator))
+                indicator.Set(FacilityActivity.Read(Session,facility));
     }
 
     private void DrawExtraction(ExtractionBuilding building)
@@ -833,13 +833,13 @@ public partial class SettlementView : Node3D
         Box(p + new Vector3(0, .48f, 0), new Vector3(.8f, .65f, .72f), color, root);
         Box(p + new Vector3(0, .91f, 0), new Vector3(.9f, .17f, .82f), new Color("#4b5660"), root);
         }
-        if(OilProductionStatus.Applies(building.TypeId))
+        if(FacilityActivity.Applies(building.TypeId))
         {
-            var beam=building.TypeId==OilProductionStatus.Pump && art!=null && SettlementModelArt.HasMovingPump
-                ?OilProductionStatus.FindBeam(art.Pivot):null;
-            var indicator=new OilProductionIndicator(root,beam);
-            oilIndicators.Add(building.Id,indicator);
-            indicator.Set(OilProductionStatus.Read(Session,building));
+            var beam=building.TypeId==FacilityActivity.Pump && art!=null && SettlementModelArt.HasMovingPump
+                ?FacilityActivity.FindBeam(art.Pivot):null;
+            var indicator=new FacilityActivityIndicator(root,beam);
+            facilityIndicators.Add(building.Id,indicator);
+            indicator.Set(FacilityActivity.Read(Session,building));
         }
         float starHeight=buildingArt.TryGetValue(building.Id,out var fitted)?fitted.FittedHeight+.25f:1.65f;
         buildingStars.Add(building.Id,TierStars.Create(root,starHeight,System.Math.Max(building.FuelEfficiencyNodes,System.Math.Max(building.MaterialEfficiencyNodes,System.Math.Max(building.PurchasedNodes,building.PowerEfficiencyNodes)))));
@@ -944,7 +944,7 @@ public partial class SettlementView : Node3D
     {
         if (SelectedBuilding?.Id != expectedId || !Session.TryDemolish(expectedId)) return false;
         buildingArt.Remove(expectedId);
-        oilIndicators.Remove(expectedId);
+        facilityIndicators.Remove(expectedId);
         buildingStars.Remove(expectedId);
         if(roadArt.Count>0 && Session.InspectTransportVehicleStyle()!=roadVehicleStyle)RefreshRoadVehicles();
         if (buildingNodes.Remove(expectedId, out var node))
@@ -1176,7 +1176,7 @@ public partial class SettlementView : Node3D
             industrialSeconds -= 1;
             AdvanceIndustrialSecond();
         }
-        foreach(var indicator in oilIndicators.Values)indicator.Animate(delta);
+        foreach(var indicator in facilityIndicators.Values)indicator.Animate(delta);
         if (!WorldInteractionEnabled) return;
         UpdateRoadVehicles(delta);
         var focused = GetViewport().GuiGetFocusOwner();

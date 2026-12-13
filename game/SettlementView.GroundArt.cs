@@ -12,7 +12,7 @@ public partial class SettlementView
     private static bool readGrassSurface;
     private static Texture2D? grassSurface;
 
-    private static ShaderMaterial CreateBiomeSurfaceMaterial()
+    internal static Texture2D? GrassDetail()
     {
         if(!readGrassSurface)
         {
@@ -30,10 +30,16 @@ public partial class SettlementView
                 catch(IOException){}
             }
         }
+        return grassSurface;
+    }
+
+    private static ShaderMaterial CreateBiomeSurfaceMaterial()
+    {
+        var detail=GrassDetail();
         var material=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/settlement-biomes.gdshader")};
-        if(grassSurface!=null)
+        if(detail!=null)
         {
-            material.SetShaderParameter("grass_detail",grassSurface);
+            material.SetShaderParameter("grass_detail",detail);
             material.SetShaderParameter("use_grass_detail",true);
         }
         return material;

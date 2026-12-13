@@ -40,6 +40,9 @@ public partial class ExpeditionView : Control
     public event Action? ProgressChanged;
     public Func<bool>? CheckpointBoundary { get; set; }
     public event Action? ReturnRequested;
+    public event Action? RetryRequested;
+    public event Action? ResearchRequested;
+    internal Func<string>? ResultProgression { get; set; }
     public event Action? SaveExitRequested;
     public event Action? DiagnosticExportRequested;
     private AcceptDialog? diagnosticDialog;
@@ -57,7 +60,7 @@ public partial class ExpeditionView : Control
     private Camera3D camera = null!;
     private DirectionalLight3D daylight = null!;
     private Label health = null!, wave = null!, composition = null!, status = null!, coins = null!, placementStatus = null!;
-    private Label rewardSummary=null!, generalNotice=null!;
+    private Label rewardSummary=null!, generalNotice=null!, waveActionHint=null!;
     private ExpeditionLiveRewards? liveRewardArt;
     public bool GeneralWaveInfoVisible=>composition.Visible;
     public bool GeneralRewardsVisible=>rewardSummary.Visible || liveRewardArt?.Display.Visible==true;
@@ -94,7 +97,26 @@ public partial class ExpeditionView : Control
     public string RewardSummaryText=>rewardSummary.Text;
     private Control resultOverlay=null!;
     private Label resultTitle=null!,resultSubtitle=null!,resultStats=null!,resultBank=null!,resultBonus=null!,resultTotal=null!;
-    private Button resultReturn=null!;
+    private Button resultReturn=null!, resultRetry=null!, resultResearch=null!;
+    private Label? resultProgression;
+    internal void ActivateStartControl()=>start.EmitSignal(Button.SignalName.Pressed);
+    internal void ActivateRetryControl()=>resultRetry.EmitSignal(Button.SignalName.Pressed);
+    internal void ActivateResearchControl()=>resultResearch.EmitSignal(Button.SignalName.Pressed);
+    internal string WaveActionHint=>waveActionHint.Text;
+    internal string ResultProgressionText=>resultProgression?.Text??"";
+    internal void ActivateTowerControl(bool commander)
+    {
+        string type=commander?StarterCommander.Id:BattleTowerCatalog.Starter.Id;
+        if(!placing || placementType!=type)(commander?commanderChoice:towerChoice).EmitSignal(Button.SignalName.Pressed);
+    }
+    internal bool ClickBattlefieldForQa(BattlefieldPoint point)
+    {
+        int before=Run.Towers.Count;
+        using var click=new InputEventMouseButton { ButtonIndex=MouseButton.Left,Pressed=true,
+            Position=camera.UnprojectPosition(ToWorld(point)) };
+        _UnhandledInput(click);
+        return Run.Towers.Count==before+1;
+    }
     private ExpeditionRewardArtQa? resultArt;
     internal bool ResultArtEnabled=>resultArt!=null;
     internal bool VerifyResultArt(string visibleIds)=>resultArt?.Verify(visibleIds) ?? true;
@@ -241,8 +263,8 @@ public partial class ExpeditionView : Control
         AddChild(terrain);
         daylight=WorldLighting.CreateSun(-25f);
         terrain.AddChild(daylight);
-        // Temporarily omit overlapping decorative ground/path GLBs.
-        Box(terrain, new(12,-.18f,8), new(27,.3f,19), new Color("#78965a"));
+        var field=Box(terrain,new(12,-.18f,8),new(27,.3f,19),new Color("#74885a"));
+        field.MaterialOverride=BattleSurface(new Color("#74885a"),SettlementView.GrassDetail(),.23f);
         var points = Run.Plan.Route.Points;
         DrawContinuousRoute();
         var portalOrigin=ToWorld(points[0]);
@@ -257,6 +279,8 @@ public partial class ExpeditionView : Control
         }
         Box(gate,new Vector3(0,1.62f,0),new Vector3(1.84f,.24f,.38f),new Color("#a68156"));
         var end = ToWorld(points[^1]);
+        RouteSign(portalOrigin+new Vector3(2.15f,.86f,-2.14f),Tr("expedition.entry_marker"),new Color("#f2c773"));
+        RouteSign(end+new Vector3(-2.28f,.9f,-2.72f),Tr("expedition.hq_marker"),new Color("#b8e0df"));
         if(P0Art.Attach(terrain,"settlement","hq",end,2.3f,2.8f)==null)
         {
         Box(terrain,end+new Vector3(0,.25f,0),new(2.3f,.5f,2.3f),new Color("#344a59"));
@@ -300,6 +324,10 @@ public partial class ExpeditionView : Control
         var side = Panel(LayoutPreset.RightWide,-310,110,-16,-16);
         var sideLayout = new VBoxContainer();
         side.AddChild(sideLayout);
+        var battleControls=new VBoxContainer();
+        sideLayout.AddChild(battleControls);
+        waveActionHint=new Label { Name="WaveActionHint",AutowrapMode=TextServer.AutowrapMode.WordSmart };
+        battleControls.AddChild(waveActionHint);
         var sideScroll = new ScrollContainer { HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto, FollowFocus=true,
             SizeFlagsVertical=SizeFlags.ExpandFill };
@@ -320,8 +348,8 @@ public partial class ExpeditionView : Control
         if(connected)liveRewardArt=ExpeditionLiveRewards.Attach(rows);
         start = new Button { Text = Tr("expedition.start_wave") };
         start.Pressed += () => StartWave();
-        rows.AddChild(start);
-        auto = new CheckButton { Text = Tr("expedition.auto") };
+        battleControls.AddChild(start);
+        auto = new CheckButton { Text = Tr("expedition.auto"), TooltipText=Tr("expedition.auto_hint") };
         auto.Toggled += enabled =>
         {
             if(Run.IsTerminal) return;
@@ -329,9 +357,9 @@ public partial class ExpeditionView : Control
             AutoPreferenceChanged?.Invoke(enabled);
             RefreshHud();
         };
-        rows.AddChild(auto);
+        battleControls.AddChild(auto);
         var speeds = new HBoxContainer();
-        rows.AddChild(speeds);
+        battleControls.AddChild(speeds);
         if(ScoutVisualTest) rows.AddChild(new Label { Text="Scout visual test: half pace" });
         pause = new Button { Text = Tr("expedition.pause") };
         pause.Pressed += TogglePause;
@@ -766,10 +794,25 @@ public partial class ExpeditionView : Control
         resultBonus=TextLine(17,new Color("#c7d7d8"));
         resultTotal=TextLine(20,new Color("#a7ddb0"));
         resultArt=connected?ExpeditionRewardArtQa.Attach(rows,resultTotal):null;
+        if(connected)resultProgression=TextLine(17,new Color("#c3dfcf"));
         rows.AddChild(new HSeparator());
         resultReturn=new Button {Text=Tr("expedition.return"),CustomMinimumSize=new Vector2(0,48)};
         resultReturn.Pressed+=()=>ReturnRequested?.Invoke();
-        rows.AddChild(resultReturn);
+        var resultActions=new HBoxContainer();
+        resultActions.AddThemeConstantOverride("separation",12);
+        rows.AddChild(resultActions);
+        resultReturn.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        resultActions.AddChild(resultReturn);
+        if(connected)
+        {
+            resultRetry=new Button {Text=Tr("expedition.retry"),Visible=false,CustomMinimumSize=new Vector2(0,42)};
+            resultResearch=new Button {Text=Tr("expedition.return_research"),Visible=false,CustomMinimumSize=new Vector2(0,42)};
+            resultRetry.Pressed+=()=>RetryRequested?.Invoke();
+            resultResearch.Pressed+=()=>ResearchRequested?.Invoke();
+            resultRetry.SizeFlagsHorizontal=resultResearch.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+            resultActions.AddChild(resultRetry);
+            resultActions.AddChild(resultResearch);
+        }
         if(connected)
         {
             var details=new Button {Text=Tr("bootstrap.diagnostics_export"),TooltipText=Tr("bootstrap.diagnostics_info")};
@@ -783,12 +826,26 @@ public partial class ExpeditionView : Control
 
     private void RefreshResults()
     {
-        if(!Run.IsTerminal || ResultsVisible) return;
+        if(!Run.IsTerminal) return;
+        if(resultProgression!=null)
+        {
+            resultProgression.Text=ResultProgression?.Invoke()??"";
+            resultProgression.Visible=resultProgression.Text.Length!=0;
+        }
+        if(ResultsVisible)return;
         bool won=Run.Phase==ExpeditionPhase.Completed;
         resultTitle.Text=won?Tr("expedition.victory_title"):
             Run.Phase==ExpeditionPhase.Failed?Tr("expedition.defeat_title"):Tr("expedition.withdrawn");
         resultTitle.AddThemeColorOverride("font_color",new Color(won?"#dfc479":Run.Phase==ExpeditionPhase.Failed?"#e6a398":"#c7d7d8"));
-        resultSubtitle.Text=(connected?ExpeditionIdentityText+"\n":"")+(won?Tr("expedition.victory_detail"):Tr("expedition.ended_detail"));
+        resultSubtitle.Text=(connected?ExpeditionIdentityText+"\n":"")+(won?Tr("expedition.victory_detail"):
+            Run.Phase==ExpeditionPhase.Failed && Run.Plan.Encounters[Run.EncounterIndex].Final && Run.Health>0
+                ?Tr("expedition.boss_breach")
+                :Run.Phase==ExpeditionPhase.Failed?Tr("expedition.defeat_recovery"):Tr("expedition.ended_detail"));
+        if(connected)
+        {
+            resultRetry.Visible=Run.Phase==ExpeditionPhase.Failed && RetryRequested!=null;
+            resultResearch.Visible=ResearchRequested!=null && (Run.BankedRewards+Run.CompletionRewards).Resources>0;
+        }
         resultStats.Text=string.Format(Tr("expedition.result_stats"),Run.CompletedEncounters,Run.Plan.Encounters.Count,Run.Health,Run.MaximumHealth);
         string Line(string name,PreviewRewards reward)=>string.Format(
             connected?Tr("expedition.gold_reward_line"):Tr("expedition.reward_line"),name,reward.Resources,reward.Xp,reward.Keys,reward.Gems);
@@ -885,6 +942,13 @@ public partial class ExpeditionView : Control
     public override void _UnhandledInput(InputEvent @event)
     {
         if(withdrawalPending || ResultsVisible) return;
+        if(@event is InputEventKey {Pressed:true,Echo:false,PhysicalKeycode:Key.Space})
+        {
+            if(Run.Phase==ExpeditionPhase.Preparation)StartWave();
+            else if(Run.Phase==ExpeditionPhase.Active)TogglePause();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if(@event is InputEventJoypadButton joy && joy.Pressed && HandleWorldGamepad(joy.ButtonIndex))
         {GetViewport().SetInputAsHandled();return;}
         if(@event is InputEventMouseButton mousePress && mousePress.Pressed) EndWorldCursor(false);
@@ -933,6 +997,7 @@ public partial class ExpeditionView : Control
     {
         var points=Run.Plan.Route.Points;
         var rectangles=new List<Rect2>();
+        var surface=BattleSurface(new Color("#ba9872"),SettlementView.DirtDetail(),.31f);
         const float half=.675f;
         for(int i=1;i<points.Count;i++)
         {
@@ -951,9 +1016,29 @@ public partial class ExpeditionView : Control
             if(w<=.0001f || d<=.0001f)continue;
             var center=new Vector2((xs[x]+xs[x-1])*.5f,(zs[z]+zs[z-1])*.5f);
             if(rectangles.Any(r=>r.HasPoint(center)))
-                Box(terrain,new Vector3(center.X,.01f,center.Y),new Vector3(w,.1f,d),new Color("#baa47e"));
+                Box(terrain,new Vector3(center.X,.01f,center.Y),new Vector3(w,.1f,d),new Color("#baa47e")).MaterialOverride=surface;
         }
     }
+    private static ShaderMaterial BattleSurface(Color tint,Texture2D? detail,float scale)
+    {
+        var material=new ShaderMaterial{Shader=GD.Load<Shader>("res://art/expedition-surface.gdshader")};
+        material.SetShaderParameter("tint",tint);
+        material.SetShaderParameter("sampling_scale",scale);
+        if(detail!=null)
+        {
+            material.SetShaderParameter("surface_detail",detail);
+            material.SetShaderParameter("has_surface_detail",true);
+        }
+        return material;
+    }
+
+    private void RouteSign(Vector3 position,string text,Color color)
+    {
+        terrain.AddChild(new Label3D {Position=position,Text=text,Modulate=color,
+            OutlineModulate=new Color("#263128"),OutlineSize=7,PixelSize=.015f,FontSize=36,
+            Billboard=BaseMaterial3D.BillboardModeEnum.Enabled});
+    }
+
     public void FitMap()
     {
         focus=new Vector3(12,0,8);
@@ -1115,6 +1200,13 @@ public partial class ExpeditionView : Control
                     || Run.HasTowerInLoadout(BattleTowerCatalog.DualPurpose.Id)
                     ?Tr("expedition.air_deploy_advice"):Tr("expedition.air_research_advice"));
         }
+        waveActionHint.Visible=!Run.IsTerminal;
+        waveActionHint.Text=Run.Phase==ExpeditionPhase.Preparation
+            ?encounter.Final?Tr("expedition.final_defense")
+                :Run.Towers.Count==0 && Run.CanPlaceCommander?Tr("expedition.prep_commander")
+                :Run.Auto?Tr("expedition.auto_hint"):Tr("expedition.manual_hint")
+            :Run.Speed==0?Tr("expedition.paused_action")
+                :string.Format(Tr("expedition.enemies_left"),encounter.Spawns.Count-Run.Spawned+Run.ActiveEnemies.Count);
         start.Disabled=Run.Phase!=ExpeditionPhase.Preparation;
         bool terminal=Run.IsTerminal;
         if(terminal) EndWorldCursor(false);
